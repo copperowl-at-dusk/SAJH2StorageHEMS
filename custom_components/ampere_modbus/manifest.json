@@ -2,7 +2,7 @@
   "domain": "ampere_modbus",
   "name": "Ampere.StoragePro",
   "codeowners": [
-    "@dboeni"
+    "@copperowl-at-dusk"
   ],
   "config_flow": true,
   "dependencies": [],

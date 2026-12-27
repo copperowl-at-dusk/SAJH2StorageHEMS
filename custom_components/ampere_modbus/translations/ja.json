@@ -581,6 +581,12 @@
       },
       "read_time": {
         "name": "時刻を読み取る"
+      },
+      "balance_relearn": {
+        "name": "1 日の電力収支を再学習"
+      },
+      "shift_reset": {
+        "name": "太陽光充電シフトの学習をリセット"
       }
     },
     "time": {

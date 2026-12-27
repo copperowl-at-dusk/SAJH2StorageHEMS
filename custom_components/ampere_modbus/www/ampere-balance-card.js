@@ -14,6 +14,7 @@ const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
 const BL_TEXT = {
   de: {
+    confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Neu anlernen", confirmQ: "Alle gelernten Tage verwerfen und die Statistik neu auswerten?",
     pick_desc: "Lernt Nachtbedarf und Solarüberschuss der letzten Tage",
     title: "Tagesbilanz",
     t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
@@ -30,6 +31,7 @@ const BL_TEXT = {
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
   en: {
+    confirm: "Yes, reset", cancel: "Cancel", lastReset: "Last re-learned: {t} ({how})", how_manual: "manually", how_auto: "automatically", relearn: "Re-learn", confirmQ: "Discard all learned days and evaluate the statistics again?",
     pick_desc: "Learn the night need and solar surplus of recent days",
     title: "Daily balance",
     t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
@@ -46,6 +48,7 @@ const BL_TEXT = {
     night_info: "{h} h night, {kw} kW on average",
   },
   zh: {
+    confirm: "确定重置", cancel: "取消", lastReset: "上次重新学习：{t}（{how}）", how_manual: "手动", how_auto: "自动", relearn: "重新学习", confirmQ: "放弃所有已学习的天数并重新分析统计数据？",
     pick_desc: "学习最近几天的夜间需求和光伏余电",
     title: "日能量平衡",
     t_surplus: "盈余", t_tight: "紧张", t_deficit: "不足", t_dark: "无风无光", t_learning: "学习中",
@@ -62,6 +65,7 @@ const BL_TEXT = {
     night_info: "夜间 {h} 小时，平均 {kw} kW",
   },
   ja: {
+    confirm: "リセットする", cancel: "キャンセル", lastReset: "最終再学習：{t}（{how}）", how_manual: "手動", how_auto: "自動", relearn: "再学習", confirmQ: "学習済みの日をすべて破棄し、統計を再評価しますか？",
     pick_desc: "最近の夜間の必要量と太陽光の余剰を学習します",
     title: "1 日の電力収支",
     t_surplus: "余剰", t_tight: "ぎりぎり", t_deficit: "不足", t_dark: "暗い凪", t_learning: "学習中",
@@ -218,10 +222,39 @@ class AmpereBalanceCard extends HTMLElement {
         <div class="chart">${this._chart(days)}</div>
         ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
         ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
+        ${this._err ? `<div class="err">${blEsc(this._err)}</div>` : ""}
         <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
+        ${this._resetRow(a.entities?.relearn, a.relearned)}
       </ha-card>${this._style()}`;
+    this._bindReset(a.entities?.relearn);
   }
+
+  /** Reset row: last re-learn info and a button; destructive, so it asks with confirm/cancel. */
+  _resetRow(entityId, info) {
+    if (!entityId) return "";
+    const when = info?.at ? new Date(info.at).toLocaleString(this._loc(), { dateStyle: "short", timeStyle: "short" }) : "";
+    const last = when ? this._t("lastReset", { t: when, how: this._t(info.how === "auto" ? "how_auto" : "how_manual") }) : "";
+    const body = this._confirm
+      ? `<span class="rq">${blEsc(this._t("confirmQ"))}</span>
+         <span class="rbtns"><button class="rb" data-r="cancel">${blEsc(this._t("cancel"))}</button>
+         <button class="rb warn" data-r="go">${blEsc(this._t("confirm"))}</button></span>`
+      : `<span class="rinfo">${blEsc(last)}</span><button class="rb" data-r="ask">${blEsc(this._t("relearn"))}</button>`;
+    return `<div class="reset">${body}</div>`;
+  }
+
+  /** Handle the reset row: ask → confirm (press the button entity) or cancel. */
+  _bindReset(entityId) {
+    this.shadowRoot.querySelectorAll(".rb").forEach((b) => b.addEventListener("click", () => {
+      const step = b.dataset.r;
+      this._confirm = step === "ask";
+      if (step === "go" && entityId) {
+        this._hass.callService("button", "press", { entity_id: entityId }).catch((e) => { this._err = e?.message || String(e); this._render(); });
+      }
+      this._render();
+    }));
+  }
+
 
   _style() {
     return `<style>
@@ -256,6 +289,15 @@ class AmpereBalanceCard extends HTMLElement {
               font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       @container (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
       @container (max-width: 380px) { .head, .kpis, .chart, .foot, .err { padding-left: 14px; padding-right: 14px; } }
+      .reset { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+               padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rinfo, .rq { color: var(--secondary-text-color); font-size: .9em; flex: 1 1 200px; }
+      .rbtns { display: flex; gap: 8px; }
+      .rb { min-height: 44px; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; background: transparent;
+            color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .rb.warn { border-color: var(--error-color, #db4437); color: var(--error-color, #db4437); font-weight: 600; }
+      .rb.warn { color: color-mix(in srgb, var(--error-color, #db4437) 70%, var(--primary-text-color, #212121)); }
+      .rb:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
          targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */

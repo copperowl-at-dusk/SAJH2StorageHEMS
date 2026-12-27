@@ -36,7 +36,7 @@ from .const import (
 )
 from .control_entity import ha_error
 from .i18n import language_of, msg, render, render_all, t, tagged
-from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, step
+from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, sanitize_store, step
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,6 +83,7 @@ class ShiftController:
         self._unsubs: list = []
         self._stop_unsub = None
         self._busy = False
+        self.reset_info: Optional[dict[str, str]] = None   # last reset: time and how (manual/auto)
 
     @property
     def lang(self) -> str:
@@ -93,6 +94,13 @@ class ShiftController:
     async def async_setup(self) -> None:
         """Load the stored state and start the one-minute tick."""
         data = await self._store.async_load() or {}
+        # Automatic self-repair: broken parts of the learning state are reset, not fatal.
+        data, dropped = sanitize_store(data, dt_util.now())
+        if dropped:
+            _LOGGER.warning("Solar shift: stored learning state partly broken, reset: %s", ", ".join(dropped))
+            self.reset_info = {"at": dt_util.now().isoformat(timespec="seconds"), "how": "auto"}
+        else:
+            self.reset_info = data.get("reset_info")
         # Restore settings (unknown keys are ignored).
         self.settings.update({k: v for k, v in (data.get("settings") or {}).items() if k in SETTINGS})
         self.offset_min = int(data.get("offset_min", 0))
@@ -123,11 +131,29 @@ class ShiftController:
         if self.braking:
             await self._async_release_limit("unload")
 
+    async def async_reset(self, how: str = "manual") -> None:
+        """Reset the learned state (offset, history, today's decision) and decide again.
+
+        The charge power limit is restored first if the brake is active, so the
+        inverter is never left throttled.  Settings (mode, control, brake power …)
+        are kept; the decision is taken again from the current daily balance.
+        """
+        _LOGGER.info("Solar shift: learning state reset (%s)", how)
+        if self.braking:
+            await self._async_release_limit("end")
+        self.offset_min = 0
+        self.history, self.pending = [], []
+        self.state = None
+        self.error = None
+        self.reset_info = {"at": dt_util.now().isoformat(timespec="seconds"), "how": how}
+        await self._async_save()
+        await self._async_tick()
+
     async def _async_save(self) -> None:
         """Persist everything needed to continue after a restart."""
         await self._store.async_save({
             "settings": self.settings, "offset_min": self.offset_min, "history": self.history,
-            "saved_limit": self.saved_limit, "pending": self.pending,
+            "saved_limit": self.saved_limit, "pending": self.pending, "reset_info": self.reset_info,
             "state": self.state.as_dict() if self.state else None,
         })
 
@@ -386,6 +412,7 @@ class ShiftController:
             "latest_release": self.settings["latest_release"], "export_limit_pct": self.settings["export_limit_pct"],
             "checks": res.checks, "history": self._history_view(),
             "day_type": (self.balance.info.get("type") if self.balance else None),
+            "reset_info": self.reset_info,
         }
 
 
@@ -495,7 +522,8 @@ class ShiftSensor(_Base, SensorEntity):
         if self.hass is not None:
             reg = er.async_get(self.hass)
             ids = {}
-            for key, domain in (("mode", "select"), ("active", "switch"), *((n[0], "number") for n in NUMBERS)):
+            for key, domain in (("mode", "select"), ("active", "switch"), ("reset", "button"),
+                                *((n[0], "number") for n in NUMBERS)):
                 eid = reg.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_shift_{key}")
                 if eid:
                     ids[key] = eid

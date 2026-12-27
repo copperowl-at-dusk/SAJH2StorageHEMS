@@ -249,6 +249,8 @@ BUTTONS = {
     "sync_time": ("Sync inverter time", "Uhrzeit synchronisieren", "同步时间", "時刻を同期"),
     "restart": ("Restart inverter", "Wechselrichter neu starten", "重启逆变器", "インバーターを再起動"),
     "read_time": ("Read inverter time", "Uhrzeit abrufen", "读取时间", "時刻を読み取る"),
+    "balance_relearn": ("Re-learn daily balance", "Tagesbilanz neu anlernen", "重新学习日能量平衡", "1 日の電力収支を再学習"),
+    "shift_reset": ("Reset solar shift learning", "Solarverschiebung Lernstand zurücksetzen", "重置光伏充电延后学习", "太陽光充電シフトの学習をリセット"),
 }
 # Operation-tier register controls (number, select and time platforms).  The
 # slot entities share one text with a {slot} placeholder.

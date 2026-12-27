@@ -191,3 +191,33 @@ def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
         "absent_night_kw": _mean([d.night_kwh / d.night_hours for d in away[-window:]
                                   if d.night_kwh is not None and d.night_hours]),
     }
+
+
+def stored_days_valid(days: list[DayBalance], today: date) -> bool:
+    """Plausibility check of restored days; False means: drop them and learn again.
+
+    Checks: finished days only (before today), no duplicates, ascending order,
+    energies within physical limits, "HH:MM" times and known day types.
+    """
+    seen: set[str] = set()
+    previous = ""
+    for d in days:
+        try:
+            day = date.fromisoformat(d.day)
+        except (TypeError, ValueError):
+            return False
+        # Only finished days, each once, in ascending order.
+        if day >= today or d.day in seen or d.day < previous:
+            return False
+        seen.add(d.day)
+        previous = d.day
+        # A home system cannot move more than MAX_KWH_PER_HOUR in every hour of a day.
+        for value in (d.pv_kwh, d.load_kwh, d.surplus_kwh, d.night_kwh):
+            if value is not None and not 0 <= float(value) <= 24 * MAX_KWH_PER_HOUR:
+                return False
+        for text in (d.pv_start, d.pv_end, d.full_time):
+            if text is not None and not (len(text) == 5 and text[2] == ":" and text[:2].isdigit() and text[3:].isdigit()):
+                return False
+        if d.type is not None and d.type not in TYPES:
+            return False
+    return True

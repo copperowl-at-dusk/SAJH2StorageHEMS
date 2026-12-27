@@ -581,6 +581,12 @@
       },
       "read_time": {
         "name": "读取时间"
+      },
+      "balance_relearn": {
+        "name": "重新学习日能量平衡"
+      },
+      "shift_reset": {
+        "name": "重置光伏充电延后学习"
       }
     },
     "time": {

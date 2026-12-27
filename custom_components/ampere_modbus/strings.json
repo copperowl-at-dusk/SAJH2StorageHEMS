@@ -581,6 +581,12 @@
       },
       "read_time": {
         "name": "Read inverter time"
+      },
+      "balance_relearn": {
+        "name": "Re-learn daily balance"
+      },
+      "shift_reset": {
+        "name": "Reset solar shift learning"
       }
     },
     "time": {

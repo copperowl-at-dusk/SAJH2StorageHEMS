@@ -13,6 +13,7 @@ const SH_ACCENT = "var(--primary-color, #03a9f4)";
 const SH_SUN = "var(--warning-color, #ffa600)";
 const SH_TEXT = {
   de: {
+    confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Lernstand zurücksetzen", confirmQ: "Gelernten Versatz und Verlauf löschen und heute neu entscheiden? Die Einstellungen bleiben.",
     pick_desc: "Verschiebt die Speicherladung an Überschusstagen in die Mittagsspitze",
     title: "Solarverschiebung",
     s_off: "Aus", s_no_data: "Keine Daten", s_waiting_pv: "Wartet auf PV", s_not_today: "Heute nicht",
@@ -31,6 +32,7 @@ const SH_TEXT = {
     notFound: "Kein Sensor „Solarverschiebung“ gefunden. Bitte Integration ab Version 1.9.0b3 verwenden.",
   },
   en: {
+    confirm: "Yes, reset", cancel: "Cancel", lastReset: "Last re-learned: {t} ({how})", how_manual: "manually", how_auto: "automatically", relearn: "Reset learning", confirmQ: "Clear the learned offset and history and decide again today? Settings are kept.",
     pick_desc: "Shift battery charging into the midday peak on surplus days",
     title: "Solar charge shifting",
     s_off: "Off", s_no_data: "No data", s_waiting_pv: "Waiting for PV", s_not_today: "Not today",
@@ -49,6 +51,7 @@ const SH_TEXT = {
     notFound: "No “solar charge shifting” sensor found. Use integration 1.9.0b3 or newer.",
   },
   zh: {
+    confirm: "确定重置", cancel: "取消", lastReset: "上次重新学习：{t}（{how}）", how_manual: "手动", how_auto: "自动", relearn: "重置学习", confirmQ: "清除学习到的偏移和历史并重新做出今天的决定？设置保持不变。",
     pick_desc: "在盈余日将电池充电延后到中午高峰",
     title: "光伏充电延后",
     s_off: "关闭", s_no_data: "无数据", s_waiting_pv: "等待光伏", s_not_today: "今天不延后",
@@ -67,6 +70,7 @@ const SH_TEXT = {
     notFound: "未找到“光伏充电延后”传感器。请使用集成 1.9.0b3 或更新版本。",
   },
   ja: {
+    confirm: "リセットする", cancel: "キャンセル", lastReset: "最終再学習：{t}（{how}）", how_manual: "手動", how_auto: "自動", relearn: "学習をリセット", confirmQ: "学習したオフセットと履歴を消去し、本日を改めて判断しますか？設定はそのままです。",
     pick_desc: "余剰の日に蓄電池の充電を昼のピークへずらします",
     title: "太陽光充電シフト",
     s_off: "オフ", s_no_data: "データなし", s_waiting_pv: "太陽光を待機中", s_not_today: "本日はなし",
@@ -129,7 +133,11 @@ class AmpereShiftCard extends HTMLElement {
   }
 
   _lang() { return shLang(this._hass); }
-  _t(k) { return SH_TEXT[this._lang()][k] ?? SH_TEXT.en[k] ?? k; }
+  _t(k, vars) {
+    let s = SH_TEXT[this._lang()][k] ?? SH_TEXT.en[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
+    return s;
+  }
   _loc() { return SH_LOCALES[this._lang()]; }
   // Backend texts come in every language; show the viewer's, else the system language.
   _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
@@ -231,9 +239,37 @@ class AmpereShiftCard extends HTMLElement {
         </div>
         ${hist ? `<div class="hist"><div class="htitle">${shEsc(this._t("history"))}</div><table>
           <tr><th>${shEsc(this._t("h_day"))}</th><th>${shEsc(this._t("h_shift"))}</th><th>${shEsc(this._t("h_rel"))}</th><th>${shEsc(this._t("h_full"))}</th><th class="why">${shEsc(this._t("h_why"))}</th></tr>${hist}</table></div>` : ""}
+        ${this._resetRow(a.entities?.reset, a.reset_info)}
       </ha-card>${this._style()}`;
     this._bind();
+    this._bindReset(a.entities?.reset);
   }
+
+  /** Reset row: last re-learn info and a button; destructive, so it asks with confirm/cancel. */
+  _resetRow(entityId, info) {
+    if (!entityId) return "";
+    const when = info?.at ? new Date(info.at).toLocaleString(this._loc(), { dateStyle: "short", timeStyle: "short" }) : "";
+    const last = when ? this._t("lastReset", { t: when, how: this._t(info.how === "auto" ? "how_auto" : "how_manual") }) : "";
+    const body = this._confirm
+      ? `<span class="rq">${shEsc(this._t("confirmQ"))}</span>
+         <span class="rbtns"><button class="rb" data-r="cancel">${shEsc(this._t("cancel"))}</button>
+         <button class="rb warn" data-r="go">${shEsc(this._t("confirm"))}</button></span>`
+      : `<span class="rinfo">${shEsc(last)}</span><button class="rb" data-r="ask">${shEsc(this._t("relearn"))}</button>`;
+    return `<div class="reset">${body}</div>`;
+  }
+
+  /** Handle the reset row: ask → confirm (press the button entity) or cancel. */
+  _bindReset(entityId) {
+    this.shadowRoot.querySelectorAll(".rb").forEach((b) => b.addEventListener("click", () => {
+      const step = b.dataset.r;
+      this._confirm = step === "ask";
+      if (step === "go" && entityId) {
+        this._hass.callService("button", "press", { entity_id: entityId }).catch((e) => { this._err = e?.message || String(e); this._render(); });
+      }
+      this._render();
+    }));
+  }
+
 
   _bind() {
     const r = this.shadowRoot, ids = this._a?.entities || {};
@@ -303,6 +339,15 @@ class AmpereShiftCard extends HTMLElement {
         .kpis { grid-template-columns: repeat(4, 1fr); }
       }
       @container (max-width: 420px) { .why { display: none; } .head, .segs, .col, .hist { padding-left: 14px; padding-right: 14px; } }
+      .reset { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+               padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rinfo, .rq { color: var(--secondary-text-color); font-size: .9em; flex: 1 1 200px; }
+      .rbtns { display: flex; gap: 8px; }
+      .rb { min-height: 44px; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; background: transparent;
+            color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .rb.warn { border-color: var(--error-color, #db4437); color: var(--error-color, #db4437); font-weight: 600; }
+      .rb.warn { color: color-mix(in srgb, var(--error-color, #db4437) 70%, var(--primary-text-color, #212121)); }
+      .rb:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
          targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */

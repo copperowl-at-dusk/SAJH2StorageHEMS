@@ -581,6 +581,12 @@
       },
       "read_time": {
         "name": "Uhrzeit abrufen"
+      },
+      "balance_relearn": {
+        "name": "Tagesbilanz neu anlernen"
+      },
+      "shift_reset": {
+        "name": "Solarverschiebung Lernstand zurücksetzen"
       }
     },
     "time": {

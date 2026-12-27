@@ -13,6 +13,14 @@ CONF_FLEXIBLE_LOAD_AVAILABLE_W = "flexible_load_available_w"
 CONF_MAX_STORAGE_CHARGE_POWER_W = "max_storage_charge_power_w"
 CONF_CLIPPING_SAFETY_RESERVE_W = "clipping_safety_reserve_w"
 
+# Lesen/Schreiben der vollständigen Registertabelle
+CONF_WRITE_ENABLED = "write_enabled"
+CONF_EXPERT_WRITE = "expert_write"
+CONF_EXTENDED_READ = "extended_read"
+DEFAULT_WRITE_ENABLED = False
+DEFAULT_EXPERT_WRITE = False
+DEFAULT_EXTENDED_READ = True
+
 DEFAULT_NAME = "Ampere.StoragePro"
 DEFAULT_SCAN_INTERVAL = 15
 DEFAULT_PORT = 502
@@ -61,7 +69,7 @@ GRID_DIRECTION = {
 FAULT_MESSAGES = {
     0: {
         0x00000001: "Lost Com. H ↔ M Err",
-        0x00000002: "Meter lost Meter",
+        0x00000002: "Meter lost communication warning",
         0x00000004: "HIMI Eeprom error",
         0x00000008: "HMI RTC Err",
         0x00000010: "BMS Device Error",
@@ -76,7 +84,7 @@ FAULT_MESSAGES = {
         0x00002000: "S Phase voltage high fault",
         0x00004000: "S Phase voltage low fault",
         0x00008000: "T Phase voltage high fault",
-        0x00010000: "T Phase voltage low fault",
+        0x00010000: "T Phase voltage low fault (PDF: SVoltLowFault)",
         0x00020000: "Frequency High Fault",
         0x00040000: "Frequency Low Fault ",
         0x00080000: "Reserved (bit 84)",
@@ -86,7 +94,7 @@ FAULT_MESSAGES = {
         0x00800000: "No Grid Fault",
         0x01000000: "PV Input Mode Fault",
         0x02000000: "Hardware HW PV Curr High Fault",
-        0x04000000: "PV Voltage",
+        0x04000000: "PV Voltage High Fault",
         0x08000000: "Hardware HW Bus Volt High Fault",
         0x10000000: "Reserved (bit 93)",
         0x20000000: "Reserved (bit 94)",
@@ -137,15 +145,15 @@ FAULT_MESSAGES = {
         0x02000000: "Reserved (bit 58)",
         0x01000000: "Reserved (bit 57)",
         0x00800000: "No Grid Error",
-        0x00400000: "Phase 3 DCV Current Error",
-        0x00200000: "Phase 2 DCV Current Error",
-        0x00100000: "Phase 1 DCV Current Error",
+        0x00400000: "Phase 3 DCV Error",
+        0x00200000: "Phase 2 DCV Error",
+        0x00100000: "Phase 1 DCV Error",
         0x00080000: "Reserved (bit 52)",
         0x00040000: "Grid Frequency Low",
         0x00020000: "Grid Frequency High",
         0x00010000: "Reserved (bit 49)",
         0x00008000: "OffGrid Voltage Low",
-        0x00004000: "Voltage of Master host power network is 10 Min High under voltage",
+        0x00004000: "Master Voltage 10 Min High",
         0x00002000: "Phase 3 Voltage Low",
         0x00001000: "Phase 3 Voltage High",
         0x00000800: "Phase 2 Voltage Low",

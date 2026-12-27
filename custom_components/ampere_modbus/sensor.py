@@ -25,6 +25,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
 from .hub import AmpereStorageProModbusHub
+from .sensor_ext import AmpereRegisterSensor, extended_sensor_registers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,6 +61,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         )
         for sensor_description in SENSOR_TYPES.values()
     ]
+
+    if getattr(hub, "extended_read", True):
+        entities.extend(
+            AmpereRegisterSensor(hub, entry.entry_id, hub_name, device_info, reg)
+            for reg in extended_sensor_registers()
+        )
 
     async_add_entities(entities)
     return True

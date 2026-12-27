@@ -25,6 +25,12 @@ from .const import (
     CONF_FLEXIBLE_LOAD_AVAILABLE_W,
     CONF_MAX_STORAGE_CHARGE_POWER_W,
     CONF_CLIPPING_SAFETY_RESERVE_W,
+    CONF_EXPERT_WRITE,
+    CONF_EXTENDED_READ,
+    CONF_WRITE_ENABLED,
+    DEFAULT_EXPERT_WRITE,
+    DEFAULT_EXTENDED_READ,
+    DEFAULT_WRITE_ENABLED,
     DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH,
     DEFAULT_PV_NOMINAL_POWER_KW,
     DEFAULT_INVERTER_NOMINAL_POWER_KW,
@@ -130,6 +136,20 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     DEFAULT_CLIPPING_SAFETY_RESERVE_W,
                 ),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+
+            # Registerzugriff
+            vol.Optional(
+                CONF_EXTENDED_READ,
+                default=defaults.get(CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
+            ): cv.boolean,
+            vol.Optional(
+                CONF_WRITE_ENABLED,
+                default=defaults.get(CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
+            ): cv.boolean,
+            vol.Optional(
+                CONF_EXPERT_WRITE,
+                default=defaults.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+            ): cv.boolean,
         }
     )
 
@@ -183,6 +203,13 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_MAX_STORAGE_CHARGE_POWER_W: DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
         CONF_CLIPPING_SAFETY_RESERVE_W: DEFAULT_CLIPPING_SAFETY_RESERVE_W,
     }
+
+    for key, default in (
+        (CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
+        (CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
+        (CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+    ):
+        normalized[key] = bool(normalized.get(key, default))
 
     for key, default in float_defaults.items():
         if key not in normalized or normalized[key] in (None, ""):

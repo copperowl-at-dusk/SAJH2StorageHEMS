@@ -1,0 +1,46 @@
+"""Zahlen-Steuerregister (Grenzwerte, Leistungen, Zeitfenster-Tage/-Leistung)."""
+
+from __future__ import annotations
+
+from homeassistant.components.number import NumberEntity, NumberMode
+
+from .control_entity import AmpereControlEntity, hub_and_device
+from .registers import CONTROL
+
+
+def number_registers():
+    return [
+        r for r in CONTROL
+        if r.access == "RW" and r.tier in ("op", "expert") and r.options is None and r.dtype != "time"
+    ]
+
+
+async def async_setup_entry(hass, entry, async_add_entities) -> bool:
+    hub, name, device_info = hub_and_device(hass, entry)
+    if hub is None:
+        return False
+    async_add_entities(
+        AmpereNumber(hub, entry.entry_id, name, device_info, reg) for reg in number_registers()
+    )
+    return True
+
+
+class AmpereNumber(AmpereControlEntity, NumberEntity):
+    _platform_key = "number"
+
+    def __init__(self, *args) -> None:
+        super().__init__(*args)
+        reg = self.reg
+        self._attr_native_min_value = float(reg.min if reg.min is not None else 0)
+        self._attr_native_max_value = float(reg.max if reg.max is not None else 65535 * reg.scale)
+        self._attr_native_step = float(reg.step or reg.scale)
+        self._attr_native_unit_of_measurement = reg.unit
+        self._attr_mode = NumberMode.BOX
+
+    @property
+    def native_value(self):
+        v = self.raw_value
+        return float(v) if isinstance(v, (int, float)) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._write(value)

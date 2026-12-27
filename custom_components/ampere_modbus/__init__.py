@@ -14,7 +14,13 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 
 from .const import (
+    CONF_EXPERT_WRITE,
+    CONF_EXTENDED_READ,
     CONF_UNIT,
+    CONF_WRITE_ENABLED,
+    DEFAULT_EXPERT_WRITE,
+    DEFAULT_EXTENDED_READ,
+    DEFAULT_WRITE_ENABLED,
     DEFAULT_NAME,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_UNIT,
@@ -38,7 +44,7 @@ CONFIG_SCHEMA = vol.Schema(
     {DOMAIN: vol.Schema({cv.slug: AMPERE_MODBUS_SCHEMA})}, extra=vol.ALLOW_EXTRA
 )
 
-PLATFORMS: list[str] = ["sensor", "binary_sensor"]
+PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "time", "button"]
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -68,7 +74,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         PLATFORMS,
     )
 
-    hub = AmpereStorageProModbusHub(hass, name, host, port, unit, scan_interval)
+    hub = AmpereStorageProModbusHub(
+        hass,
+        name,
+        host,
+        port,
+        unit,
+        scan_interval,
+        write_enabled=entry.data.get(CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
+        expert_enabled=entry.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+        extended_read=entry.data.get(CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
+        config_entry=entry,
+    )
 
     # Store by entry_id, not by name. Names are user-visible and may collide or be changed.
     hass.data[DOMAIN][entry.entry_id] = {

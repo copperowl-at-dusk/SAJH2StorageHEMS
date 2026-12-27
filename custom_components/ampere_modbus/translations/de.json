@@ -4,19 +4,60 @@
       "user": {
         "title": "AmpereStorage.Pro Einrichtung",
         "data": {
-          "host": "IP Adresse",
+          "host": "IP-Adresse",
           "name": "Name",
-          "port": "Modbus TCP Port",
+          "port": "Modbus-TCP-Port",
           "unit": "Unit",
-          "scan_interval": "Abfrage der Sensoren in Sekunden"
+          "scan_interval": "Abfrageintervall in Sekunden",
+          "battery_nominal_capacity_kwh": "Batterie-Nennkapazität (kWh)",
+          "pv_nominal_power_kw": "PV-Nennleistung (kW)",
+          "inverter_nominal_power_kw": "Wechselrichter-Nennleistung (kW)",
+          "pv_feed_in_limit_percent": "PV-Einspeisegrenze (%)",
+          "base_load_w": "Grundlast (W)",
+          "flexible_load_available_w": "Verfügbare flexible Last (W)",
+          "max_storage_charge_power_w": "Max. Speicher-Ladeleistung (W)",
+          "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
+          "extended_read": "Alle Register lesen (erweitert)",
+          "write_enabled": "Schreiben erlauben (Betriebsregister)",
+          "expert_write": "Expertenmodus (Expertenregister schreibbar)"
         }
       }
     },
     "error": {
-      "already_configured": "Gerät ist bereits konfiguriert"
+      "already_configured": "Gerät ist bereits konfiguriert",
+      "invalid_host": "Ungültige Adresse"
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AmpereStorage.Pro Einrichtung",
+        "description": "Schreiben ist ausgeschaltet, bis du es aktivierst. Vor dem Schreiben das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme gegenseitig.",
+        "data": {
+          "host": "IP-Adresse",
+          "name": "Name",
+          "port": "Modbus-TCP-Port",
+          "unit": "Unit",
+          "scan_interval": "Abfrageintervall in Sekunden",
+          "battery_nominal_capacity_kwh": "Batterie-Nennkapazität (kWh)",
+          "pv_nominal_power_kw": "PV-Nennleistung (kW)",
+          "inverter_nominal_power_kw": "Wechselrichter-Nennleistung (kW)",
+          "pv_feed_in_limit_percent": "PV-Einspeisegrenze (%)",
+          "base_load_w": "Grundlast (W)",
+          "flexible_load_available_w": "Verfügbare flexible Last (W)",
+          "max_storage_charge_power_w": "Max. Speicher-Ladeleistung (W)",
+          "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
+          "extended_read": "Alle Register lesen (erweitert)",
+          "write_enabled": "Schreiben erlauben (Betriebsregister)",
+          "expert_write": "Expertenmodus (Expertenregister schreibbar)"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Ungültige Adresse"
     }
   }
 }

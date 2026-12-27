@@ -205,10 +205,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "インバーターの時計が {minutes} 分ずれています。「時刻を同期」を押してください。充電時間帯は設定していません。",
     },
     "gc_override": {
-        "de": "Ein anderes System hat die Einstellungen überschrieben ({keys}). Steuerung wurde ausgeschaltet – bitte das preisbasierte Laden in der Ampere.IQ-App deaktivieren.",
-        "en": "Another system overwrote the settings ({keys}). Control was switched off – please disable price-based charging in the Ampere.IQ app.",
-        "zh-Hans": "其他系统覆盖了设置（{keys}）。控制已关闭——请在 Ampere.IQ 应用中停用按电价充电。",
-        "ja": "別のシステムが設定を上書きしました（{keys}）。制御をオフにしました。Ampere.IQ アプリの価格連動充電を無効にしてください。",
+        "de": "Ein anderes System hat die Einstellungen überschrieben ({keys}). Steuerung wurde ausgeschaltet – bitte das preisbasierte Laden im anderen System deaktivieren.",
+        "en": "Another system overwrote the settings ({keys}). Control was switched off – please disable price-based charging in the other system.",
+        "zh-Hans": "其他系统覆盖了设置（{keys}）。控制已关闭——请在其他系统中停用按电价充电。",
+        "ja": "別のシステムが設定を上書きしました（{keys}）。制御をオフにしました。もう一方のシステムの価格連動充電を無効にしてください。",
     },
     "gc_mode_unrestorable": {
         "de": "Betriebsart {mode} kann nicht wiederhergestellt werden – bitte am Wechselrichter eine Betriebsart 0–3 wählen",

@@ -166,7 +166,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 
 ## Sicherheit und Parallelbetrieb mit KiwiGrid/EKD
 
-- **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS (bzw. das preisbasierte Laden in der Ampere.IQ-App) abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
+- **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
 - Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
 - Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
 - Für die Ladegrenzen gelten zwei Schutzregeln: Ladegrenze > Entladegrenze netzparallel + 5, und Entladegrenze netzparallel > Inselgrenze + 5.
@@ -196,7 +196,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 | „Tibber-Integration nicht gefunden“ | Tibber-Integration installieren; bei mehreren Zuhause *Tibber-Zuhause* setzen |
 | „Schreiben ist in den Optionen der Integration deaktiviert“ | unter *Konfigurieren* *Schreiben erlauben* einschalten |
 | „Uhr des Wechselrichters weicht … min ab“ | *Uhrzeit synchronisieren* drücken |
-| „Ein anderes System hat die Einstellungen überschrieben“ | KiwiGrid/EKD-HEMS oder Ampere.IQ-App haben die Werte geändert – dort das preisbasierte Laden abschalten |
+| „Ein anderes System hat die Einstellungen überschrieben“ | ein anderes HEMS oder eine App hat die Werte geändert – dort das preisbasierte Laden abschalten |
 | „…: geschrieben …, zurückgelesen …“ | der Wechselrichter hat den Wert nicht übernommen (anderes System oder abgelehnter Wert) |
 | „Kommunikation pausiert nach Fehlern“ | Netz oder Wechselrichter ausgelastet; die nächste erfolgreiche Abfrage gibt das Schreiben wieder frei |
 | Reparatur-Hinweis „alte Modus-Texte“ | in den genannten Dateien „Aus“/„Preisgrenze“/„Automatisch“ durch `off`/`limit`/`auto` ersetzen |

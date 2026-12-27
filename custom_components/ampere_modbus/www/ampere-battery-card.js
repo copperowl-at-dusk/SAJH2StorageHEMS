@@ -474,28 +474,38 @@ class AmpereBatteryCard extends HTMLElement {
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
          targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
-      :host {
-        --amp-fill: color-mix(in srgb, ${ACCENT} 72%, #000);
-        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
-        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      /* Older browsers without color-mix() keep the original colours. */
+      @supports (color: color-mix(in srgb, red, blue)) {
+        :host {
+          --amp-fill: color-mix(in srgb, ${ACCENT} 72%, #000);
+          --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+          --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+        }
+        .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+        .toggle:checked { background: var(--amp-fill); }
+        .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+        .kpi, .tile { background: var(--amp-tile); }
+        .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+        .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+        .tick, .small { font-size: 11px; fill: var(--amp-label); }
+        .limit-t, .thr-t { font-size: 11px; }
+        .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+        .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+        .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+        .never { fill: var(--amp-label); }
+        .seg, .b { min-height: 44px; }
+        .ctrl { min-height: 44px; box-sizing: border-box; }
+        input[type="range"] { height: 44px; margin: 0; }
+        .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+          outline: 2px solid var(--amp-fill); outline-offset: 2px; }
       }
-      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
-      .toggle:checked { background: var(--amp-fill); }
-      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
-      .kpi, .tile { background: var(--amp-tile); }
-      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
-      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
-      .tick, .small { font-size: 11px; fill: var(--amp-label); }
-      .limit-t, .thr-t { font-size: 11px; }
-      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
-      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
-      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
-      .never { fill: var(--amp-label); }
+      /* Sizes apply in every browser. */
+      .tick, .small, .limit-t, .thr-t { font-size: 11px; }
       .seg, .b { min-height: 44px; }
       .ctrl { min-height: 44px; box-sizing: border-box; }
       input[type="range"] { height: 44px; margin: 0; }
       .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
-        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+        outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { transition: none !important; animation: none !important; }
       }

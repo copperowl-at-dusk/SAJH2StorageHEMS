@@ -477,7 +477,8 @@ class ShiftNumber(_Base, NumberEntity):
 class ShiftSensor(_Base, SensorEntity):
     """State: off | no_data | waiting_pv | not_today | braking | released | done."""
 
-    _unrecorded_attributes = frozenset({"history", "checks", "message", "messages", "errors", "entities"})
+    _unrecorded_attributes = frozenset({"history", "checks", "message", "messages", "errors", "entities",
+                                       "release_reasons"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
         self._init(ctl, entry_id, device_info, "status", "mdi:sun-clock-outline")

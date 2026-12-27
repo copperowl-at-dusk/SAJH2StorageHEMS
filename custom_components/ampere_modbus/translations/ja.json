@@ -702,6 +702,12 @@
       }
     }
   },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "設定に古いモードの文字列が残っています",
+      "description": "1.9.0b4 以降、モード選択（{entities}）は「Aus」「Preisgrenze」「Automatisch」の代わりに `off`、`limit`、`auto` を使います。次のファイルで両方が見つかりました：{files}。古い文字列を置き換えてください。次回の再起動後にこのメッセージは消えます。"
+    }
+  },
   "exceptions": {
     "write_disabled": {
       "message": "統合のオプションで書き込みが無効になっています。"

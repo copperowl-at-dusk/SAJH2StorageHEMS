@@ -247,6 +247,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(async_update_options))
 
+    # Upgrade hint: configuration that still uses the old German mode texts.
+    from .legacy import async_check_legacy_options
+
+    hass.async_create_task(async_check_legacy_options(hass, entry.entry_id))
+
     return True
 
 

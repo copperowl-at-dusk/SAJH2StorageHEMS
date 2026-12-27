@@ -72,9 +72,18 @@ def compare():
     """Print differences between the two snapshots."""
     old, new = json.load(open("/tmp/mig/old.json")), json.load(open("/tmp/mig/new.json"))
     print("missing:", len(set(old) - set(new)), "added:", len(set(new) - set(old)))
+    failed = bool(set(old) ^ set(new))
+    # Expected: translated names, and the two mode selects ("Aus" → "off").
+    allowed_state = {("Aus", "off"), ("Preisgrenze", "limit"), ("Automatisch", "auto")}
     for field in ("entity_id", "uom", "state_class", "disabled", "state", "name"):
         diff = [u for u in old if u in new and old[u][field] != new[u][field]]
         print(f"{field} changed: {len(diff)}", [(old[u][field], new[u][field]) for u in diff[:3]])
+        if field in ("entity_id", "uom", "state_class", "disabled") and diff:
+            failed = True
+        if field == "state" and any((old[u]["state"], new[u]["state"]) not in allowed_state for u in diff):
+            failed = True
+    print("FAILED" if failed else "PASSED")
+    sys.exit(1 if failed else 0)
 
 
 if PHASE == "compare":

@@ -1,0 +1,773 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AmpereStorage.Pro 设置",
+        "data": {
+          "host": "IP 地址",
+          "name": "名称",
+          "port": "Modbus TCP 端口",
+          "unit": "从站地址",
+          "scan_interval": "轮询间隔（秒）",
+          "battery_nominal_capacity_kwh": "电池额定容量（kWh）",
+          "pv_nominal_power_kw": "光伏额定功率（kW）",
+          "inverter_nominal_power_kw": "逆变器额定功率（kW）",
+          "pv_feed_in_limit_percent": "光伏馈网上限（%）",
+          "base_load_w": "基础负荷（W）",
+          "flexible_load_available_w": "可用柔性负荷（W）",
+          "max_storage_charge_power_w": "储能最大充电功率（W）",
+          "clipping_safety_reserve_w": "限发安全余量（W）",
+          "extended_read": "读取全部寄存器（扩展）",
+          "write_enabled": "允许写入（运行寄存器）",
+          "expert_write": "专家模式（可写专家寄存器）",
+          "tibber_home": "Tibber 家庭（可选，昵称）",
+          "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
+          "absence_calendar": "外出日历（可选）"
+        }
+      }
+    },
+    "error": {
+      "already_configured": "设备已配置",
+      "invalid_host": "无效的地址"
+    },
+    "abort": {
+      "already_configured": "设备已配置"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AmpereStorage.Pro 设置",
+        "description": "写入功能默认关闭，需手动启用。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
+        "data": {
+          "host": "IP 地址",
+          "name": "名称",
+          "port": "Modbus TCP 端口",
+          "unit": "从站地址",
+          "scan_interval": "轮询间隔（秒）",
+          "battery_nominal_capacity_kwh": "电池额定容量（kWh）",
+          "pv_nominal_power_kw": "光伏额定功率（kW）",
+          "inverter_nominal_power_kw": "逆变器额定功率（kW）",
+          "pv_feed_in_limit_percent": "光伏馈网上限（%）",
+          "base_load_w": "基础负荷（W）",
+          "flexible_load_available_w": "可用柔性负荷（W）",
+          "max_storage_charge_power_w": "储能最大充电功率（W）",
+          "clipping_safety_reserve_w": "限发安全余量（W）",
+          "extended_read": "读取全部寄存器（扩展）",
+          "write_enabled": "允许写入（运行寄存器）",
+          "expert_write": "专家模式（可写专家寄存器）",
+          "tibber_home": "Tibber 家庭（可选，昵称）",
+          "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
+          "absence_calendar": "外出日历（可选）"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "无效的地址"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "devicetype": {
+        "name": "设备类型"
+      },
+      "subtype": {
+        "name": "子类型"
+      },
+      "commver": {
+        "name": "通信协议版本"
+      },
+      "serialnumber": {
+        "name": "序列号"
+      },
+      "productcode": {
+        "name": "产品代码"
+      },
+      "dv": {
+        "name": "显示板软件版本"
+      },
+      "mcv": {
+        "name": "主控软件版本"
+      },
+      "scv": {
+        "name": "从控软件版本"
+      },
+      "disphwversion": {
+        "name": "显示板硬件版本"
+      },
+      "ctrlhwversion": {
+        "name": "控制板硬件版本"
+      },
+      "powerhwversion": {
+        "name": "功率板硬件版本"
+      },
+      "batteryvoltage": {
+        "name": "电池电压"
+      },
+      "batterycurrent": {
+        "name": "电池电流"
+      },
+      "batterypower": {
+        "name": "电池功率"
+      },
+      "batterytemperature": {
+        "name": "电池温度"
+      },
+      "batterypercent": {
+        "name": "电池荷电状态"
+      },
+      "battery_module_count": {
+        "name": "电池模块数量"
+      },
+      "battery_capacity_ah": {
+        "name": "电池容量（Ah）"
+      },
+      "battery_available_capacity": {
+        "name": "电池可用容量"
+      },
+      "battery_online_mask": {
+        "name": "电池在线掩码"
+      },
+      "battery_1_soc": {
+        "name": "电池堆荷电状态"
+      },
+      "battery_1_soh": {
+        "name": "电池堆健康状态"
+      },
+      "battery_1_voltage": {
+        "name": "电池堆电压"
+      },
+      "battery_1_current": {
+        "name": "电池堆电流"
+      },
+      "battery_1_temperature": {
+        "name": "电池堆温度"
+      },
+      "battery_1_cycles": {
+        "name": "电池堆循环次数"
+      },
+      "pv1volt": {
+        "name": "PV1 电压"
+      },
+      "pv1curr": {
+        "name": "PV1 电流"
+      },
+      "pv1power": {
+        "name": "PV1 功率"
+      },
+      "pv2volt": {
+        "name": "PV2 电压"
+      },
+      "pv2curr": {
+        "name": "PV2 电流"
+      },
+      "pv2power": {
+        "name": "PV2 功率"
+      },
+      "totalpvpower": {
+        "name": "光伏总功率"
+      },
+      "gridpower": {
+        "name": "电网功率"
+      },
+      "dailypvgeneration": {
+        "name": "今日光伏发电量"
+      },
+      "monthpvgeneration": {
+        "name": "本月光伏发电量"
+      },
+      "yearpvgeneration": {
+        "name": "今年光伏发电量"
+      },
+      "totalpvgeneration": {
+        "name": "光伏累计发电量"
+      },
+      "dailychargebattery": {
+        "name": "今日电池充电量"
+      },
+      "monthchargebattery": {
+        "name": "本月电池充电量"
+      },
+      "yearchargebattery": {
+        "name": "今年电池充电量"
+      },
+      "totalchargebattery": {
+        "name": "电池累计充电量"
+      },
+      "dailydischargebattery": {
+        "name": "今日电池放电量"
+      },
+      "monthdischargebattery": {
+        "name": "本月电池放电量"
+      },
+      "yeardischargebattery": {
+        "name": "今年电池放电量"
+      },
+      "totaldischargebattery": {
+        "name": "电池累计放电量"
+      },
+      "pvflowtext": {
+        "name": "光伏流向文本"
+      },
+      "pvflow": {
+        "name": "光伏流向"
+      },
+      "batteryflowtext": {
+        "name": "电池流向文本"
+      },
+      "batteryflow": {
+        "name": "电池流向"
+      },
+      "gridflowtext": {
+        "name": "电网流向文本"
+      },
+      "gridflow": {
+        "name": "电网流向"
+      },
+      "devicestatus": {
+        "name": "设备状态"
+      },
+      "devicestatus_raw": {
+        "name": "设备状态原始值"
+      },
+      "deviceerror": {
+        "name": "设备故障"
+      },
+      "grid_voltage_l1": {
+        "name": "电网电压 L1"
+      },
+      "grid_voltage_l2": {
+        "name": "电网电压 L2"
+      },
+      "grid_voltage_l3": {
+        "name": "电网电压 L3"
+      },
+      "grid_frequency": {
+        "name": "电网频率"
+      },
+      "dailygridimportenergy": {
+        "name": "今日购电量"
+      },
+      "monthgridimportenergy": {
+        "name": "本月购电量"
+      },
+      "yeargridimportenergy": {
+        "name": "今年购电量"
+      },
+      "totalgridimportenergy": {
+        "name": "累计购电量"
+      },
+      "dailygridexportenergy": {
+        "name": "今日馈网电量"
+      },
+      "monthgridexportenergy": {
+        "name": "本月馈网电量"
+      },
+      "yeargridexportenergy": {
+        "name": "今年馈网电量"
+      },
+      "totalgridexportenergy": {
+        "name": "累计馈网电量"
+      },
+      "battery_health": {
+        "name": "电池健康",
+        "state": {
+          "ok": "正常",
+          "warning": "警告",
+          "fault": "故障"
+        }
+      },
+      "gridcharge_plan": {
+        "name": "电网充电计划",
+        "state": {
+          "off": "关闭",
+          "no_prices": "无电价",
+          "no_data": "无数据",
+          "full": "已达目标",
+          "waiting": "等待低价",
+          "planned": "已计划",
+          "charging": "正在电网充电"
+        }
+      },
+      "forecast_pv": {
+        "name": "光伏预测 24 小时"
+      },
+      "forecast_dunkelflaute": {
+        "name": "无风无光概率"
+      },
+      "balance_model": {
+        "name": "日能量平衡",
+        "state": {
+          "surplus": "盈余",
+          "tight": "紧张",
+          "deficit": "不足",
+          "dark": "无风无光",
+          "learning": "学习中"
+        }
+      },
+      "balance_night": {
+        "name": "夜间需求"
+      },
+      "balance_surplus": {
+        "name": "光伏余电"
+      },
+      "shift_status": {
+        "name": "光伏充电延后",
+        "state": {
+          "off": "关闭",
+          "no_data": "无数据",
+          "waiting_pv": "等待光伏",
+          "not_today": "今天不延后",
+          "braking": "限功率中",
+          "released": "已放开",
+          "done": "今日已结束"
+        }
+      },
+      "inverter_clock_offset": {
+        "name": "逆变器时钟偏差"
+      },
+      "backup_reserve": {
+        "name": "备用电量"
+      }
+    },
+    "binary_sensor": {
+      "island_mode": {
+        "name": "离网模式"
+      },
+      "grid_mode": {
+        "name": "并网模式"
+      }
+    },
+    "switch": {
+      "gridcharge_active": {
+        "name": "电网充电控制"
+      },
+      "shift_active": {
+        "name": "光伏充电延后控制"
+      }
+    },
+    "select": {
+      "gridcharge_mode": {
+        "name": "电网充电模式",
+        "state": {
+          "off": "关闭",
+          "limit": "价格上限",
+          "auto": "自动"
+        }
+      },
+      "shift_mode": {
+        "name": "光伏充电延后模式",
+        "state": {
+          "off": "关闭",
+          "auto": "自动"
+        }
+      },
+      "reg_charge_slot_enable": {
+        "name": "充电时段启用掩码"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放电时段启用掩码"
+      },
+      "reg_charge_slot_start": {
+        "name": "充电时段 {slot} 开始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充电时段 {slot} 结束"
+      },
+      "reg_charge_slot_days": {
+        "name": "充电时段 {slot} 星期"
+      },
+      "reg_charge_slot_power": {
+        "name": "充电时段 {slot} 功率"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放电时段 {slot} 开始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放电时段 {slot} 结束"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放电时段 {slot} 星期"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放电时段 {slot} 功率"
+      },
+      "reg_buzzer": {
+        "name": "蜂鸣器"
+      },
+      "reg_passive_mode": {
+        "name": "被动充放电"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "被动电网取电功率"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "被动馈网功率"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "被动电池充电功率"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "被动电池放电功率"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "并网放电下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "离网放电下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充电上限"
+      },
+      "reg_app_mode": {
+        "name": "运行模式"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "电池充电功率上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "电池放电功率上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "电网最大取电功率"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "备用电量 SOC"
+      },
+      "reg_tou_outside_mode": {
+        "name": "时段外运行方式"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "分时模式电池馈网"
+      },
+      "reg_led_mode": {
+        "name": "LED 灯环"
+      },
+      "reg_forced_charge_power": {
+        "name": "强制充电功率"
+      }
+    },
+    "number": {
+      "gridcharge_price_limit": {
+        "name": "电网充电价格上限"
+      },
+      "gridcharge_target_soc": {
+        "name": "电网充电目标荷电状态"
+      },
+      "gridcharge_charge_kw": {
+        "name": "电网充电功率"
+      },
+      "gridcharge_min_spread": {
+        "name": "电网充电最小价差"
+      },
+      "gridcharge_efficiency": {
+        "name": "电网充电效率"
+      },
+      "gridcharge_pv_credit": {
+        "name": "电网充电光伏抵扣"
+      },
+      "gridcharge_price_offset": {
+        "name": "电网充电价格附加"
+      },
+      "shift_brake_kw": {
+        "name": "光伏充电延后限制功率"
+      },
+      "shift_latest_release": {
+        "name": "光伏充电延后最晚放开时间"
+      },
+      "shift_export_limit_pct": {
+        "name": "光伏充电延后馈网上限"
+      },
+      "dunkelflaute_threshold": {
+        "name": "无风无光阈值"
+      },
+      "reg_charge_slot_enable": {
+        "name": "充电时段启用掩码"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放电时段启用掩码"
+      },
+      "reg_charge_slot_start": {
+        "name": "充电时段 {slot} 开始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充电时段 {slot} 结束"
+      },
+      "reg_charge_slot_days": {
+        "name": "充电时段 {slot} 星期"
+      },
+      "reg_charge_slot_power": {
+        "name": "充电时段 {slot} 功率"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放电时段 {slot} 开始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放电时段 {slot} 结束"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放电时段 {slot} 星期"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放电时段 {slot} 功率"
+      },
+      "reg_buzzer": {
+        "name": "蜂鸣器"
+      },
+      "reg_passive_mode": {
+        "name": "被动充放电"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "被动电网取电功率"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "被动馈网功率"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "被动电池充电功率"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "被动电池放电功率"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "并网放电下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "离网放电下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充电上限"
+      },
+      "reg_app_mode": {
+        "name": "运行模式"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "电池充电功率上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "电池放电功率上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "电网最大取电功率"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "备用电量 SOC"
+      },
+      "reg_tou_outside_mode": {
+        "name": "时段外运行方式"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "分时模式电池馈网"
+      },
+      "reg_led_mode": {
+        "name": "LED 灯环"
+      },
+      "reg_forced_charge_power": {
+        "name": "强制充电功率"
+      }
+    },
+    "button": {
+      "clear_current_fault": {
+        "name": "清除当前故障"
+      },
+      "clear_fault_history": {
+        "name": "清除故障记录"
+      },
+      "sync_time": {
+        "name": "同步时间"
+      },
+      "restart": {
+        "name": "重启逆变器"
+      },
+      "read_time": {
+        "name": "读取时间"
+      }
+    },
+    "time": {
+      "reg_charge_slot_enable": {
+        "name": "充电时段启用掩码"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放电时段启用掩码"
+      },
+      "reg_charge_slot_start": {
+        "name": "充电时段 {slot} 开始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充电时段 {slot} 结束"
+      },
+      "reg_charge_slot_days": {
+        "name": "充电时段 {slot} 星期"
+      },
+      "reg_charge_slot_power": {
+        "name": "充电时段 {slot} 功率"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放电时段 {slot} 开始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放电时段 {slot} 结束"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放电时段 {slot} 星期"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放电时段 {slot} 功率"
+      },
+      "reg_buzzer": {
+        "name": "蜂鸣器"
+      },
+      "reg_passive_mode": {
+        "name": "被动充放电"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "被动电网取电功率"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "被动馈网功率"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "被动电池充电功率"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "被动电池放电功率"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "并网放电下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "离网放电下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充电上限"
+      },
+      "reg_app_mode": {
+        "name": "运行模式"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "电池充电功率上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "电池放电功率上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "电网最大取电功率"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "备用电量 SOC"
+      },
+      "reg_tou_outside_mode": {
+        "name": "时段外运行方式"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "分时模式电池馈网"
+      },
+      "reg_led_mode": {
+        "name": "LED 灯环"
+      },
+      "reg_forced_charge_power": {
+        "name": "强制充电功率"
+      }
+    }
+  },
+  "services": {
+    "set_forecast": {
+      "name": "设置预测",
+      "description": "外部控制回路：光伏预测和无风无光概率的时间序列（默认 15 分钟，最多两天）。",
+      "fields": {
+        "config_entry_id": {
+          "name": "系统",
+          "description": "可选；不填写时预测适用于所有系统。"
+        },
+        "start": {
+          "name": "开始",
+          "description": "第一个时段的开始时间，ISO 8601 格式并含时区。"
+        },
+        "step_minutes": {
+          "name": "时段",
+          "description": "每个时段的长度（分钟，默认 15）。"
+        },
+        "pv_kw": {
+          "name": "光伏功率",
+          "description": "每个时段的平均光伏功率列表（kW）。"
+        },
+        "dunkelflaute": {
+          "name": "无风无光",
+          "description": "每个时段的概率列表，0 到 1。"
+        },
+        "source": {
+          "name": "来源",
+          "description": "预测模型的名称。"
+        }
+      }
+    }
+  },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "配置中仍在使用旧的模式文本",
+      "description": "自 1.9.0b4 起，模式选择（{entities}）使用 `off`、`limit` 和 `auto`，不再使用 “Aus”“Preisgrenze”“Automatisch”。以下文件中同时出现了两者：{files}。请在其中替换旧文本；下次重启后此提示会消失。"
+    }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "集成选项中已禁用写入。"
+    },
+    "invalid_value": {
+      "message": "无效值：{error}"
+    },
+    "modbus_write_error": {
+      "message": "写入 {name} 时出现 Modbus 错误：{error}"
+    },
+    "expert_only": {
+      "message": "{name}：仅在专家模式下可写。"
+    },
+    "register_locked": {
+      "message": "{name} 已锁定（{note}）。"
+    },
+    "comm_paused": {
+      "message": "通信因错误暂停；下一次成功轮询后才能写入。"
+    },
+    "verify_failed": {
+      "message": "{name}：写入 {written}，回读 {read}。可能有其他系统（如 KiwiGrid HEMS）覆盖了该值。"
+    },
+    "soc_rule_upper": {
+      "message": "充电上限 {upper}% 必须大于并网放电下限 {ongrid}% + 5。"
+    },
+    "soc_rule_ongrid": {
+      "message": "并网放电下限 {ongrid}% 必须大于离网下限 {offgrid}% + 5。"
+    },
+    "clock_read_failed": {
+      "message": "无法读取逆变器时间：{error}"
+    },
+    "fc_start_missing": {
+      "message": "缺少 start 或不是时间点"
+    },
+    "fc_start_tz": {
+      "message": "start 需要时区，例如 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start 距今超过两天"
+    },
+    "fc_step": {
+      "message": "step_minutes 必须为 5、10、15、30 或 60"
+    },
+    "fc_list": {
+      "message": "{key} 必须是非空列表"
+    },
+    "fc_too_many": {
+      "message": "{key}：最多 {max} 个值"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] 不是数字"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} 超出 {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "请提供 pv_kw 或 dunkelflaute"
+    },
+    "fc_no_system": {
+      "message": "未找到匹配的 Ampere 系统。"
+    }
+  }
+}

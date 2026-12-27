@@ -44,8 +44,7 @@ class AmpereButton(AmpereControlEntity, ButtonEntity):
         # Name from the translation files; one register may have several buttons.
         self._attr_translation_key = label
         self._attr_translation_placeholders = {}
-        if hasattr(self, "_attr_name"):
-            del self._attr_name
+        self.__dict__.pop("_attr_name", None)
         suffix = "" if value is None else f"_{value}"
         self._attr_unique_id = f"{self._attr_unique_id}{suffix}"
         self._attr_entity_registry_enabled_default = reg.tier == "op"

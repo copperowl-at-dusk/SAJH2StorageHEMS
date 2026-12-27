@@ -54,9 +54,10 @@ class PlanTests(unittest.TestCase):
 
     def test_auto_spread(self):
         r = gp.plan(self.base(mode="auto", min_spread=5.0))
-        # Referenz 75-%-Quantil von [30,22,18,19,25,35,40,38] = 35,75; ×0,9 − 5 = 27,175
+        # Referenz 75-%-Quantil von [30,22,18,19,25,35,40,38] = 35,75 (Anzeige)
         self.assertAlmostEqual(r.reference_price, 35.75, places=2)
-        self.assertAlmostEqual(r.threshold, 27.18, places=2)
+        # Anzeige: höchste Schwelle der gewählten Intervalle (19 ct um 03 Uhr: 38,5 × 0,9 − 5)
+        self.assertAlmostEqual(r.threshold, 29.65, places=2)
         self.assertEqual([s.price for s in r.selected], [22, 18, 19])
 
     def test_auto_no_spread_flat_prices(self):

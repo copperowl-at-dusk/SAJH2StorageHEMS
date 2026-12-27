@@ -40,6 +40,24 @@ It shows the battery cluster (count, BMS type and versions), real-time status, h
 
 ⸻
 
+Daily balance – learning model (from 1.9.0b1)
+
+```yaml
+type: custom:ampere-balance-card
+# optional: days: 21
+```
+
+The integration analyses Home Assistant's long-term statistics of the existing energy sensors every hour (PV generation, grid import/export, battery charge/discharge, state of charge) and builds a daily balance. Past weeks are available immediately; nothing is written to the inverter.
+
+* Day = hours with PV generation ≥ 0.05 kWh (no sunrise/sunset tables needed; location, season, shading and DST are covered automatically).
+* Night need = house consumption from the end of PV generation to its start next day (house load = PV + import + discharge − export − charge).
+* Solar surplus = export + battery charge during PV hours, without the part charged from the grid.
+* The load formula includes inverter losses and standby consumption (a few percent), which errs on the safe side for the reserve. Hours with implausible counter jumps (> 20 kWh/h) discard the day; DST nights are counted correctly.
+* Day type from the 7-day averages: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 % of night need).
+* Sensors "Tagesbilanz" (type), "Nachtbedarf" and "Solarüberschuss" (kWh, recorded). The backup reserve preview uses the learned night consumption per hour × 12 h × 1.2.
+
+⸻
+
 Inverter clock card (from 1.8.0b3)
 
 ```yaml

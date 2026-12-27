@@ -28,8 +28,9 @@ def _num(v: Any) -> Optional[float]:
 class ReserveModel:
     """Hält Lernwerte (Tagesverbrauch) und die Schwelle; wird vom Sensor und der Zahl genutzt."""
 
-    def __init__(self, hass, entry, hub, forecast) -> None:
+    def __init__(self, hass, entry, hub, forecast, balance=None) -> None:
         self.hass, self.entry, self.hub, self.forecast = hass, entry, hub, forecast
+        self.balance = balance
         self._store = Store(hass, 1, f"{DOMAIN}.reserve.{entry.entry_id}")
         self.learner = DailyLoadLearner()
         self.threshold = DEFAULT_THRESHOLD
@@ -81,7 +82,9 @@ class ReserveModel:
         ongrid, offgrid = _num(d.get("ongrid_discharge_depth")), _num(d.get("offgrid_discharge_depth"))
         upper = _num(d.get("charge_upper_limit"))
         now_kwh = backup_kwh(ongrid, offgrid, cap)
-        need = need_kwh(self.learner.values, self.fallback_daily())
+        # bevorzugt: gelernter Nachtverbrauch je Stunde × 12 h (Tagesbilanz), sonst Tagesverbrauch
+        learned = (self.balance.info.get("need_12h_kwh") if self.balance else None)
+        need = round(learned * 1.2, 2) if learned else need_kwh(self.learner.values, self.fallback_daily())
         soc_needed = reserve_soc_for(need, cap, offgrid, upper) if need and cap else None
         df = self.forecast.get("dunkelflaute") if self.forecast else None
         pts = df.points(dt_util.now()) if df else []
@@ -115,6 +118,8 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
         self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
         if self.model.forecast:
             self.async_on_remove(self.model.forecast.async_add_listener(self.async_write_ha_state))
+        if self.model.balance:
+            self.async_on_remove(self.model.balance.async_add_listener(self.async_write_ha_state))
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -134,6 +139,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "offgrid_soc": s["offgrid"],
             "capacity_kwh": s["capacity"],
             "need_12h_kwh": s["need"],
+            "need_source": "Nachtverbrauch (Tagesbilanz)" if self.model.balance and self.model.balance.info.get("need_12h_kwh") else "Tagesverbrauch",
             "reserve_soc_needed": s["soc_needed"],
             "dunkelflaute_threshold": self.model.threshold,
             "learned_days": len(self.model.learner.days),

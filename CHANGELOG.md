@@ -2,6 +2,10 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 1.9.0b7
+- Version number in the integration matches the release tag again (1.9.0b6a was published with manifest 1.9.0b6).
+- Documentation: English code comments and docstrings throughout, README in English, German and Simplified Chinese, network-security notes, this changelog. No functional changes compared with 1.9.0b6.
+
 ## 1.9.0b6
 - The learned daily balance is stored and restored on start; the solar shift no longer starts without its PV window after a restart.
 - **Re-learn by hand:** buttons *Re-learn daily balance* and *Reset solar shift learning*, also in both cards with a confirmation step.

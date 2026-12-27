@@ -26,7 +26,7 @@ Disable the KiwiGrid/EKD HEMS before enabling writes, otherwise both systems ove
 
 Battery health card (from 1.7.0b4)
 
-The integration ships its own dashboard card, loaded automatically (no extra resource, no third-party code):
+The integration ships its own dashboard card, loaded automatically (no third-party code). From 1.8.0b2 the cards are added as dashboard resources (Settings → Dashboards → Resources) on start, because cards loaded via `extra_module_url` may not appear since Home Assistant 2026.8; for dashboards in YAML mode the old way is used:
 
 ```yaml
 type: custom:ampere-battery-card

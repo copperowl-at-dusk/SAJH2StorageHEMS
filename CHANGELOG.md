@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
+
+## 1.9.0b5
+- Repair issue (Settings → Repairs) when YAML files or dashboards still use the old mode texts "Aus", "Preisgrenze" or "Automatisch" together with the mode selects. Nothing is changed automatically.
+- Card colours of the accessibility layer only apply in browsers that support `color-mix()`; older app WebViews keep the previous colours.
+- The migration check fails on unexpected entity id, unit, state class or state changes.
+- Traditional Chinese systems get the Simplified Chinese texts, also for entity names.
+- Translated attribute copies are no longer written to the recorder.
+
+## 1.9.0b4
+- **Languages:** German, English, Simplified Chinese and Japanese; every other language falls back to English. Covers setup and options dialogs, entity names and states, the `set_forecast` action, runtime messages and all cards.
+- Backend texts and error messages are shown in each viewer's profile language (not only the system language).
+- **Accessibility** of the cards following Apple's Human Interface Guidelines and WCAG AA: contrast ≥ 4.5:1, text ≥ 11 px, touch targets ≥ 44 px, screen-reader labels, visible focus, reduced motion.
+- Fix: grid charging kept its stop listener after unloading the integration.
+- **Breaking:** the mode selects of grid charging and solar shift use the values `off`, `limit`, `auto` instead of German labels.
+- The attribute `need_source` of the backup reserve sensor reports `night` or `daily`.
+
+## 1.9.0b3
+- Solar charge shifting (part 2b): on surplus days the battery charges slowly in the morning and takes the midday peak; learned release offset.
+- Dashboard file `dashboards/pv-anlage.yaml` with three tabs (settings, solar shift, maintenance); screenshots in `docs/images`.
+
+## 1.9.0b2 / 1.9.0b1
+- Daily balance learning model (part 2a) from the long-term statistics: night need, solar surplus, day type, "battery full" time.
+- Absence calendar option: away days are learned separately.
+
+## 1.8.x
+- Grid charging by Tibber price (modes off / price limit / automatic), planning only by default, charge slot 7 on the inverter when control is on.
+- Forecast input for an outer control loop (`ampere_modbus.set_forecast`): PV forecast and dark-doldrums probability.
+- Backup reserve sensor with preview for dark doldrums.
+- Inverter clock card with sync and read buttons; precise sync (time taken right before sending).
+- Cards registered as dashboard resources (needed since Home Assistant 2026.8).
+
+## 1.7.x
+- Own Modbus TCP client (no pymodbus, no third-party libraries).
+- Complete SAJ H2 register map as data (`registers.py`), number/select/time/button entities, writing off by default, expert mode.
+- Battery health card.
+
+## 1.6
+- BMS battery stack readout (0xA000…), smaller realtime read blocks, removal of stale devices.
+
+## 1.3
+- Hardened Modbus communication (smaller chunks, pacing, one transaction at a time, reconnect after errors), partial update tolerance, stable unique ids by config entry id.
+
+## 1.2
+- Grid import/export energy counters, AC grid voltage and frequency with plausibility filter, island/grid mode binary sensors, KiwiGrid coexistence.

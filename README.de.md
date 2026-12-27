@@ -1,0 +1,225 @@
+[English](README.md) · **Deutsch** · [简体中文](README.zh-Hans.md)
+
+# MAG-Ampere-Storage-Pro-Connect
+
+Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pro / SAJ H2 / SAJ HS2** mit Batteriespeicher, über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken.
+
+**Auf einen Blick**
+
+| | |
+|---|---|
+| Liest | alle Register des SAJ-H2-Protokolls: PV, Batterie/BMS, Netz, Energiezähler, Zähler, Einstellungen (≈ 450 Entitäten, die meisten standardmäßig deaktiviert) |
+| Steuert (optional) | Lade-/Entladefenster, Grenzwerte, Betriebsart – Schreiben ist **aus**, bis du es einschaltest |
+| Plant | Netzladen zu günstigen Tibber-Preisen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
+| Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Abwesenheitskalender |
+| Zeigt | fünf Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
+| Sprachen | Deutsch, Englisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
+
+Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du siehst zuerst, was passieren würde, und schaltest die Steuerung ein, wenn du ihr vertraust.
+
+---
+
+## Inhalt
+1. [Karten](#karten)
+2. [Voraussetzungen](#voraussetzungen)
+3. [Installation](#installation)
+4. [Einrichtung](#einrichtung)
+5. [Funktionen](#funktionen) – Netzladen · Solarverschiebung · Tagesbilanz · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
+6. [Sicherheit und Parallelbetrieb mit KiwiGrid/EKD](#sicherheit-und-parallelbetrieb-mit-kiwigridekd)
+7. [Sprachen und Barrierefreiheit](#sprachen-und-barrierefreiheit)
+8. [Aktualisieren](#aktualisieren)
+9. [Fehlersuche](#fehlersuche)
+10. [Entwicklung](#entwicklung)
+11. [Lizenz und Dank](#lizenz-und-dank)
+
+---
+
+## Karten
+
+Ein vollständiges Dashboard mit drei Reitern (Parametrierung, Solarverschiebung, Wartung) liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): leeres Dashboard öffnen → ⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*, einfügen und den Entitäten-Präfix durch deinen ersetzen. Die Screenshots zeigen Demodaten.
+
+| Karte | PC | Handy |
+|---|---|---|
+| Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
+| Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
+| Tagesbilanz `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
+| Batteriezustand `ampere-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
+| Uhrzeit Wechselrichter `ampere-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
+
+Die Karten gehören zur Integration und werden beim Start automatisch als Dashboard-Ressourcen eingetragen (Einstellungen → Dashboards → Ressourcen). Jede Karte findet ihren Sensor selbst; alle Optionen sind optional:
+
+```yaml
+type: custom:ampere-grid-charge-card   # außerdem: ampere-shift-card, ampere-balance-card,
+title: Netzladen                       #           ampere-battery-card, ampere-clock-card
+# entity: sensor.<gerät>_netzladen_plan
+# hours: 36            (Netzladen: sichtbarer Preiszeitraum)
+# history_hours: 48    (Netzladen: Verlauf Reserve/Dunkelflaute)
+# days: 21             (Tagesbilanz: gezeigte Tage, max. 28)
+# history_days: 30     (Batterie: Verlauf SOH/Temperatur)
+```
+
+## Voraussetzungen
+
+- Home Assistant 2025.1 oder neuer (getestet mit 2026.2).
+- Wechselrichter Ampere Storage Pro / SAJ H2 oder HS2, per Modbus TCP erreichbar (Port 502, Unit-ID meist 2) – direkt oder über das SAJ-Kommunikationsmodul.
+- Optional: die **Tibber**-Integration (Preise fürs Netzladen), ein Kalender für Abwesenheiten (z. B. *Lokaler Kalender*), ein PV-Prognose-Sensor oder ein eigenes Prognosemodell.
+- Keine Python-Pakete: Modbus-Client und gesamte Logik nutzen nur die Python-Standardbibliothek.
+
+## Installation
+
+**Marketplace (früher HACS)**
+1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration* hinzufügen.
+2. *MAG-Ampere-Storage-Pro-Connect* installieren (für Betas beim Herunterladen die Beta-Version wählen).
+3. Home Assistant neu starten.
+
+**Manuell**: `custom_components/ampere_modbus` nach `<config>/custom_components/ampere_modbus` kopieren und neu starten.
+
+Nach einem Update den Browser einmal neu laden und in den Einstellungen der Companion-App den Frontend-Cache zurücksetzen, damit die neuen Karten geladen werden.
+
+## Einrichtung
+
+Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampere-Storage-Pro-Connect**. Dieselben Felder gibt es später unter *Konfigurieren*.
+
+| Feld | Bedeutung | Standard |
+|---|---|---|
+| IP-Adresse, Modbus-TCP-Port, Unit-ID | Verbindung zum Wechselrichter | –, 502, 2 |
+| Abfrageintervall | Sekunden zwischen zwei Abfragen | 15 |
+| Batteriekapazität, PV-Leistung, Wechselrichterleistung | Anlagendaten; genutzt, wenn der Wechselrichter sie nicht meldet | 16 kWh, 8 kW, 6 kW |
+| PV-Einspeisegrenze | Obergrenze für die Solarverschiebung | 60 % |
+| Alle Register lesen | erweiterte Registertabelle (gestaffelt, KiwiGrid-verträglich) | ein |
+| **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden | **aus** |
+| Expertenmodus | zusätzlich Expertenregister schreibbar | aus |
+| Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
+| PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
+| Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
+
+## Funktionen
+
+### Netzladen nach Strompreis
+Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Preise aus der Tibber-Aktion `tibber.get_prices`, Stunden- oder Viertelstundenpreise).
+
+- **Aus** · **Preisgrenze** – nur Intervalle bis zur eigenen Grenze · **Automatisch** – nur Intervalle, die deutlich günstiger sind als die teuren Stunden danach: Preis ≤ 75-%-Quantil der späteren Preise × Wirkungsgrad − Mindestabstand.
+- Geplant wird nur so viel Energie, wie bis zum Ziel-Ladezustand fehlt, in den günstigsten Intervallen; eine PV-Prognose senkt das Ziel.
+- **Standardmäßig nur Planung.** Mit dem Schalter *Netzladen Steuerung* (und *Schreiben erlauben*) wird der laufende Block in **Ladefenster 7** geschrieben, nur für den heutigen Wochentag; Fenster 1–6 bleiben unberührt. Maske (0x3604), Betriebsart (0x3647) und Betrieb außerhalb der Fenster (0x365F) werden vor jeder Änderung frisch gelesen und danach sowie beim Beenden von Home Assistant zurückgesetzt.
+- Überschreibt ein anderes System diese Werte, schaltet sich die Steuerung selbst ab. Weicht die Uhr des Wechselrichters mehr als 3 Minuten ab, wird kein Fenster gesetzt.
+
+### Solarverschiebung
+An Tagen mit viel Solarüberschuss lädt der Speicher morgens gebremst und nimmt die Mittagsspitze auf – die Einspeisespitze sinkt, der Speicher wird trotzdem voll. Eine Stundenprognose ist nicht nötig.
+
+- Verschoben wird nur, wenn der 7-Tage-Tagestyp *Überschuss* ist und der mittlere Überschuss ≥ 1,5 × freie Speicherkapazität beträgt.
+- Geplante Freigabe: Mitte des gelernten PV-Fensters − 90 min + gelernter Versatz, begrenzt auf PV-Beginn + 1 h … min(späteste Freigabe, PV-Ende − 3 h).
+- Vorzeitige Freigabe, wenn die Einspeisung die Einspeisegrenze erreicht, wenn der Speicher zurückfällt oder wenn Netzladen läuft.
+- Lernen: mehr als 3 h vor PV-Ende voll → nächstes Mal 30 min später; nicht voll → 60 min früher (Grenze ±180 min).
+- Mit eingeschalteter Steuerung wird die Ladeleistungsgrenze 0x364D während der Bremsphase auf die Bremsleistung gesetzt und danach zurückgestellt (höchstens zwei Schreibvorgänge am Tag).
+
+### Tagesbilanz und Abwesenheitskalender
+Stündlich liest die Integration die Langzeitstatistik ihrer eigenen Energiezähler und bildet Tagesbilanzen – vergangene Wochen stehen sofort zur Verfügung.
+
+- Tag = Stunden mit PV ≥ 0,05 kWh (keine Sonnenaufgangstabellen; Jahreszeit, Verschattung und Zeitumstellung sind abgedeckt).
+- Nachtbedarf = Hausverbrauch vom PV-Ende bis zum nächsten PV-Beginn; Solarüberschuss = Einspeisung + Batterieladung in den PV-Stunden ohne Netzladung.
+- Tagestyp aus 7-Tage-Mitteln: Überschuss (≥ 1,5 × Nachtbedarf), knapp, Defizit, Dunkelflaute (Überschuss < 20 %).
+- Ein Tag gilt als *abwesend*, wenn ein Termin des Abwesenheitskalenders mindestens die Hälfte seiner Nacht abdeckt; abwesende Tage werden getrennt gelernt.
+
+### Backup-Reserve und Prognose-Eingang
+- Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Liegt die Dunkelflaute-Wahrscheinlichkeit über der Schwelle, wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
+- Ein äußerer Regelkreis kann PV-Prognose und Dunkelflaute-Wahrscheinlichkeit liefern (15-Minuten-Reihen, bis zwei Tage, 36 h gültig):
+
+```yaml
+action: ampere_modbus.set_forecast
+data:
+  start: "2026-12-28T00:00:00+01:00"   # Beginn des ersten Intervalls, mit Zeitzone
+  step_minutes: 15
+  pv_kw: [0, 0, 0.3, 1.2]              # mittlere PV-Leistung je Intervall in kW
+  dunkelflaute: [0.2, 0.2, 0.4, 0.7]   # Wahrscheinlichkeit je Intervall, 0 … 1
+  source: "mein Modell"
+```
+
+Von außerhalb: `POST /api/services/ampere_modbus/set_forecast?return_response` mit einem langlebigen Zugriffstoken. Ungültige Daten werden mit einer Meldung abgelehnt, die das Feld nennt.
+
+### Uhrzeit des Wechselrichters
+Der Wechselrichter kennt nur Uhrzeiten, deshalb zählt seine Uhr für die Ladefenster. Die Uhrzeit-Karte zeigt Realzeit, hochgerechnete Wechselrichterzeit und Abweichung (Sensor, aufgezeichnet), mit den Knöpfen *Uhrzeit synchronisieren* (braucht *Schreiben erlauben*) und *Uhrzeit abrufen*.
+
+### Batteriezustand
+Sensor *Batteriezustand* (OK / Warnung / Störung aus den Fehler- und Warnwörtern des BMS) und die Batterie-Karte: Clusterdaten, Ladezustand und Gesundheit, Stack-Werte, rechnerische Vollzyklen, Stromgrenzen und Verlauf von SOH/Temperatur.
+
+### Registerzugriff
+Alle Register des SAJ-H2-Protokolls stehen in [`registers.py`](custom_components/ampere_modbus/registers.py) (Adresse, Typ, Skalierung, Bereich, Stufe):
+
+- **op** – Betriebsregister (Fenster, Grenzen, Betriebsart …): schreibbar mit *Schreiben erlauben*, übersetzte Namen.
+- **expert** – nur im Expertenmodus schreibbar.
+- **locked** – werden nie geschrieben (Kommunikation, Schutz, Netzanschlussregeln, Firmware, Werksreset).
+
+Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreiben bei geteilten Registern und wird zurückgelesen; eine Abweichung wird gemeldet.
+
+## Sicherheit und Parallelbetrieb mit KiwiGrid/EKD
+
+- **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS (bzw. das preisbasierte Laden in der Ampere.IQ-App) abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
+- Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
+- Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
+- Die Ladegrenzen behalten ihre Schutzreihenfolge: Ladegrenze > Entladegrenze netzparallel + 5 > Inselgrenze + 5.
+
+## Sprachen und Barrierefreiheit
+
+- Die Integration folgt der Systemsprache von Home Assistant; Karten und Fehlermeldungen folgen der Profilsprache des jeweiligen Betrachters. Unterstützt: Deutsch, Englisch, vereinfachtes Chinesisch (auch für traditionelles Chinesisch) und Japanisch; alle anderen auf Englisch.
+- Technische Namen der Experten- und gesperrten Register und ihre Optionswerte (z. B. Betriebsart „Self-use“) bleiben englisch, damit sie zum SAJ-Protokoll passen; die Registerbeschreibungen sind deutsch.
+- Die Karten folgen Apples Human Interface Guidelines und WCAG AA, automatisch geprüft im hellen und dunklen Theme: Kontrast ≥ 4,5:1, Schrift ≥ 11 px, Tippflächen ≥ 44 px, beschriftete Bedienelemente, sichtbarer Fokus, keine Bewegung bei *Bewegung reduzieren*.
+
+## Aktualisieren
+
+**Von 1.9.0b3 oder älter auf 1.9.0b4+**: Entity-IDs, Recorder-Historie, Langzeitstatistik und gespeicherte Einstellungen bleiben unverändert (geprüft mit [`tests/ha_migration_check.py`](tests/ha_migration_check.py)). Nur angezeigte Namen ändern sich (z. B. „App Mode“ → „Betriebsart“); selbst vergebene Namen haben Vorrang.
+
+**Achtung:** Die Modus-Auswahlen von Netzladen und Solarverschiebung nutzen die Werte `off`, `limit`, `auto` statt „Aus“, „Preisgrenze“, „Automatisch“. Automationen, Skripte und Templates, die die alten Texte setzen oder vergleichen, müssen angepasst werden; ein Reparatur-Hinweis (Einstellungen → Reparaturen) nennt die Dateien, die sie noch enthalten. Das Attribut `need_source` der Backup-Reserve meldet `night`/`daily`.
+
+Ältere Versionen: siehe [CHANGELOG.md](CHANGELOG.md).
+
+## Fehlersuche
+
+| Meldung / Symptom | Ursache und Abhilfe |
+|---|---|
+| „Custom element doesn't exist“ | alter Frontend-Cache: Browser neu laden, in der App den Frontend-Cache zurücksetzen |
+| Karte: „Kein …-Sensor gefunden“ | Integration zu alt oder Entität deaktiviert; aktualisieren und Sensor aktivieren |
+| „Tibber-Integration nicht gefunden“ | Tibber-Integration installieren; bei mehreren Zuhause *Tibber-Zuhause* setzen |
+| „Schreiben ist in den Optionen der Integration deaktiviert“ | unter *Konfigurieren* *Schreiben erlauben* einschalten |
+| „Uhr des Wechselrichters weicht … min ab“ | *Uhrzeit synchronisieren* drücken |
+| „Ein anderes System hat die Einstellungen überschrieben“ | KiwiGrid/EKD-HEMS oder Ampere.IQ-App haben die Werte geändert – dort das preisbasierte Laden abschalten |
+| „…: geschrieben …, zurückgelesen …“ | der Wechselrichter hat den Wert nicht übernommen (anderes System oder abgelehnter Wert) |
+| „Kommunikation pausiert nach Fehlern“ | Netz oder Wechselrichter ausgelastet; die nächste erfolgreiche Abfrage gibt das Schreiben wieder frei |
+| Reparatur-Hinweis „alte Modus-Texte“ | in den genannten Dateien „Aus“/„Preisgrenze“/„Automatisch“ durch `off`/`limit`/`auto` ersetzen |
+| Tagesbilanz bleibt „Lernt noch“ | braucht den Recorder und mindestens 3 vollständige Tage der Energiezähler |
+| Vorübergehende Lesefehler im Log | kurze Störungen von Wechselrichter oder Netz; zwischengespeicherte Werte bleiben, andere Blöcke laufen weiter |
+
+Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_components.ampere_modbus: debug` eintragen.
+
+## Entwicklung
+
+**Aufbau** (`custom_components/ampere_modbus/`)
+
+| Modul | Aufgabe |
+|---|---|
+| `modbus_tcp.py` | eigener Modbus-TCP-Client (Funktionen 0x03, 0x06, 0x10) |
+| `registers.py` | Registertabelle, Leseblöcke, Kodieren/Dekodieren, SOC-Regeln |
+| `hub.py` | DataUpdateCoordinator: Abfrage, gestaffelte Erweiterungsblöcke, alle Schreibvorgänge |
+| `gridcharge_plan.py` · `gridcharge.py` | Netzlade-Planer (reine Logik) · Steuerung in HA |
+| `shift.py` · `shift_ha.py` | Solarverschiebung (reine Logik) · Steuerung in HA |
+| `balance.py` · `balance_ha.py` | Tagesbilanz-Modell (reine Logik) · Statistik und Kalender in HA |
+| `reserve.py` · `reserve_ha.py` | Backup-Reserve und Vorschau |
+| `forecast.py` · `forecast_ha.py` | Prognose-Eingang und Aktion `set_forecast` |
+| `i18n.py` | Laufzeittexte in vier Sprachen, sprachneutrale Meldungen |
+| `legacy.py` | Update-Prüfung auf alte Modus-Texte (Reparatur-Hinweis) |
+| `www/*.js` | die fünf Karten (ohne Fremdcode) |
+
+Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
+
+**Tests**
+- `python -m unittest discover -s tests` – 80 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
+- `tests/ha_migration_check.py` – alte gegen neue Version auf derselben Konfiguration mit Recorder (braucht eine Home-Assistant-Installation); schlägt bei unerwarteten Änderungen fehl.
+
+**Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.
+
+**Mitarbeit**: Issues und Pull Requests sind willkommen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
+
+## Lizenz und Dank
+
+[MIT-Lizenz](LICENSE). Basiert auf [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); die SOC-Schutzregeln folgen der Community-Dokumentation von [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
+
+Dies ist eine Community-Integration, kein offizielles Produkt von Home Assistant, SAJ, Ampere oder EKD. Schreiben auf einen Wechselrichter kann den Betrieb deiner Anlage verändern – Nutzung auf eigene Verantwortung; Schreiben erst einschalten, wenn die Wirkung klar ist.

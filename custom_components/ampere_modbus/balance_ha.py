@@ -17,6 +17,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, UnitOfEnergy
 from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, summary
@@ -56,6 +57,8 @@ class BalanceModel:
         self.sources: dict[str, str] = {}
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list = []
+        # Last result, so a restart shows the learned days at once (no new learning phase).
+        self._store = Store(hass, 1, f"{DOMAIN}.balance.{entry_id}")
 
     @property
     def lang(self) -> str:
@@ -63,7 +66,8 @@ class BalanceModel:
         return language_of(self.hass)
 
     async def async_setup(self) -> None:
-        """Start the hourly refresh (and one refresh shortly after start)."""
+        """Restore the last result, then start the hourly refresh (and one shortly after start)."""
+        await self._async_restore()
         if self.calendar:
             # Update "absent now" as soon as the calendar changes.
             self._unsubs.append(async_track_state_change_event(
@@ -79,6 +83,27 @@ class BalanceModel:
                 self._unsubs.append(async_call_later(self.hass, 60, self._async_refresh_cb))
 
             self._unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
+
+    async def _async_restore(self) -> None:
+        """Load the days stored by the last refresh; broken data is ignored."""
+        try:
+            stored = await self._store.async_load() or {}
+            days = [DayBalance(**d) for d in stored.get("days") or []]
+        except (TypeError, ValueError):
+            _LOGGER.debug("Stored daily balance ignored", exc_info=True)
+            return
+        if days:
+            self.days = days
+            self.info = summary(days)
+            self.updated = dt_util.parse_datetime(stored.get("updated") or "")
+            self._notify()
+
+    async def _async_persist(self) -> None:
+        """Store the current days for the next start."""
+        await self._store.async_save({
+            "days": [d.as_dict() for d in self.days],
+            "updated": self.updated.isoformat() if self.updated else None,
+        })
 
     def async_unload(self) -> None:
         """Remove all timers and listeners (already fired ones raise ValueError)."""
@@ -175,10 +200,17 @@ class BalanceModel:
         # Absences from the past weeks up to two weeks ahead.
         await self._async_load_absences(start, now + timedelta(days=14))
         # Build the days and the summary.
-        self.days = daily_balances(list(hours.values()), now.date(), self.absences)
+        days = daily_balances(list(hours.values()), now.date(), self.absences)
+        if not days and self.days:
+            # Statistics not ready yet (e.g. right after a restart): keep the stored days.
+            _LOGGER.debug("Daily balance: no days in the statistics yet, keeping %s stored days", len(self.days))
+            self._notify()
+            return
+        self.days = days
         self.info = summary(self.days)
         self.error = None if self.days else msg("bl_no_days")
         self.updated = now
+        await self._async_persist()
         self._notify()
 
     async def _async_load_absences(self, start: datetime, end: datetime) -> None:

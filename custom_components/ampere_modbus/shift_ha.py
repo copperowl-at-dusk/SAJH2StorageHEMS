@@ -1,10 +1,10 @@
-"""Solar-Ladeverschiebung in Home Assistant (Teil 2b).
+"""Solar charge shifting inside Home Assistant (part 2b).
 
-Standard: nur planen. Mit dem Schalter „Solarverschiebung Steuerung“ (und
-freigegebenem Schreiben) setzt die Integration während der Bremsphase die
-Ladeleistungsgrenze der Batterie (0x364D) auf die Bremsleistung und stellt
-danach den vorher gelesenen Wert wieder her – höchstens zwei Schreibvorgänge
-am Tag. Beim Beenden von Home Assistant wird zurückgesetzt.
+Default: plan only.  With the switch "Solar shift control" (and writing
+allowed in the options) the integration sets the battery charge power limit
+(0x364D) to the brake power during the brake phase and afterwards restores the
+value it read before – at most two writes per day.  The limit is also restored
+when Home Assistant stops.
 """
 
 from __future__ import annotations
@@ -34,76 +34,96 @@ from .const import (
     DEFAULT_PV_NOMINAL_POWER_KW,
     DOMAIN,
 )
-from .shift import DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, step
+from .i18n import language_of, t
+from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_text, step
 
 _LOGGER = logging.getLogger(__name__)
 
+# Register written during the brake phase.
 LIMIT_KEY = "bat_charge_power_limit"
+# Default settings and their allowed ranges.
 SETTINGS = {"mode": "off", "active": False, "brake_kw": 1.0, "latest_release": 14.0, "export_limit_pct": 60.0}
 LIMITS = {"brake_kw": (0.2, 6.0), "latest_release": (11.0, 16.0), "export_limit_pct": (30.0, 100.0)}
-MODE_LABELS = {"off": "Aus", "auto": "Automatisch"}
+# Mode options (translated by Home Assistant through the select's translation key).
+MODES = ("off", "auto")
+# Number entities: key, unit, min, max, step, icon.
 NUMBERS = (
-    ("brake_kw", "Solarverschiebung Bremsleistung", "kW", 0.2, 6.0, 0.1, "mdi:speedometer-slow"),
-    ("latest_release", "Solarverschiebung späteste Freigabe", "h", 11.0, 16.0, 0.5, "mdi:clock-end"),
-    ("export_limit_pct", "Solarverschiebung Einspeisegrenze", "%", 30.0, 100.0, 5.0, "mdi:transmission-tower-export"),
+    ("brake_kw", "kW", 0.2, 6.0, 0.1, "mdi:speedometer-slow"),
+    ("latest_release", "h", 11.0, 16.0, 0.5, "mdi:clock-end"),
+    ("export_limit_pct", "%", 30.0, 100.0, 5.0, "mdi:transmission-tower-export"),
 )
 
 
-def _num(v: Any) -> Optional[float]:
+def _num(value: Any) -> Optional[float]:
+    """Float or None for anything that is not a number."""
     try:
-        return None if v is None else float(v)
+        return None if value is None else float(value)
     except (TypeError, ValueError):
         return None
 
 
 class ShiftController:
+    """Runs the shifting logic every minute and writes the brake if allowed."""
+
     def __init__(self, hass: HomeAssistant, entry, hub, balance, gridcharge=None) -> None:
+        """Keep references; nothing is read or written until async_setup."""
         self.hass, self.entry, self.hub, self.balance, self.gridcharge = hass, entry, hub, balance, gridcharge
         self.settings: dict[str, Any] = dict(SETTINGS)
         self.state: Optional[DayState] = None
         self.offset_min = 0
-        self.history: list[dict[str, Any]] = []       # letzte Tage: Entscheidung und Freigabe
-        self.saved_limit: Optional[float] = None   # gesetzt = Bremse aktiv (einzige Wahrheit)
-        self.pending: list[dict[str, Any]] = []    # abgeschlossene Tage, deren Bilanz noch fehlt
+        self.history: list[dict[str, Any]] = []     # last days: decision, release, learning
+        self.saved_limit: Optional[float] = None    # set = brake active (single source of truth)
+        self.pending: list[dict[str, Any]] = []     # finished days whose balance is still missing
         self._applied_pct: Optional[float] = None
         self.error: Optional[str] = None
-        self.result = ShiftResult("off", "Solarverschiebung ist aus.")
+        self.result = ShiftResult("off", t(self.lang, "sh_off"))
         self._store = Store(hass, 1, f"{DOMAIN}.shift.{entry.entry_id}")
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list = []
         self._stop_unsub = None
         self._busy = False
 
-    # ---------------------------------------------------------- Lebenszyklus
+    @property
+    def lang(self) -> str:
+        """Language for messages (follows the Home Assistant system language)."""
+        return language_of(self.hass)
+
+    # ---------------------------------------------------------- life cycle
     async def async_setup(self) -> None:
-        d = await self._store.async_load() or {}
-        self.settings.update({k: v for k, v in (d.get("settings") or {}).items() if k in SETTINGS})
-        self.offset_min = int(d.get("offset_min", 0))
-        self.history = list(d.get("history") or [])[-14:]
-        self.saved_limit = d.get("saved_limit")
-        self.pending = list(d.get("pending") or [])
-        if d.get("state"):
-            self.state = DayState(**d["state"])
+        """Load the stored state and start the one-minute tick."""
+        data = await self._store.async_load() or {}
+        # Restore settings (unknown keys are ignored).
+        self.settings.update({k: v for k, v in (data.get("settings") or {}).items() if k in SETTINGS})
+        self.offset_min = int(data.get("offset_min", 0))
+        self.history = list(data.get("history") or [])[-14:]
+        self.saved_limit = data.get("saved_limit")
+        self.pending = list(data.get("pending") or [])
+        if data.get("state"):
+            self.state = DayState(**data["state"])
+        # Tick every minute and restore the limit when Home Assistant stops.
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, timedelta(seconds=60)))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_on_stop)
         self.hass.async_create_task(self._async_tick())
 
-    async def _async_on_stop(self, _e) -> None:
+    async def _async_on_stop(self, _event) -> None:
+        """Home Assistant stops: give the battery its full charge power back."""
         self._stop_unsub = None
         if self.braking:
-            await self._async_release_limit("Home Assistant wird beendet")
+            await self._async_release_limit("stop")
 
     async def async_unload(self) -> None:
-        for u in self._unsubs:
-            u()
+        """Integration unloads: stop the tick and release the brake."""
+        for unsub in self._unsubs:
+            unsub()
         self._unsubs.clear()
         if self._stop_unsub:
             self._stop_unsub()
             self._stop_unsub = None
         if self.braking:
-            await self._async_release_limit("Integration wird entladen")
+            await self._async_release_limit("unload")
 
     async def _async_save(self) -> None:
+        """Persist everything needed to continue after a restart."""
         await self._store.async_save({
             "settings": self.settings, "offset_min": self.offset_min, "history": self.history,
             "saved_limit": self.saved_limit, "pending": self.pending,
@@ -112,23 +132,29 @@ class ShiftController:
 
     @callback
     def async_add_listener(self, cb):
+        """Register an entity callback; returns the function that removes it."""
         self._listeners.append(cb)
         return lambda: self._listeners.remove(cb)
 
     def _notify(self) -> None:
+        """Tell all entities to write their state."""
         for cb in list(self._listeners):
             cb()
 
     @property
     def braking(self) -> bool:
+        """True while the reduced limit is written to the inverter."""
         return self.saved_limit is not None
 
     @property
     def write_allowed(self) -> bool:
+        """True if writing is enabled in the integration options."""
         return bool(getattr(self.hub, "write_enabled", False))
 
     async def async_set(self, key: str, value: Any) -> None:
-        if key == "mode" and value not in MODE_LABELS:
+        """Change one setting from an entity or the card."""
+        # Validate and clamp the new value.
+        if key == "mode" and value not in MODES:
             raise ValueError(value)
         if key in LIMITS:
             lo, hi = LIMITS[key]
@@ -136,73 +162,85 @@ class ShiftController:
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
-                raise PermissionError("Schreiben ist in den Optionen der Integration deaktiviert.")
+                raise PermissionError(t(self.lang, "write_disabled"))
             self.error = None
         self.settings[key] = value
+        # Switching off during the brake counts as today's release (no new brake today).
         turned_off = (key == "mode" and value == "off") or (key == "active" and not value)
         st = self.state
         if turned_off and st and st.shift and not st.released_at:
-            # Abschalten während der Bremse: Tag gilt als freigegeben (kein erneutes Bremsen heute)
             st.released_at = dt_util.now().isoformat()
-            st.release_reason = "Modus aus" if key == "mode" else "Steuerung aus"
+            st.release_reason = "mode_off" if key == "mode" else "control_off"
         await self._async_save()
         await self._async_tick()
 
-    # ---------------------------------------------------------- Messwerte
+    # ---------------------------------------------------------- measurements
     def _capacity(self) -> Optional[float]:
-        d = self.hub.data or {}
-        v, ah = _num(d.get("battery_1_voltage")), _num(d.get("battery_capacity_ah"))
-        if v and ah:
-            return round(v * ah / 1000.0, 1)
+        """Battery capacity in kWh from voltage × Ah, else the configured value."""
+        data = self.hub.data or {}
+        volt, amp_hours = _num(data.get("battery_1_voltage")), _num(data.get("battery_capacity_ah"))
+        if volt and amp_hours:
+            return round(volt * amp_hours / 1000.0, 1)
         return _num(self.entry.data.get(CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH))
 
     def _rated_w(self) -> float:
-        r = _num((self.hub.data or {}).get("power_rated"))
-        if r and r > 500:
-            return r
+        """Inverter rated power in W (register, else configured value)."""
+        rated = _num((self.hub.data or {}).get("power_rated"))
+        if rated and rated > 500:
+            return rated
         return (_num(self.entry.data.get(CONF_INVERTER_NOMINAL_POWER_KW, DEFAULT_INVERTER_NOMINAL_POWER_KW)) or 6.0) * 1000
 
     def _max_charge_kw(self) -> float:
-        d = self.hub.data or {}
-        amps, volt = _num(d.get("bms_charge_curr_limit")), _num(d.get("battery_1_voltage"))
+        """Maximum charging power: BMS current limit × voltage, capped at rated power."""
+        data = self.hub.data or {}
+        amps, volt = _num(data.get("bms_charge_curr_limit")), _num(data.get("battery_1_voltage"))
         if amps and volt and amps * volt > 500:
             return min(self._rated_w(), amps * volt) / 1000.0
         return self._rated_w() / 1000.0
 
     def _export_w(self) -> float:
-        d = self.hub.data or {}
-        p = _num(d.get("gridpower")) or 0.0
-        return abs(p) if d.get("gridflow") == 1 else 0.0   # 1 = Abgabe ins Netz
+        """Current feed-in power in W (0 while importing)."""
+        data = self.hub.data or {}
+        power = _num(data.get("gridpower")) or 0.0
+        # gridflow 1 = power flows into the grid.
+        return abs(power) if data.get("gridflow") == 1 else 0.0
 
     def _pv_window(self):
+        """Average PV start and end of the last 7 days at home."""
         days = [x for x in (self.balance.days if self.balance else []) if not x.absent][-7:]
         return mean_time([x.pv_start for x in days]), mean_time([x.pv_end for x in days])
 
-    # ---------------------------------------------------------- Takt
+    # ---------------------------------------------------------- tick
     async def _async_tick(self, *_: Any) -> None:
+        """One step: close the old day, learn, decide, write."""
+        # Never run two ticks at the same time.
         if self._busy:
             return
         self._busy = True
         try:
             now = dt_util.now()
+            # A new day: move yesterday to the learning queue.
             if self.state and self.state.day != now.date().isoformat():
                 self._close_day()
             if self.pending:
                 self._learn_pending(now.date())
-            d = self.hub.data or {}
+            # Collect the inputs and run the pure logic.
+            data = self.hub.data or {}
             pv_kw = _num(self.entry.data.get(CONF_PV_NOMINAL_POWER_KW, DEFAULT_PV_NOMINAL_POWER_KW)) or 8.0
             start, end = self._pv_window()
             gc = self.gridcharge
             self.result = step(ShiftInput(
                 now=now, mode=self.settings["mode"], balance=(self.balance.info if self.balance else {}),
-                pv_start=start, pv_end=end, soc=_num(d.get("battery_1_soc") or d.get("batterypercent")),
+                pv_start=start, pv_end=end, soc=_num(data.get("battery_1_soc") or data.get("batterypercent")),
                 capacity_kwh=self._capacity(), max_charge_kw=self._max_charge_kw(),
-                pv_w=_num(d.get("totalpvpower")) or 0.0, export_w=self._export_w(),
+                pv_w=_num(data.get("totalpvpower")) or 0.0, export_w=self._export_w(),
                 export_limit_w=pv_kw * 1000 * float(self.settings["export_limit_pct"]) / 100.0,
                 latest_release=float(self.settings["latest_release"]), offset_min=self.offset_min,
                 grid_charging=bool(gc and gc.result.charging_now and gc.settings.get("active")),
+                lang=self.lang,
             ), self.state)
             self.state = self.result.state
+            # Write the brake or release it, then persist.
             await self._async_apply()
             await self._async_save()
         finally:
@@ -210,127 +248,160 @@ class ShiftController:
             self._notify()
 
     def _close_day(self) -> None:
-        """Vortag abschließen; Lernen, sobald seine Tagesbilanz vorliegt."""
+        """Finish the previous day; it is learned from once its daily balance exists."""
         st = self.state
         self.pending.append({"day": st.day, "shift": st.shift, "braked": st.braked, "release_at": st.release_at,
                              "released_at": st.released_at, "release_reason": st.release_reason})
+        # Keep at most three days waiting.
         self.pending = self.pending[-3:]
         self.state = None
 
     def _learn_pending(self, today) -> None:
+        """Adapt the offset for finished days whose balance is now available."""
         keep = []
         for item in self.pending:
             match = next((x for x in (self.balance.days if self.balance else []) if x.day == item["day"]), None)
             age = (today - dt_util.parse_date(item["day"])).days
+            # Wait up to two days for the balance.
             if match is None and age <= 2:
                 keep.append(item)
                 continue
+            # Only braked days that were released by time teach anything.
+            reason = item.get("release_reason")
             if match is None:
-                why = "keine Tagesbilanz für den Tag"
+                learning = {"key": "learn_no_balance"}
             elif not item["braked"]:
-                why = "nicht gebremst – Versatz unverändert"
-            elif item["release_reason"] not in (None, "Freigabezeit erreicht"):
-                why = f"vorzeitig freigegeben ({item['release_reason']}) – Versatz unverändert"
+                learning = {"key": "learn_not_braked"}
+            elif reason not in (None, REASON_TIME, "Freigabezeit erreicht"):
+                learning = {"key": "learn_early", "reason": reason}
             else:
-                self.offset_min, why = adapt_offset(self.offset_min, True, match.full_time, match.pv_end)
+                self.offset_min, key = adapt_offset(self.offset_min, True, match.full_time, match.pv_end)
+                learning = {"key": key}
             self.history.append({**item, "full_time": match.full_time if match else None,
-                                 "offset_after": self.offset_min, "learning": why})
+                                 "offset_after": self.offset_min, "learning": learning})
         self.pending = keep
         self.history = self.history[-14:]
 
     def _brake_pct(self) -> float:
+        """Brake power as a percentage of the rated power (value for 0x364D)."""
         return round(min(100.0, max(1.0, float(self.settings["brake_kw"]) * 1000 / self._rated_w() * 100)), 1)
 
     async def _async_apply(self) -> None:
+        """Bring the inverter in line with the result of the last step."""
         st = self.result.state
+        # Shortly after start the learned model may still be missing: keep the current state.
         if self.result.status == "no_data" and self.braking:
-            return      # z. B. kurz nach dem Start, Lernmodell noch nicht geladen: Zustand halten
+            return
         want = bool(self.result.want_brake and self.settings["active"] and self.settings["mode"] == "auto"
                     and not (st and st.skip))
         if want and (not self.braking or self._applied_pct != self._brake_pct()):
             await self._async_brake()
         elif not want and self.braking:
-            await self._async_release_limit((st.release_reason if st else None) or "Bremsphase beendet")
+            await self._async_release_limit((st.release_reason if st else None) or "end")
 
     async def _async_brake(self) -> None:
+        """Save the current limit (once) and write the brake power."""
         if not self.write_allowed:
-            self.error = "Schreiben ist in den Optionen deaktiviert."
+            self.error = t(self.lang, "write_disabled")
             return
         pct = self._brake_pct()
         st = self.result.state
         try:
             if self.saved_limit is None:
+                # Read the limit fresh; if it is already lower, no brake is needed today.
                 fresh = await self.hub.async_read_values([LIMIT_KEY])
                 current = _num(fresh.get(LIMIT_KEY))
                 if current is not None and current <= pct:
                     if st:
                         st.skip = True
-                    self.error = f"Ladeleistungsgrenze steht schon auf {current:.0f} % – heute keine Bremse nötig."
+                    self.error = t(self.lang, "sh_limit_low", pct=f"{current:.0f}")
                     return
+                # Save before writing so a crash can still restore it.
                 self.saved_limit = current if current is not None else 110.0
-                await self._async_save()      # vor dem Schreiben sichern
+                await self._async_save()
             await self.hub.async_write_value(LIMIT_KEY, pct)
             self._applied_pct = pct
             if st:
                 st.braked = True
             self.error = None
-            _LOGGER.info("Solarverschiebung: Ladeleistungsgrenze %s %% (vorher %s %%)", pct, self.saved_limit)
+            _LOGGER.info("Solar shift: charge power limit %s %% (before %s %%)", pct, self.saved_limit)
         except Exception as err:
-            self.error = f"Bremse konnte nicht gesetzt werden: {err}"
-            _LOGGER.warning("Solarverschiebung: %s", err)
+            self.error = t(self.lang, "sh_brake_failed", error=err)
+            _LOGGER.warning("Solar shift: %s", err)
 
     async def _async_release_limit(self, reason: Optional[str]) -> None:
+        """Write back the saved limit."""
         if self.saved_limit is None:
             return
         if not self.write_allowed:
-            self.error = (f"Ladeleistungsgrenze ist noch gedrosselt (vorher {self.saved_limit:.0f} %) – "
-                          "bitte Schreiben erlauben, dann wird sie zurückgesetzt.")
+            self.error = t(self.lang, "sh_still_limited", pct=f"{self.saved_limit:.0f}")
             return
         try:
             await self.hub.async_write_value(LIMIT_KEY, self.saved_limit)
-            _LOGGER.info("Solarverschiebung: Ladeleistungsgrenze zurück auf %s %% (%s)", self.saved_limit, reason)
+            _LOGGER.info("Solar shift: charge power limit back to %s %% (%s)", self.saved_limit, reason)
             self.saved_limit = None
             self._applied_pct = None
             await self._async_save()
         except Exception as err:
-            self.error = f"Zurücksetzen der Ladeleistungsgrenze fehlgeschlagen: {err}"
-            _LOGGER.warning("Solarverschiebung: %s", err)
+            self.error = t(self.lang, "sh_restore_failed", error=err)
+            _LOGGER.warning("Solar shift: %s", err)
 
-    # ---------------------------------------------------------- Anzeige
+    # ---------------------------------------------------------- display
+    def _history_view(self) -> list[dict[str, Any]]:
+        """Last 7 days with translated texts for the card."""
+        lang = self.lang
+        out = []
+        for item in self.history[-7:]:
+            entry = dict(item)
+            learning = item.get("learning")
+            # New entries store a text key; entries of older versions store plain text.
+            if isinstance(learning, dict):
+                entry["learning"] = t(lang, learning["key"], reason=reason_text(lang, learning.get("reason")))
+            entry["release_reason"] = reason_text(lang, item.get("release_reason"))
+            out.append(entry)
+        return out
+
     def attributes(self) -> dict[str, Any]:
-        r = self.result
-        w = r.window
-        st = r.state
+        """State attributes read by the shift card."""
+        res, st = self.result, self.result.state
+        window = res.window
         return {
             "ampere_shift": True,
             "mode": self.settings["mode"], "active": self.settings["active"], "write_allowed": self.write_allowed,
-            "message": r.message, "error": self.error, "braking": self.braking,
-            "pv_start": w[0].isoformat() if w else None, "pv_end": w[1].isoformat() if w else None,
-            "release_at": r.release_at.isoformat() if r.release_at else None,
-            "released_at": st.released_at if st else None, "release_reason": st.release_reason if st else None,
+            "message": res.message, "error": self.error, "braking": self.braking,
+            "pv_start": window[0].isoformat() if window else None, "pv_end": window[1].isoformat() if window else None,
+            "release_at": res.release_at.isoformat() if res.release_at else None,
+            "released_at": st.released_at if st else None,
+            "release_reason": reason_text(self.lang, st.release_reason) if st else None,
             "shift_today": st.shift if st else None, "decided": st.decided if st else None,
             "offset_min": self.offset_min, "brake_kw": self.settings["brake_kw"],
             "latest_release": self.settings["latest_release"], "export_limit_pct": self.settings["export_limit_pct"],
-            "checks": r.checks, "history": self.history[-7:],
+            "checks": res.checks, "history": self._history_view(),
             "day_type": (self.balance.info.get("type") if self.balance else None),
         }
 
 
-# ---------------------------------------------------------------- Entitäten
+# ---------------------------------------------------------------- entities
 class _Base:
-    _attr_should_poll = False
+    """Common parts of all shift entities (names come from the translation files)."""
 
-    def _init(self, ctl, entry_id, platform_name, device_info, key, name, icon) -> None:
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+
+    def _init(self, ctl, entry_id, device_info, key, icon) -> None:
+        """Set unique id, translation key, device and icon."""
         self.ctl = ctl
-        self._attr_name = f"{platform_name} {name}"
+        self._attr_translation_key = f"shift_{key}"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_shift_{key}"
         self._attr_device_info = device_info
         self._attr_icon = icon
 
     async def async_added_to_hass(self) -> None:
+        """Write the state whenever the controller changes."""
         self.async_on_remove(self.ctl.async_add_listener(self.async_write_ha_state))
 
     async def _set(self, key, value) -> None:
+        """Forward a change to the controller; report problems to the user."""
         try:
             await self.ctl.async_set(key, value)
         except (PermissionError, ValueError) as err:
@@ -338,22 +409,29 @@ class _Base:
 
 
 class ShiftModeSelect(_Base, SelectEntity):
-    _attr_options = list(MODE_LABELS.values())
+    """Mode: off or automatic."""
+
+    _attr_options = list(MODES)
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
-        self._init(ctl, entry_id, platform_name, device_info, "mode", "Solarverschiebung Modus", "mdi:sun-clock")
+        self._init(ctl, entry_id, device_info, "mode", "mdi:sun-clock")
 
     @property
     def current_option(self) -> str:
-        return MODE_LABELS.get(self.ctl.settings["mode"], "Aus")
+        """Current mode key."""
+        mode = self.ctl.settings["mode"]
+        return mode if mode in MODES else "off"
 
     async def async_select_option(self, option: str) -> None:
-        await self._set("mode", {v: k for k, v in MODE_LABELS.items()}[option])
+        """Set the mode (option keys; Home Assistant shows them translated)."""
+        await self._set("mode", option)
 
 
 class ShiftActiveSwitch(_Base, SwitchEntity):
+    """Allows the controller to write the brake."""
+
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
-        self._init(ctl, entry_id, platform_name, device_info, "active", "Solarverschiebung Steuerung", "mdi:shield-sun")
+        self._init(ctl, entry_id, device_info, "active", "mdi:shield-sun")
 
     @property
     def is_on(self) -> bool:
@@ -367,11 +445,13 @@ class ShiftActiveSwitch(_Base, SwitchEntity):
 
 
 class ShiftNumber(_Base, NumberEntity):
+    """One numeric setting (brake power, latest release, feed-in limit)."""
+
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, ctl, entry_id, platform_name, device_info, spec) -> None:
-        key, name, unit, lo, hi, stp, icon = spec
-        self._init(ctl, entry_id, platform_name, device_info, key, name, icon)
+        key, unit, lo, hi, stp, icon = spec
+        self._init(ctl, entry_id, device_info, key, icon)
         self._key = key
         self._attr_native_unit_of_measurement = unit
         self._attr_native_min_value, self._attr_native_max_value, self._attr_native_step = lo, hi, stp
@@ -385,12 +465,12 @@ class ShiftNumber(_Base, NumberEntity):
 
 
 class ShiftSensor(_Base, SensorEntity):
-    """Zustand: off | no_data | waiting_pv | not_today | braking | released | done."""
+    """State: off | no_data | waiting_pv | not_today | braking | released | done."""
 
     _unrecorded_attributes = frozenset({"history", "checks", "message", "entities"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
-        self._init(ctl, entry_id, platform_name, device_info, "status", "Solarverschiebung", "mdi:sun-clock-outline")
+        self._init(ctl, entry_id, device_info, "status", "mdi:sun-clock-outline")
         self._entry_id = entry_id
 
     @property
@@ -399,6 +479,7 @@ class ShiftSensor(_Base, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Controller attributes plus the entity ids the card needs."""
         attrs = self.ctl.attributes()
         if self.hass is not None:
             reg = er.async_get(self.hass)

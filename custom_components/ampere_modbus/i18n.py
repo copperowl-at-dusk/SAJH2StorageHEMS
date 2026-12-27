@@ -1,0 +1,433 @@
+"""Translations of all messages the integration produces at runtime.
+
+Home Assistant translates entity names, options and actions itself from the
+files in ``translations/``.  Texts that the integration builds while running
+(plan messages, warnings, errors) come from this module instead.
+
+Supported languages: German (de), English (en), Simplified Chinese (zh-Hans)
+and Japanese (ja).  Every other language falls back to English.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# Languages with their own texts; the first entry is the fallback.
+SUPPORTED = ("en", "de", "zh-Hans", "ja")
+
+
+def normalize(language: str | None) -> str:
+    """Map a Home Assistant language code to one of the supported languages."""
+    # An empty or missing language means English.
+    code = (language or "en").strip().lower().replace("_", "-")
+    # Any German variant (de, de-ch, de-at …) uses German.
+    if code.startswith("de"):
+        return "de"
+    # Any Chinese variant uses Simplified Chinese (the only Chinese we ship).
+    if code.startswith("zh"):
+        return "zh-Hans"
+    # Japanese.
+    if code.startswith("ja"):
+        return "ja"
+    # Everything else: English.
+    return "en"
+
+
+def language_of(hass: Any) -> str:
+    """Return the supported language that matches the system language of Home Assistant."""
+    # hass.config.language is the language chosen under Settings → System → General.
+    return normalize(getattr(getattr(hass, "config", None), "language", None))
+
+
+def num(language: str, value: float | None, digits: int = 1) -> str:
+    """Format a number for the given language (decimal comma only for German)."""
+    # Missing values are shown as a dash in every language.
+    if value is None:
+        return "–"
+    # Fixed number of decimals.
+    text = f"{float(value):.{digits}f}"
+    # German uses a decimal comma.
+    return text.replace(".", ",") if language == "de" else text
+
+
+# Message catalogue: key → {language: template}.  Templates use str.format fields.
+TEXTS: dict[str, dict[str, str]] = {
+    # ------------------------------------------------------------ general
+    "write_disabled": {
+        "de": "Schreiben ist in den Optionen der Integration deaktiviert.",
+        "en": "Writing is disabled in the integration options.",
+        "zh-Hans": "集成选项中已禁用写入。",
+        "ja": "統合のオプションで書き込みが無効になっています。",
+    },
+    "invalid_value": {
+        "de": "Ungültiger Wert: {error}",
+        "en": "Invalid value: {error}",
+        "zh-Hans": "无效值：{error}",
+        "ja": "無効な値です：{error}",
+    },
+    "modbus_write_error": {
+        "de": "Modbus-Fehler beim Schreiben von {name}: {error}",
+        "en": "Modbus error while writing {name}: {error}",
+        "zh-Hans": "写入 {name} 时出现 Modbus 错误：{error}",
+        "ja": "{name} の書き込み中に Modbus エラー：{error}",
+    },
+    "expert_only": {
+        "de": "{name}: nur im Expertenmodus schreibbar.",
+        "en": "{name}: writable in expert mode only.",
+        "zh-Hans": "{name}：仅在专家模式下可写。",
+        "ja": "{name}：エキスパートモードでのみ書き込めます。",
+    },
+    "register_locked": {
+        "de": "{name} ist gesperrt ({note}).",
+        "en": "{name} is locked ({note}).",
+        "zh-Hans": "{name} 已锁定（{note}）。",
+        "ja": "{name} はロックされています（{note}）。",
+    },
+    "not_released": {
+        "de": "nicht freigegeben", "en": "not released", "zh-Hans": "未开放", "ja": "未開放",
+    },
+    "comm_paused": {
+        "de": "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage.",
+        "en": "Communication paused after errors; writing resumes after the next successful poll.",
+        "zh-Hans": "通信因错误暂停；下一次成功轮询后才能写入。",
+        "ja": "エラーのため通信を一時停止中です。次のポーリングが成功した後に書き込みできます。",
+    },
+    "verify_failed": {
+        "de": "{name}: geschrieben {written}, zurückgelesen {read}. Ein anderes System (z. B. KiwiGrid-HEMS) könnte den Wert überschreiben.",
+        "en": "{name}: wrote {written}, read back {read}. Another system (e.g. KiwiGrid HEMS) may be overwriting the value.",
+        "zh-Hans": "{name}：写入 {written}，回读 {read}。可能有其他系统（如 KiwiGrid HEMS）覆盖了该值。",
+        "ja": "{name}：{written} を書き込み、{read} を読み戻しました。別のシステム（例：KiwiGrid HEMS）が値を上書きしている可能性があります。",
+    },
+    "soc_rule_upper": {
+        "de": "Ladegrenze {upper} % muss größer sein als Entladegrenze netzparallel {ongrid} % + 5.",
+        "en": "Charge limit {upper} % must be greater than on-grid discharge limit {ongrid} % + 5.",
+        "zh-Hans": "充电上限 {upper}% 必须大于并网放电下限 {ongrid}% + 5。",
+        "ja": "充電上限 {upper}% は系統連系時の放電下限 {ongrid}% + 5 より大きくする必要があります。",
+    },
+    "soc_rule_ongrid": {
+        "de": "Entladegrenze netzparallel {ongrid} % muss größer sein als Inselgrenze {offgrid} % + 5.",
+        "en": "On-grid discharge limit {ongrid} % must be greater than off-grid limit {offgrid} % + 5.",
+        "zh-Hans": "并网放电下限 {ongrid}% 必须大于离网下限 {offgrid}% + 5。",
+        "ja": "系統連系時の放電下限 {ongrid}% は自立運転時の下限 {offgrid}% + 5 より大きくする必要があります。",
+    },
+    "clock_read_failed": {
+        "de": "Uhrzeit konnte nicht gelesen werden: {error}",
+        "en": "Could not read the inverter time: {error}",
+        "zh-Hans": "无法读取逆变器时间：{error}",
+        "ja": "インバーターの時刻を読み取れませんでした：{error}",
+    },
+    # ------------------------------------------------------------ grid charging plan
+    "gc_off": {
+        "de": "Netzladen ist aus.", "en": "Grid charging is off.",
+        "zh-Hans": "电网充电已关闭。", "ja": "系統充電はオフです。",
+    },
+    "gc_no_prices": {
+        "de": "Keine Preise für die nächsten Stunden verfügbar.",
+        "en": "No prices available for the coming hours.",
+        "zh-Hans": "未来几小时没有可用电价。",
+        "ja": "今後数時間の電力価格がありません。",
+    },
+    "gc_no_data": {
+        "de": "Ladezustand oder Kapazität des Speichers unbekannt.",
+        "en": "Battery state of charge or capacity unknown.",
+        "zh-Hans": "电池荷电状态或容量未知。",
+        "ja": "蓄電池の充電率または容量が不明です。",
+    },
+    "gc_full": {
+        "de": "Speicher hat das Ziel von {target} % erreicht – keine Netzladung nötig.",
+        "en": "Battery has reached the target of {target} % – no grid charging needed.",
+        "zh-Hans": "电池已达到 {target}% 的目标——无需电网充电。",
+        "ja": "蓄電池は目標の {target}% に達しました。系統充電は不要です。",
+    },
+    "gc_why_limit": {
+        "de": "unter der Preisgrenze von {limit} ct/kWh",
+        "en": "below the price limit of {limit} ct/kWh",
+        "zh-Hans": "低于 {limit} 欧分/千瓦时的价格上限",
+        "ja": "価格上限 {limit} ct/kWh 以下",
+    },
+    "gc_why_auto": {
+        "de": "mindestens {spread} ct/kWh unter dem Niveau der teuren Stunden ({ref} ct/kWh, Wirkungsgrad eingerechnet)",
+        "en": "at least {spread} ct/kWh below the level of the expensive hours ({ref} ct/kWh, efficiency included)",
+        "zh-Hans": "比高价时段水平（{ref} 欧分/千瓦时，已计入效率）至少低 {spread} 欧分/千瓦时",
+        "ja": "高価格時間帯の水準（{ref} ct/kWh、効率込み）より少なくとも {spread} ct/kWh 安い",
+    },
+    "gc_waiting": {
+        "de": "Kein Preisintervall liegt {why}. Es wird nicht aus dem Netz geladen.",
+        "en": "No price interval is {why}. No grid charging.",
+        "zh-Hans": "没有任何价格时段{why}。不进行电网充电。",
+        "ja": "{why}の価格区間がありません。系統充電は行いません。",
+    },
+    "gc_charging": {
+        "de": "Lädt aus dem Netz bis {end} Uhr ({why}).",
+        "en": "Charging from the grid until {end} ({why}).",
+        "zh-Hans": "正在从电网充电，直到 {end}（{why}）。",
+        "ja": "{end} まで系統から充電中（{why}）。",
+    },
+    "gc_planned": {
+        "de": "Nächste Netzladung {start}–{end} Uhr ({why}).",
+        "en": "Next grid charging {start}–{end} ({why}).",
+        "zh-Hans": "下次电网充电 {start}–{end}（{why}）。",
+        "ja": "次回の系統充電 {start}–{end}（{why}）。",
+    },
+    "gc_short": {
+        "de": " Die günstigen Intervalle decken nur {energy} von {needed} kWh.",
+        "en": " The cheap intervals cover only {energy} of {needed} kWh.",
+        "zh-Hans": " 低价时段仅覆盖 {needed} 千瓦时中的 {energy} 千瓦时。",
+        "ja": " 安い区間では {needed} kWh のうち {energy} kWh しか賄えません。",
+    },
+    # ------------------------------------------------------------ grid charging control
+    "gc_no_tibber": {
+        "de": "Tibber-Integration nicht gefunden (Aktion tibber.get_prices fehlt).",
+        "en": "Tibber integration not found (action tibber.get_prices is missing).",
+        "zh-Hans": "未找到 Tibber 集成（缺少 tibber.get_prices 动作）。",
+        "ja": "Tibber 統合が見つかりません（tibber.get_prices アクションがありません）。",
+    },
+    "gc_tibber_failed": {
+        "de": "Tibber-Preise nicht abrufbar: {error}",
+        "en": "Could not fetch Tibber prices: {error}",
+        "zh-Hans": "无法获取 Tibber 电价：{error}",
+        "ja": "Tibber の価格を取得できません：{error}",
+    },
+    "gc_tibber_empty": {
+        "de": "Tibber liefert keine Preise.", "en": "Tibber returns no prices.",
+        "zh-Hans": "Tibber 未返回电价。", "ja": "Tibber から価格が返されません。",
+    },
+    "gc_tibber_home": {
+        "de": "Tibber-Zuhause „{wanted}“ nicht gefunden, nutze „{used}“.",
+        "en": "Tibber home “{wanted}” not found, using “{used}”.",
+        "zh-Hans": "未找到 Tibber 住宅“{wanted}”，改用“{used}”。",
+        "ja": "Tibber のホーム「{wanted}」が見つかりません。「{used}」を使用します。",
+    },
+    "gc_clock": {
+        "de": "Uhr des Wechselrichters weicht {minutes} min ab – bitte „Uhrzeit synchronisieren“ drücken. Kein Ladefenster gesetzt.",
+        "en": "Inverter clock is off by {minutes} min – please press “Sync inverter time”. No charge window set.",
+        "zh-Hans": "逆变器时钟偏差 {minutes} 分钟——请按“同步时间”。未设置充电时段。",
+        "ja": "インバーターの時計が {minutes} 分ずれています。「時刻を同期」を押してください。充電時間帯は設定していません。",
+    },
+    "gc_override": {
+        "de": "Ein anderes System hat die Einstellungen überschrieben ({keys}). Steuerung wurde ausgeschaltet – bitte das preisbasierte Laden in der Ampere.IQ-App deaktivieren.",
+        "en": "Another system overwrote the settings ({keys}). Control was switched off – please disable price-based charging in the Ampere.IQ app.",
+        "zh-Hans": "其他系统覆盖了设置（{keys}）。控制已关闭——请在 Ampere.IQ 应用中停用按电价充电。",
+        "ja": "別のシステムが設定を上書きしました（{keys}）。制御をオフにしました。Ampere.IQ アプリの価格連動充電を無効にしてください。",
+    },
+    "gc_mode_unrestorable": {
+        "de": "Betriebsart {mode} kann nicht wiederhergestellt werden – bitte am Wechselrichter eine Betriebsart 0–3 wählen",
+        "en": "App mode {mode} cannot be restored – please select an app mode 0–3 on the inverter",
+        "zh-Hans": "无法恢复运行模式 {mode}——请在逆变器上选择 0–3 的运行模式",
+        "ja": "運転モード {mode} は元に戻せません。インバーターで運転モード 0〜3 を選択してください",
+    },
+    "gc_import_limited": {
+        "de": "Hinweis: max. Netzbezug 0x364F steht auf {limit} % und begrenzt die Ladeleistung ({pct} % angefordert).",
+        "en": "Note: max. grid import 0x364F is set to {limit} % and limits the charging power ({pct} % requested).",
+        "zh-Hans": "提示：最大电网取电 0x364F 设为 {limit}%，会限制充电功率（请求 {pct}%）。",
+        "ja": "注意：最大系統受電 0x364F が {limit}% に設定されており、充電電力を制限します（要求 {pct}%）。",
+    },
+    "gc_set_failed": {
+        "de": "Ladefenster konnte nicht gesetzt werden: {error}",
+        "en": "Could not set the charge window: {error}",
+        "zh-Hans": "无法设置充电时段：{error}",
+        "ja": "充電時間帯を設定できませんでした：{error}",
+    },
+    "gc_reset_failed": {
+        "de": "Zurücksetzen fehlgeschlagen: {error}",
+        "en": "Reset failed: {error}",
+        "zh-Hans": "恢复失败：{error}",
+        "ja": "元に戻せませんでした：{error}",
+    },
+    # ------------------------------------------------------------ forecast input
+    "fc_start_missing": {
+        "de": "start fehlt oder ist kein Zeitpunkt", "en": "start is missing or not a point in time",
+        "zh-Hans": "缺少 start 或不是时间点", "ja": "start がないか、日時ではありません",
+    },
+    "fc_start_tz": {
+        "de": "start braucht eine Zeitzone, z. B. 2026-12-28T00:00:00+01:00",
+        "en": "start needs a time zone, e.g. 2026-12-28T00:00:00+01:00",
+        "zh-Hans": "start 需要时区，例如 2026-12-28T00:00:00+01:00",
+        "ja": "start にはタイムゾーンが必要です（例：2026-12-28T00:00:00+01:00）",
+    },
+    "fc_start_future": {
+        "de": "start liegt mehr als zwei Tage in der Zukunft", "en": "start is more than two days in the future",
+        "zh-Hans": "start 晚于两天之后", "ja": "start が 2 日以上先です",
+    },
+    "fc_step": {
+        "de": "step_minutes muss 5, 10, 15, 30 oder 60 sein", "en": "step_minutes must be 5, 10, 15, 30 or 60",
+        "zh-Hans": "step_minutes 必须为 5、10、15、30 或 60", "ja": "step_minutes は 5、10、15、30、60 のいずれかです",
+    },
+    "fc_list": {
+        "de": "{key} muss eine nicht leere Liste sein", "en": "{key} must be a non-empty list",
+        "zh-Hans": "{key} 必须是非空列表", "ja": "{key} は空でないリストである必要があります",
+    },
+    "fc_too_many": {
+        "de": "{key}: höchstens {max} Werte", "en": "{key}: at most {max} values",
+        "zh-Hans": "{key}：最多 {max} 个值", "ja": "{key}：最大 {max} 個の値",
+    },
+    "fc_not_number": {
+        "de": "{key}[{index}] ist keine Zahl", "en": "{key}[{index}] is not a number",
+        "zh-Hans": "{key}[{index}] 不是数字", "ja": "{key}[{index}] は数値ではありません",
+    },
+    "fc_range": {
+        "de": "{key}[{index}] = {value} liegt außerhalb {lo} … {hi}", "en": "{key}[{index}] = {value} is outside {lo} … {hi}",
+        "zh-Hans": "{key}[{index}] = {value} 超出 {lo} … {hi}", "ja": "{key}[{index}] = {value} は {lo} … {hi} の範囲外です",
+    },
+    "fc_nothing": {
+        "de": "pv_kw oder dunkelflaute angeben", "en": "provide pv_kw or dunkelflaute",
+        "zh-Hans": "请提供 pv_kw 或 dunkelflaute", "ja": "pv_kw または dunkelflaute を指定してください",
+    },
+    "fc_no_system": {
+        "de": "Keine passende Ampere-Anlage gefunden.", "en": "No matching Ampere system found.",
+        "zh-Hans": "未找到匹配的 Ampere 系统。", "ja": "一致する Ampere システムが見つかりません。",
+    },
+    "fc_rejected": {
+        "de": "Prognose abgelehnt: {error}", "en": "Forecast rejected: {error}",
+        "zh-Hans": "预测被拒绝：{error}", "ja": "予測を受け付けませんでした：{error}",
+    },
+    # ------------------------------------------------------------ daily balance
+    "bl_no_recorder": {
+        "de": "Recorder nicht verfügbar – ohne Langzeitstatistik kann nicht gelernt werden.",
+        "en": "Recorder not available – learning needs the long-term statistics.",
+        "zh-Hans": "记录器不可用——没有长期统计数据无法学习。",
+        "ja": "レコーダーが利用できません。学習には長期統計が必要です。",
+    },
+    "bl_missing_sensors": {
+        "de": "Energiesensoren fehlen: {keys}", "en": "Energy sensors missing: {keys}",
+        "zh-Hans": "缺少能量传感器：{keys}", "ja": "エネルギーセンサーがありません：{keys}",
+    },
+    "bl_stats_failed": {
+        "de": "Statistik nicht lesbar: {error}", "en": "Could not read statistics: {error}",
+        "zh-Hans": "无法读取统计数据：{error}", "ja": "統計を読み取れません：{error}",
+    },
+    "bl_no_days": {
+        "de": "Noch keine vollständigen Tage in der Statistik.", "en": "No complete days in the statistics yet.",
+        "zh-Hans": "统计数据中还没有完整的日期。", "ja": "統計にまだ完全な日がありません。",
+    },
+    "bl_calendar_missing": {
+        "de": "Kalender {entity} nicht gefunden.", "en": "Calendar {entity} not found.",
+        "zh-Hans": "未找到日历 {entity}。", "ja": "カレンダー {entity} が見つかりません。",
+    },
+    "bl_calendar_failed": {
+        "de": "Kalender nicht lesbar: {error}", "en": "Could not read the calendar: {error}",
+        "zh-Hans": "无法读取日历：{error}", "ja": "カレンダーを読み取れません：{error}",
+    },
+    "bl_source": {
+        "de": "Langzeitstatistik (stündlich)", "en": "Long-term statistics (hourly)",
+        "zh-Hans": "长期统计（每小时）", "ja": "長期統計（1 時間ごと）",
+    },
+    # ------------------------------------------------------------ solar charge shifting
+    "sh_off": {
+        "de": "Solarverschiebung ist aus.", "en": "Solar charge shifting is off.",
+        "zh-Hans": "光伏充电延后已关闭。", "ja": "太陽光充電シフトはオフです。",
+    },
+    "sh_no_data": {
+        "de": "Noch keine Lerndaten oder kein Ladezustand – keine Verschiebung.",
+        "en": "No learned data or state of charge yet – no shifting.",
+        "zh-Hans": "尚无学习数据或荷电状态——不延后。",
+        "ja": "学習データまたは充電率がまだありません。シフトしません。",
+    },
+    "sh_waiting": {
+        "de": "Entscheidung, sobald die PV erzeugt (ab etwa {start} Uhr).",
+        "en": "Decision as soon as PV produces (from about {start}).",
+        "zh-Hans": "光伏开始发电后再决定（约 {start} 起）。",
+        "ja": "太陽光の発電が始まり次第判断します（{start} 頃から）。",
+    },
+    "sh_done": {
+        "de": "PV-Erzeugung für heute beendet.", "en": "PV generation has ended for today.",
+        "zh-Hans": "今日光伏发电已结束。", "ja": "本日の太陽光発電は終了しました。",
+    },
+    "sh_not_type": {
+        "de": "Heute keine Verschiebung: Tagestyp {type}.", "en": "No shifting today: day type {type}.",
+        "zh-Hans": "今天不延后：日类型为{type}。", "ja": "本日はシフトしません：日タイプは{type}です。",
+    },
+    "sh_not_room": {
+        "de": "Heute keine Verschiebung: Überschuss Ø {surplus} kWh reicht nicht für 1,5 × freien Speicher ({room} kWh).",
+        "en": "No shifting today: average surplus {surplus} kWh is less than 1.5 × free battery capacity ({room} kWh).",
+        "zh-Hans": "今天不延后：平均余电 {surplus} 千瓦时不足剩余电池容量（{room} 千瓦时）的 1.5 倍。",
+        "ja": "本日はシフトしません：平均余剰 {surplus} kWh が空き容量（{room} kWh）の 1.5 倍に足りません。",
+    },
+    "sh_active": {
+        "de": "Verschiebung aktiv: volle Ladeleistung ab {time} Uhr.",
+        "en": "Shifting active: full charging power from {time}.",
+        "zh-Hans": "延后已启用：{time} 起全功率充电。",
+        "ja": "シフト有効：{time} からフル充電電力。",
+    },
+    "sh_braking": {
+        "de": "Morgens gebremst, volle Ladeleistung ab {time} Uhr.",
+        "en": "Braked in the morning, full charging power from {time}.",
+        "zh-Hans": "上午限速充电，{time} 起全功率。",
+        "ja": "午前は充電を抑制し、{time} からフル充電電力。",
+    },
+    "sh_released": {
+        "de": "Freigegeben um {time} Uhr ({reason}).", "en": "Released at {time} ({reason}).",
+        "zh-Hans": "已于 {time} 放开（{reason}）。", "ja": "{time} に解除（{reason}）。",
+    },
+    "sh_limit_low": {
+        "de": "Ladeleistungsgrenze steht schon auf {pct} % – heute keine Bremse nötig.",
+        "en": "Charge power limit is already {pct} % – no brake needed today.",
+        "zh-Hans": "充电功率上限已为 {pct}%——今天无需限速。",
+        "ja": "充電電力上限はすでに {pct}% です。本日は抑制不要です。",
+    },
+    "sh_brake_failed": {
+        "de": "Bremse konnte nicht gesetzt werden: {error}", "en": "Could not set the brake: {error}",
+        "zh-Hans": "无法设置限速：{error}", "ja": "抑制を設定できませんでした：{error}",
+    },
+    "sh_still_limited": {
+        "de": "Ladeleistungsgrenze ist noch gedrosselt (vorher {pct} %) – bitte Schreiben erlauben, dann wird sie zurückgesetzt.",
+        "en": "Charge power limit is still reduced (was {pct} %) – please allow writing so it can be restored.",
+        "zh-Hans": "充电功率上限仍被限制（原为 {pct}%）——请允许写入以便恢复。",
+        "ja": "充電電力上限はまだ抑制されています（元は {pct}%）。元に戻すため書き込みを許可してください。",
+    },
+    "sh_restore_failed": {
+        "de": "Zurücksetzen der Ladeleistungsgrenze fehlgeschlagen: {error}",
+        "en": "Restoring the charge power limit failed: {error}",
+        "zh-Hans": "恢复充电功率上限失败：{error}",
+        "ja": "充電電力上限を元に戻せませんでした：{error}",
+    },
+    # release reasons (stored as codes, shown translated)
+    "reason_time": {"de": "Freigabezeit erreicht", "en": "release time reached", "zh-Hans": "到达放开时间", "ja": "解除時刻に到達"},
+    "reason_export": {"de": "Einspeisung an der Einspeisegrenze", "en": "feed-in at the feed-in limit",
+                      "zh-Hans": "馈网功率达到上限", "ja": "売電が上限に到達"},
+    "reason_behind": {"de": "Ladestand fällt hinter das Tagesziel zurück", "en": "state of charge falls behind the daily target",
+                      "zh-Hans": "荷电状态落后于当日目标", "ja": "充電率が当日の目標に遅れている"},
+    "reason_grid": {"de": "Netzladung läuft", "en": "grid charging running", "zh-Hans": "正在电网充电", "ja": "系統充電中"},
+    "reason_mode_off": {"de": "Modus aus", "en": "mode off", "zh-Hans": "模式关闭", "ja": "モードオフ"},
+    "reason_control_off": {"de": "Steuerung aus", "en": "control off", "zh-Hans": "控制关闭", "ja": "制御オフ"},
+    "reason_end": {"de": "Bremsphase beendet", "en": "brake phase ended", "zh-Hans": "限速阶段结束", "ja": "抑制期間終了"},
+    "reason_stop": {"de": "Home Assistant wird beendet", "en": "Home Assistant is stopping",
+                    "zh-Hans": "Home Assistant 正在停止", "ja": "Home Assistant を停止中"},
+    "reason_unload": {"de": "Integration wird entladen", "en": "integration is unloading",
+                      "zh-Hans": "集成正在卸载", "ja": "統合をアンロード中"},
+    # day types
+    "type_surplus": {"de": "Überschuss", "en": "surplus", "zh-Hans": "盈余", "ja": "余剰"},
+    "type_tight": {"de": "knapp", "en": "tight", "zh-Hans": "紧张", "ja": "ぎりぎり"},
+    "type_deficit": {"de": "Defizit", "en": "deficit", "zh-Hans": "不足", "ja": "不足"},
+    "type_dark": {"de": "Dunkelflaute", "en": "dark doldrums", "zh-Hans": "无风无光", "ja": "暗い無風期"},
+    "type_learning": {"de": "noch lernend", "en": "still learning", "zh-Hans": "仍在学习", "ja": "学習中"},
+    # learning results
+    "learn_no_balance": {"de": "keine Tagesbilanz für den Tag", "en": "no daily balance for the day",
+                         "zh-Hans": "该日没有日平衡数据", "ja": "その日の収支データなし"},
+    "learn_not_braked": {"de": "nicht gebremst – Versatz unverändert", "en": "not braked – offset unchanged",
+                         "zh-Hans": "未限速——偏移不变", "ja": "抑制なし。オフセット変更なし"},
+    "learn_early": {"de": "vorzeitig freigegeben ({reason}) – Versatz unverändert",
+                    "en": "released early ({reason}) – offset unchanged",
+                    "zh-Hans": "提前放开（{reason}）——偏移不变", "ja": "早期解除（{reason}）。オフセット変更なし"},
+    "learn_later": {"de": "zu früh voll → später freigeben", "en": "full too early → release later",
+                    "zh-Hans": "过早充满 → 推迟放开", "ja": "満充電が早すぎ → 解除を遅らせる"},
+    "learn_earlier": {"de": "nicht voll geworden → früher freigeben", "en": "did not get full → release earlier",
+                      "zh-Hans": "未充满 → 提前放开", "ja": "満充電にならず → 解除を早める"},
+    "learn_ok": {"de": "passend", "en": "fine", "zh-Hans": "合适", "ja": "適切"},
+    "learn_no_shift": {"de": "kein Verschiebetag", "en": "no shift day", "zh-Hans": "非延后日", "ja": "シフトなしの日"},
+}
+
+
+def t(language: str, key: str, /, **params: Any) -> str:
+    """Return the text for ``key`` in ``language`` with ``params`` filled in."""
+    # Unknown keys are returned unchanged so a missing text never breaks anything.
+    entry = TEXTS.get(key)
+    if entry is None:
+        return key
+    # Use the requested language, else English.
+    template = entry.get(normalize(language)) or entry["en"]
+    # Fill in the placeholders; a missing parameter leaves the template as it is.
+    try:
+        return template.format(**params)
+    except (KeyError, IndexError, ValueError):
+        return template

@@ -1,22 +1,22 @@
-"""Netzladen: Preise holen, Plan rechnen und – nur wenn freigegeben – umsetzen.
+"""Grid charging: fetch prices, compute the plan and – only if allowed – apply it.
 
-Preise: Aktion ``tibber.get_prices`` der Tibber-Integration von Home Assistant
-(Gesamtpreis inkl. Steuern in €/kWh, Stunden oder Viertelstunden).
+Prices: action ``tibber.get_prices`` of the Home Assistant Tibber integration
+(total price incl. taxes in €/kWh, hours or quarter hours).
 
-Umsetzung am Wechselrichter (nur mit Schalter „Netzladen Steuerung“ und
-freigegebenem Schreibzugriff):
-- Ladefenster 7 (0x3618–0x361A) = laufender Block (hh:mm), nur der heutige
-  Wochentag, Leistung in % der Nennleistung
-- Freigabebit 6 in 0x3604, außerhalb der Fenster Eigenverbrauch (0x365F = 1),
-  Betriebsart Zeitsteuerung (0x3647 = 1)
-- nach dem Block bzw. bei Erreichen des Ziels: Bit 6 löschen, Betriebsart
-  und 0x365F auf die vorher gelesenen Werte zurücksetzen.
+On the inverter (only with the switch "Grid charging control" and writing
+allowed in the options):
+- charge slot 7 (0x3618–0x361A) = the running block (hh:mm), today's weekday
+  only, power in % of the rated power
+- enable bit 6 in 0x3604, self-consumption outside the slots (0x365F = 1),
+  app mode time-of-use (0x3647 = 1)
+- after the block or when the target is reached: clear bit 6 and restore the
+  app mode and 0x365F to the values read before.
 
-Vor jedem Eingriff und Rücksetzen werden 0x3604, 0x3647 und 0x365F frisch
-gelesen. Fällt Home Assistant mitten im Block aus, endet das Fenster zur
-geschriebenen Uhrzeit und gilt nur heute; danach arbeitet der Wechselrichter in
-der Zeitsteuerung mit Eigenverbrauch außerhalb der Fenster weiter (wirkt wie
-Eigenverbrauch). Beim Beenden von Home Assistant wird zurückgesetzt.
+0x3604, 0x3647 and 0x365F are read fresh before every change.  If Home
+Assistant fails in the middle of a block, the slot ends at the written time and
+is valid today only; afterwards the inverter keeps running time-of-use with
+self-consumption outside the slots (which behaves like self-consumption).  The
+values are restored when Home Assistant stops.
 """
 
 from __future__ import annotations
@@ -41,30 +41,31 @@ from .const import (
     DOMAIN,
 )
 from .gridcharge_plan import PlanInput, PlanResult, plan, slots_from_entries, write_window
+from .i18n import language_of, t
 
 _LOGGER = logging.getLogger(__name__)
 
-SLOT = 7                      # eigenes Ladefenster, Fenster 1–6 bleiben unberührt
-SLOT_BIT = 1 << (SLOT - 1)
-TICK = timedelta(seconds=60)
-PRICE_REFRESH = timedelta(minutes=15)
-ERROR_PAUSE = timedelta(minutes=5)
-CLOCK_TOLERANCE = timedelta(minutes=3)
-PRICE_RETRY = timedelta(minutes=1)
-REENGAGE_SOC = 3.0            # % – Hysterese gegen Ein/Aus am Ziel
-RESTORABLE_MODES = (0, 1, 2, 3)
-FRESH_KEYS = ["charge_slot_enable", "app_mode", "tou_outside_mode"]
+SLOT = 7                      # own charge slot; slots 1–6 stay untouched
+SLOT_BIT = 1 << (SLOT - 1)    # enable bit of the slot in 0x3604
+TICK = timedelta(seconds=60)  # planning interval
+PRICE_REFRESH = timedelta(minutes=15)  # fetch prices this often
+ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error
+CLOCK_TOLERANCE = timedelta(minutes=3)  # max. inverter clock deviation
+PRICE_RETRY = timedelta(minutes=1)     # retry after a price error
+REENGAGE_SOC = 3.0            # % – hysteresis against on/off at the target
+RESTORABLE_MODES = (0, 1, 2, 3)   # app modes we can restore safely
+FRESH_KEYS = ["charge_slot_enable", "app_mode", "tou_outside_mode"]  # read before each change
 
 SETTINGS_DEFAULTS: dict[str, Any] = {
     "mode": "off",          # off | limit | auto
-    "active": False,        # False = nur planen, nichts schreiben
+    "active": False,        # False = plan only, write nothing
     "price_limit": 22.0,    # ct/kWh
     "target_soc": 80.0,     # %
     "charge_kw": 3.0,
     "min_spread": 5.0,      # ct/kWh
     "efficiency": 90.0,     # %
     "pv_credit": 50.0,      # %
-    "price_offset": 0.0,    # ct/kWh Zuschlag auf den Tibber-Preis
+    "price_offset": 0.0,    # ct/kWh surcharge on the Tibber price
 }
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "price_limit": (-20.0, 100.0),
@@ -78,6 +79,7 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
 
 
 def _num(v: Any) -> Optional[float]:
+    """Float or None for missing and non-numeric values."""
     try:
         return None if v in (None, "", "unknown", "unavailable") else float(v)
     except (TypeError, ValueError):
@@ -85,17 +87,20 @@ def _num(v: Any) -> Optional[float]:
 
 
 class GridChargeController:
+    """Plans grid charging every minute and applies it if allowed."""
+
     def __init__(self, hass: HomeAssistant, entry, hub, forecast=None) -> None:
+        """Keep references; nothing is read or written until async_setup."""
         self.hass = hass
         self.forecast = forecast
         self.entry = entry
         self.hub = hub
         self.settings: dict[str, Any] = dict(SETTINGS_DEFAULTS)
         self._store = Store(hass, 1, f"{DOMAIN}.gridcharge.{entry.entry_id}")
-        self._saved: Optional[dict[str, int]] = None   # Werte vor dem Eingriff
-        self._applied: Optional[tuple[str, str, int]] = None
+        self._saved: Optional[dict[str, int]] = None   # values before our change
+        self._applied: Optional[tuple[str, str, int]] = None   # written window (start, end, %)
         self._applied_until: Optional[datetime] = None
-        self._written: dict[str, int] = {}
+        self._written: dict[str, int] = {}      # what we wrote, to detect other writers
         self._pending = False
         self._stop_unsub: Optional[CALLBACK_TYPE] = None
         self._entries: list[dict[str, Any]] = []
@@ -110,8 +115,14 @@ class GridChargeController:
         self.result: PlanResult = plan(PlanInput(now=dt_util.now(), slots=[]))
         self.slots = []
 
-    # ---------------------------------------------------------- Lebenszyklus
+    # ---------------------------------------------------------- life cycle
+    @property
+    def lang(self) -> str:
+        """Language for messages (follows the Home Assistant system language)."""
+        return language_of(self.hass)
+
     async def async_setup(self) -> None:
+        """Load settings, start the tick and restore on stop."""
         stored = await self._store.async_load() or {}
         for k, v in (stored.get("settings") or {}).items():
             if k in self.settings:
@@ -122,11 +133,13 @@ class GridChargeController:
         self.hass.async_create_task(self._async_tick())
 
     async def _async_on_stop(self, _event: Event) -> None:
+        """Home Assistant stops: restore the inverter settings."""
         self._stop_unsub = None
         if self._applied or self._saved:
-            await self._async_release("Home Assistant wird beendet")
+            await self._async_release("Home Assistant stopping")
 
     async def async_unload(self) -> None:
+        """Integration unloads: stop the tick and restore the inverter settings."""
         for u in self._unsubs:
             u()
         self._unsubs.clear()
@@ -134,30 +147,37 @@ class GridChargeController:
             self._stop_unsub()
             self._stop_unsub = None
         if self._applied or self._saved:
-            await self._async_release("Integration wird entladen")
+            await self._async_release("integration unloading")
 
     async def _async_save(self) -> None:
+        """Persist settings and the values saved before our change."""
         await self._store.async_save({"settings": self.settings, "saved": self._saved})
 
     @callback
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Register an entity callback; returns the function that removes it."""
         self._listeners.append(cb)
         return lambda: self._listeners.remove(cb)
 
     def _notify(self) -> None:
+        """Tell all entities to write their state."""
         for cb in list(self._listeners):
             cb()
 
-    # ---------------------------------------------------------- Einstellungen
+    # ---------------------------------------------------------- settings
     @property
     def write_allowed(self) -> bool:
+        """True if writing is enabled in the integration options."""
         return bool(getattr(self.hub, "write_enabled", False))
 
     @property
     def pv_entity(self) -> Optional[str]:
+        """PV forecast sensor chosen in the options (or None)."""
         return self.entry.data.get(CONF_PV_FORECAST_ENTITY) or None
 
     async def async_set(self, key: str, value: Any) -> None:
+        """Change one setting from an entity or the card."""
+        # Validate and clamp the new value.
         if key not in self.settings:
             raise ValueError(key)
         if key == "mode" and value not in ("off", "limit", "auto"):
@@ -168,26 +188,29 @@ class GridChargeController:
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
-                raise PermissionError("Schreiben ist in den Optionen der Integration deaktiviert.")
+                raise PermissionError(t(self.lang, "write_disabled"))
             self._control_error = None
             self._pause_until = None
         self.settings[key] = value
         await self._async_save()
+        # A new surcharge changes all prices.
         if key == "price_offset":
             self._rebuild_slots()
         await self._async_tick()
 
-    # ---------------------------------------------------------- Preise
+    # ---------------------------------------------------------- prices
     async def _async_refresh_prices(self, now: datetime) -> None:
+        """Fetch today's and tomorrow's prices from Tibber (every 15 min)."""
         if self._prices_at and now - self._prices_at < PRICE_REFRESH:
             return
-        # bei Fehlern nach einer Minute erneut versuchen
+        # on errors, try again after one minute
         self._prices_at = now - PRICE_REFRESH + PRICE_RETRY
         if not self.hass.services.has_service("tibber", "get_prices"):
-            self._price_error = "Tibber-Integration nicht gefunden (Aktion tibber.get_prices fehlt)."
+            self._price_error = t(self.lang, "gc_no_tibber")
             self._entries = []
             self._rebuild_slots()
             return
+        # Ask for today and tomorrow.
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         try:
             resp = await self.hass.services.async_call(
@@ -196,18 +219,19 @@ class GridChargeController:
                  "end": (start + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")},
                 blocking=True, return_response=True,
             )
-        except Exception as err:  # Preisquelle darf die Integration nicht stören
-            self._price_error = f"Tibber-Preise nicht abrufbar: {err}"
+        except Exception as err:  # the price source must never break the integration
+            self._price_error = t(self.lang, "gc_tibber_failed", error=err)
             _LOGGER.debug("tibber.get_prices failed", exc_info=True)
             return
+        # Pick the configured home, else the first one.
         homes = (resp or {}).get("prices") or {}
         wanted = (self.entry.data.get(CONF_TIBBER_HOME) or "").strip()
         key = wanted if wanted in homes else next(iter(homes), None)
         if key is None:
-            self._price_error = "Tibber liefert keine Preise."
+            self._price_error = t(self.lang, "gc_tibber_empty")
             return
         if wanted and wanted not in homes:
-            self._price_error = f"Tibber-Zuhause „{wanted}“ nicht gefunden, nutze „{key}“."
+            self._price_error = t(self.lang, "gc_tibber_home", wanted=wanted, used=key)
         else:
             self._price_error = None
         self._entries = list(homes[key])
@@ -216,6 +240,7 @@ class GridChargeController:
         self._rebuild_slots()
 
     def _rebuild_slots(self) -> None:
+        """Turn the raw price list into intervals (with the surcharge)."""
         def _parse(text: str) -> datetime:
             d = dt_util.parse_datetime(text)
             if d is None:
@@ -224,8 +249,9 @@ class GridChargeController:
 
         self.slots = slots_from_entries(self._entries, float(self.settings["price_offset"]), parse=_parse)
 
-    # ---------------------------------------------------------- Messwerte
+    # ---------------------------------------------------------- measurements
     def _soc(self) -> Optional[float]:
+        """Battery state of charge in % from the first register that has a value."""
         d = self.hub.data or {}
         for k in ("battery_1_soc", "bms_bat1_soc", "batterylevel"):
             v = _num(d.get(k))
@@ -234,6 +260,7 @@ class GridChargeController:
         return None
 
     def capacity_kwh(self) -> Optional[float]:
+        """Battery capacity in kWh from voltage × Ah, else the configured value."""
         d = self.hub.data or {}
         v, ah = _num(d.get("battery_1_voltage")), _num(d.get("battery_capacity_ah"))
         if v and ah:
@@ -241,6 +268,7 @@ class GridChargeController:
         return _num(self.entry.data.get(CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH))
 
     def rated_w(self) -> float:
+        """Inverter rated power in W (register, else configured value)."""
         rated = _num((self.hub.data or {}).get("power_rated"))
         if rated and rated > 500:
             return rated
@@ -248,7 +276,7 @@ class GridChargeController:
         return kw * 1000.0
 
     def pv_forecast(self) -> Optional[float]:
-        """PV-Energie der nächsten 24 h: bevorzugt aus dem äußeren Regelkreis, sonst Sensor aus den Optionen."""
+        """PV energy of the next 24 h: from the outer control loop if available, else from the sensor in the options."""
         if self.forecast is not None:
             kwh = self.forecast.pv_energy_kwh(24.0)
             if kwh is not None:
@@ -261,22 +289,24 @@ class GridChargeController:
         v = _num(st.state)
         if v is None:
             return None
+        # Accept Wh and kWh.
         unit = (st.attributes.get("unit_of_measurement") or "").lower()
         return v / 1000.0 if unit == "wh" else v
 
     def clock_offset(self) -> Optional[timedelta]:
-        """Abweichung der Wechselrichter-Uhr (vom Hub beim Lesen von 0x4000 bestimmt)."""
+        """Deviation of the inverter clock (measured by the hub when it reads 0x4000)."""
         off = (self.hub.data or {}).get("inverter_clock_offset")
         return timedelta(seconds=off) if isinstance(off, (int, float)) else None
 
-    # ---------------------------------------------------------- Takt
+    # ---------------------------------------------------------- tick
     async def _async_tick(self, *_: Any) -> None:
+        """One step: refresh prices, plan, apply."""
+        # A tick during a running tick is repeated afterwards.
         if self._busy:
             self._pending = True
             return
         self._busy = True
         self._pending = False
-        self._stop_unsub: Optional[CALLBACK_TYPE] = None
         try:
             now = dt_util.now()
             await self._async_refresh_prices(now)
@@ -286,7 +316,7 @@ class GridChargeController:
                 capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
                 charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
                 min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
-                pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]),
+                pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
             ))
             await self._async_apply(now)
         finally:
@@ -296,11 +326,13 @@ class GridChargeController:
             self.hass.async_create_task(self._async_tick())
 
     def _keep_applied(self, now: datetime) -> bool:
-        """Laufendes Fenster bis zu seinem Ende halten (keine Schreibstürme an Intervallgrenzen)."""
+        """Keep the running window until its end (no write storms at interval borders)."""
         return bool(self._applied and self._applied_until and now < self._applied_until
                     and self.result.status not in ("off", "full", "no_data"))
 
     async def _async_apply(self, now: datetime) -> None:
+        """Bring the inverter in line with the plan."""
+        # The window we want: running block, power in % of the rated power.
         enabled = self.settings["active"] and self.settings["mode"] != "off"
         want = None
         if enabled and self.result.current_block:
@@ -308,46 +340,48 @@ class GridChargeController:
             pct = int(round(min(100.0, max(1.0, float(self.settings["charge_kw"]) * 1000.0
                                            / self.rated_w() * 100.0))))
             want = (start, end, pct)
-            if start == end:      # z. B. Zeitumstellung: kein gültiges Fenster
+            if start == end:      # e.g. daylight saving change: no valid window
                 want = None
 
+        # While our window is written: watch for other writers, keep the window.
         if self._applied and enabled:
             if self._detect_override():
                 return
             if want is None and self._keep_applied(now):
                 return
 
+        # Nothing wanted: restore (unless pausing after an error).
         if want is None:
             if (self._applied or self._saved) and not (self._pause_until and now < self._pause_until):
-                await self._async_release("kein Ladeblock aktiv")
+                await self._async_release("no charge block active")
             return
         if not self.write_allowed:
-            self._control_error = "Schreiben ist in den Optionen deaktiviert."
+            self._control_error = t(self.lang, "write_disabled")
             return
         if self._pause_until and now < self._pause_until:
             return
+        # Already written.
         if want == self._applied:
             return
         cap = self.capacity_kwh() or 0
         if not self._applied and cap and self.result.need_kwh < cap * REENGAGE_SOC / 100.0:
-            return               # Hysterese: erst bei nennenswertem Bedarf neu starten
+            return               # hysteresis: start again only for a noticeable need
+        # The inverter only knows clock times: refuse if its clock is off.
         off = self.clock_offset()
         if off is not None and abs(off) > CLOCK_TOLERANCE:
-            self._control_error = (f"Uhr des Wechselrichters weicht {off.total_seconds() / 60:.0f} min ab – "
-                                   "bitte „Uhrzeit synchronisieren“ drücken. Kein Ladefenster gesetzt.")
+            self._control_error = t(self.lang, "gc_clock", minutes=f"{off.total_seconds() / 60:.0f}")
             return
         await self._async_engage(*want, now=now)
 
     def _detect_override(self) -> bool:
-        """Hat ein anderes System (z. B. EKD-HEMS) unsere Werte überschrieben?"""
+        """Has another system (e.g. the EKD HEMS) overwritten our values?"""
         d = self.hub.data or {}
         changed = [k for k, v in self._written.items() if k in d and d[k] is not None and int(d[k]) != v]
         if not changed:
             return False
-        self._control_error = ("Ein anderes System hat die Einstellungen überschrieben ("
-                               + ", ".join(changed) + "). Steuerung wurde ausgeschaltet – bitte das "
-                               "preisbasierte Laden in der Ampere.IQ-App deaktivieren.")
-        _LOGGER.warning("Netzladen: %s", self._control_error)
+        # Step back: switch control off and forget our window.
+        self._control_error = t(self.lang, "gc_override", keys=", ".join(changed))
+        _LOGGER.warning("Grid charging: other system overwrote %s, control switched off", changed)
         self.settings["active"] = False
         self.hass.async_create_task(self._async_save())
         self._applied = None
@@ -355,24 +389,28 @@ class GridChargeController:
         return True
 
     async def _write(self, key: str, value: Any) -> None:
+        """Write one register value through the hub (with read-back check)."""
         await self.hub.async_write_value(key, value)
 
     async def _async_engage(self, start: str, end: str, pct: int, now: datetime) -> None:
+        """Write charge slot 7 and switch to time-of-use mode."""
         try:
+            # Fresh values; remember the original ones before the first change.
             fresh = await self.hub.async_read_values(FRESH_KEYS)
             app_mode = int(fresh["app_mode"])
             outside = int(fresh["tou_outside_mode"])
             mask = int(fresh["charge_slot_enable"])
             if self._saved is None:
                 if app_mode not in RESTORABLE_MODES:
-                    raise RuntimeError(f"Betriebsart {app_mode} kann nicht wiederhergestellt werden – "
-                                       "bitte am Wechselrichter eine Betriebsart 0–3 wählen")
+                    raise RuntimeError(t(self.lang, "gc_mode_unrestorable", mode=app_mode))
                 self._saved = {"app_mode": app_mode, "tou_outside_mode": outside}
                 await self._async_save()
+            # The slot itself.
             await self._write(f"charge{SLOT}_start", start)
             await self._write(f"charge{SLOT}_end", end)
-            await self._write(f"charge{SLOT}_days", 1 << now.weekday())   # nur heute
+            await self._write(f"charge{SLOT}_days", 1 << now.weekday())   # today only
             await self._write(f"charge{SLOT}_power", pct)
+            # Self-consumption outside the slots, enable bit, time-of-use mode.
             if outside != 1:
                 await self._write("tou_outside_mode", 1)
             if not mask & SLOT_BIT:
@@ -382,51 +420,58 @@ class GridChargeController:
             self._written = {"app_mode": 1, "tou_outside_mode": 1,
                              "charge_slot_enable": mask | SLOT_BIT}
             self._applied = (start, end, pct)
+            # Absolute end of the written window.
             hh, mm = (int(x) for x in end.split(":"))
             until = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
             self._applied_until = until if until > now else until + timedelta(days=1)
             self._control_error = None
+            # Hint if the grid import limit is lower than the requested power.
             limit = (self.hub.data or {}).get("grid_max_charge_power")
             if isinstance(limit, (int, float)) and limit < pct:
-                self._control_error = (f"Hinweis: max. Netzbezug 0x364F steht auf {limit:.0f} % und begrenzt "
-                                       f"die Ladeleistung ({pct} % angefordert).")
-            _LOGGER.info("Netzladen: Ladefenster %s–%s mit %s %% gesetzt", start, end, pct)
+                self._control_error = t(self.lang, "gc_import_limited", limit=f"{limit:.0f}", pct=pct)
+            _LOGGER.info("Grid charging: charge window %s–%s at %s %% set", start, end, pct)
         except Exception as err:
-            self._control_error = f"Ladefenster konnte nicht gesetzt werden: {err}"
+            # Pause, then undo whatever part was written.
+            self._control_error = t(self.lang, "gc_set_failed", error=err)
             self._pause_until = now + ERROR_PAUSE
-            _LOGGER.warning("Netzladen: %s", err)
+            _LOGGER.warning("Grid charging: %s", err)
             if self._saved or self._applied:
-                await self._async_release("Fehler beim Setzen")
+                await self._async_release("error while setting")
 
     async def _async_release(self, reason: str) -> None:
+        """Clear our slot bit and restore app mode and 0x365F."""
         if not self.write_allowed:
             return
         try:
+            # Fresh values; the slot bit is cleared in any case.
             fresh = await self.hub.async_read_values(FRESH_KEYS)
             mask = int(fresh["charge_slot_enable"])
             if mask & SLOT_BIT:
                 await self._write("charge_slot_enable", mask & ~SLOT_BIT)
             if self._saved:
-                # nur zurücksetzen, was noch unserem Wert entspricht (sonst hat ein anderes System übernommen)
+                # only restore what still holds our value (otherwise another system took over)
                 if int(fresh["app_mode"]) == 1 and self._saved["app_mode"] != 1:
                     await self._write("app_mode", self._saved["app_mode"])
                 if int(fresh["tou_outside_mode"]) == 1 and self._saved["tou_outside_mode"] != 1:
                     await self._write("tou_outside_mode", self._saved["tou_outside_mode"])
+            # Forget everything about our change.
             self._saved = None
             self._applied = None
             self._applied_until = None
             self._written = {}
             await self._async_save()
-            _LOGGER.info("Netzladen: Ladefenster zurückgenommen (%s)", reason)
+            _LOGGER.info("Grid charging: charge window removed (%s)", reason)
         except Exception as err:
-            self._control_error = f"Zurücksetzen fehlgeschlagen ({reason}): {err}"
+            self._control_error = t(self.lang, "gc_reset_failed", error=err)
             self._pause_until = dt_util.now() + ERROR_PAUSE
-            _LOGGER.warning("Netzladen: %s", self._control_error)
+            _LOGGER.warning("Grid charging: reset failed (%s): %s", reason, err)
 
-    # ---------------------------------------------------------- Anzeige
+    # ---------------------------------------------------------- display
     def attributes(self) -> dict[str, Any]:
+        """State attributes read by the grid charging card."""
         r = self.result
         now = dt_util.now()
+        # Prices from one hour ago on; 1 marks planned intervals.
         horizon = now - timedelta(hours=1)
         sel = {s.start for s in r.selected}
         prices = [[s.start.isoformat(), round(s.price, 2), 1 if s.start in sel else 0]

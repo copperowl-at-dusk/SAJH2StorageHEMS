@@ -7,7 +7,7 @@
           "host": "IP-Adresse",
           "name": "Name",
           "port": "Modbus-TCP-Port",
-          "unit": "Unit",
+          "unit": "Unit-ID",
           "scan_interval": "Abfrageintervall in Sekunden",
           "battery_nominal_capacity_kwh": "Batterie-Nennkapazität (kWh)",
           "pv_nominal_power_kw": "PV-Nennleistung (kW)",
@@ -43,7 +43,7 @@
           "host": "IP-Adresse",
           "name": "Name",
           "port": "Modbus-TCP-Port",
-          "unit": "Unit",
+          "unit": "Unit-ID",
           "scan_interval": "Abfrageintervall in Sekunden",
           "battery_nominal_capacity_kwh": "Batterie-Nennkapazität (kWh)",
           "pv_nominal_power_kw": "PV-Nennleistung (kW)",
@@ -64,6 +64,610 @@
     },
     "error": {
       "invalid_host": "Ungültige Adresse"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "devicetype": {
+        "name": "Gerätetyp"
+      },
+      "subtype": {
+        "name": "Untertyp"
+      },
+      "commver": {
+        "name": "Version Kommunikationsprotokoll"
+      },
+      "serialnumber": {
+        "name": "Seriennummer"
+      },
+      "productcode": {
+        "name": "Produktcode"
+      },
+      "dv": {
+        "name": "Softwareversion Display"
+      },
+      "mcv": {
+        "name": "Softwareversion Hauptsteuerung"
+      },
+      "scv": {
+        "name": "Softwareversion Nebensteuerung"
+      },
+      "disphwversion": {
+        "name": "Hardwareversion Displayplatine"
+      },
+      "ctrlhwversion": {
+        "name": "Hardwareversion Steuerplatine"
+      },
+      "powerhwversion": {
+        "name": "Hardwareversion Leistungsplatine"
+      },
+      "batteryvoltage": {
+        "name": "Batteriespannung"
+      },
+      "batterycurrent": {
+        "name": "Batteriestrom"
+      },
+      "batterypower": {
+        "name": "Batterieleistung"
+      },
+      "batterytemperature": {
+        "name": "Batterietemperatur"
+      },
+      "batterypercent": {
+        "name": "Batterie-Ladezustand"
+      },
+      "battery_module_count": {
+        "name": "Anzahl Batteriemodule"
+      },
+      "battery_capacity_ah": {
+        "name": "Batteriekapazität (Ah)"
+      },
+      "battery_available_capacity": {
+        "name": "Verfügbare Batteriekapazität"
+      },
+      "battery_online_mask": {
+        "name": "Batterie-Onlinemaske"
+      },
+      "battery_1_soc": {
+        "name": "Batteriestapel Ladezustand"
+      },
+      "battery_1_soh": {
+        "name": "Batteriestapel Gesundheitszustand"
+      },
+      "battery_1_voltage": {
+        "name": "Batteriestapel Spannung"
+      },
+      "battery_1_current": {
+        "name": "Batteriestapel Strom"
+      },
+      "battery_1_temperature": {
+        "name": "Batteriestapel Temperatur"
+      },
+      "battery_1_cycles": {
+        "name": "Batteriestapel Zyklen"
+      },
+      "pv1volt": {
+        "name": "PV1 Spannung"
+      },
+      "pv1curr": {
+        "name": "PV1 Strom"
+      },
+      "pv1power": {
+        "name": "PV1 Leistung"
+      },
+      "pv2volt": {
+        "name": "PV2 Spannung"
+      },
+      "pv2curr": {
+        "name": "PV2 Strom"
+      },
+      "pv2power": {
+        "name": "PV2 Leistung"
+      },
+      "totalpvpower": {
+        "name": "PV-Gesamtleistung"
+      },
+      "gridpower": {
+        "name": "Netzleistung"
+      },
+      "dailypvgeneration": {
+        "name": "PV-Erzeugung heute"
+      },
+      "monthpvgeneration": {
+        "name": "PV-Erzeugung Monat"
+      },
+      "yearpvgeneration": {
+        "name": "PV-Erzeugung Jahr"
+      },
+      "totalpvgeneration": {
+        "name": "PV-Erzeugung gesamt"
+      },
+      "dailychargebattery": {
+        "name": "Batterieladung heute"
+      },
+      "monthchargebattery": {
+        "name": "Batterieladung Monat"
+      },
+      "yearchargebattery": {
+        "name": "Batterieladung Jahr"
+      },
+      "totalchargebattery": {
+        "name": "Batterieladung gesamt"
+      },
+      "dailydischargebattery": {
+        "name": "Batterieentladung heute"
+      },
+      "monthdischargebattery": {
+        "name": "Batterieentladung Monat"
+      },
+      "yeardischargebattery": {
+        "name": "Batterieentladung Jahr"
+      },
+      "totaldischargebattery": {
+        "name": "Batterieentladung gesamt"
+      },
+      "pvflowtext": {
+        "name": "PV-Fluss Text"
+      },
+      "pvflow": {
+        "name": "PV-Fluss"
+      },
+      "batteryflowtext": {
+        "name": "Batteriefluss Text"
+      },
+      "batteryflow": {
+        "name": "Batteriefluss"
+      },
+      "gridflowtext": {
+        "name": "Netzfluss Text"
+      },
+      "gridflow": {
+        "name": "Netzfluss"
+      },
+      "devicestatus": {
+        "name": "Gerätestatus"
+      },
+      "devicestatus_raw": {
+        "name": "Gerätestatus Rohwert"
+      },
+      "deviceerror": {
+        "name": "Gerätefehler"
+      },
+      "grid_voltage_l1": {
+        "name": "Netzspannung L1"
+      },
+      "grid_voltage_l2": {
+        "name": "Netzspannung L2"
+      },
+      "grid_voltage_l3": {
+        "name": "Netzspannung L3"
+      },
+      "grid_frequency": {
+        "name": "Netzfrequenz"
+      },
+      "dailygridimportenergy": {
+        "name": "Netzbezug heute"
+      },
+      "monthgridimportenergy": {
+        "name": "Netzbezug Monat"
+      },
+      "yeargridimportenergy": {
+        "name": "Netzbezug Jahr"
+      },
+      "totalgridimportenergy": {
+        "name": "Netzbezug gesamt"
+      },
+      "dailygridexportenergy": {
+        "name": "Netzeinspeisung heute"
+      },
+      "monthgridexportenergy": {
+        "name": "Netzeinspeisung Monat"
+      },
+      "yeargridexportenergy": {
+        "name": "Netzeinspeisung Jahr"
+      },
+      "totalgridexportenergy": {
+        "name": "Netzeinspeisung gesamt"
+      },
+      "battery_health": {
+        "name": "Batteriezustand",
+        "state": {
+          "ok": "OK",
+          "warning": "Warnung",
+          "fault": "Störung"
+        }
+      },
+      "gridcharge_plan": {
+        "name": "Netzladen Plan",
+        "state": {
+          "off": "Aus",
+          "no_prices": "Keine Preise",
+          "no_data": "Keine Daten",
+          "full": "Ziel erreicht",
+          "waiting": "Wartet auf günstige Preise",
+          "planned": "Geplant",
+          "charging": "Lädt aus dem Netz"
+        }
+      },
+      "forecast_pv": {
+        "name": "PV-Prognose 24 h"
+      },
+      "forecast_dunkelflaute": {
+        "name": "Dunkelflaute-Wahrscheinlichkeit"
+      },
+      "balance_model": {
+        "name": "Tagesbilanz",
+        "state": {
+          "surplus": "Überschuss",
+          "tight": "Knapp",
+          "deficit": "Defizit",
+          "dark": "Dunkelflaute",
+          "learning": "Lernt noch"
+        }
+      },
+      "balance_night": {
+        "name": "Nachtbedarf"
+      },
+      "balance_surplus": {
+        "name": "Solarüberschuss"
+      },
+      "shift_status": {
+        "name": "Solarverschiebung",
+        "state": {
+          "off": "Aus",
+          "no_data": "Keine Daten",
+          "waiting_pv": "Wartet auf PV",
+          "not_today": "Heute nicht",
+          "braking": "Bremst",
+          "released": "Freigegeben",
+          "done": "Für heute fertig"
+        }
+      },
+      "inverter_clock_offset": {
+        "name": "Uhrzeitabweichung Wechselrichter"
+      },
+      "backup_reserve": {
+        "name": "Backup-Reserve"
+      }
+    },
+    "binary_sensor": {
+      "island_mode": {
+        "name": "Inselbetrieb"
+      },
+      "grid_mode": {
+        "name": "Netzbetrieb"
+      }
+    },
+    "switch": {
+      "gridcharge_active": {
+        "name": "Netzladen Steuerung"
+      },
+      "shift_active": {
+        "name": "Solarverschiebung Steuerung"
+      }
+    },
+    "select": {
+      "gridcharge_mode": {
+        "name": "Netzladen Modus",
+        "state": {
+          "off": "Aus",
+          "limit": "Preisgrenze",
+          "auto": "Automatisch"
+        }
+      },
+      "shift_mode": {
+        "name": "Solarverschiebung Modus",
+        "state": {
+          "off": "Aus",
+          "auto": "Automatisch"
+        }
+      },
+      "reg_charge_slot_enable": {
+        "name": "Ladefenster Freigabemaske"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Entladefenster Freigabemaske"
+      },
+      "reg_charge_slot_start": {
+        "name": "Ladefenster {slot} Beginn"
+      },
+      "reg_charge_slot_end": {
+        "name": "Ladefenster {slot} Ende"
+      },
+      "reg_charge_slot_days": {
+        "name": "Ladefenster {slot} Wochentage"
+      },
+      "reg_charge_slot_power": {
+        "name": "Ladefenster {slot} Leistung"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Entladefenster {slot} Beginn"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Entladefenster {slot} Ende"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Entladefenster {slot} Wochentage"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Entladefenster {slot} Leistung"
+      },
+      "reg_buzzer": {
+        "name": "Summer"
+      },
+      "reg_passive_mode": {
+        "name": "Passives Laden/Entladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passiv Netzbezugsleistung"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passiv Netzeinspeiseleistung"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passiv Batterieladeleistung"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passiv Batterieentladeleistung"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Entladegrenze netzparallel"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Entladegrenze Inselbetrieb"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Ladegrenze"
+      },
+      "reg_app_mode": {
+        "name": "Betriebsart"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Batterie-Ladeleistungsgrenze"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Batterie-Entladeleistungsgrenze"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. Netzbezugsleistung"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup-Reserve Ladezustand"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Betrieb außerhalb der Zeitfenster"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Zeitsteuerung Batterie ins Netz"
+      },
+      "reg_led_mode": {
+        "name": "LED-Ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Zwangsladeleistung"
+      }
+    },
+    "number": {
+      "gridcharge_price_limit": {
+        "name": "Netzladen Preisgrenze"
+      },
+      "gridcharge_target_soc": {
+        "name": "Netzladen Ziel-Ladezustand"
+      },
+      "gridcharge_charge_kw": {
+        "name": "Netzladen Ladeleistung"
+      },
+      "gridcharge_min_spread": {
+        "name": "Netzladen Mindestabstand"
+      },
+      "gridcharge_efficiency": {
+        "name": "Netzladen Wirkungsgrad"
+      },
+      "gridcharge_pv_credit": {
+        "name": "Netzladen PV-Anrechnung"
+      },
+      "gridcharge_price_offset": {
+        "name": "Netzladen Preiszuschlag"
+      },
+      "shift_brake_kw": {
+        "name": "Solarverschiebung Bremsleistung"
+      },
+      "shift_latest_release": {
+        "name": "Solarverschiebung späteste Freigabe"
+      },
+      "shift_export_limit_pct": {
+        "name": "Solarverschiebung Einspeisegrenze"
+      },
+      "dunkelflaute_threshold": {
+        "name": "Dunkelflaute-Schwelle"
+      },
+      "reg_charge_slot_enable": {
+        "name": "Ladefenster Freigabemaske"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Entladefenster Freigabemaske"
+      },
+      "reg_charge_slot_start": {
+        "name": "Ladefenster {slot} Beginn"
+      },
+      "reg_charge_slot_end": {
+        "name": "Ladefenster {slot} Ende"
+      },
+      "reg_charge_slot_days": {
+        "name": "Ladefenster {slot} Wochentage"
+      },
+      "reg_charge_slot_power": {
+        "name": "Ladefenster {slot} Leistung"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Entladefenster {slot} Beginn"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Entladefenster {slot} Ende"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Entladefenster {slot} Wochentage"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Entladefenster {slot} Leistung"
+      },
+      "reg_buzzer": {
+        "name": "Summer"
+      },
+      "reg_passive_mode": {
+        "name": "Passives Laden/Entladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passiv Netzbezugsleistung"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passiv Netzeinspeiseleistung"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passiv Batterieladeleistung"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passiv Batterieentladeleistung"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Entladegrenze netzparallel"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Entladegrenze Inselbetrieb"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Ladegrenze"
+      },
+      "reg_app_mode": {
+        "name": "Betriebsart"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Batterie-Ladeleistungsgrenze"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Batterie-Entladeleistungsgrenze"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. Netzbezugsleistung"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup-Reserve Ladezustand"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Betrieb außerhalb der Zeitfenster"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Zeitsteuerung Batterie ins Netz"
+      },
+      "reg_led_mode": {
+        "name": "LED-Ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Zwangsladeleistung"
+      }
+    },
+    "button": {
+      "clear_current_fault": {
+        "name": "Aktuellen Fehler quittieren"
+      },
+      "clear_fault_history": {
+        "name": "Fehlerspeicher löschen"
+      },
+      "sync_time": {
+        "name": "Uhrzeit synchronisieren"
+      },
+      "restart": {
+        "name": "Wechselrichter neu starten"
+      },
+      "read_time": {
+        "name": "Uhrzeit abrufen"
+      }
+    },
+    "time": {
+      "reg_charge_slot_enable": {
+        "name": "Ladefenster Freigabemaske"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Entladefenster Freigabemaske"
+      },
+      "reg_charge_slot_start": {
+        "name": "Ladefenster {slot} Beginn"
+      },
+      "reg_charge_slot_end": {
+        "name": "Ladefenster {slot} Ende"
+      },
+      "reg_charge_slot_days": {
+        "name": "Ladefenster {slot} Wochentage"
+      },
+      "reg_charge_slot_power": {
+        "name": "Ladefenster {slot} Leistung"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Entladefenster {slot} Beginn"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Entladefenster {slot} Ende"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Entladefenster {slot} Wochentage"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Entladefenster {slot} Leistung"
+      },
+      "reg_buzzer": {
+        "name": "Summer"
+      },
+      "reg_passive_mode": {
+        "name": "Passives Laden/Entladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passiv Netzbezugsleistung"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passiv Netzeinspeiseleistung"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passiv Batterieladeleistung"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passiv Batterieentladeleistung"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Entladegrenze netzparallel"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Entladegrenze Inselbetrieb"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Ladegrenze"
+      },
+      "reg_app_mode": {
+        "name": "Betriebsart"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Batterie-Ladeleistungsgrenze"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Batterie-Entladeleistungsgrenze"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. Netzbezugsleistung"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup-Reserve Ladezustand"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Betrieb außerhalb der Zeitfenster"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Zeitsteuerung Batterie ins Netz"
+      },
+      "reg_led_mode": {
+        "name": "LED-Ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Zwangsladeleistung"
+      }
     }
   },
   "services": {

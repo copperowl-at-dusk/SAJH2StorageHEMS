@@ -1,0 +1,321 @@
+"""Build strings.json and translations/{en,de,zh-Hans,ja}.json from one table.
+
+Why: four translation files with ~150 entries each drift apart quickly when
+edited by hand.  This script is the single source; run it after changing a
+text and commit the generated files.
+
+    python3 tools/build_translations.py
+
+Each entry is (English, German, Simplified Chinese, Japanese).
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+
+# Output order of the languages in every tuple below.
+LANGS = ("en", "de", "zh-Hans", "ja")
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ampere_modbus"
+
+# ---------------------------------------------------------------- config / options
+FIELDS = {
+    "host": ("IP address", "IP-Adresse", "IP 地址", "IP アドレス"),
+    "name": ("Name", "Name", "名称", "名前"),
+    "port": ("Modbus TCP port", "Modbus-TCP-Port", "Modbus TCP 端口", "Modbus TCP ポート"),
+    "unit": ("Unit ID", "Unit-ID", "从站地址", "ユニット ID"),
+    "scan_interval": ("Polling interval in seconds", "Abfrageintervall in Sekunden", "轮询间隔（秒）", "ポーリング間隔（秒）"),
+    "battery_nominal_capacity_kwh": ("Battery nominal capacity (kWh)", "Batterie-Nennkapazität (kWh)", "电池额定容量（kWh）", "蓄電池の定格容量（kWh）"),
+    "pv_nominal_power_kw": ("PV nominal power (kW)", "PV-Nennleistung (kW)", "光伏额定功率（kW）", "太陽光の定格出力（kW）"),
+    "inverter_nominal_power_kw": ("Inverter nominal power (kW)", "Wechselrichter-Nennleistung (kW)", "逆变器额定功率（kW）", "インバーターの定格出力（kW）"),
+    "pv_feed_in_limit_percent": ("PV feed-in limit (%)", "PV-Einspeisegrenze (%)", "光伏馈网上限（%）", "太陽光の売電上限（%）"),
+    "base_load_w": ("Base load (W)", "Grundlast (W)", "基础负荷（W）", "ベース負荷（W）"),
+    "flexible_load_available_w": ("Flexible load available (W)", "Verfügbare flexible Last (W)", "可用柔性负荷（W）", "利用可能な柔軟負荷（W）"),
+    "max_storage_charge_power_w": ("Max storage charge power (W)", "Max. Speicher-Ladeleistung (W)", "储能最大充电功率（W）", "蓄電池の最大充電電力（W）"),
+    "clipping_safety_reserve_w": ("Clipping safety reserve (W)", "Sicherheitsreserve Abregelung (W)", "削峰安全余量（W）", "出力抑制の安全余裕（W）"),
+    "extended_read": ("Read all registers (extended)", "Alle Register lesen (erweitert)", "读取全部寄存器（扩展）", "すべてのレジスタを読む（拡張）"),
+    "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
+    "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（エキスパートレジスタを書き込み可）"),
+    "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 住宅（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
+    "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
+    "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
+}
+TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
+OPTIONS_DESC = (
+    "Writing stays off until you enable it. Disable the KiwiGrid/EKD HEMS before writing, otherwise both systems overwrite each other.",
+    "Schreiben ist ausgeschaltet, bis du es aktivierst. Vor dem Schreiben das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme gegenseitig.",
+    "在你启用之前写入保持关闭。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
+    "有効にするまで書き込みはオフのままです。書き込む前に KiwiGrid/EKD の HEMS を無効にしてください。そうしないと両方のシステムが互いに上書きします。",
+)
+ALREADY = ("Device is already configured", "Gerät ist bereits konfiguriert", "设备已配置", "デバイスはすでに設定されています")
+INVALID_HOST = ("Invalid host", "Ungültige Adresse", "无效的地址", "無効なアドレスです")
+
+# ---------------------------------------------------------------- action set_forecast
+SERVICE = {
+    "name": ("Set forecast", "Prognose übergeben", "设置预测", "予測を設定"),
+    "description": (
+        "Outer control loop: PV forecast and dark-doldrums probability as time series (default 15 min, up to two days).",
+        "Äußerer Regelkreis: PV-Prognose und Dunkelflaute-Wahrscheinlichkeit als Zeitreihe (Standard 15 min, bis zwei Tage).",
+        "外部控制回路：光伏预测和无风无光概率的时间序列（默认 15 分钟，最多两天）。",
+        "外側の制御ループ：太陽光予測と暗い無風期の確率を時系列で渡します（既定 15 分、最大 2 日）。",
+    ),
+}
+SERVICE_FIELDS = {
+    "config_entry_id": (("System", "Anlage", "系统", "システム"),
+                        ("Optional; without it the forecast applies to all systems.", "Optional; ohne Angabe gilt die Prognose für alle Anlagen.",
+                         "可选；不填写时预测适用于所有系统。", "任意。省略するとすべてのシステムに適用されます。")),
+    "start": (("Start", "Beginn", "开始", "開始"),
+              ("Start of the first interval, ISO 8601 with time zone.", "Beginn des ersten Intervalls, ISO 8601 mit Zeitzone.",
+               "第一个时段的开始时间，ISO 8601 格式并含时区。", "最初の区間の開始時刻（ISO 8601、タイムゾーン付き）。")),
+    "step_minutes": (("Interval", "Intervall", "时段", "区間"),
+                     ("Interval length in minutes (default 15).", "Länge eines Intervalls in Minuten (Standard 15).",
+                      "每个时段的长度（分钟，默认 15）。", "区間の長さ（分、既定 15）。")),
+    "pv_kw": (("PV power", "PV-Leistung", "光伏功率", "太陽光出力"),
+              ("List of mean PV power per interval in kW.", "Liste der mittleren PV-Leistung je Intervall in kW.",
+               "每个时段的平均光伏功率列表（kW）。", "区間ごとの平均太陽光出力のリスト（kW）。")),
+    "dunkelflaute": (("Dark doldrums", "Dunkelflaute", "无风无光", "暗い無風期"),
+                     ("List of probabilities per interval, 0 to 1.", "Liste der Wahrscheinlichkeiten je Intervall, 0 bis 1.",
+                      "每个时段的概率列表，0 到 1。", "区間ごとの確率のリスト（0〜1）。")),
+    "source": (("Source", "Quelle", "来源", "ソース"),
+               ("Name of the forecast model.", "Name des Prognosemodells.", "预测模型的名称。", "予測モデルの名前。")),
+}
+
+# ---------------------------------------------------------------- entity names
+# Main sensors of the original integration (translation key = description key).
+SENSORS = {
+    "devicetype": ("Device type", "Gerätetyp", "设备类型", "デバイスタイプ"),
+    "subtype": ("Sub type", "Untertyp", "子类型", "サブタイプ"),
+    "commver": ("Comms protocol version", "Version Kommunikationsprotokoll", "通信协议版本", "通信プロトコルのバージョン"),
+    "serialnumber": ("Serial number", "Seriennummer", "序列号", "シリアル番号"),
+    "productcode": ("Product code", "Produktcode", "产品代码", "製品コード"),
+    "dv": ("Display software version", "Softwareversion Display", "显示板软件版本", "ディスプレイのソフトウェアバージョン"),
+    "mcv": ("Master control software version", "Softwareversion Hauptsteuerung", "主控软件版本", "メイン制御のソフトウェアバージョン"),
+    "scv": ("Slave control software version", "Softwareversion Nebensteuerung", "从控软件版本", "サブ制御のソフトウェアバージョン"),
+    "disphwversion": ("Display board hardware version", "Hardwareversion Displayplatine", "显示板硬件版本", "ディスプレイ基板のハードウェアバージョン"),
+    "ctrlhwversion": ("Control board hardware version", "Hardwareversion Steuerplatine", "控制板硬件版本", "制御基板のハードウェアバージョン"),
+    "powerhwversion": ("Power board hardware version", "Hardwareversion Leistungsplatine", "功率板硬件版本", "電源基板のハードウェアバージョン"),
+    "batteryvoltage": ("Battery voltage", "Batteriespannung", "电池电压", "蓄電池の電圧"),
+    "batterycurrent": ("Battery current", "Batteriestrom", "电池电流", "蓄電池の電流"),
+    "batterypower": ("Battery power", "Batterieleistung", "电池功率", "蓄電池の電力"),
+    "batterytemperature": ("Battery temperature", "Batterietemperatur", "电池温度", "蓄電池の温度"),
+    "batterypercent": ("Battery state of charge", "Batterie-Ladezustand", "电池荷电状态", "蓄電池の充電率"),
+    "battery_module_count": ("Battery module count", "Anzahl Batteriemodule", "电池模块数量", "蓄電池モジュール数"),
+    "battery_capacity_ah": ("Battery capacity (Ah)", "Batteriekapazität (Ah)", "电池容量（Ah）", "蓄電池の容量（Ah）"),
+    "battery_available_capacity": ("Battery available capacity", "Verfügbare Batteriekapazität", "电池可用容量", "蓄電池の利用可能容量"),
+    "battery_online_mask": ("Battery online mask", "Batterie-Onlinemaske", "电池在线掩码", "蓄電池オンラインマスク"),
+    "battery_1_soc": ("Battery stack state of charge", "Batteriestapel Ladezustand", "电池堆荷电状态", "蓄電池スタックの充電率"),
+    "battery_1_soh": ("Battery stack state of health", "Batteriestapel Gesundheitszustand", "电池堆健康状态", "蓄電池スタックの健全度"),
+    "battery_1_voltage": ("Battery stack voltage", "Batteriestapel Spannung", "电池堆电压", "蓄電池スタックの電圧"),
+    "battery_1_current": ("Battery stack current", "Batteriestapel Strom", "电池堆电流", "蓄電池スタックの電流"),
+    "battery_1_temperature": ("Battery stack temperature", "Batteriestapel Temperatur", "电池堆温度", "蓄電池スタックの温度"),
+    "battery_1_cycles": ("Battery stack cycles", "Batteriestapel Zyklen", "电池堆循环次数", "蓄電池スタックのサイクル数"),
+    "pv1volt": ("PV1 voltage", "PV1 Spannung", "PV1 电压", "PV1 電圧"),
+    "pv1curr": ("PV1 current", "PV1 Strom", "PV1 电流", "PV1 電流"),
+    "pv1power": ("PV1 power", "PV1 Leistung", "PV1 功率", "PV1 出力"),
+    "pv2volt": ("PV2 voltage", "PV2 Spannung", "PV2 电压", "PV2 電圧"),
+    "pv2curr": ("PV2 current", "PV2 Strom", "PV2 电流", "PV2 電流"),
+    "pv2power": ("PV2 power", "PV2 Leistung", "PV2 功率", "PV2 出力"),
+    "totalpvpower": ("Total PV power", "PV-Gesamtleistung", "光伏总功率", "太陽光の合計出力"),
+    "gridpower": ("Grid power", "Netzleistung", "电网功率", "系統電力"),
+    "dailypvgeneration": ("PV generation today", "PV-Erzeugung heute", "今日光伏发电量", "本日の太陽光発電量"),
+    "monthpvgeneration": ("PV generation this month", "PV-Erzeugung Monat", "本月光伏发电量", "今月の太陽光発電量"),
+    "yearpvgeneration": ("PV generation this year", "PV-Erzeugung Jahr", "今年光伏发电量", "今年の太陽光発電量"),
+    "totalpvgeneration": ("PV generation total", "PV-Erzeugung gesamt", "光伏累计发电量", "太陽光の累計発電量"),
+    "dailychargebattery": ("Battery charge today", "Batterieladung heute", "今日电池充电量", "本日の蓄電池充電量"),
+    "monthchargebattery": ("Battery charge this month", "Batterieladung Monat", "本月电池充电量", "今月の蓄電池充電量"),
+    "yearchargebattery": ("Battery charge this year", "Batterieladung Jahr", "今年电池充电量", "今年の蓄電池充電量"),
+    "totalchargebattery": ("Battery charge total", "Batterieladung gesamt", "电池累计充电量", "蓄電池の累計充電量"),
+    "dailydischargebattery": ("Battery discharge today", "Batterieentladung heute", "今日电池放电量", "本日の蓄電池放電量"),
+    "monthdischargebattery": ("Battery discharge this month", "Batterieentladung Monat", "本月电池放电量", "今月の蓄電池放電量"),
+    "yeardischargebattery": ("Battery discharge this year", "Batterieentladung Jahr", "今年电池放电量", "今年の蓄電池放電量"),
+    "totaldischargebattery": ("Battery discharge total", "Batterieentladung gesamt", "电池累计放电量", "蓄電池の累計放電量"),
+    "pvflowtext": ("PV flow text", "PV-Fluss Text", "光伏流向文本", "太陽光フローのテキスト"),
+    "pvflow": ("PV flow", "PV-Fluss", "光伏流向", "太陽光フロー"),
+    "batteryflowtext": ("Battery flow text", "Batteriefluss Text", "电池流向文本", "蓄電池フローのテキスト"),
+    "batteryflow": ("Battery flow", "Batteriefluss", "电池流向", "蓄電池フロー"),
+    "gridflowtext": ("Grid flow text", "Netzfluss Text", "电网流向文本", "系統フローのテキスト"),
+    "gridflow": ("Grid flow", "Netzfluss", "电网流向", "系統フロー"),
+    "devicestatus": ("Device status", "Gerätestatus", "设备状态", "デバイスの状態"),
+    "devicestatus_raw": ("Device status raw", "Gerätestatus Rohwert", "设备状态原始值", "デバイスの状態（生値）"),
+    "deviceerror": ("Device error", "Gerätefehler", "设备故障", "デバイスのエラー"),
+    "grid_voltage_l1": ("Grid voltage L1", "Netzspannung L1", "电网电压 L1", "系統電圧 L1"),
+    "grid_voltage_l2": ("Grid voltage L2", "Netzspannung L2", "电网电压 L2", "系統電圧 L2"),
+    "grid_voltage_l3": ("Grid voltage L3", "Netzspannung L3", "电网电压 L3", "系統電圧 L3"),
+    "grid_frequency": ("Grid frequency", "Netzfrequenz", "电网频率", "系統周波数"),
+    "dailygridimportenergy": ("Grid import today", "Netzbezug heute", "今日电网取电量", "本日の系統受電量"),
+    "monthgridimportenergy": ("Grid import this month", "Netzbezug Monat", "本月电网取电量", "今月の系統受電量"),
+    "yeargridimportenergy": ("Grid import this year", "Netzbezug Jahr", "今年电网取电量", "今年の系統受電量"),
+    "totalgridimportenergy": ("Grid import total", "Netzbezug gesamt", "电网累计取电量", "系統の累計受電量"),
+    "dailygridexportenergy": ("Grid feed-in today", "Netzeinspeisung heute", "今日馈网电量", "本日の売電量"),
+    "monthgridexportenergy": ("Grid feed-in this month", "Netzeinspeisung Monat", "本月馈网电量", "今月の売電量"),
+    "yeargridexportenergy": ("Grid feed-in this year", "Netzeinspeisung Jahr", "今年馈网电量", "今年の売電量"),
+    "totalgridexportenergy": ("Grid feed-in total", "Netzeinspeisung gesamt", "累计馈网电量", "累計売電量"),
+    # Feature sensors.
+    "battery_health": ("Battery health", "Batteriezustand", "电池健康", "蓄電池の健全性"),
+    "gridcharge_plan": ("Grid charging plan", "Netzladen Plan", "电网充电计划", "系統充電の計画"),
+    "forecast_pv": ("PV forecast 24 h", "PV-Prognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
+    "forecast_dunkelflaute": ("Dark-doldrums probability", "Dunkelflaute-Wahrscheinlichkeit", "无风无光概率", "暗い無風期の確率"),
+    "balance_model": ("Daily balance", "Tagesbilanz", "日能量平衡", "1 日の収支"),
+    "balance_night": ("Night need", "Nachtbedarf", "夜间需求", "夜間の必要量"),
+    "balance_surplus": ("Solar surplus", "Solarüberschuss", "光伏余电", "太陽光の余剰"),
+    "shift_status": ("Solar charge shifting", "Solarverschiebung", "光伏充电延后", "太陽光充電シフト"),
+    "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
+    "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用储备", "バックアップ予備"),
+}
+# Translated states of text sensors.
+SENSOR_STATES = {
+    "battery_health": {
+        "ok": ("OK", "OK", "正常", "正常"),
+        "warning": ("Warning", "Warnung", "警告", "警告"),
+        "fault": ("Fault", "Störung", "故障", "故障"),
+    },
+    "gridcharge_plan": {
+        "off": ("Off", "Aus", "关闭", "オフ"),
+        "no_prices": ("No prices", "Keine Preise", "无电价", "価格なし"),
+        "no_data": ("No data", "Keine Daten", "无数据", "データなし"),
+        "full": ("Target reached", "Ziel erreicht", "已达目标", "目標達成"),
+        "waiting": ("Waiting for cheap prices", "Wartet auf günstige Preise", "等待低价", "安い価格を待機中"),
+        "planned": ("Planned", "Geplant", "已计划", "計画済み"),
+        "charging": ("Charging from grid", "Lädt aus dem Netz", "正在电网充电", "系統から充電中"),
+    },
+    "balance_model": {
+        "surplus": ("Surplus", "Überschuss", "盈余", "余剰"),
+        "tight": ("Tight", "Knapp", "紧张", "ぎりぎり"),
+        "deficit": ("Deficit", "Defizit", "不足", "不足"),
+        "dark": ("Dark doldrums", "Dunkelflaute", "无风无光", "暗い無風期"),
+        "learning": ("Learning", "Lernt noch", "学习中", "学習中"),
+    },
+    "shift_status": {
+        "off": ("Off", "Aus", "关闭", "オフ"),
+        "no_data": ("No data", "Keine Daten", "无数据", "データなし"),
+        "waiting_pv": ("Waiting for PV", "Wartet auf PV", "等待光伏", "太陽光を待機中"),
+        "not_today": ("Not today", "Heute nicht", "今天不延后", "本日はなし"),
+        "braking": ("Braking", "Bremst", "限速中", "抑制中"),
+        "released": ("Released", "Freigegeben", "已放开", "解除済み"),
+        "done": ("Done for today", "Für heute fertig", "今日已结束", "本日は終了"),
+    },
+}
+BINARY_SENSORS = {
+    "island_mode": ("Island mode", "Inselbetrieb", "离网模式", "自立運転"),
+    "grid_mode": ("Grid mode", "Netzbetrieb", "并网模式", "系統連系運転"),
+}
+SWITCHES = {
+    "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),
+    "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏延后控制", "太陽光シフトの制御"),
+}
+OFF = ("Off", "Aus", "关闭", "オフ")
+AUTO = ("Automatic", "Automatisch", "自动", "自動")
+SELECTS = {
+    "gridcharge_mode": (("Grid charging mode", "Netzladen Modus", "电网充电模式", "系統充電モード"),
+                        {"off": OFF, "limit": ("Price limit", "Preisgrenze", "价格上限", "価格上限"), "auto": AUTO}),
+    "shift_mode": (("Solar shift mode", "Solarverschiebung Modus", "光伏延后模式", "太陽光シフトのモード"),
+                   {"off": OFF, "auto": AUTO}),
+}
+NUMBERS = {
+    "gridcharge_price_limit": ("Grid charging price limit", "Netzladen Preisgrenze", "电网充电价格上限", "系統充電の価格上限"),
+    "gridcharge_target_soc": ("Grid charging target state of charge", "Netzladen Ziel-Ladezustand", "电网充电目标荷电状态", "系統充電の目標充電率"),
+    "gridcharge_charge_kw": ("Grid charging power", "Netzladen Ladeleistung", "电网充电功率", "系統充電の電力"),
+    "gridcharge_min_spread": ("Grid charging minimum spread", "Netzladen Mindestabstand", "电网充电最小价差", "系統充電の最小価格差"),
+    "gridcharge_efficiency": ("Grid charging efficiency", "Netzladen Wirkungsgrad", "电网充电效率", "系統充電の効率"),
+    "gridcharge_pv_credit": ("Grid charging PV credit", "Netzladen PV-Anrechnung", "电网充电光伏抵扣", "系統充電の太陽光見込み"),
+    "gridcharge_price_offset": ("Grid charging price surcharge", "Netzladen Preiszuschlag", "电网充电价格附加", "系統充電の価格加算"),
+    "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏延后限速功率", "太陽光シフトの抑制電力"),
+    "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏延后最晚放开时间", "太陽光シフトの最終解除時刻"),
+    "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏延后馈网上限", "太陽光シフトの売電上限"),
+    "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い無風期のしきい値"),
+}
+BUTTONS = {
+    "clear_current_fault": ("Clear current fault", "Aktuellen Fehler quittieren", "清除当前故障", "現在のエラーを解除"),
+    "clear_fault_history": ("Clear fault history", "Fehlerspeicher löschen", "清除故障记录", "エラー履歴を消去"),
+    "sync_time": ("Sync inverter time", "Uhrzeit synchronisieren", "同步时间", "時刻を同期"),
+    "restart": ("Restart inverter", "Wechselrichter neu starten", "重启逆变器", "インバーターを再起動"),
+    "read_time": ("Read inverter time", "Uhrzeit abrufen", "读取时间", "時刻を読み取る"),
+}
+# Operation-tier register controls (number, select and time platforms).  The
+# slot entities share one text with a {slot} placeholder.
+CONTROLS = {
+    "charge_slot_enable": ("Charge slots enable mask", "Ladefenster Freigabemaske", "充电时段启用掩码", "充電時間帯の有効化マスク"),
+    "discharge_slot_enable": ("Discharge slots enable mask", "Entladefenster Freigabemaske", "放电时段启用掩码", "放電時間帯の有効化マスク"),
+    "charge_slot_start": ("Charge slot {slot} start", "Ladefenster {slot} Beginn", "充电时段 {slot} 开始", "充電時間帯 {slot} 開始"),
+    "charge_slot_end": ("Charge slot {slot} end", "Ladefenster {slot} Ende", "充电时段 {slot} 结束", "充電時間帯 {slot} 終了"),
+    "charge_slot_days": ("Charge slot {slot} weekdays", "Ladefenster {slot} Wochentage", "充电时段 {slot} 星期", "充電時間帯 {slot} 曜日"),
+    "charge_slot_power": ("Charge slot {slot} power", "Ladefenster {slot} Leistung", "充电时段 {slot} 功率", "充電時間帯 {slot} 電力"),
+    "discharge_slot_start": ("Discharge slot {slot} start", "Entladefenster {slot} Beginn", "放电时段 {slot} 开始", "放電時間帯 {slot} 開始"),
+    "discharge_slot_end": ("Discharge slot {slot} end", "Entladefenster {slot} Ende", "放电时段 {slot} 结束", "放電時間帯 {slot} 終了"),
+    "discharge_slot_days": ("Discharge slot {slot} weekdays", "Entladefenster {slot} Wochentage", "放电时段 {slot} 星期", "放電時間帯 {slot} 曜日"),
+    "discharge_slot_power": ("Discharge slot {slot} power", "Entladefenster {slot} Leistung", "放电时段 {slot} 功率", "放電時間帯 {slot} 電力"),
+    "buzzer": ("Buzzer", "Summer", "蜂鸣器", "ブザー"),
+    "passive_mode": ("Passive charge/discharge", "Passives Laden/Entladen", "被动充放电", "パッシブ充放電"),
+    "passive_grid_charge_power": ("Passive grid charge power", "Passiv Netzbezugsleistung", "被动电网取电功率", "パッシブ系統受電電力"),
+    "passive_grid_discharge_power": ("Passive grid discharge power", "Passiv Netzeinspeiseleistung", "被动馈网功率", "パッシブ売電電力"),
+    "passive_bat_charge_power": ("Passive battery charge power", "Passiv Batterieladeleistung", "被动电池充电功率", "パッシブ蓄電池充電電力"),
+    "passive_bat_discharge_power": ("Passive battery discharge power", "Passiv Batterieentladeleistung", "被动电池放电功率", "パッシブ蓄電池放電電力"),
+    "ongrid_discharge_depth": ("On-grid discharge limit", "Entladegrenze netzparallel", "并网放电下限", "系統連系時の放電下限"),
+    "offgrid_discharge_depth": ("Off-grid discharge limit", "Entladegrenze Inselbetrieb", "离网放电下限", "自立運転時の放電下限"),
+    "charge_upper_limit": ("Charge upper limit", "Ladegrenze", "充电上限", "充電上限"),
+    "app_mode": ("App mode", "Betriebsart", "运行模式", "運転モード"),
+    "bat_charge_power_limit": ("Battery charge power limit", "Batterie-Ladeleistungsgrenze", "电池充电功率上限", "蓄電池の充電電力上限"),
+    "bat_discharge_power_limit": ("Battery discharge power limit", "Batterie-Entladeleistungsgrenze", "电池放电功率上限", "蓄電池の放電電力上限"),
+    "grid_max_charge_power": ("Grid max import power", "Max. Netzbezugsleistung", "电网最大取电功率", "系統の最大受電電力"),
+    "backup_reserve_soc": ("Backup reserve state of charge", "Backup-Reserve Ladezustand", "备用储备荷电状态", "バックアップ予備の充電率"),
+    "tou_outside_mode": ("Mode outside time slots", "Betrieb außerhalb der Zeitfenster", "时段外运行方式", "時間帯外の運転"),
+    "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードで蓄電池から系統へ"),
+    "led_mode": ("LED ring", "LED-Ring", "LED 灯环", "LED リング"),
+    "forced_charge_power": ("Forced charge power", "Zwangsladeleistung", "强制充电功率", "強制充電電力"),
+}
+
+
+def build(lang_index: int) -> dict:
+    """Return the full translation dict for one language."""
+    pick = lambda entry: entry[lang_index]  # noqa: E731 - small local helper
+    data = {key: pick(v) for key, v in FIELDS.items()}
+    out: dict = {
+        # Setup dialog and options dialog share the field texts.
+        "config": {
+            "step": {"user": {"title": pick(TITLE), "data": data}},
+            "error": {"already_configured": pick(ALREADY), "invalid_host": pick(INVALID_HOST)},
+            "abort": {"already_configured": pick(ALREADY)},
+        },
+        "options": {
+            "step": {"init": {"title": pick(TITLE), "description": pick(OPTIONS_DESC), "data": data}},
+            "error": {"invalid_host": pick(INVALID_HOST)},
+        },
+        # Entity names and states.
+        "entity": {
+            "sensor": {k: {"name": pick(v)} for k, v in SENSORS.items()},
+            "binary_sensor": {k: {"name": pick(v)} for k, v in BINARY_SENSORS.items()},
+            "switch": {k: {"name": pick(v)} for k, v in SWITCHES.items()},
+            "select": {k: {"name": pick(n), "state": {s: pick(t) for s, t in states.items()}}
+                       for k, (n, states) in SELECTS.items()},
+            "number": {k: {"name": pick(v)} for k, v in NUMBERS.items()},
+            "button": {k: {"name": pick(v)} for k, v in BUTTONS.items()},
+            "time": {},
+        },
+        # The action of the outer control loop.
+        "services": {"set_forecast": {
+            "name": pick(SERVICE["name"]), "description": pick(SERVICE["description"]),
+            "fields": {k: {"name": pick(n), "description": pick(d)} for k, (n, d) in SERVICE_FIELDS.items()},
+        }},
+    }
+    # States of text sensors.
+    for key, states in SENSOR_STATES.items():
+        out["entity"]["sensor"][key]["state"] = {s: pick(t) for s, t in states.items()}
+    # Register controls exist on number, select and time; each platform gets all keys.
+    for platform in ("number", "select", "time"):
+        for key, value in CONTROLS.items():
+            out["entity"][platform].setdefault(f"reg_{key}", {"name": pick(value)})
+    return out
+
+
+def main() -> None:
+    """Write strings.json (English) and one file per language."""
+    for i, lang in enumerate(LANGS):
+        text = json.dumps(build(i), ensure_ascii=False, indent=2) + "\n"
+        (ROOT / "translations" / f"{lang}.json").write_text(text, encoding="utf-8")
+        if lang == "en":
+            (ROOT / "strings.json").write_text(text, encoding="utf-8")
+    print("written:", ", ".join(LANGS))
+
+
+if __name__ == "__main__":
+    main()

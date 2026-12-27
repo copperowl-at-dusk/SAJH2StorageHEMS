@@ -172,3 +172,4 @@ FAULT_MESSAGES = {
 }
 CONF_TIBBER_HOME = "tibber_home"
 CONF_PV_FORECAST_ENTITY = "pv_forecast_entity"
+CONF_ABSENCE_CALENDAR = "absence_calendar"

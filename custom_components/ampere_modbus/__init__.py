@@ -15,6 +15,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 
 from .const import (
+    CONF_ABSENCE_CALENDAR,
     CONF_EXPERT_WRITE,
     CONF_EXTENDED_READ,
     CONF_UNIT,
@@ -200,7 +201,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # Prognose-Eingang ist optional
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
 
-    balance = BalanceModel(hass, entry.entry_id)
+    balance = BalanceModel(hass, entry.entry_id, entry.data.get(CONF_ABSENCE_CALENDAR))
     try:
         await balance.async_setup()
         hass.data[DOMAIN][entry.entry_id]["balance"] = balance

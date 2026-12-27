@@ -16,7 +16,7 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, UnitOfEnergy
 from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_call_later, async_track_time_change
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
 from homeassistant.util import dt as dt_util
 
 from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, summary
@@ -37,9 +37,12 @@ DAYS_BACK = 29
 
 
 class BalanceModel:
-    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+    def __init__(self, hass: HomeAssistant, entry_id: str, calendar: Optional[str] = None) -> None:
         self.hass = hass
         self.entry_id = entry_id
+        self.calendar = calendar or None
+        self.absences: list[tuple[datetime, datetime]] = []
+        self.calendar_error: Optional[str] = None
         self.days: list[DayBalance] = []
         self.info: dict[str, Any] = summary([])
         self.error: Optional[str] = None
@@ -49,6 +52,10 @@ class BalanceModel:
         self._unsubs: list = []
 
     async def async_setup(self) -> None:
+        if self.calendar:
+            # Anzeige „jetzt abwesend“ sofort aktualisieren
+            self._unsubs.append(async_track_state_change_event(
+                self.hass, [self.calendar], lambda _e: self._notify()))
         # stündlich kurz nach voll, dazu einmal nach dem Start
         self._unsubs.append(async_track_time_change(self.hass, self._async_refresh_cb, minute=7, second=0))
         if self.hass.state is CoreState.running:
@@ -141,15 +148,58 @@ class BalanceModel:
                         h.bad = True          # Zählersprung/Fehllesung: Tag nicht verwenden
                     else:
                         setattr(h, field, float(v))
-        self.days = daily_balances(list(hours.values()), now.date())
+        await self._async_load_absences(start, now + timedelta(days=14))
+        self.days = daily_balances(list(hours.values()), now.date(), self.absences)
         self.info = summary(self.days)
         self.error = None if self.days else "Noch keine vollständigen Tage in der Statistik."
         self.updated = now
         self._notify()
 
+    async def _async_load_absences(self, start: datetime, end: datetime) -> None:
+        """Termine des Abwesenheitskalenders (Aktion calendar.get_events)."""
+        self.absences, self.calendar_error = [], None
+        if not self.calendar:
+            return
+        if self.hass.states.get(self.calendar) is None:
+            self.calendar_error = f"Kalender {self.calendar} nicht gefunden."
+            return
+        try:
+            resp = await self.hass.services.async_call(
+                "calendar", "get_events",
+                {"entity_id": self.calendar, "start_date_time": start.isoformat(), "end_date_time": end.isoformat()},
+                blocking=True, return_response=True,
+            )
+        except Exception as err:
+            self.calendar_error = f"Kalender nicht lesbar: {err}"
+            return
+        for ev in (resp or {}).get(self.calendar, {}).get("events", []):
+            a, b = _parse_event_time(ev.get("start")), _parse_event_time(ev.get("end"))
+            if a and b and b > a:
+                self.absences.append((a, b))
+
+    def absent_now(self) -> Optional[bool]:
+        if not self.calendar:
+            return None
+        st = self.hass.states.get(self.calendar)
+        return None if st is None else st.state == "on"
+
     def _notify(self) -> None:
         for cb in list(self._listeners):
             cb()
+
+
+def _parse_event_time(value: Any) -> Optional[datetime]:
+    """Termin-Zeit: Datum (ganztägig, lokale Mitternacht) oder Zeitpunkt."""
+    if not value:
+        return None
+    text = str(value)
+    if len(text) == 10:
+        d = dt_util.parse_date(text)
+        return dt_util.start_of_local_day(d) if d else None
+    t = dt_util.parse_datetime(text)
+    if t is None:
+        return None
+    return dt_util.as_local(t) if t.tzinfo else t.replace(tzinfo=dt_util.get_default_time_zone())
 
 
 class _BalanceSensor(SensorEntity):
@@ -189,6 +239,10 @@ class BalanceModelSensor(_BalanceSensor):
             "error": self.model.error,
             "updated": self.model.updated.isoformat(timespec="seconds") if self.model.updated else None,
             "source": "Langzeitstatistik (stündlich)",
+            "absence_calendar": self.model.calendar,
+            "absent_now": self.model.absent_now(),
+            "absences_known": len(self.model.absences),
+            "calendar_error": self.model.calendar_error,
             "days": [d.as_dict() for d in self.model.days],
         }
 

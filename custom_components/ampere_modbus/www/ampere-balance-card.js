@@ -9,7 +9,7 @@
  *   days: 21                            # gezeigte Tage (max. 28)
  */
 
-const BL_VERSION = "1.0.0";
+const BL_VERSION = "1.1.0";
 const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
 const BL_TEXT = {
@@ -24,6 +24,7 @@ const BL_TEXT = {
     night: "Nachtbedarf Ø", surplus: "Solarüberschuss Ø", ratio: "Verhältnis", full: "Speicher voll Ø",
     perDay: "je Tag", never: "nie", chartN: "Nachtbedarf", chartS: "Solarüberschuss",
     fullRow: "Speicher voll um", learned: "{n} Tage gelernt", updated: "Stand",
+    away: "abwesend", awayKpi: "Abwesend Ø", awayDays: "{n} Tage", awayNow: "Jetzt abwesend",
     notFound: "Kein Sensor „Tagesbilanz“ gefunden. Bitte Integration ab Version 1.9.0b1 verwenden.",
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
@@ -38,6 +39,7 @@ const BL_TEXT = {
     night: "Night need avg.", surplus: "Solar surplus avg.", ratio: "Ratio", full: "Battery full avg.",
     perDay: "per day", never: "never", chartN: "Night need", chartS: "Solar surplus",
     fullRow: "Battery full at", learned: "{n} days learned", updated: "Updated",
+    away: "away", awayKpi: "Away avg.", awayDays: "{n} days", awayNow: "Away now",
     notFound: "No “daily balance” sensor found. Use integration 1.9.0b1 or newer.",
     night_info: "{h} h night, {kw} kW on average",
   },
@@ -108,8 +110,9 @@ class AmpereBalanceCard extends HTMLElement {
     days.forEach((d, i) => {
       const x0 = L + i * slot + slot * 0.12;
       const label = new Date(`${d.day}T12:00:00`).toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
-      if (d.night_kwh != null) bars += `<rect class="bn" x="${x0.toFixed(1)}" y="${y(d.night_kwh).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.night_kwh)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartN"))} ${blEsc(this._num(d.night_kwh, 1, "kWh"))}</title></rect>`;
-      bars += `<rect class="bs" x="${(x0 + bw).toFixed(1)}" y="${y(d.surplus_kwh || 0).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.surplus_kwh || 0)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartS"))} ${blEsc(this._num(d.surplus_kwh, 1, "kWh"))}</title></rect>`;
+      const cls = d.absent ? " away" : "";
+      if (d.night_kwh != null) bars += `<rect class="bn${cls}" x="${x0.toFixed(1)}" y="${y(d.night_kwh).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.night_kwh)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartN"))} ${blEsc(this._num(d.night_kwh, 1, "kWh"))}${d.absent ? " · " + blEsc(this._t("away")) : ""}</title></rect>`;
+      bars += `<rect class="bs${cls}" x="${(x0 + bw).toFixed(1)}" y="${y(d.surplus_kwh || 0).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.surplus_kwh || 0)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartS"))} ${blEsc(this._num(d.surplus_kwh, 1, "kWh"))}</title></rect>`;
       const every = W < 500 ? 7 : 3;
       if (i % every === 0 || i === n - 1) ticks += `<text class="tick" x="${(x0 + bw).toFixed(1)}" y="${H - 7}" text-anchor="middle">${blEsc(label)}</text>`;
     });
@@ -131,7 +134,8 @@ class AmpereBalanceCard extends HTMLElement {
         ${yl}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>${bars}${ticks}
         <text class="tick" x="${L - 5}" y="9" text-anchor="end">kWh</text></svg>
       <div class="legend"><span><i class="sw" style="background:${BL_ACCENT}"></i>${blEsc(this._t("chartN"))}</span>
-        <span><i class="sw" style="background:${BL_SUN}"></i>${blEsc(this._t("chartS"))}</span></div>
+        <span><i class="sw" style="background:${BL_SUN}"></i>${blEsc(this._t("chartS"))}</span>
+        ${days.some((d) => d.absent) ? `<span><i class="sw away"></i>${blEsc(this._t("away"))}</span>` : ""}</div>
       <div class="sub">${blEsc(this._t("fullRow"))}</div>
       <svg viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}">${fl}${dots}</svg>`;
   }
@@ -152,18 +156,21 @@ class AmpereBalanceCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head"><div class="htop"><span class="title">${blEsc(this._config.title || this._t("title"))}</span>
-          <span class="pill" style="--pc:${BL_TYPE_COLOR[type]}">${blEsc(this._t(`t_${type}`))}</span></div>
+          <span class="pills">${a.absent_now ? `<span class="pill" style="--pc:var(--purple-color, #926bc7)">${blEsc(this._t("awayNow"))}</span>` : ""}
+          <span class="pill" style="--pc:${BL_TYPE_COLOR[type]}">${blEsc(this._t(`t_${type}`))}</span></span></div>
           <div class="hmsg">${blEsc(msg)}</div></div>
         <div class="kpis">
           <div class="kpi"><span>${blEsc(this._t("night"))}</span><b>${blEsc(this._num(a.night_kwh, 1))}</b><small>kWh</small>
             <em>${a.night_hours ? blEsc(this._t("night_info", { h: this._num(a.night_hours, 0), kw: this._num(a.night_kw, 2) })) : ""}</em></div>
           <div class="kpi"><span>${blEsc(this._t("surplus"))}</span><b>${blEsc(this._num(a.surplus_kwh, 1))}</b><small>kWh</small><em>${blEsc(this._t("perDay"))}</em></div>
-          <div class="kpi"><span>${blEsc(this._t("ratio"))}</span><b>${blEsc(this._num(a.ratio, 1))}</b><small>×</small></div>
+          <div class="kpi"><span>${blEsc(this._t("ratio"))}</span><b>${blEsc(this._num(a.ratio, 1))}</b><small>×</small>
+            ${a.absent_days ? `<em>${blEsc(this._t("awayKpi"))} ${blEsc(this._num(a.absent_night_kwh, 1, "kWh"))} · ${blEsc(this._t("awayDays", { n: a.absent_days }))}</em>` : ""}</div>
           <div class="kpi"><span>${blEsc(this._t("full"))}</span><b>${blEsc(a.full_time_mean || this._t("never"))}</b>
             <em>${a.window_days ? `${blEsc(a.full_days ?? 0)}/${blEsc(a.window_days)}` : ""}</em></div>
         </div>
         <div class="chart">${this._chart(days)}</div>
         ${a.error ? `<div class="err">${blEsc(a.error)}</div>` : ""}
+        ${a.calendar_error ? `<div class="err">${blEsc(a.calendar_error)}</div>` : ""}
         <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
       </ha-card>${this._style()}`;
@@ -187,6 +194,9 @@ class AmpereBalanceCard extends HTMLElement {
       .chart { padding: 8px 18px 4px; }
       .chart svg { width: 100%; height: auto; display: block; }
       .bn { fill: ${BL_ACCENT}; } .bs { fill: ${BL_SUN}; opacity: .9; }
+      .bn.away, .bs.away { opacity: .35; }
+      .sw.away { background: var(--secondary-text-color); opacity: .35; }
+      .pills { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
       .axis { stroke: var(--secondary-text-color); stroke-width: .6; opacity: .6; }
       .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
       .tick { fill: var(--secondary-text-color); font-size: 10px; }

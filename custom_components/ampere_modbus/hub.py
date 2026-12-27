@@ -604,6 +604,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 if reg.dtype in ("hi", "lo"):
                     # Read-modify-write: das andere Byte (Tage bzw. Leistung) erhalten
                     current = (await self.read_holding_registers(self._unit, reg.address, 1, max_retries=1))[0]
+                if key == "cmd_set_time" and value == "now":
+                    # Zeit erst hier bestimmen: Das Warten auf die laufende Abfrage
+                    # (Parallelbetrieb mit KiwiGrid) dauert sonst mehrere Sekunden.
+                    t = dt_util.now() + timedelta(milliseconds=500)
+                    value = t.replace(microsecond=0, tzinfo=None)
                 words = encode_reg(reg, value, current)
                 _LOGGER.info("Writing %s (0x%04X) = %r -> %s", key, reg.address, value, words)
                 await self._write_words(reg.address, words)

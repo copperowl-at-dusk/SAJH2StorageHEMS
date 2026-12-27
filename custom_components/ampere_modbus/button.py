@@ -46,7 +46,7 @@ class AmpereButton(AmpereControlEntity, ButtonEntity):
     async def async_press(self) -> None:
         value = self._value
         if self.reg.key == "cmd_set_time":
-            value = dt_util.now().replace(microsecond=0, tzinfo=None)  # lokale Zeit
+            value = "now"  # lokale Zeit wird im Hub unmittelbar vor dem Senden bestimmt
         await self._write(value)
         if self.reg.key == "cmd_set_time":
             # Ergebnis sofort zurücklesen, damit die Abweichung sichtbar ist

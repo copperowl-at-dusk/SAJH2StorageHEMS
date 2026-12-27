@@ -94,6 +94,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         entities += [PvForecastSensor(fc, entry.entry_id, hub_name, device_info),
                      DunkelflauteSensor(fc, entry.entry_id, hub_name, device_info)]
 
+    from .clock import InverterClockOffsetSensor
+
+    entities.append(InverterClockOffsetSensor(hub, entry.entry_id, hub_name, device_info))
+
     from .reserve_ha import BackupReserveSensor
 
     reserve = hub_data.get("reserve")

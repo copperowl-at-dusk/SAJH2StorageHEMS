@@ -106,8 +106,6 @@ class GridChargeController:
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._busy = False
-        self._clock_raw = None
-        self._clock_seen = None
         self.price_home = None
         self.result: PlanResult = plan(PlanInput(now=dt_util.now(), slots=[]))
         self.slots = []
@@ -267,17 +265,9 @@ class GridChargeController:
         return v / 1000.0 if unit == "wh" else v
 
     def clock_offset(self) -> Optional[timedelta]:
-        """Abweichung der Wechselrichter-Uhr; Bezug ist der Zeitpunkt, an dem der Wert neu gelesen wurde."""
-        raw = (self.hub.data or {}).get("inverter_time")
-        if not raw:
-            return None
-        if raw != self._clock_raw:
-            self._clock_raw, self._clock_seen = raw, dt_util.now().replace(tzinfo=None)
-        try:
-            inv = datetime.fromisoformat(str(raw))
-        except ValueError:
-            return None
-        return inv.replace(tzinfo=None) - self._clock_seen
+        """Abweichung der Wechselrichter-Uhr (vom Hub beim Lesen von 0x4000 bestimmt)."""
+        off = (self.hub.data or {}).get("inverter_clock_offset")
+        return timedelta(seconds=off) if isinstance(off, (int, float)) else None
 
     # ---------------------------------------------------------- Takt
     async def _async_tick(self, *_: Any) -> None:

@@ -576,7 +576,7 @@ BLOCKS: tuple[Block, ...] = (
         "bms_user_capacity", "bms_online_mask", "bms_bat1_soc", "bms_bat1_soh", "bms_bat1_volt",
         "bms_bat1_curr", "bms_bat1_temp", "bms_bat1_cycles"))),
     Block("bms_ext2", 0xA02A, 0x0E, "medium", _sel(BMS, 0xA02A, 0xA037)),
-    Block("time", 0x4000, 0x04, "slow", _sel(STATUS, 0x4000, 0x4000)),
+    Block("time", 0x4000, 0x04, "medium", _sel(STATUS, 0x4000, 0x4000)),
     Block("app_mode_active", 0x4022, 0x01, "slow", _sel(STATUS, 0x4022, 0x4022)),
     Block("bat_settings", 0x4027, 0x06, "slow", _sel(STATUS, 0x4027, 0x402C)),
     Block("meter_mode", 0x4030, 0x01, "slow", _sel(STATUS, 0x4030, 0x4030)),

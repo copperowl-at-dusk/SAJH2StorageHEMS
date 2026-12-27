@@ -2,11 +2,14 @@
 
 import asyncio
 import logging
+import time
+from datetime import datetime
 from datetime import timedelta
 from typing import Any, Callable, List, Optional
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .const import (
     BATTERY_DIRECTION,
@@ -33,6 +36,7 @@ from .registers import (
     Block,
     Reg,
     RegisterValueError,
+    STATUS,
     check_soc_rules,
     decode_block,
     decode_reg,
@@ -146,6 +150,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         interval = max(1.0, float(scan_interval))
         self.MEDIUM_EVERY = max(1, round(self.MEDIUM_SECONDS / interval))
         self.SLOW_EVERY = max(self.MEDIUM_EVERY, round(self.SLOW_SECONDS / interval))
+        # Zeitbasierte Untergrenze: Dauert ein Zyklus länger als das Abfrageintervall
+        # (Pausen für den Parallelbetrieb mit KiwiGrid), werden Blöcke trotzdem
+        # spätestens nach Intervall × 1,2 gelesen.
+        _t0 = time.monotonic()
+        self._group_read_at: dict[str, float] = {g: _t0 for g in ("static", "medium", "slow", "config")}
 
     def _create_client(self) -> ModbusTcpClient:
         """Create a new Modbus TCP client instance (own implementation)."""
@@ -412,23 +421,61 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     WRITE_SETTLE_SECONDS = 0.5
     EXTENDED_BUDGET_SECONDS = 40.0  # eigenes Zeitbudget, gefährdet den Kernzyklus nicht
 
+    def _group_overdue(self, group: str, now: float) -> bool:
+        seconds = self.MEDIUM_SECONDS if group == "medium" else self.SLOW_SECONDS
+        return now - self._group_read_at.get(group, now) >= seconds * 1.2
+
     def _blocks_due(self) -> list[Block]:
-        """Return the extended blocks due in this cycle (staggered)."""
+        """Return the extended blocks due in this cycle (staggered by cycle, bounded by time)."""
         c = self._cycle
+        now = time.monotonic()
+        # höchstens eine der langsamen Gruppen je Zyklus nachholen (Staffelung)
+        late = next((g for g in ("config", "slow", "static") if self._group_overdue(g, now)), None)
         due: list[Block] = []
         for block in BLOCKS:
             if block.name in self._unsupported_blocks:
                 continue
             g = block.group
-            if g == "static" and block.name not in self._static_done and c % self.SLOW_EVERY == 1 % self.SLOW_EVERY:
+            if g == "static" and block.name not in self._static_done and (
+                    c % self.SLOW_EVERY == 1 % self.SLOW_EVERY or late == "static"):
                 due.append(block)
-            elif g == "medium" and c % self.MEDIUM_EVERY == 2 % self.MEDIUM_EVERY:
+            elif g == "medium" and (c % self.MEDIUM_EVERY == 2 % self.MEDIUM_EVERY or self._group_overdue("medium", now)):
                 due.append(block)
-            elif g == "slow" and c % self.SLOW_EVERY == 3 % self.SLOW_EVERY:
+            elif g == "slow" and (c % self.SLOW_EVERY == 3 % self.SLOW_EVERY or late == "slow"):
                 due.append(block)
-            elif g == "config" and (self._force_config_read or c % self.SLOW_EVERY == 13 % self.SLOW_EVERY):
+            elif g == "config" and (self._force_config_read or c % self.SLOW_EVERY == 13 % self.SLOW_EVERY
+                                    or late == "config"):
                 due.append(block)
+        for g in {b.group for b in due}:
+            self._group_read_at[g] = now
         return due
+
+    def _stamp_clock(self, target: dict) -> None:
+        """Abweichung der Wechselrichter-Uhr zum Lesezeitpunkt festhalten."""
+        raw = target.get("inverter_time")
+        if not raw:
+            return
+        now = dt_util.now()
+        try:
+            inv = datetime.fromisoformat(str(raw))
+        except ValueError:
+            return
+        target["inverter_clock_offset"] = round((inv - now.replace(tzinfo=None, microsecond=0)).total_seconds())
+        target["inverter_time_read_at"] = now.isoformat(timespec="seconds")
+
+    async def async_read_clock(self) -> dict:
+        """Uhrzeit des Wechselrichters sofort lesen (0x4000, 4 Register)."""
+        reg = next(r for r in STATUS if r.key == "inverter_time")
+        async with self._io_lock:
+            try:
+                words = await self.read_holding_registers(self._unit, reg.address, reg.length, max_retries=1)
+            finally:
+                await self.close()
+        data = dict(self.data or {})
+        data["inverter_time"] = decode_reg(reg, words)
+        self._stamp_clock(data)
+        self.async_set_updated_data(data)
+        return data
 
     async def _read_block(self, block: Block) -> dict:
         words = await self.read_holding_registers(
@@ -470,6 +517,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 break
             self._block_exceptions.pop(block.name, None)
             target.update(values)
+            if "inverter_time" in values:
+                self._stamp_clock(target)
             if block.group == "static":
                 self._static_done.add(block.name)
 

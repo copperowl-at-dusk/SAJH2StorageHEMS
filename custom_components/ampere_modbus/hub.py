@@ -143,6 +143,9 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self._force_config_read = True
         self._last_setting_sn: Optional[int] = None
         self._raw_words: dict[int, int] = {}  # zuletzt gelesene Rohwerte des Steuerbereichs
+        interval = max(1.0, float(scan_interval))
+        self.MEDIUM_EVERY = max(1, round(self.MEDIUM_SECONDS / interval))
+        self.SLOW_EVERY = max(self.MEDIUM_EVERY, round(self.SLOW_SECONDS / interval))
 
     def _create_client(self) -> ModbusTcpClient:
         """Create a new Modbus TCP client instance (own implementation)."""
@@ -399,8 +402,12 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     # ------------------------------------------------------------------
     # Erweiterte Register (registers.py)
     # ------------------------------------------------------------------
-    MEDIUM_EVERY = 4  # Zyklen (bei 15 s ca. 1 min)
-    SLOW_EVERY = 20  # Zyklen (bei 15 s ca. 5 min)
+    # Takt der erweiterten Blöcke in Sekunden; daraus werden die Zyklen je nach
+    # Abfrageintervall berechnet (bei 5 s: alle 12 bzw. 60 Zyklen).
+    MEDIUM_SECONDS = 60
+    SLOW_SECONDS = 300
+    MEDIUM_EVERY = 4
+    SLOW_EVERY = 20
     UNSUPPORTED_AFTER = 2  # Illegal-Address-Antworten in Folge -> Block abschalten
     WRITE_SETTLE_SECONDS = 0.5
     EXTENDED_BUDGET_SECONDS = 40.0  # eigenes Zeitbudget, gefährdet den Kernzyklus nicht

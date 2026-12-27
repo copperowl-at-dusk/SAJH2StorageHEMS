@@ -198,6 +198,13 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertLess(_t.monotonic() - t0, 5)
         self.assertEqual(data2, {})
 
+    async def test_cadence_scales_with_scan_interval(self) -> None:
+        hass = types.SimpleNamespace(is_stopping=False)
+        h5 = hub_mod.AmpereStorageProModbusHub(hass, "t", "127.0.0.1", 1, 2, 5)
+        h15 = hub_mod.AmpereStorageProModbusHub(hass, "t", "127.0.0.1", 1, 2, 15)
+        self.assertEqual((h5.MEDIUM_EVERY, h5.SLOW_EVERY), (12, 60))
+        self.assertEqual((h15.MEDIUM_EVERY, h15.SLOW_EVERY), (4, 20))
+
     async def test_full_update_cycle(self) -> None:
         R = importlib.import_module("ampere_modbus.registers")
         legacy = [(0x8F00, 29), (0x4004, 7), (0x4069, 17), (0x4095, 19), (0x40BF, 24), (0x4167, 16), (0x4031, 15)]

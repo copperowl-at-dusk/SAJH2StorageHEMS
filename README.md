@@ -40,10 +40,12 @@ The cards follow Apple's Human Interface Guidelines (accessibility, widgets) and
 * Status is never shown by colour alone (dot/pill always carries a text), buttons expose `aria-pressed`, sliders carry their label, keyboard focus is visible, and transitions are switched off when the system asks for reduced motion.
 * Card-picker descriptions start with a verb and are localized.
 
-Upgrade notes 1.9.0b3 → 1.9.0b4
+Upgrade notes 1.9.0b3 → 1.9.0b4/b5
 
 * Entity ids, recorder history, long-term statistics, units and stored settings stay unchanged (checked with `tests/ha_migration_check.py`: old and new version on the same configuration with recorder). Only displayed names change, e.g. "App Mode" → "Betriebsart" on a German system; names you set yourself in Home Assistant keep priority.
-* Breaking: the mode selects "Grid charging mode" and "Solar shift mode" now use the option values `off`, `limit`, `auto` (shown translated). Automations, scripts or templates that set or compare the old German texts ("Aus", "Preisgrenze", "Automatisch") must be changed to these values. The cards already use them.
+* Breaking: the mode selects "Grid charging mode" and "Solar shift mode" now use the option values `off`, `limit`, `auto` (shown translated). Automations, scripts or templates that set or compare the old German texts ("Aus", "Preisgrenze", "Automatisch") must be changed to these values. The cards already use them. From 1.9.0b5 the integration looks for such configuration on start (YAML files in the configuration folder and dashboards) and shows a repair issue under Settings → Repairs naming the files; nothing is changed automatically.
+* The attribute `need_source` of the backup reserve sensor now reports `night` or `daily` instead of a German text.
+* Traditional Chinese systems get the Simplified Chinese texts (also for entity names).
 
 ⸻
 

@@ -87,6 +87,18 @@ SERVICE_FIELDS = {
                ("Name of the forecast model.", "Name des Prognosemodells.", "预测模型的名称。", "予測モデルの名前。")),
 }
 
+# ---------------------------------------------------------------- repair issues
+ISSUE_LEGACY = (
+    ("Old mode texts in your configuration",
+     "Alte Modus-Texte in der Konfiguration",
+     "配置中仍在使用旧的模式文本",
+     "設定に古いモードの文字列が残っています"),
+    ("Since 1.9.0b4 the mode selects ({entities}) use the values `off`, `limit` and `auto` instead of \"Aus\", \"Preisgrenze\" and \"Automatisch\". They are found together in: {files}. Replace the old texts there; this message disappears after the next restart.",
+     "Seit 1.9.0b4 nutzen die Modus-Auswahlen ({entities}) die Werte `off`, `limit` und `auto` statt „Aus“, „Preisgrenze“ und „Automatisch“. Beides kommt zusammen vor in: {files}. Bitte die alten Texte dort ersetzen; der Hinweis verschwindet nach dem nächsten Neustart.",
+     "自 1.9.0b4 起，模式选择（{entities}）使用 `off`、`limit` 和 `auto`，不再使用 “Aus”“Preisgrenze”“Automatisch”。以下文件中同时出现了两者：{files}。请在其中替换旧文本；下次重启后此提示会消失。",
+     "1.9.0b4 以降、モード選択（{entities}）は「Aus」「Preisgrenze」「Automatisch」の代わりに `off`、`limit`、`auto` を使います。次のファイルで両方が見つかりました：{files}。古い文字列を置き換えてください。次回の再起動後にこのメッセージは消えます。"),
+)
+
 # ---------------------------------------------------------------- entity names
 # Main sensors of the original integration (translation key = description key).
 SENSORS = {
@@ -304,6 +316,8 @@ def build(lang_index: int) -> dict:
             "fields": {k: {"name": pick(n), "description": pick(d)} for k, (n, d) in SERVICE_FIELDS.items()},
         }},
     }
+    # Repair issue for old mode texts (title uses the first variant of the tuple).
+    out["issues"] = {"legacy_mode_options": {"title": pick(ISSUE_LEGACY[0]), "description": pick(ISSUE_LEGACY[1])}}
     # Error messages (Home Assistant shows them in the viewer's language).
     lang_code = LANGS[lang_index]
     out["exceptions"] = {key: {"message": I18N.TEXTS[key].get(lang_code) or I18N.TEXTS[key]["en"]}
@@ -325,6 +339,9 @@ def main() -> None:
         (ROOT / "translations" / f"{lang}.json").write_text(text, encoding="utf-8")
         if lang == "en":
             (ROOT / "strings.json").write_text(text, encoding="utf-8")
+        if lang == "zh-Hans":
+            # Traditional Chinese systems get the Simplified texts, like the cards and messages.
+            (ROOT / "translations" / "zh-Hant.json").write_text(text, encoding="utf-8")
     print("written:", ", ".join(LANGS))
 
 

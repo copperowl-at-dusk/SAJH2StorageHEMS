@@ -256,7 +256,7 @@ class _BalanceSensor(SensorEntity):
 class BalanceModelSensor(_BalanceSensor):
     """State: day type of the last 7 days (surplus | tight | deficit | dark | learning)."""
 
-    _unrecorded_attributes = frozenset({"days"})
+    _unrecorded_attributes = frozenset({"days", "errors", "calendar_errors"})
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
         super().__init__(model, entry_id, platform_name, device_info, "model", "mdi:scale-balance")

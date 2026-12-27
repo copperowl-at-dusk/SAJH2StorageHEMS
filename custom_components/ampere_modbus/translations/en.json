@@ -702,6 +702,12 @@
       }
     }
   },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "Old mode texts in your configuration",
+      "description": "Since 1.9.0b4 the mode selects ({entities}) use the values `off`, `limit` and `auto` instead of \"Aus\", \"Preisgrenze\" and \"Automatisch\". They are found together in: {files}. Replace the old texts there; this message disappears after the next restart."
+    }
+  },
   "exceptions": {
     "write_disabled": {
       "message": "Writing is disabled in the integration options."

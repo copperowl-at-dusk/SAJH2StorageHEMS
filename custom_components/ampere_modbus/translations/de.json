@@ -702,6 +702,12 @@
       }
     }
   },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "Alte Modus-Texte in der Konfiguration",
+      "description": "Seit 1.9.0b4 nutzen die Modus-Auswahlen ({entities}) die Werte `off`, `limit` und `auto` statt „Aus“, „Preisgrenze“ und „Automatisch“. Beides kommt zusammen vor in: {files}. Bitte die alten Texte dort ersetzen; der Hinweis verschwindet nach dem nächsten Neustart."
+    }
+  },
   "exceptions": {
     "write_disabled": {
       "message": "Schreiben ist in den Optionen der Integration deaktiviert."

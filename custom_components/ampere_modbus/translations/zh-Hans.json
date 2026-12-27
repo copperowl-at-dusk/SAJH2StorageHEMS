@@ -702,6 +702,12 @@
       }
     }
   },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "配置中仍在使用旧的模式文本",
+      "description": "自 1.9.0b4 起，模式选择（{entities}）使用 `off`、`limit` 和 `auto`，不再使用 “Aus”“Preisgrenze”“Automatisch”。以下文件中同时出现了两者：{files}。请在其中替换旧文本；下次重启后此提示会消失。"
+    }
+  },
   "exceptions": {
     "write_disabled": {
       "message": "集成选项中已禁用写入。"

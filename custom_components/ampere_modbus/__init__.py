@@ -27,6 +27,9 @@ from .const import (
     DEFAULT_UNIT,
     DOMAIN,
 )
+from .forecast_ha import ForecastInput, async_register_services
+from .gridcharge import GridChargeController
+from .reserve_ha import ReserveModel
 from .hub import AmpereStorageProModbusHub
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,35 +48,41 @@ CONFIG_SCHEMA = vol.Schema(
     {DOMAIN: vol.Schema({cv.slug: AMPERE_MODBUS_SCHEMA})}, extra=vol.ALLOW_EXTRA
 )
 
-PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "time", "button"]
+PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch", "time", "button"]
 
 
-CARD_FILE = Path(__file__).parent / "www" / "ampere-battery-card.js"
+WWW = Path(__file__).parent / "www"
+CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
 async def _async_register_card(hass: HomeAssistant) -> None:
-    """Serve the battery card and load it in the frontend (no manual resource needed)."""
+    """Serve the dashboard cards and load them in the frontend (no manual resource needed)."""
     if getattr(hass, "http", None) is None or hass.data.get(f"{DOMAIN}_card_registered"):
         return
     try:
         from homeassistant.components.frontend import add_extra_js_url
         from homeassistant.components.http import StaticPathConfig
 
-        mtime = await hass.async_add_executor_job(lambda: int(CARD_FILE.stat().st_mtime))
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(CARD_URL, str(CARD_FILE), True)]
+        files = [(f"/{DOMAIN}/{n}", WWW / n) for n in CARDS]
+        mtimes = await hass.async_add_executor_job(
+            lambda: [int(p.stat().st_mtime) for _, p in files]
         )
-        add_extra_js_url(hass, f"{CARD_URL}?v={mtime}")
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(url, str(path), True) for url, path in files]
+        )
+        for (url, _), mtime in zip(files, mtimes):
+            add_extra_js_url(hass, f"{url}?v={mtime}")
         hass.data[f"{DOMAIN}_card_registered"] = True
-    except Exception:  # Karte ist optional, Integration läuft auch ohne
-        _LOGGER.warning("Could not register the Ampere battery card.", exc_info=True)
+    except Exception:  # Karten sind optional, Integration läuft auch ohne
+        _LOGGER.warning("Could not register the Ampere dashboard cards.", exc_info=True)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Ampere Storage Pro Modbus component."""
     hass.data.setdefault(DOMAIN, {})
     await _async_register_card(hass)
+    async_register_services(hass)
     return True
 
 
@@ -135,9 +144,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             f"Initial Modbus refresh failed for {name} at {host}:{port}"
         ) from err
 
+    forecast = ForecastInput(hass, entry.entry_id)
+    try:
+        await forecast.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["forecast"] = forecast
+    except Exception:  # Prognose-Eingang ist optional
+        _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
+
+    reserve = ReserveModel(hass, entry, hub, forecast)
+    try:
+        await reserve.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["reserve"] = reserve
+    except Exception:  # Anzeige der Reserve ist optional
+        _LOGGER.warning("Backup reserve model could not be set up.", exc_info=True)
+
+    gridcharge = GridChargeController(hass, entry, hub, forecast)
+    try:
+        await gridcharge.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["gridcharge"] = gridcharge
+    except Exception:  # Netzladen ist optional
+        _LOGGER.warning("Grid charging could not be set up.", exc_info=True)
+
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
+        await gridcharge.async_unload()
+        forecast.async_unload()
         await _async_shutdown_hub(hub)
         _remove_entry_data(hass, entry)
 
@@ -162,6 +194,12 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload an Ampere Storage Pro Modbus config entry."""
     hub = _get_hub(hass, entry)
+    gridcharge = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("gridcharge")
+    if gridcharge is not None:
+        await gridcharge.async_unload()
+    forecast = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("forecast")
+    if forecast is not None:
+        forecast.async_unload()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 

@@ -81,6 +81,25 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
             )
         )
 
+    from .gridcharge_entities import GridChargePlanSensor, controller_for
+
+    ctl = controller_for(hass, entry)
+    if ctl is not None:
+        entities.append(GridChargePlanSensor(ctl, entry.entry_id, hub_name, device_info))
+
+    from .forecast_ha import DunkelflauteSensor, PvForecastSensor
+
+    fc = hub_data.get("forecast")
+    if fc is not None:
+        entities += [PvForecastSensor(fc, entry.entry_id, hub_name, device_info),
+                     DunkelflauteSensor(fc, entry.entry_id, hub_name, device_info)]
+
+    from .reserve_ha import BackupReserveSensor
+
+    reserve = hub_data.get("reserve")
+    if reserve is not None:
+        entities.append(BackupReserveSensor(reserve, entry.entry_id, hub_name, device_info))
+
     async_add_entities(entities)
     return True
 

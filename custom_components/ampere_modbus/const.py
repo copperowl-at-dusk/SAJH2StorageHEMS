@@ -170,3 +170,5 @@ FAULT_MESSAGES = {
         0x00000001: "Relay Error",
     },
 }
+CONF_TIBBER_HOME = "tibber_home"
+CONF_PV_FORECAST_ENTITY = "pv_forecast_entity"

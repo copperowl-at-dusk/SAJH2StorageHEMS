@@ -1,0 +1,503 @@
+/*
+ * Ampere Grid Charge Card – Netzladen des Speichers nach Strompreis
+ * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ *
+ * Konfiguration (alles optional):
+ *   type: custom:ampere-grid-charge-card
+ *   entity: sensor.<name>_netzladen_plan   # sonst automatisch gefunden
+ *   title: Netzladen
+ *   hours: 36                               # sichtbarer Preiszeitraum
+ *   history_hours: 48                       # Verlauf Backup-Reserve / Dunkelflaute
+ */
+
+const GC_VERSION = "1.1.0";
+
+const GC_TEXT = {
+  de: {
+    title: "Netzladen",
+    off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
+    st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
+    st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
+    priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
+    chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
+    settings: "Einstellungen",
+    s_limit: "Preisgrenze", s_target: "Ziel-Ladezustand", s_power: "Ladeleistung", s_spread: "Mindestabstand",
+    s_pv: "PV-Prognose anrechnen",
+    control: "Am Wechselrichter umsetzen",
+    controlOn: "Ein – Ladefenster wird gesetzt",
+    controlOff: "Aus – nur Planung, kein Eingriff",
+    controlLocked: "Schreiben ist in den Optionen der Integration gesperrt",
+    socLine: "Ladezustand {soc} % → Ziel {target} %",
+    pvLine: "PV-Prognose {pv} kWh senkt das Ziel auf {eff} %",
+    source: "Preise: {src} · {step}-Minuten-Intervalle",
+    notFound: "Kein Sensor „Netzladen Plan“ gefunden. Bitte Integration ab Version 1.8.0b1 verwenden oder entity angeben.",
+    hint_limit: "Lädt in den günstigsten Intervallen unter deiner Preisgrenze – nur so viel, wie bis zum Ziel fehlt.",
+    hint_auto: "Lädt nur, wenn der Preis deutlich unter den teuren Stunden liegt; Wirkungsgradverlust ist eingerechnet.",
+    hint_off: "Der Speicher lädt nur mit Solarstrom.",
+    r_title: "Backup-Reserve & Dunkelflaute",
+    r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
+    r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
+    r_none: "Noch keine Verlaufs- oder Prognosedaten.",
+    r_noForecast: "Keine aktuelle Prognose vom äußeren Regelkreis.",
+  },
+  en: {
+    title: "Grid charging",
+    off: "Off", limit: "Price limit", auto: "Automatic",
+    st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
+    st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
+    priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
+    chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
+    settings: "Settings",
+    s_limit: "Price limit", s_target: "Target state of charge", s_power: "Charge power", s_spread: "Minimum spread",
+    s_pv: "Credit PV forecast",
+    control: "Apply on inverter",
+    controlOn: "On – charge window is set",
+    controlOff: "Off – planning only, no control",
+    controlLocked: "Writing is disabled in the integration options",
+    socLine: "State of charge {soc} % → target {target} %",
+    pvLine: "PV forecast {pv} kWh lowers the target to {eff} %",
+    source: "Prices: {src} · {step}-minute intervals",
+    notFound: "No “grid charge plan” sensor found. Use integration 1.8.0b1 or newer, or set entity.",
+    hint_limit: "Charges in the cheapest intervals below your price limit – only as much as is missing.",
+    hint_auto: "Charges only when the price is clearly below the expensive hours; efficiency loss included.",
+    hint_off: "The battery charges from solar only.",
+    r_title: "Backup reserve & dark doldrums",
+    r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
+    r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
+    r_none: "No history or forecast data yet.",
+    r_noForecast: "No current forecast from the outer control loop.",
+  },
+};
+
+const GC_ACCENT = "var(--primary-color, #03a9f4)";
+const GC_DF = "var(--purple-color, #926bc7)";
+const GC_STATUS_COLOR = {
+  charging: "var(--success-color, #43a047)", planned: GC_ACCENT, waiting: "var(--warning-color, #ffa600)",
+  full: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
+  no_prices: "var(--error-color, #db4437)", no_data: "var(--error-color, #db4437)",
+};
+
+const gcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+class AmpereGridChargeCard extends HTMLElement {
+  static getStubConfig() { return {}; }
+
+  setConfig(config) {
+    this._config = { hours: 36, history_hours: 48, ...(config || {}) };
+    this._hist = null;
+    this._histAt = 0;
+    this._dragging = false;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+
+  getCardSize() { return 9; }
+
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this.clientWidth;
+        if (w && Math.abs(w - (this._lastW || 0)) > 8 && !this._dragging) { this._lastW = w; this._render(); }
+      });
+    }
+    this._ro?.observe(this);
+  }
+
+  disconnectedCallback() { this._ro?.disconnect(); }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+
+  set hass(hass) {
+    this._hass = hass;
+    const id = this._entityId();
+    const st = id ? hass.states[id] : undefined;
+    if (st === this._lastState && this._rendered) return;
+    this._lastState = st;
+    if (this._dragging) return;
+    this._render();
+  }
+
+  _lang() { return (this._hass?.locale?.language || this._hass?.language || "de").startsWith("de") ? "de" : "en"; }
+  _t(k, vars) {
+    let s = GC_TEXT[this._lang()][k] ?? GC_TEXT.de[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
+    return s;
+  }
+
+  _entityId() {
+    if (this._config?.entity) return this._config.entity;
+    if (this._autoId && this._hass?.states[this._autoId]) return this._autoId;
+    const hit = Object.values(this._hass?.states || {}).find((s) => s.attributes?.ampere_grid_charge === true);
+    this._autoId = hit?.entity_id;
+    return this._autoId;
+  }
+
+  _num(v, d = 1, unit = "") {
+    if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return "–";
+    const s = Number(v).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    return unit ? `${s} ${unit}` : s;
+  }
+
+  _time(iso) {
+    const d = new Date(iso);
+    return d.toLocaleTimeString(this._lang() === "de" ? "de-DE" : "en-US", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ------------------------------------------------------------------ Aktionen
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data).catch((err) => {
+      this._error = err?.message || String(err);
+      this._render();
+    });
+  }
+
+  _setMode(mode) {
+    const id = this._attrs?.entities?.mode;
+    if (!id) return;
+    this._error = null;
+    this._call("select", "select_option", { entity_id: id, option: GC_TEXT.de[mode] });
+  }
+
+  _setNumber(key, value) {
+    const id = this._attrs?.entities?.[key];
+    if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
+  }
+
+  _setActive(on) {
+    const id = this._attrs?.entities?.active;
+    if (id) { this._error = null; this._call("switch", on ? "turn_on" : "turn_off", { entity_id: id }); }
+  }
+
+  // ------------------------------------------------------------------ Diagramm
+  _chart(a) {
+    const rows = (a.prices || []).map(([t, p, sel]) => ({ t: new Date(t), p: Number(p), sel: !!sel }));
+    const now = new Date();
+    const until = new Date(now.getTime() + this._config.hours * 3600e3);
+    const data = rows.filter((r) => r.t <= until);
+    if (!data.length) return `<div class="empty">–</div>`;
+    // Breite in echten Pixeln, damit Schrift nicht verzerrt wird
+    const host = this.clientWidth || 600;
+    const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
+    const H = host >= 700 ? 220 : 190, L = 30, R = 6, T = 10, B = 24;
+    const line = a.mode === "limit" ? Number(a.price_limit) : a.mode === "auto" ? Number(a.threshold) : null;
+    const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : []);
+    let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    if (hi - lo < 1) hi = lo + 1;
+    hi += (hi - lo) * 0.08;
+    const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const t0 = data[0].t.getTime();
+    const step = data.length > 1 ? data[1].t - data[0].t : 3600e3;
+    const t1 = data[data.length - 1].t.getTime() + step;
+    const x = (t) => L + (W - L - R) * ((t - t0) / (t1 - t0));
+    const bw = Math.max(1, x(t0 + step) - x(t0) - (step <= 900e3 ? 0.6 : 1.5));
+    const bars = data.map((r) => {
+      const x0 = x(r.t.getTime()), yv = y(r.p), y0 = y(Math.max(lo, 0));
+      const top = Math.min(yv, y0), h = Math.max(1, Math.abs(y0 - yv));
+      const cls = r.sel ? "bar sel" : r.t.getTime() + step < now.getTime() ? "bar past" : "bar";
+      return `<rect class="${cls}" x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"><title>${gcEsc(this._time(r.t))} · ${gcEsc(this._num(r.p, 1, "ct/kWh"))}</title></rect>`;
+    }).join("");
+    const ticks = [];
+    const first = new Date(t0); first.setMinutes(0, 0, 0);
+    for (let t = first.getTime(); t <= t1; t += 3600e3) {
+      const d = new Date(t);
+      if (t < t0 || d.getHours() % 3) continue;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._lang() === "de" ? "de-DE" : "en-US", { weekday: "short" }) : `${String(d.getHours()).padStart(2, "0")}`;
+      ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
+    }
+    const nowX = now.getTime() >= t0 && now.getTime() <= t1 ? `<line class="now" x1="${x(now.getTime())}" x2="${x(now.getTime())}" y1="${T - 4}" y2="${H - B}"/>` : "";
+    const lineSvg = line != null && !Number.isNaN(line)
+      ? `<line class="limit" x1="${L}" x2="${W - R}" y1="${y(line)}" y2="${y(line)}"/><text class="limit-t" x="${W - R}" y="${y(line) - 4}" text-anchor="end">${gcEsc(this._t(a.mode === "limit" ? "line_limit" : "line_auto"))} ${gcEsc(this._num(line, 1))}</text>`
+      : "";
+    const yt = [lo, (lo + hi) / 2, hi].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("chart"))}">
+      ${ticks.join("")}${yt}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(Math.max(lo, 0))}" y2="${y(Math.max(lo, 0))}"/>
+      ${bars}${lineSvg}${nowX}</svg>
+      <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span><span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span></div>`;
+  }
+
+  // ------------------------------------------------------------------ Reserve & Dunkelflaute
+  _maybeFetchHistory(a) {
+    const ids = [a.entities?.backup, a.entities?.dunkelflaute].filter(Boolean);
+    if (!ids.length || !this._hass?.callWS || this._histBusy) return;
+    if (Date.now() - this._histAt < 10 * 60e3 && this._histKey === ids.join()) return;
+    this._histBusy = true;
+    const end = new Date();
+    const start = new Date(end.getTime() - Number(this._config.history_hours) * 3600e3);
+    this._hass.callWS({
+      type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+    }).then((res) => {
+      const out = {};
+      for (const id of ids) {
+        out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
+          .filter((p) => p.t > 0);
+      }
+      this._hist = out; this._histAt = Date.now(); this._histKey = ids.join();
+    }).catch(() => { this._histAt = Date.now(); })
+      .finally(() => { this._histBusy = false; if (!this._dragging) this._render(); });
+  }
+
+  _reserveSection(a) {
+    const bId = a.entities?.backup, dId = a.entities?.dunkelflaute;
+    if (!bId && !dId) return "";
+    const bs = this._hass.states[bId], ds = this._hass.states[dId];
+    const ba = bs?.attributes || {}, da = ds?.attributes || {};
+    const now = Date.now();
+    const past = (id, f = 1) => (this._hist?.[id] || []).map((p) => ({ t: p.t, v: Number.isFinite(p.v) ? p.v * f : null }));
+    const bPast = past(bId).concat(bs && Number.isFinite(parseFloat(bs.state)) ? [{ t: now, v: parseFloat(bs.state) }] : []);
+    const dPast = past(dId).concat(ds && Number.isFinite(parseFloat(ds.state)) ? [{ t: now, v: parseFloat(ds.state) }] : []);
+    const fut = (pts, f = 1) => (pts || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: v == null ? null : Number(v) * f }));
+    const bFut = fut(ba.forecast_points), dFut = fut(da.points, 100);
+    const kpi = `<div class="rk">
+        <span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} <b>${gcEsc(this._num(bs?.state, 1, "kWh"))}</b></span>
+        <span>${gcEsc(this._t("r_need"))} <b>${gcEsc(this._num(ba.need_12h_kwh, 1, "kWh"))}</b></span>
+        <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} <b>${gcEsc(this._num(ds?.state, 0, "%"))}</b></span>
+        <span>${gcEsc(this._t("r_max"))} <b>${gcEsc(this._num(da.max_48h_pct, 0, "%"))}</b></span>
+      </div>`;
+    const any = bPast.length + dPast.length + bFut.length + dFut.length;
+    const note = !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
+    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}
+      ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
+      ${note}</div>`;
+  }
+
+  _reserveChart(bPast, bFut, dPast, dFut, thr, cap) {
+    const now = Date.now();
+    const host = this.clientWidth || 600;
+    const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 200 : 170, L = 34, R = 34, T = 10, B = 24;
+    const t0 = now - Number(this._config.history_hours) * 3600e3;
+    const lastF = Math.max(now + 3600e3, ...bFut.map((p) => p.t), ...dFut.map((p) => p.t));
+    const t1 = Math.min(lastF + 15 * 60e3, now + 48 * 3600e3);
+    const x = (t) => L + (W - L - R) * ((Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0));
+    const kv = [...bPast, ...bFut].map((p) => p.v).filter((v) => Number.isFinite(v));
+    const kMax = Math.max(1, ...kv) * 1.15;
+    const yk = (v) => T + (H - T - B) * (1 - v / kMax);
+    const yp = (v) => T + (H - T - B) * (1 - v / 100);
+    const step = (pts, y) => {
+      const p = pts.filter((q) => Number.isFinite(q.v) && q.t >= t0 - 864e5 && q.t <= t1).sort((m, n) => m.t - n.t);
+      if (!p.length) return "";
+      let d = `M${x(p[0].t).toFixed(1)},${y(p[0].v).toFixed(1)}`;
+      for (let i = 1; i < p.length; i++) d += `H${x(p[i].t).toFixed(1)}V${y(p[i].v).toFixed(1)}`;
+      return d;
+    };
+    const futStep = (pts, y) => step(pts.map((q) => ({ ...q, t: Math.max(q.t, now) })), y);
+    const ticks = [];
+    const first = new Date(t0); first.setMinutes(0, 0, 0);
+    for (let t = first.getTime(); t <= t1; t += 3600e3) {
+      const d = new Date(t);
+      if (t < t0 || d.getHours() % (W < 500 ? 12 : 6)) continue;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._lang() === "de" ? "de-DE" : "en-US", { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
+    }
+    const thrLine = Number.isFinite(thr) ? `<line class="thr" x1="${L}" x2="${W - R}" y1="${yp(thr)}" y2="${yp(thr)}"/><text class="thr-t" x="${W - R - 2}" y="${yp(thr) - 3}" text-anchor="end">${gcEsc(this._t("r_threshold"))} ${Math.round(thr)} %</text>` : "";
+    const capLine = Number.isFinite(cap) && cap < kMax ? `<line class="grid" x1="${L}" x2="${W - R}" y1="${yk(cap)}" y2="${yk(cap)}"/>` : "";
+    const yl = [0, kMax / 2, kMax].map((v) => `<text class="tick" x="${L - 5}" y="${yk(v) + 4}" text-anchor="end">${this._num(v, 0)}</text>`).join("");
+    const yr = [0, 50, 100].map((v) => `<text class="tick" x="${W - R + 5}" y="${yp(v) + 4}">${v}</text>`).join("");
+    const futBg = `<rect class="futbg" x="${x(now)}" y="${T}" width="${Math.max(0, x(t1) - x(now))}" height="${H - T - B}"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("r_title"))}">
+      ${futBg}${ticks.join("")}${capLine}${yl}${yr}
+      <text class="tick" x="${L - 5}" y="${T - 1}" text-anchor="end">kWh</text><text class="tick" x="${W - R + 5}" y="${T - 1}">%</text>
+      ${thrLine}
+      <path class="lb" d="${step(bPast, yk)}"/><path class="lb fut" d="${futStep(bFut, yk)}"/>
+      <path class="ld" d="${step(dPast, yp)}"/><path class="ld fut" d="${futStep(dFut, yp)}"/>
+      <line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T - 4}" y2="${H - B}"/>
+    </svg>
+    <div class="legend"><span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} (kWh)</span>
+      <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} (%)</span>
+      <span>— ${gcEsc(this._t("r_past"))} · - - ${gcEsc(this._t("r_future"))}</span></div>`;
+  }
+
+  // ------------------------------------------------------------------ Regler
+  _slider(key, label, value, min, max, step, unit, digits) {
+    return `<div class="srow">
+      <div class="slabel"><span>${gcEsc(label)}</span><b id="v-${key}">${gcEsc(this._num(value, digits, unit))}</b></div>
+      <input type="range" data-key="${key}" data-unit="${gcEsc(unit)}" data-digits="${digits}" min="${min}" max="${max}" step="${step}" value="${value}">
+    </div>`;
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._hass) return;
+    const id = this._entityId();
+    const st = id ? this._hass.states[id] : undefined;
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="notfound">${gcEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
+      return;
+    }
+    const a = (this._attrs = st.attributes || {});
+    this._maybeFetchHistory(a);
+    const status = st.state;
+    const mode = a.mode || "off";
+    const rated = Number(this._hass.states[a.entities?.charge_kw]?.attributes?.max ?? 10);
+    const segs = ["off", "limit", "auto"].map((m) =>
+      `<button class="seg${m === mode ? " on" : ""}" data-mode="${m}">${gcEsc(this._t(m))}</button>`).join("");
+
+    const sliders = [];
+    if (mode === "limit") sliders.push(this._slider("price_limit", this._t("s_limit"), a.price_limit,
+      Math.min(-10, Math.floor(Number(a.price_limit))), Math.max(60, Math.ceil(Number(a.price_limit))), 0.5, "ct/kWh", 1));
+    if (mode === "auto") sliders.push(this._slider("min_spread", this._t("s_spread"), a.min_spread, 0, 20, 0.5, "ct/kWh", 1));
+    if (mode !== "off") {
+      sliders.push(this._slider("target_soc", this._t("s_target"), a.target_soc, 10, 100, 5, "%", 0));
+      sliders.push(this._slider("charge_kw", this._t("s_power"), a.charge_kw, 0.5, rated, 0.1, "kW", 1));
+      if (a.pv_entity) {
+        const pv = this._hass.states[a.entities?.pv_credit];
+        sliders.push(this._slider("pv_credit", this._t("s_pv"), pv ? Number(pv.state) : 50, 0, 100, 5, "%", 0));
+      }
+    }
+
+    const locked = !a.write_allowed;
+    const ctrl = `<label class="ctrl${locked ? " locked" : ""}">
+        <span class="ctext"><b>${gcEsc(this._t("control"))}</b>
+        <small>${gcEsc(locked ? this._t("controlLocked") : a.active ? this._t("controlOn") : this._t("controlOff"))}</small></span>
+        <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}>
+      </label>`;
+
+    const socLine = a.soc != null ? this._t("socLine", { soc: this._num(a.soc, 0), target: this._num(a.target_soc, 0) }) : "";
+    const pvLine = a.pv_forecast_kwh != null && a.target_eff != null && Number(a.target_eff) < Number(a.target_soc)
+      ? this._t("pvLine", { pv: this._num(a.pv_forecast_kwh, 1), eff: this._num(a.target_eff, 0) }) : "";
+    const err = this._error || a.error;
+
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head">
+          <div class="htop">
+            <span class="htitle">${gcEsc(this._config.title || this._t("title"))}</span>
+            <span class="pill" style="--pc:${GC_STATUS_COLOR[status] || GC_ACCENT}">${gcEsc(this._t("st_" + status))}</span>
+          </div>
+          <div class="hmsg">${gcEsc(a.plan_message || a.message || "")}</div>
+        </div>
+        <div class="segs" role="tablist">${segs}</div>
+        <div class="layout">
+          <div class="col">
+            <div class="kpis">
+              <div class="kpi"><span>${gcEsc(this._t("priceNow"))}</span><b>${gcEsc(this._num(a.current_price, 1))}</b><small>ct/kWh</small></div>
+              <div class="kpi"><span>${gcEsc(this._t("avgPrice"))}</span><b>${gcEsc(this._num(a.avg_price, 1))}</b><small>ct/kWh</small></div>
+              <div class="kpi"><span>${gcEsc(this._t("gridKwh"))}</span><b>${gcEsc(this._num(mode === "off" ? null : a.grid_kwh, 1))}</b><small>kWh</small></div>
+              <div class="kpi"><span>${gcEsc(this._t("cost"))}</span><b>${gcEsc(this._num(mode === "off" ? null : a.est_cost_eur, 2))}</b><small>€</small></div>
+            </div>
+            <div class="chart">${this._chart(a)}</div>
+          </div>
+          <div class="col side">
+            <div class="hint">${gcEsc(this._t("hint_" + mode))}</div>
+            ${sliders.join("")}
+            ${mode !== "off" ? ctrl : ""}
+            ${err ? `<div class="err">${gcEsc(err)}</div>` : ""}
+          </div>
+        </div>
+        ${this._reserveSection(a)}
+        <div class="foot">
+          <span>${gcEsc(socLine)}${pvLine ? " · " + gcEsc(pvLine) : ""}</span>
+          <span>${a.interval_minutes ? gcEsc(this._t("source", { src: a.price_source || "–", step: a.interval_minutes })) : ""}</span>
+        </div>
+      </ha-card>${this._style()}`;
+    this._rendered = true;
+    this._bind();
+  }
+
+  _bind() {
+    const root = this.shadowRoot;
+    root.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => this._setMode(b.dataset.mode)));
+    root.querySelectorAll('input[type="range"]').forEach((el) => {
+      const key = el.dataset.key;
+      el.addEventListener("input", () => {
+        this._dragging = true;
+        const v = root.getElementById(`v-${key}`);
+        if (v) v.textContent = this._num(el.value, Number(el.dataset.digits), el.dataset.unit);
+      });
+      el.addEventListener("change", () => {
+        this._dragging = false;
+        this._setNumber(key, el.value);
+      });
+      const done = () => { if (this._dragging) { this._dragging = false; this._setNumber(key, el.value); } };
+      el.addEventListener("pointerup", () => setTimeout(done, 300));
+      el.addEventListener("blur", done);
+    });
+    const tg = root.querySelector(".toggle");
+    if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
+  }
+
+  _style() {
+    return `<style>
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
+      .head { background: ${GC_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
+      .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .htitle { font-size: 1.25em; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: .85em;
+              padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .hmsg { margin-top: 6px; font-size: .95em; opacity: .95; line-height: 1.35; }
+      .segs { display: flex; gap: 6px; padding: 12px 18px 4px; }
+      .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
+             color: var(--primary-text-color); padding: 8px 6px; border-radius: 10px; font: inherit; cursor: pointer; }
+      .seg.on { background: ${GC_ACCENT}; border-color: ${GC_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
+      .layout { display: block; }
+      .col { min-width: 0; padding: 8px 18px; }
+      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .kpi b { font-size: 1.25em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .chart { margin-top: 10px; }
+      .chart svg { width: 100%; height: auto; display: block; }
+      .bar { fill: var(--secondary-text-color); opacity: .35; } .bar.past { opacity: .15; }
+      .bar.sel { fill: ${GC_ACCENT}; opacity: 1; }
+      .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
+      .axis { stroke: var(--secondary-text-color); stroke-width: .6; opacity: .6; }
+      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .limit { stroke: var(--warning-color, #ffa600); stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .limit-t { fill: var(--warning-color, #ffa600); font-size: 10px; font-weight: 600; }
+      .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .7; }
+      .legend { display: flex; gap: 14px; font-size: .8em; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
+      .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px;
+            background: var(--secondary-text-color); opacity: .45; }
+      .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
+      .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .srow { padding: 6px 0; }
+      .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
+      input[type="range"] { width: 100%; accent-color: ${GC_ACCENT}; margin: 6px 0 0; }
+      .ctrl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px;
+              border-radius: 10px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); cursor: pointer; }
+      .ctrl.locked { opacity: .6; cursor: not-allowed; }
+      .ctext small { display: block; color: var(--secondary-text-color); margin-top: 2px; }
+      .toggle { appearance: none; width: 40px; height: 22px; border-radius: 11px; background: var(--disabled-text-color, #bbb);
+                position: relative; flex: 0 0 auto; cursor: inherit; transition: background .2s; }
+      .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+                       background: #fff; transition: left .2s; }
+      .toggle:checked { background: ${GC_ACCENT}; } .toggle:checked::after { left: 21px; }
+      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: .9em; }
+      .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
+              font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rsec { padding: 10px 18px 6px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rsec svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+      .rtitle { font-weight: 600; margin-bottom: 6px; }
+      .rk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .9em; color: var(--secondary-text-color); }
+      .rk b { color: var(--primary-text-color); }
+      .ln { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+      .lb, .ld { fill: none; stroke-width: 2; stroke-linejoin: round; }
+      .lb { stroke: ${GC_ACCENT}; } .ld { stroke: ${GC_DF}; }
+      .fut { stroke-dasharray: 5 4; opacity: .85; }
+      .futbg { fill: var(--secondary-text-color); opacity: .06; }
+      .thr { stroke: ${GC_DF}; stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+      .thr-t { fill: ${GC_DF}; font-size: 10px; }
+      .notfound, .empty { padding: 16px; color: var(--secondary-text-color); }
+      @container (min-width: 700px) {
+        .layout { display: grid; grid-template-columns: 3fr 2fr; }
+        .col.side { border-left: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+        .kpis { grid-template-columns: repeat(4, 1fr); }
+        .segs { max-width: 460px; }
+      }
+      @container (max-width: 380px) {
+        .head, .segs, .col, .foot, .rsec { padding-left: 14px; padding-right: 14px; }
+        .seg { padding: 8px 2px; font-size: .9em; }
+      }
+    </style>`;
+  }
+}
+
+if (!customElements.get("ampere-grid-charge-card")) customElements.define("ampere-grid-charge-card", AmpereGridChargeCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ampere-grid-charge-card")) {
+  window.customCards.push({
+    type: "ampere-grid-charge-card",
+    name: "Ampere Netzladen",
+    description: "Speicher aus dem Netz laden, wenn Strom günstig ist (Tibber-Preise)",
+    preview: false,
+  });
+}
+console.info(`%c AMPERE-GRID-CHARGE-CARD %c ${GC_VERSION} `, "color:#fff;background:#03a9f4", "");

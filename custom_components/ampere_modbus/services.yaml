@@ -1,0 +1,36 @@
+set_forecast:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: ampere_modbus
+    start:
+      required: true
+      example: "2026-12-28T00:00:00+01:00"
+      selector:
+        text:
+    step_minutes:
+      required: false
+      default: 15
+      selector:
+        number:
+          min: 5
+          max: 60
+          step: 5
+          unit_of_measurement: min
+    pv_kw:
+      required: false
+      example: "[0, 0, 0.4, 1.2, 2.5]"
+      selector:
+        object:
+    dunkelflaute:
+      required: false
+      example: "[0.1, 0.1, 0.2, 0.6]"
+      selector:
+        object:
+    source:
+      required: false
+      example: "Prognosemodell v1"
+      selector:
+        text:

@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
-          "expert_write": "エキスパートモード（エキスパートレジスタを書き込み可）",
+          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）"
@@ -55,7 +55,7 @@
           "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
-          "expert_write": "エキスパートモード（エキスパートレジスタを書き込み可）",
+          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）"
@@ -246,16 +246,16 @@
         "name": "系統周波数"
       },
       "dailygridimportenergy": {
-        "name": "本日の系統受電量"
+        "name": "本日の買電量"
       },
       "monthgridimportenergy": {
-        "name": "今月の系統受電量"
+        "name": "今月の買電量"
       },
       "yeargridimportenergy": {
-        "name": "今年の系統受電量"
+        "name": "今年の買電量"
       },
       "totalgridimportenergy": {
-        "name": "系統の累計受電量"
+        "name": "累計買電量"
       },
       "dailygridexportenergy": {
         "name": "本日の売電量"
@@ -293,15 +293,15 @@
         "name": "太陽光予測 24 時間"
       },
       "forecast_dunkelflaute": {
-        "name": "暗い無風期の確率"
+        "name": "暗い凪の確率"
       },
       "balance_model": {
-        "name": "1 日の収支",
+        "name": "1 日の電力収支",
         "state": {
           "surplus": "余剰",
           "tight": "ぎりぎり",
           "deficit": "不足",
-          "dark": "暗い無風期",
+          "dark": "暗い凪",
           "learning": "学習中"
         }
       },
@@ -327,7 +327,7 @@
         "name": "インバーターの時計のずれ"
       },
       "backup_reserve": {
-        "name": "バックアップ予備"
+        "name": "バックアップ残量"
       }
     },
     "binary_sensor": {
@@ -343,7 +343,7 @@
         "name": "系統充電の制御"
       },
       "shift_active": {
-        "name": "太陽光シフトの制御"
+        "name": "太陽光充電シフトの制御"
       }
     },
     "select": {
@@ -356,7 +356,7 @@
         }
       },
       "shift_mode": {
-        "name": "太陽光シフトのモード",
+        "name": "太陽光充電シフトのモード",
         "state": {
           "off": "オフ",
           "auto": "自動"
@@ -432,13 +432,13 @@
         "name": "系統の最大受電電力"
       },
       "reg_backup_reserve_soc": {
-        "name": "バックアップ予備の充電率"
+        "name": "バックアップ残量の設定"
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
       },
       "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードで蓄電池から系統へ"
+        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"
@@ -470,16 +470,16 @@
         "name": "系統充電の価格加算"
       },
       "shift_brake_kw": {
-        "name": "太陽光シフトの抑制電力"
+        "name": "太陽光充電シフトの抑制電力"
       },
       "shift_latest_release": {
-        "name": "太陽光シフトの最終解除時刻"
+        "name": "太陽光充電シフトの最終解除時刻"
       },
       "shift_export_limit_pct": {
-        "name": "太陽光シフトの売電上限"
+        "name": "太陽光充電シフトの売電上限"
       },
       "dunkelflaute_threshold": {
-        "name": "暗い無風期のしきい値"
+        "name": "暗い凪のしきい値"
       },
       "reg_charge_slot_enable": {
         "name": "充電時間帯の有効化マスク"
@@ -551,13 +551,13 @@
         "name": "系統の最大受電電力"
       },
       "reg_backup_reserve_soc": {
-        "name": "バックアップ予備の充電率"
+        "name": "バックアップ残量の設定"
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
       },
       "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードで蓄電池から系統へ"
+        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"
@@ -654,13 +654,13 @@
         "name": "系統の最大受電電力"
       },
       "reg_backup_reserve_soc": {
-        "name": "バックアップ予備の充電率"
+        "name": "バックアップ残量の設定"
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
       },
       "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードで蓄電池から系統へ"
+        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"
@@ -673,7 +673,7 @@
   "services": {
     "set_forecast": {
       "name": "予測を設定",
-      "description": "外側の制御ループ：太陽光予測と暗い無風期の確率を時系列で渡します（既定 15 分、最大 2 日）。",
+      "description": "外側の制御ループ：太陽光予測と暗い凪の確率を時系列で渡します（既定 15 分、最大 2 日）。",
       "fields": {
         "config_entry_id": {
           "name": "システム",
@@ -692,7 +692,7 @@
           "description": "区間ごとの平均太陽光出力のリスト（kW）。"
         },
         "dunkelflaute": {
-          "name": "暗い無風期",
+          "name": "暗い凪",
           "description": "区間ごとの確率のリスト（0〜1）。"
         },
         "source": {

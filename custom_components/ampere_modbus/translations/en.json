@@ -72,7 +72,7 @@
         "name": "Device type"
       },
       "subtype": {
-        "name": "Sub type"
+        "name": "Subtype"
       },
       "commver": {
         "name": "Comms protocol version"

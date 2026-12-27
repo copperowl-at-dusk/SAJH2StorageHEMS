@@ -142,20 +142,20 @@ TEXTS: dict[str, dict[str, str]] = {
     "gc_why_limit": {
         "de": "unter der Preisgrenze von {limit} ct/kWh",
         "en": "below the price limit of {limit} ct/kWh",
-        "zh-Hans": "低于 {limit} 欧分/千瓦时的价格上限",
+        "zh-Hans": "低于 {limit} 欧分/kWh 的价格上限",
         "ja": "価格上限 {limit} ct/kWh 以下",
     },
     "gc_why_auto": {
         "de": "mindestens {spread} ct/kWh unter dem Niveau der teuren Stunden ({ref} ct/kWh, Wirkungsgrad eingerechnet)",
         "en": "at least {spread} ct/kWh below the level of the expensive hours ({ref} ct/kWh, efficiency included)",
-        "zh-Hans": "比高价时段水平（{ref} 欧分/千瓦时，已计入效率）至少低 {spread} 欧分/千瓦时",
+        "zh-Hans": "比高价时段水平（{ref} 欧分/kWh，已计入效率）至少低 {spread} 欧分/kWh",
         "ja": "高価格時間帯の水準（{ref} ct/kWh、効率込み）より少なくとも {spread} ct/kWh 安い",
     },
     "gc_waiting": {
         "de": "Kein Preisintervall liegt {why}. Es wird nicht aus dem Netz geladen.",
         "en": "No price interval is {why}. No grid charging.",
         "zh-Hans": "没有任何价格时段{why}。不进行电网充电。",
-        "ja": "{why}の価格区間がありません。系統充電は行いません。",
+        "ja": "条件（{why}）を満たす価格区間がありません。系統充電は行いません。",
     },
     "gc_charging": {
         "de": "Lädt aus dem Netz bis {end} Uhr ({why}).",
@@ -172,8 +172,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "gc_short": {
         "de": " Die günstigen Intervalle decken nur {energy} von {needed} kWh.",
         "en": " The cheap intervals cover only {energy} of {needed} kWh.",
-        "zh-Hans": " 低价时段仅覆盖 {needed} 千瓦时中的 {energy} 千瓦时。",
-        "ja": " 安い区間では {needed} kWh のうち {energy} kWh しか賄えません。",
+        "zh-Hans": "低价时段仅能覆盖 {needed} kWh 中的 {energy} kWh。",
+        "ja": "安い区間では {needed} kWh のうち {energy} kWh しか賄えません。",
     },
     # ------------------------------------------------------------ grid charging control
     "gc_no_tibber": {
@@ -247,11 +247,11 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "fc_start_future": {
         "de": "start liegt mehr als zwei Tage in der Zukunft", "en": "start is more than two days in the future",
-        "zh-Hans": "start 晚于两天之后", "ja": "start が 2 日以上先です",
+        "zh-Hans": "start 距今超过两天", "ja": "start が 2 日以上先です",
     },
     "fc_step": {
         "de": "step_minutes muss 5, 10, 15, 30 oder 60 sein", "en": "step_minutes must be 5, 10, 15, 30 or 60",
-        "zh-Hans": "step_minutes 必须为 5、10、15、30 或 60", "ja": "step_minutes は 5、10、15、30、60 のいずれかです",
+        "zh-Hans": "step_minutes 必须为 5、10、15、30 或 60", "ja": "step_minutes は 5、10、15、30、60 のいずれかにしてください",
     },
     "fc_list": {
         "de": "{key} muss eine nicht leere Liste sein", "en": "{key} must be a non-empty list",
@@ -259,7 +259,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "fc_too_many": {
         "de": "{key}: höchstens {max} Werte", "en": "{key}: at most {max} values",
-        "zh-Hans": "{key}：最多 {max} 个值", "ja": "{key}：最大 {max} 個の値",
+        "zh-Hans": "{key}：最多 {max} 个值", "ja": "{key}：値は最大 {max} 個までです",
     },
     "fc_not_number": {
         "de": "{key}[{index}] ist keine Zahl", "en": "{key}[{index}] is not a number",
@@ -298,7 +298,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "bl_no_days": {
         "de": "Noch keine vollständigen Tage in der Statistik.", "en": "No complete days in the statistics yet.",
-        "zh-Hans": "统计数据中还没有完整的日期。", "ja": "統計にまだ完全な日がありません。",
+        "zh-Hans": "统计数据中还没有完整一天的数据。", "ja": "統計にまだ丸 1 日分のデータがありません。",
     },
     "bl_calendar_missing": {
         "de": "Kalender {entity} nicht gefunden.", "en": "Calendar {entity} not found.",
@@ -340,20 +340,20 @@ TEXTS: dict[str, dict[str, str]] = {
     "sh_not_room": {
         "de": "Heute keine Verschiebung: Überschuss Ø {surplus} kWh reicht nicht für 1,5 × freien Speicher ({room} kWh).",
         "en": "No shifting today: average surplus {surplus} kWh is less than 1.5 × free battery capacity ({room} kWh).",
-        "zh-Hans": "今天不延后：平均余电 {surplus} 千瓦时不足剩余电池容量（{room} 千瓦时）的 1.5 倍。",
+        "zh-Hans": "今天不延后：平均余电 {surplus} kWh不足电池可充空间（{room} kWh）的 1.5 倍。",
         "ja": "本日はシフトしません：平均余剰 {surplus} kWh が空き容量（{room} kWh）の 1.5 倍に足りません。",
     },
     "sh_active": {
         "de": "Verschiebung aktiv: volle Ladeleistung ab {time} Uhr.",
         "en": "Shifting active: full charging power from {time}.",
         "zh-Hans": "延后已启用：{time} 起全功率充电。",
-        "ja": "シフト有効：{time} からフル充電電力。",
+        "ja": "シフト有効：{time} から最大電力で充電します。",
     },
     "sh_braking": {
         "de": "Morgens gebremst, volle Ladeleistung ab {time} Uhr.",
         "en": "Braked in the morning, full charging power from {time}.",
-        "zh-Hans": "上午限速充电，{time} 起全功率。",
-        "ja": "午前は充電を抑制し、{time} からフル充電電力。",
+        "zh-Hans": "上午限功率充电，{time} 起全功率。",
+        "ja": "午前は充電を抑制し、{time} から最大電力で充電します。",
     },
     "sh_released": {
         "de": "Freigegeben um {time} Uhr ({reason}).", "en": "Released at {time} ({reason}).",
@@ -362,12 +362,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "sh_limit_low": {
         "de": "Ladeleistungsgrenze steht schon auf {pct} % – heute keine Bremse nötig.",
         "en": "Charge power limit is already {pct} % – no brake needed today.",
-        "zh-Hans": "充电功率上限已为 {pct}%——今天无需限速。",
+        "zh-Hans": "充电功率上限已为 {pct}%——今天无需限功率。",
         "ja": "充電電力上限はすでに {pct}% です。本日は抑制不要です。",
     },
     "sh_brake_failed": {
         "de": "Bremse konnte nicht gesetzt werden: {error}", "en": "Could not set the brake: {error}",
-        "zh-Hans": "无法设置限速：{error}", "ja": "抑制を設定できませんでした：{error}",
+        "zh-Hans": "无法设置限功率：{error}", "ja": "抑制を設定できませんでした：{error}",
     },
     "sh_still_limited": {
         "de": "Ladeleistungsgrenze ist noch gedrosselt (vorher {pct} %) – bitte Schreiben erlauben, dann wird sie zurückgesetzt.",
@@ -385,12 +385,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "reason_time": {"de": "Freigabezeit erreicht", "en": "release time reached", "zh-Hans": "到达放开时间", "ja": "解除時刻に到達"},
     "reason_export": {"de": "Einspeisung an der Einspeisegrenze", "en": "feed-in at the feed-in limit",
                       "zh-Hans": "馈网功率达到上限", "ja": "売電が上限に到達"},
-    "reason_behind": {"de": "Ladestand fällt hinter das Tagesziel zurück", "en": "state of charge falls behind the daily target",
+    "reason_behind": {"de": "Ladezustand fällt hinter das Tagesziel zurück", "en": "state of charge falls behind the daily target",
                       "zh-Hans": "荷电状态落后于当日目标", "ja": "充電率が当日の目標に遅れている"},
     "reason_grid": {"de": "Netzladung läuft", "en": "grid charging running", "zh-Hans": "正在电网充电", "ja": "系統充電中"},
     "reason_mode_off": {"de": "Modus aus", "en": "mode off", "zh-Hans": "模式关闭", "ja": "モードオフ"},
     "reason_control_off": {"de": "Steuerung aus", "en": "control off", "zh-Hans": "控制关闭", "ja": "制御オフ"},
-    "reason_end": {"de": "Bremsphase beendet", "en": "brake phase ended", "zh-Hans": "限速阶段结束", "ja": "抑制期間終了"},
+    "reason_end": {"de": "Bremsphase beendet", "en": "brake phase ended", "zh-Hans": "限功率阶段结束", "ja": "抑制期間終了"},
     "reason_stop": {"de": "Home Assistant wird beendet", "en": "Home Assistant is stopping",
                     "zh-Hans": "Home Assistant 正在停止", "ja": "Home Assistant を停止中"},
     "reason_unload": {"de": "Integration wird entladen", "en": "integration is unloading",
@@ -399,13 +399,13 @@ TEXTS: dict[str, dict[str, str]] = {
     "type_surplus": {"de": "Überschuss", "en": "surplus", "zh-Hans": "盈余", "ja": "余剰"},
     "type_tight": {"de": "knapp", "en": "tight", "zh-Hans": "紧张", "ja": "ぎりぎり"},
     "type_deficit": {"de": "Defizit", "en": "deficit", "zh-Hans": "不足", "ja": "不足"},
-    "type_dark": {"de": "Dunkelflaute", "en": "dark doldrums", "zh-Hans": "无风无光", "ja": "暗い無風期"},
+    "type_dark": {"de": "Dunkelflaute", "en": "dark doldrums", "zh-Hans": "无风无光", "ja": "暗い凪"},
     "type_learning": {"de": "noch lernend", "en": "still learning", "zh-Hans": "仍在学习", "ja": "学習中"},
     # learning results
     "learn_no_balance": {"de": "keine Tagesbilanz für den Tag", "en": "no daily balance for the day",
                          "zh-Hans": "该日没有日平衡数据", "ja": "その日の収支データなし"},
     "learn_not_braked": {"de": "nicht gebremst – Versatz unverändert", "en": "not braked – offset unchanged",
-                         "zh-Hans": "未限速——偏移不变", "ja": "抑制なし。オフセット変更なし"},
+                         "zh-Hans": "未限功率——偏移不变", "ja": "抑制なし。オフセット変更なし"},
     "learn_early": {"de": "vorzeitig freigegeben ({reason}) – Versatz unverändert",
                     "en": "released early ({reason}) – offset unchanged",
                     "zh-Hans": "提前放开（{reason}）——偏移不变", "ja": "早期解除（{reason}）。オフセット変更なし"},

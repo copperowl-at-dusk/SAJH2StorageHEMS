@@ -32,11 +32,11 @@ FIELDS = {
     "base_load_w": ("Base load (W)", "Grundlast (W)", "基础负荷（W）", "ベース負荷（W）"),
     "flexible_load_available_w": ("Flexible load available (W)", "Verfügbare flexible Last (W)", "可用柔性负荷（W）", "利用可能な柔軟負荷（W）"),
     "max_storage_charge_power_w": ("Max storage charge power (W)", "Max. Speicher-Ladeleistung (W)", "储能最大充电功率（W）", "蓄電池の最大充電電力（W）"),
-    "clipping_safety_reserve_w": ("Clipping safety reserve (W)", "Sicherheitsreserve Abregelung (W)", "削峰安全余量（W）", "出力抑制の安全余裕（W）"),
+    "clipping_safety_reserve_w": ("Clipping safety reserve (W)", "Sicherheitsreserve Abregelung (W)", "限发安全余量（W）", "出力抑制の安全余裕（W）"),
     "extended_read": ("Read all registers (extended)", "Alle Register lesen (erweitert)", "读取全部寄存器（扩展）", "すべてのレジスタを読む（拡張）"),
     "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
-    "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（エキスパートレジスタを書き込み可）"),
-    "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 住宅（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
+    "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（専門レジスタ書き込み可）"),
+    "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
 }
@@ -44,7 +44,7 @@ TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStor
 OPTIONS_DESC = (
     "Writing stays off until you enable it. Disable the KiwiGrid/EKD HEMS before writing, otherwise both systems overwrite each other.",
     "Schreiben ist ausgeschaltet, bis du es aktivierst. Vor dem Schreiben das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme gegenseitig.",
-    "在你启用之前写入保持关闭。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
+    "写入功能默认关闭，需手动启用。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
     "有効にするまで書き込みはオフのままです。書き込む前に KiwiGrid/EKD の HEMS を無効にしてください。そうしないと両方のシステムが互いに上書きします。",
 )
 ALREADY = ("Device is already configured", "Gerät ist bereits konfiguriert", "设备已配置", "デバイスはすでに設定されています")
@@ -57,7 +57,7 @@ SERVICE = {
         "Outer control loop: PV forecast and dark-doldrums probability as time series (default 15 min, up to two days).",
         "Äußerer Regelkreis: PV-Prognose und Dunkelflaute-Wahrscheinlichkeit als Zeitreihe (Standard 15 min, bis zwei Tage).",
         "外部控制回路：光伏预测和无风无光概率的时间序列（默认 15 分钟，最多两天）。",
-        "外側の制御ループ：太陽光予測と暗い無風期の確率を時系列で渡します（既定 15 分、最大 2 日）。",
+        "外側の制御ループ：太陽光予測と暗い凪の確率を時系列で渡します（既定 15 分、最大 2 日）。",
     ),
 }
 SERVICE_FIELDS = {
@@ -73,7 +73,7 @@ SERVICE_FIELDS = {
     "pv_kw": (("PV power", "PV-Leistung", "光伏功率", "太陽光出力"),
               ("List of mean PV power per interval in kW.", "Liste der mittleren PV-Leistung je Intervall in kW.",
                "每个时段的平均光伏功率列表（kW）。", "区間ごとの平均太陽光出力のリスト（kW）。")),
-    "dunkelflaute": (("Dark doldrums", "Dunkelflaute", "无风无光", "暗い無風期"),
+    "dunkelflaute": (("Dark doldrums", "Dunkelflaute", "无风无光", "暗い凪"),
                      ("List of probabilities per interval, 0 to 1.", "Liste der Wahrscheinlichkeiten je Intervall, 0 bis 1.",
                       "每个时段的概率列表，0 到 1。", "区間ごとの確率のリスト（0〜1）。")),
     "source": (("Source", "Quelle", "来源", "ソース"),
@@ -84,7 +84,7 @@ SERVICE_FIELDS = {
 # Main sensors of the original integration (translation key = description key).
 SENSORS = {
     "devicetype": ("Device type", "Gerätetyp", "设备类型", "デバイスタイプ"),
-    "subtype": ("Sub type", "Untertyp", "子类型", "サブタイプ"),
+    "subtype": ("Subtype", "Untertyp", "子类型", "サブタイプ"),
     "commver": ("Comms protocol version", "Version Kommunikationsprotokoll", "通信协议版本", "通信プロトコルのバージョン"),
     "serialnumber": ("Serial number", "Seriennummer", "序列号", "シリアル番号"),
     "productcode": ("Product code", "Produktcode", "产品代码", "製品コード"),
@@ -142,10 +142,10 @@ SENSORS = {
     "grid_voltage_l2": ("Grid voltage L2", "Netzspannung L2", "电网电压 L2", "系統電圧 L2"),
     "grid_voltage_l3": ("Grid voltage L3", "Netzspannung L3", "电网电压 L3", "系統電圧 L3"),
     "grid_frequency": ("Grid frequency", "Netzfrequenz", "电网频率", "系統周波数"),
-    "dailygridimportenergy": ("Grid import today", "Netzbezug heute", "今日电网取电量", "本日の系統受電量"),
-    "monthgridimportenergy": ("Grid import this month", "Netzbezug Monat", "本月电网取电量", "今月の系統受電量"),
-    "yeargridimportenergy": ("Grid import this year", "Netzbezug Jahr", "今年电网取电量", "今年の系統受電量"),
-    "totalgridimportenergy": ("Grid import total", "Netzbezug gesamt", "电网累计取电量", "系統の累計受電量"),
+    "dailygridimportenergy": ("Grid import today", "Netzbezug heute", "今日购电量", "本日の買電量"),
+    "monthgridimportenergy": ("Grid import this month", "Netzbezug Monat", "本月购电量", "今月の買電量"),
+    "yeargridimportenergy": ("Grid import this year", "Netzbezug Jahr", "今年购电量", "今年の買電量"),
+    "totalgridimportenergy": ("Grid import total", "Netzbezug gesamt", "累计购电量", "累計買電量"),
     "dailygridexportenergy": ("Grid feed-in today", "Netzeinspeisung heute", "今日馈网电量", "本日の売電量"),
     "monthgridexportenergy": ("Grid feed-in this month", "Netzeinspeisung Monat", "本月馈网电量", "今月の売電量"),
     "yeargridexportenergy": ("Grid feed-in this year", "Netzeinspeisung Jahr", "今年馈网电量", "今年の売電量"),
@@ -154,13 +154,13 @@ SENSORS = {
     "battery_health": ("Battery health", "Batteriezustand", "电池健康", "蓄電池の健全性"),
     "gridcharge_plan": ("Grid charging plan", "Netzladen Plan", "电网充电计划", "系統充電の計画"),
     "forecast_pv": ("PV forecast 24 h", "PV-Prognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
-    "forecast_dunkelflaute": ("Dark-doldrums probability", "Dunkelflaute-Wahrscheinlichkeit", "无风无光概率", "暗い無風期の確率"),
-    "balance_model": ("Daily balance", "Tagesbilanz", "日能量平衡", "1 日の収支"),
+    "forecast_dunkelflaute": ("Dark-doldrums probability", "Dunkelflaute-Wahrscheinlichkeit", "无风无光概率", "暗い凪の確率"),
+    "balance_model": ("Daily balance", "Tagesbilanz", "日能量平衡", "1 日の電力収支"),
     "balance_night": ("Night need", "Nachtbedarf", "夜间需求", "夜間の必要量"),
     "balance_surplus": ("Solar surplus", "Solarüberschuss", "光伏余电", "太陽光の余剰"),
     "shift_status": ("Solar charge shifting", "Solarverschiebung", "光伏充电延后", "太陽光充電シフト"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
-    "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用储备", "バックアップ予備"),
+    "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
 }
 # Translated states of text sensors.
 SENSOR_STATES = {
@@ -182,7 +182,7 @@ SENSOR_STATES = {
         "surplus": ("Surplus", "Überschuss", "盈余", "余剰"),
         "tight": ("Tight", "Knapp", "紧张", "ぎりぎり"),
         "deficit": ("Deficit", "Defizit", "不足", "不足"),
-        "dark": ("Dark doldrums", "Dunkelflaute", "无风无光", "暗い無風期"),
+        "dark": ("Dark doldrums", "Dunkelflaute", "无风无光", "暗い凪"),
         "learning": ("Learning", "Lernt noch", "学习中", "学習中"),
     },
     "shift_status": {
@@ -190,7 +190,7 @@ SENSOR_STATES = {
         "no_data": ("No data", "Keine Daten", "无数据", "データなし"),
         "waiting_pv": ("Waiting for PV", "Wartet auf PV", "等待光伏", "太陽光を待機中"),
         "not_today": ("Not today", "Heute nicht", "今天不延后", "本日はなし"),
-        "braking": ("Braking", "Bremst", "限速中", "抑制中"),
+        "braking": ("Braking", "Bremst", "限功率中", "抑制中"),
         "released": ("Released", "Freigegeben", "已放开", "解除済み"),
         "done": ("Done for today", "Für heute fertig", "今日已结束", "本日は終了"),
     },
@@ -201,14 +201,14 @@ BINARY_SENSORS = {
 }
 SWITCHES = {
     "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),
-    "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏延后控制", "太陽光シフトの制御"),
+    "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏充电延后控制", "太陽光充電シフトの制御"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
 AUTO = ("Automatic", "Automatisch", "自动", "自動")
 SELECTS = {
     "gridcharge_mode": (("Grid charging mode", "Netzladen Modus", "电网充电模式", "系統充電モード"),
                         {"off": OFF, "limit": ("Price limit", "Preisgrenze", "价格上限", "価格上限"), "auto": AUTO}),
-    "shift_mode": (("Solar shift mode", "Solarverschiebung Modus", "光伏延后模式", "太陽光シフトのモード"),
+    "shift_mode": (("Solar shift mode", "Solarverschiebung Modus", "光伏充电延后模式", "太陽光充電シフトのモード"),
                    {"off": OFF, "auto": AUTO}),
 }
 NUMBERS = {
@@ -219,10 +219,10 @@ NUMBERS = {
     "gridcharge_efficiency": ("Grid charging efficiency", "Netzladen Wirkungsgrad", "电网充电效率", "系統充電の効率"),
     "gridcharge_pv_credit": ("Grid charging PV credit", "Netzladen PV-Anrechnung", "电网充电光伏抵扣", "系統充電の太陽光見込み"),
     "gridcharge_price_offset": ("Grid charging price surcharge", "Netzladen Preiszuschlag", "电网充电价格附加", "系統充電の価格加算"),
-    "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏延后限速功率", "太陽光シフトの抑制電力"),
-    "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏延后最晚放开时间", "太陽光シフトの最終解除時刻"),
-    "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏延后馈网上限", "太陽光シフトの売電上限"),
-    "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い無風期のしきい値"),
+    "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏充电延后限制功率", "太陽光充電シフトの抑制電力"),
+    "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
+    "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),
+    "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い凪のしきい値"),
 }
 BUTTONS = {
     "clear_current_fault": ("Clear current fault", "Aktuellen Fehler quittieren", "清除当前故障", "現在のエラーを解除"),
@@ -257,9 +257,9 @@ CONTROLS = {
     "bat_charge_power_limit": ("Battery charge power limit", "Batterie-Ladeleistungsgrenze", "电池充电功率上限", "蓄電池の充電電力上限"),
     "bat_discharge_power_limit": ("Battery discharge power limit", "Batterie-Entladeleistungsgrenze", "电池放电功率上限", "蓄電池の放電電力上限"),
     "grid_max_charge_power": ("Grid max import power", "Max. Netzbezugsleistung", "电网最大取电功率", "系統の最大受電電力"),
-    "backup_reserve_soc": ("Backup reserve state of charge", "Backup-Reserve Ladezustand", "备用储备荷电状态", "バックアップ予備の充電率"),
+    "backup_reserve_soc": ("Backup reserve state of charge", "Backup-Reserve Ladezustand", "备用电量 SOC", "バックアップ残量の設定"),
     "tou_outside_mode": ("Mode outside time slots", "Betrieb außerhalb der Zeitfenster", "时段外运行方式", "時間帯外の運転"),
-    "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードで蓄電池から系統へ"),
+    "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードの蓄電池売電"),
     "led_mode": ("LED ring", "LED-Ring", "LED 灯环", "LED リング"),
     "forced_charge_power": ("Forced charge power", "Zwangsladeleistung", "强制充电功率", "強制充電電力"),
 }

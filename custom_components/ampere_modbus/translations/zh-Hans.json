@@ -16,11 +16,11 @@
           "base_load_w": "基础负荷（W）",
           "flexible_load_available_w": "可用柔性负荷（W）",
           "max_storage_charge_power_w": "储能最大充电功率（W）",
-          "clipping_safety_reserve_w": "削峰安全余量（W）",
+          "clipping_safety_reserve_w": "限发安全余量（W）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
-          "tibber_home": "Tibber 住宅（可选，昵称）",
+          "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）"
         }
@@ -38,7 +38,7 @@
     "step": {
       "init": {
         "title": "AmpereStorage.Pro 设置",
-        "description": "在你启用之前写入保持关闭。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
+        "description": "写入功能默认关闭，需手动启用。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
         "data": {
           "host": "IP 地址",
           "name": "名称",
@@ -52,11 +52,11 @@
           "base_load_w": "基础负荷（W）",
           "flexible_load_available_w": "可用柔性负荷（W）",
           "max_storage_charge_power_w": "储能最大充电功率（W）",
-          "clipping_safety_reserve_w": "削峰安全余量（W）",
+          "clipping_safety_reserve_w": "限发安全余量（W）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
-          "tibber_home": "Tibber 住宅（可选，昵称）",
+          "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）"
         }
@@ -246,16 +246,16 @@
         "name": "电网频率"
       },
       "dailygridimportenergy": {
-        "name": "今日电网取电量"
+        "name": "今日购电量"
       },
       "monthgridimportenergy": {
-        "name": "本月电网取电量"
+        "name": "本月购电量"
       },
       "yeargridimportenergy": {
-        "name": "今年电网取电量"
+        "name": "今年购电量"
       },
       "totalgridimportenergy": {
-        "name": "电网累计取电量"
+        "name": "累计购电量"
       },
       "dailygridexportenergy": {
         "name": "今日馈网电量"
@@ -318,7 +318,7 @@
           "no_data": "无数据",
           "waiting_pv": "等待光伏",
           "not_today": "今天不延后",
-          "braking": "限速中",
+          "braking": "限功率中",
           "released": "已放开",
           "done": "今日已结束"
         }
@@ -327,7 +327,7 @@
         "name": "逆变器时钟偏差"
       },
       "backup_reserve": {
-        "name": "备用储备"
+        "name": "备用电量"
       }
     },
     "binary_sensor": {
@@ -343,7 +343,7 @@
         "name": "电网充电控制"
       },
       "shift_active": {
-        "name": "光伏延后控制"
+        "name": "光伏充电延后控制"
       }
     },
     "select": {
@@ -356,7 +356,7 @@
         }
       },
       "shift_mode": {
-        "name": "光伏延后模式",
+        "name": "光伏充电延后模式",
         "state": {
           "off": "关闭",
           "auto": "自动"
@@ -432,7 +432,7 @@
         "name": "电网最大取电功率"
       },
       "reg_backup_reserve_soc": {
-        "name": "备用储备荷电状态"
+        "name": "备用电量 SOC"
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"
@@ -470,13 +470,13 @@
         "name": "电网充电价格附加"
       },
       "shift_brake_kw": {
-        "name": "光伏延后限速功率"
+        "name": "光伏充电延后限制功率"
       },
       "shift_latest_release": {
-        "name": "光伏延后最晚放开时间"
+        "name": "光伏充电延后最晚放开时间"
       },
       "shift_export_limit_pct": {
-        "name": "光伏延后馈网上限"
+        "name": "光伏充电延后馈网上限"
       },
       "dunkelflaute_threshold": {
         "name": "无风无光阈值"
@@ -551,7 +551,7 @@
         "name": "电网最大取电功率"
       },
       "reg_backup_reserve_soc": {
-        "name": "备用储备荷电状态"
+        "name": "备用电量 SOC"
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"
@@ -654,7 +654,7 @@
         "name": "电网最大取电功率"
       },
       "reg_backup_reserve_soc": {
-        "name": "备用储备荷电状态"
+        "name": "备用电量 SOC"
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"

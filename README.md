@@ -40,7 +40,7 @@ It shows the battery cluster (count, BMS type and versions), real-time status, h
 
 ⸻
 
-Inverter clock card (from 1.8.0b2)
+Inverter clock card (from 1.8.0b3)
 
 ```yaml
 type: custom:ampere-clock-card

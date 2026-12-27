@@ -17,7 +17,7 @@ const CK_TEXT = {
     ok: "Uhr stimmt", warn: "Leichte Abweichung", bad: "Abweichung zu groß – Netzladen setzt kein Fenster",
     unknown: "Noch nicht gelesen", locked: "Synchronisieren braucht „Schreiben erlauben“ in den Optionen",
     busy: "Bitte warten …", done: "Uhrzeit gelesen", synced: "Synchronisiert und neu gelesen",
-    notFound: "Kein Sensor „Inverter Clock Offset“ gefunden. Bitte Integration ab Version 1.8.0b2 verwenden.",
+    notFound: "Kein Sensor „Inverter Clock Offset“ gefunden. Bitte Integration ab Version 1.8.0b3 verwenden.",
     sec: "s", ago: "vor",
   },
   en: {
@@ -26,7 +26,7 @@ const CK_TEXT = {
     ok: "Clock is correct", warn: "Slight offset", bad: "Offset too large – grid charging sets no window",
     unknown: "Not read yet", locked: "Sync needs “Allow writing” in the options",
     busy: "Please wait …", done: "Time read", synced: "Synced and read back",
-    notFound: "No “Inverter Clock Offset” sensor found. Use integration 1.8.0b2 or newer.",
+    notFound: "No “Inverter Clock Offset” sensor found. Use integration 1.8.0b3 or newer.",
     sec: "s", ago: "ago",
   },
 };

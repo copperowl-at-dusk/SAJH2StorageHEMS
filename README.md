@@ -232,7 +232,7 @@ Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.
 
-**Contributing**: issues and pull requests are welcome. Development needs Python 3.12+ for the unit tests (no packages) and, for `tests/ha_migration_check.py`, a Home Assistant installation; after changing texts run `python3 tools/build_translations.py`. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
+**Contributing**: issues and pull requests are welcome; see [dev_strategy.md](dev_strategy.md) for principles and roadmap. Development needs Python 3.12+ for the unit tests (no packages) and, for `tests/ha_migration_check.py`, a Home Assistant installation; after changing texts run `python3 tools/build_translations.py`. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
 
 ## License and credits
 

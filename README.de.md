@@ -232,7 +232,7 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.
 
-**Mitarbeit**: Issues und Pull Requests sind willkommen. Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
+**Mitarbeit**: Issues und Pull Requests sind willkommen; Grundsätze und Fahrplan in [dev_strategy.md](dev_strategy.md). Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
 
 ## Lizenz und Dank
 

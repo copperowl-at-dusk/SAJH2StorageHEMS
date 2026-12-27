@@ -1,0 +1,134 @@
+# Development strategy – MAG-Ampere-Storage-Pro-Connect
+
+Status: 1.9.0b8 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+
+## 1. At a glance
+
+| Area | Status |
+|---|---|
+| Register access (read all, write operation tier, expert/locked tiers) | done |
+| Coexistence with an existing KiwiGrid/EKD HEMS (shared Modbus TCP, minimal writes) | done, must stay intact |
+| Part 1 – grid charging by price (Tibber, plan / price limit / automatic) | done (1.8.0b1) |
+| Part 2a – learned daily balance (night need, solar surplus, day type, absences) | done (1.9.0b1) |
+| Part 2b – self-adapting solar charge shifting to the midday peak | done (1.9.0b3), field check of 0x364D open |
+| Learning survives restarts, manual and automatic re-learn | done (1.9.0b6) |
+| Multilingual UI (en/de/zh-Hans/ja), accessibility (Apple HIG, WCAG AA) | done (1.9.0b4–b5) |
+| Forecast interface `set_forecast` (PV, dark-doldrums probability) | done (1.8.0b1) |
+| Part 3 – backup reserve for dark doldrums (writing 0x3644) | **next** – preview only so far |
+| Outer forecast loop (own PV and dark-doldrums model) | planned |
+| §14a EnWG controllable consumption device | planned |
+| MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |
+| Replacement of the KiwiGrid/EKD HEMS | goal |
+
+## 2. Principles
+
+1. **Own implementation only.** No third-party libraries (Modbus TCP, planning and learning are written in-house). This keeps the code patchable and reduces the number of failure sources.
+2. **Safety before function.** Every write function starts in *plan only*. Control needs its own switch **and** writing enabled in the options. Original register values are read first and restored afterwards. SOC protection rules are checked before every write.
+3. **Few writes.** A setting is written only when its value changes, at most a few times a day, never in a minute cycle. This protects the inverter's flash memory and keeps a parallel HEMS undisturbed.
+4. **Coexistence.** The integration must keep running in parallel with an existing HEMS on the same Modbus TCP port until the old HEMS is switched off.
+5. **Learn from measured data, not from assumptions.** Day and night come from actual PV production, consumption comes from Home Assistant's long-term statistics. The integration needs no hourly forecast. The battery buffers forecast errors.
+6. **Grid-friendly.** The solar shift caps feed-in at a self-chosen limit (default 60 % of PV power), even where 100 % would be allowed.
+7. **Migration without breakage.** Entity IDs, units, state classes and recorder history stay stable. A migration check (`tests/ha_migration_check.py`) runs before every release. Breaking changes get a repair issue instead of silent changes.
+8. **Privacy.** Plant-specific data (serial numbers, accounts, measurement logs) never goes into the public repository. Screenshots use demo data.
+9. **Quality gates per release.**
+   - unit tests
+   - migration check
+   - a Home Assistant smoke test in all languages
+   - an independent review, and an accessibility audit of the cards
+   - code comments in English: a docstring per function, a comment per logical step
+
+## 3. Roadmap
+
+### 3.1 Part 3 – backup reserve for dark doldrums (next)
+
+**Goal**
+During dark doldrums, the battery keeps enough energy to supply the house for at least 12 hours.
+
+**How it works**
+- **Need for 12 h:** learned night consumption per hour × 12 h × 1.2. The calculation uses a high quantile instead of the mean, and absence days have their own need.
+- **Reserve SOC** = off-grid limit + need 12 h / usable capacity × 100.
+  - It is capped by the SOC rules: charge upper limit > on-grid discharge limit + 5, and on-grid discharge limit > off-grid limit + 5.
+  - The integration writes this value to the **on-grid discharge limit 0x3644**. Energy below it stays in the battery for a grid outage. Grid charging fills above the reserve when needed.
+- **Trigger:** the dark-doldrums probability from the forecast interface reaches the threshold (default 50 %). Afterwards the value goes back to normal.
+- **Safeguards:**
+  - plan only by default
+  - original value saved and restored
+  - at most two writes a day
+  - the change must survive a restart
+
+**Done when**
+- the preview card and the written register match
+- the original value is restored after every event
+- the migration check and the field test pass
+
+### 3.2 Field checks
+
+**Solar shift brake (0x364D)**
+- Find out which rated value the percentage refers to.
+- Compare the set brake power once with the measured battery power.
+- Adjust the conversion if needed.
+
+**Night grid charging**
+- Evaluate the first nights with control switched on:
+  - Was the planned window used?
+  - Was the target SOC reached?
+  - Were the original slot settings restored?
+  - Did the parallel HEMS stay undisturbed?
+
+### 3.3 Outer forecast loop
+
+**Goal**
+An own forecast model delivers two series through `ampere_modbus.set_forecast` for up to two days in 15-minute steps:
+- the PV power
+- the dark-doldrums probability
+
+**Status**
+- The interface, the sensors and the use in grid charging and the reserve preview are done.
+- The model itself is still to be built: weather data, learned PV characteristics of the plant, calibration against measured production.
+
+**Effect**
+- Grid charging and the reserve rely on the forecast instead of 7-day means.
+- The solar shift can release the brake earlier on days with weak sun.
+
+### 3.4 §14a EnWG – controllable consumption device
+
+**Goal**
+Since 2024 the grid operator may temporarily reduce the grid draw of controllable consumption devices (including batteries charging from the grid), but not below a guaranteed minimum power. The integration must react to this correctly.
+
+**Steps**
+1. Receive a control signal: control box, smart meter gateway or a Home Assistant entity.
+2. Cap the grid-side charge power of the battery to the permitted minimum while the signal is active.
+3. Record every control event: start, end and effective power, as evidence.
+4. Give §14a priority over price- and solar-based strategies.
+
+### 3.5 MiSpeL – market integration of storage (Federal Network Agency)
+
+**Goal**
+Track grid energy and own PV energy in the battery separately. This is the basis for correct accounting when stored grid energy is fed back.
+
+**Steps**
+1. Energy accounting per source: PV charge, grid charge, discharge to the house, discharge to the grid.
+2. Report the measured values as sensors and long-term statistics.
+3. Coordinate with grid charging, so that fed-back grid energy is accounted for correctly.
+
+### 3.6 HEMS replacement
+
+When Parts 3, §14a and MiSpeL are field-proven, the integration takes over all functions of the existing HEMS:
+- the energy flow display
+- the control functions
+- grid charging
+- the reserve
+
+After that, the old HEMS can be switched off. Until then, coexistence (principle 4) stays mandatory.
+
+## 4. Release process
+
+1. Every change goes in a branch, then a pull request (description in English), then a review, then a merge into `main`.
+2. The version in `manifest.json` equals the release tag (PEP 440, for example `1.9.0b8`). Betas are published as pre-releases in the Marketplace.
+3. Before each release:
+   - unit tests
+   - `node --check` on all cards
+   - `tools/build_translations.py`
+   - migration check against the previous release
+   - update the changelog
+4. Documentation in English, German and Simplified Chinese with screenshots in each language. The UI is in English, German, Simplified Chinese and Japanese; other languages get English.

@@ -232,7 +232,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 **翻译**：编辑 [`tools/build_translations.py`](tools/build_translations.py)（实体名称、对话框、动作、修复提示）或 `i18n.py`（运行时文本），然后运行 `python3 tools/build_translations.py`——它会生成 `strings.json` 和 `translations/*.json`。
 
-**参与贡献**：欢迎提交 issue 和 pull request。单元测试只需 Python 3.12+（无需安装包）；`tests/ha_migration_check.py` 需要 Home Assistant 环境；修改文本后请运行 `python3 tools/build_translations.py`。请遵守上述原则：不使用第三方库、写入默认关闭、读取方式兼容 KiwiGrid、纯逻辑配有测试、文本覆盖全部四种语言。
+**参与贡献**：欢迎提交 issue 和 pull request；原则和路线图见 [dev_strategy.md](dev_strategy.md)。单元测试只需 Python 3.12+（无需安装包）；`tests/ha_migration_check.py` 需要 Home Assistant 环境；修改文本后请运行 `python3 tools/build_translations.py`。请遵守上述原则：不使用第三方库、写入默认关闭、读取方式兼容 KiwiGrid、纯逻辑配有测试、文本覆盖全部四种语言。
 
 ## 许可与致谢
 

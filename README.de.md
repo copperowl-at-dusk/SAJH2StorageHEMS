@@ -166,7 +166,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 
 ## Sicherheit und Parallelbetrieb mit KiwiGrid/EKD
 
-- **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS (bzw. das preisbasierte Laden in der Ampere.IQ-App) abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
+- **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
 - Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
 - Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
 - Für die Ladegrenzen gelten zwei Schutzregeln: Ladegrenze > Entladegrenze netzparallel + 5, und Entladegrenze netzparallel > Inselgrenze + 5.
@@ -196,7 +196,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 | „Tibber-Integration nicht gefunden“ | Tibber-Integration installieren; bei mehreren Zuhause *Tibber-Zuhause* setzen |
 | „Schreiben ist in den Optionen der Integration deaktiviert“ | unter *Konfigurieren* *Schreiben erlauben* einschalten |
 | „Uhr des Wechselrichters weicht … min ab“ | *Uhrzeit synchronisieren* drücken |
-| „Ein anderes System hat die Einstellungen überschrieben“ | KiwiGrid/EKD-HEMS oder Ampere.IQ-App haben die Werte geändert – dort das preisbasierte Laden abschalten |
+| „Ein anderes System hat die Einstellungen überschrieben“ | ein anderes HEMS oder eine App hat die Werte geändert – dort das preisbasierte Laden abschalten |
 | „…: geschrieben …, zurückgelesen …“ | der Wechselrichter hat den Wert nicht übernommen (anderes System oder abgelehnter Wert) |
 | „Kommunikation pausiert nach Fehlern“ | Netz oder Wechselrichter ausgelastet; die nächste erfolgreiche Abfrage gibt das Schreiben wieder frei |
 | Reparatur-Hinweis „alte Modus-Texte“ | in den genannten Dateien „Aus“/„Preisgrenze“/„Automatisch“ durch `off`/`limit`/`auto` ersetzen |
@@ -232,7 +232,7 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.
 
-**Mitarbeit**: Issues und Pull Requests sind willkommen. Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
+**Mitarbeit**: Issues und Pull Requests sind willkommen; Grundsätze und Fahrplan in [dev_strategy.md](dev_strategy.md). Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
 
 ## Lizenz und Dank
 

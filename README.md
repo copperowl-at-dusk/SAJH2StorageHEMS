@@ -166,7 +166,7 @@ Every write is range-checked, uses read-modify-write for shared registers and is
 
 ## Safety and KiwiGrid/EKD coexistence
 
-- **Writing is off by default.** Disable the KiwiGrid/EKD HEMS (or its price-based charging in the Ampere.IQ app) before you enable control, otherwise both systems overwrite each other. The integration detects foreign changes and steps back.
+- **Writing is off by default.** Disable the KiwiGrid/EKD HEMS before you enable control, otherwise both systems overwrite each other. The integration detects foreign changes and steps back.
 - The proven read blocks run exactly as in version 1.6; extended blocks are staggered by cycle and bounded by time, so a parallel HEMS keeps its Modbus slot.
 - Controllers restore what they changed when Home Assistant stops or the integration unloads; values that another system changed in the meantime are left alone.
 - The SOC limits keep two protective rules: charge upper limit > on-grid discharge limit + 5, and on-grid discharge limit > off-grid limit + 5.
@@ -196,7 +196,7 @@ Earlier versions: see [CHANGELOG.md](CHANGELOG.md).
 | "Tibber integration not found" | install the Tibber integration; set *Tibber home* if you have several |
 | "Writing is disabled in the integration options" | enable *Allow writing* under *Configure* |
 | "Inverter clock is off by … min" | press *Sync inverter time* |
-| "Another system overwrote the settings" | the KiwiGrid/EKD HEMS or the Ampere.IQ app changed the values – disable its price-based charging |
+| "Another system overwrote the settings" | another HEMS or app changed the values – disable its price-based charging |
 | "…: wrote …, read back …" | the inverter did not keep the value (another system or a rejected value) |
 | "Communication paused after errors" | network or inverter busy; the next successful poll resumes writing |
 | Repair issue "old mode texts" | replace "Aus"/"Preisgrenze"/"Automatisch" with `off`/`limit`/`auto` in the listed files |
@@ -232,7 +232,7 @@ Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.
 
-**Contributing**: issues and pull requests are welcome. Development needs Python 3.12+ for the unit tests (no packages) and, for `tests/ha_migration_check.py`, a Home Assistant installation; after changing texts run `python3 tools/build_translations.py`. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
+**Contributing**: issues and pull requests are welcome; see [dev_strategy.md](dev_strategy.md) for principles and roadmap. Development needs Python 3.12+ for the unit tests (no packages) and, for `tests/ha_migration_check.py`, a Home Assistant installation; after changing texts run `python3 tools/build_translations.py`. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
 
 ## License and credits
 

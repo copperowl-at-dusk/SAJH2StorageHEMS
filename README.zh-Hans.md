@@ -166,7 +166,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 ## 安全以及与 KiwiGrid/EKD 并行运行
 
-- **写入默认关闭。** 开启控制之前，请停用 KiwiGrid/EKD HEMS（或 Ampere.IQ 应用中的按电价充电），否则两个系统会相互覆盖。集成会识别外部更改并主动退出控制。
+- **写入默认关闭。** 开启控制之前，请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。集成会识别外部更改并主动退出控制。
 - 经过验证的读取块与 1.6 版完全相同；扩展块按周期分批并限制时长，因此并行运行的 HEMS 仍能使用 Modbus。
 - 在 Home Assistant 停止或集成卸载时，控制器会恢复自己更改过的值；期间被其他系统更改过的值保持不变。
 - 荷电状态限值遵守两条保护规则：充电上限 > 并网放电下限 + 5，且并网放电下限 > 离网下限 + 5。
@@ -196,7 +196,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | "未找到 Tibber 集成" | 安装 Tibber 集成；有多个家庭时设置 *Tibber 家庭* |
 | "集成选项中已禁用写入" | 在 *配置* 中启用 *允许写入* |
 | "逆变器时钟偏差……分钟" | 按 *同步时间* |
-| "其他系统覆盖了设置" | KiwiGrid/EKD HEMS 或 Ampere.IQ 应用修改了这些值——在那里停用按电价充电 |
+| "其他系统覆盖了设置" | 其他 HEMS 或应用修改了这些值——在那里停用按电价充电 |
 | "……：写入……，回读……" | 逆变器未保留该值（其他系统或数值被拒绝） |
 | "通信因错误暂停" | 网络或逆变器繁忙；下一次成功读取后恢复写入 |
 | 修复提示"旧的模式文本" | 在列出的文件中把 "Aus"/"Preisgrenze"/"Automatisch" 替换为 `off`/`limit`/`auto` |
@@ -232,7 +232,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 **翻译**：编辑 [`tools/build_translations.py`](tools/build_translations.py)（实体名称、对话框、动作、修复提示）或 `i18n.py`（运行时文本），然后运行 `python3 tools/build_translations.py`——它会生成 `strings.json` 和 `translations/*.json`。
 
-**参与贡献**：欢迎提交 issue 和 pull request。单元测试只需 Python 3.12+（无需安装包）；`tests/ha_migration_check.py` 需要 Home Assistant 环境；修改文本后请运行 `python3 tools/build_translations.py`。请遵守上述原则：不使用第三方库、写入默认关闭、读取方式兼容 KiwiGrid、纯逻辑配有测试、文本覆盖全部四种语言。
+**参与贡献**：欢迎提交 issue 和 pull request；原则和路线图见 [dev_strategy.md](dev_strategy.md)。单元测试只需 Python 3.12+（无需安装包）；`tests/ha_migration_check.py` 需要 Home Assistant 环境；修改文本后请运行 `python3 tools/build_translations.py`。请遵守上述原则：不使用第三方库、写入默认关闭、读取方式兼容 KiwiGrid、纯逻辑配有测试、文本覆盖全部四种语言。
 
 ## 许可与致谢
 

@@ -13,7 +13,7 @@ const CARD_VERSION = "1.2.0";
 
 const TEXT = {
   de: {
-    pick_desc: "Gesundheitsstatus des SAJ/Ampere-Batteriespeichers",
+    pick_desc: "Zeigt Gesundheit und Werte des SAJ/Ampere-Batteriespeichers",
     title: "Batteriecluster",
     count: "Anzahl der Batterien",
     bmsType: "BMS-Typ",
@@ -53,7 +53,7 @@ const TEXT = {
     now: "aktuell",
   },
   en: {
-    pick_desc: "Health status of the SAJ/Ampere battery storage",
+    pick_desc: "See the health and values of the SAJ/Ampere battery",
     title: "Battery cluster",
     count: "Number of batteries",
     bmsType: "BMS type",
@@ -93,7 +93,7 @@ const TEXT = {
     now: "now",
   },
   zh: {
-    pick_desc: "SAJ/Ampere 电池储能的健康状态",
+    pick_desc: "查看 SAJ/Ampere 电池的健康状态和数据",
     title: "电池簇",
     count: "电池数量",
     bmsType: "BMS 类型",
@@ -133,7 +133,7 @@ const TEXT = {
     now: "当前",
   },
   ja: {
-    pick_desc: "SAJ/Ampere 蓄電池の健全性",
+    pick_desc: "SAJ/Ampere 蓄電池の健全性と値を確認します",
     title: "蓄電池クラスター",
     count: "蓄電池の数",
     bmsType: "BMS の種類",
@@ -370,7 +370,7 @@ class AmpereBatteryCard extends HTMLElement {
         <div class="section">
           <div class="row status">
             <span class="label">${esc(this._t("realtime"))}</span>
-            <span class="value">${batteryIcon}<span style="color:${statusColor}">${esc(this._t(status))}</span></span>
+            <span class="value">${batteryIcon}<span class="st" style="--stc:${statusColor}">${esc(this._t(status))}</span></span>
           </div>
           <div class="row status">
             <span class="label">${esc(this._t("health"))}</span>
@@ -470,6 +470,34 @@ class AmpereBatteryCard extends HTMLElement {
         .section, .banner { padding-left: 14px; padding-right: 14px; }
         .row { font-size: .95em; }
         .big { font-size: 18px; }
+      }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
       }
     </style>`;
   }

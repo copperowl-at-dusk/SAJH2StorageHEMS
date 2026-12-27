@@ -13,7 +13,7 @@ const SH_ACCENT = "var(--primary-color, #03a9f4)";
 const SH_SUN = "var(--warning-color, #ffa600)";
 const SH_TEXT = {
   de: {
-    pick_desc: "Speicher an Überschusstagen erst zur Mittagsspitze voll laden",
+    pick_desc: "Verschiebt die Speicherladung an Überschusstagen in die Mittagsspitze",
     title: "Solarverschiebung",
     s_off: "Aus", s_no_data: "Keine Daten", s_waiting_pv: "Wartet auf PV", s_not_today: "Heute nicht",
     s_braking: "Bremst", s_released: "Freigegeben", s_done: "Für heute fertig",
@@ -31,7 +31,7 @@ const SH_TEXT = {
     notFound: "Kein Sensor „Solarverschiebung“ gefunden. Bitte Integration ab Version 1.9.0b3 verwenden.",
   },
   en: {
-    pick_desc: "On surplus days, fill the battery at the midday peak",
+    pick_desc: "Shift battery charging into the midday peak on surplus days",
     title: "Solar charge shifting",
     s_off: "Off", s_no_data: "No data", s_waiting_pv: "Waiting for PV", s_not_today: "Not today",
     s_braking: "Braking", s_released: "Released", s_done: "Done for today",
@@ -49,7 +49,7 @@ const SH_TEXT = {
     notFound: "No “solar charge shifting” sensor found. Use integration 1.9.0b3 or newer.",
   },
   zh: {
-    pick_desc: "在盈余日于中午高峰时再充满电池",
+    pick_desc: "在盈余日将电池充电延后到中午高峰",
     title: "光伏充电延后",
     s_off: "关闭", s_no_data: "无数据", s_waiting_pv: "等待光伏", s_not_today: "今天不延后",
     s_braking: "限功率中", s_released: "已放开", s_done: "今日已结束",
@@ -67,7 +67,7 @@ const SH_TEXT = {
     notFound: "未找到“光伏充电延后”传感器。请使用集成 1.9.0b3 或更新版本。",
   },
   ja: {
-    pick_desc: "余剰の日は昼のピークで蓄電池を満充電",
+    pick_desc: "余剰の日に蓄電池の充電を昼のピークへずらします",
     title: "太陽光充電シフト",
     s_off: "オフ", s_no_data: "データなし", s_waiting_pv: "太陽光を待機中", s_not_today: "本日はなし",
     s_braking: "抑制中", s_released: "解除済み", s_done: "本日は終了",
@@ -181,7 +181,7 @@ class AmpereShiftCard extends HTMLElement {
 
   _slider(key, label, value, min, max, step, unit, d) {
     return `<div class="srow"><div class="slabel"><span>${shEsc(label)}</span><b id="v-${key}">${shEsc(this._num(value, d, unit))}</b></div>
-      <input type="range" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
+      <input type="range" aria-label="${shEsc(label)}" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
   }
 
   _render() {
@@ -195,7 +195,7 @@ class AmpereShiftCard extends HTMLElement {
     const status = st.state;
     const mode = a.mode || "off";
     const locked = !a.write_allowed;
-    const segs = ["off", "auto"].map((m) => `<button class="seg${m === mode ? " on" : ""}" data-mode="${m}">${shEsc(this._t(m))}</button>`).join("");
+    const segs = ["off", "auto"].map((m) => `<button class="seg${m === mode ? " on" : ""}" aria-pressed="${m === mode}" data-mode="${m}">${shEsc(this._t(m))}</button>`).join("");
     const hist = (a.history || []).slice().reverse().map((h) => `<tr><td>${shEsc(new Date(h.day + "T12:00").toLocaleDateString(this._loc(), { day: "2-digit", month: "2-digit" }))}</td>
       <td>${shEsc(h.shift ? this._t("yes") : this._t("no"))}</td><td>${shEsc(h.released_at ? this._hm(h.released_at) : this._t("none"))}</td>
       <td>${shEsc(h.full_time || this._t("none"))}</td><td class="why">${shEsc(h.release_reason || h.learning || "")}</td></tr>`).join("");
@@ -205,7 +205,7 @@ class AmpereShiftCard extends HTMLElement {
         <div class="head"><div class="htop"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>
           <span class="pill" style="--pc:${SH_STATUS_COLOR[status] || SH_ACCENT}">${shEsc(this._t("s_" + status))}</span></div>
           <div class="hmsg">${shEsc(a.message || "")}</div></div>
-        <div class="segs">${segs}</div>
+        <div class="segs" role="group" aria-label="${shEsc(this._t("title"))}">${segs}</div>
         <div class="layout">
           <div class="col">
             <div class="kpis">
@@ -301,6 +301,34 @@ class AmpereShiftCard extends HTMLElement {
         .kpis { grid-template-columns: repeat(4, 1fr); }
       }
       @container (max-width: 420px) { .why { display: none; } .head, .segs, .col, .hist { padding-left: 14px; padding-right: 14px; } }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${SH_ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
+      }
     </style>`;
   }
 }

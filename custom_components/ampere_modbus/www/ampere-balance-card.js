@@ -14,7 +14,7 @@ const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
 const BL_TEXT = {
   de: {
-    pick_desc: "Lernmodell: Nachtbedarf und Solarüberschuss der letzten Tage",
+    pick_desc: "Lernt Nachtbedarf und Solarüberschuss der letzten Tage",
     title: "Tagesbilanz",
     t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
     m_surplus: "Der Solarüberschuss reicht {r}× für Abend und Nacht – der Speicher könnte später am Tag laden.",
@@ -30,7 +30,7 @@ const BL_TEXT = {
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
   en: {
-    pick_desc: "Learning model: night need and solar surplus of recent days",
+    pick_desc: "Learn the night need and solar surplus of recent days",
     title: "Daily balance",
     t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
     m_surplus: "Solar surplus covers evening and night {r}× – the battery could charge later in the day.",
@@ -46,7 +46,7 @@ const BL_TEXT = {
     night_info: "{h} h night, {kw} kW on average",
   },
   zh: {
-    pick_desc: "学习模型：最近几天的夜间需求和光伏余电",
+    pick_desc: "学习最近几天的夜间需求和光伏余电",
     title: "日能量平衡",
     t_surplus: "盈余", t_tight: "紧张", t_deficit: "不足", t_dark: "无风无光", t_learning: "学习中",
     m_surplus: "光伏余电足以覆盖傍晚和夜间用电的 {r} 倍——电池可以晚些再充。",
@@ -62,7 +62,7 @@ const BL_TEXT = {
     night_info: "夜间 {h} 小时，平均 {kw} kW",
   },
   ja: {
-    pick_desc: "学習モデル：最近の夜間の必要量と太陽光の余剰",
+    pick_desc: "最近の夜間の必要量と太陽光の余剰を学習します",
     title: "1 日の電力収支",
     t_surplus: "余剰", t_tight: "ぎりぎり", t_deficit: "不足", t_dark: "暗い凪", t_learning: "学習中",
     m_surplus: "太陽光の余剰で夕方と夜を {r} 倍まかなえます。蓄電池の充電は後回しにできます。",
@@ -254,6 +254,34 @@ class AmpereBalanceCard extends HTMLElement {
               font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       @container (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
       @container (max-width: 380px) { .head, .kpis, .chart, .foot, .err { padding-left: 14px; padding-right: 14px; } }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${BL_ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
+      }
     </style>`;
   }
 }

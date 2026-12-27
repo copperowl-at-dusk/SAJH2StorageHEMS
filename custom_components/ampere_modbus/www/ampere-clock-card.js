@@ -12,7 +12,7 @@ const CK_VERSION = "1.1.0";
 const CK_ACCENT = "var(--primary-color, #03a9f4)";
 const CK_TEXT = {
   de: {
-    pick_desc: "Uhrzeit des Wechselrichters im Vergleich zur Realzeit, mit Synchronisieren",
+    pick_desc: "Vergleicht die Wechselrichter-Uhr mit der Realzeit und synchronisiert sie",
     title: "Uhrzeit Wechselrichter", real: "Realzeit", inverter: "Wechselrichter (hochgerechnet)",
     offset: "Abweichung", read: "Zuletzt gelesen", sync: "Uhrzeit synchronisieren", fetch: "Uhrzeit abrufen",
     ok: "Uhr stimmt", warn: "Leichte Abweichung", bad: "Abweichung zu groß – Netzladen setzt kein Fenster",
@@ -22,7 +22,7 @@ const CK_TEXT = {
     sec: "s", ago: "vor {t}", min: "min",
   },
   en: {
-    pick_desc: "Inverter clock compared with real time, with sync",
+    pick_desc: "Compare the inverter clock with real time and sync it",
     title: "Inverter clock", real: "Real time", inverter: "Inverter (extrapolated)",
     offset: "Offset", read: "Last read", sync: "Sync time", fetch: "Read time",
     ok: "Clock is correct", warn: "Slight offset", bad: "Offset too large – grid charging sets no window",
@@ -32,7 +32,7 @@ const CK_TEXT = {
     sec: "s", ago: "{t} ago", min: "min",
   },
   zh: {
-    pick_desc: "逆变器时钟与实际时间对比，可同步",
+    pick_desc: "对比逆变器时钟与实际时间并进行同步",
     title: "逆变器时钟", real: "实际时间", inverter: "逆变器（推算）",
     offset: "偏差", read: "最后读取", sync: "同步时间", fetch: "读取时间",
     ok: "时钟准确", warn: "略有偏差", bad: "偏差过大——电网充电不会设置时段",
@@ -42,7 +42,7 @@ const CK_TEXT = {
     sec: "秒", ago: "{t}前", min: "分钟",
   },
   ja: {
-    pick_desc: "インバーターの時計を実時刻と比較し、同期できます",
+    pick_desc: "インバーターの時計を実時刻と比べて同期します",
     title: "インバーターの時計", real: "実時刻", inverter: "インバーター（推定）",
     offset: "ずれ", read: "最終読み取り", sync: "時刻を同期", fetch: "時刻を読み取る",
     ok: "時計は正確です", warn: "わずかなずれ", bad: "ずれが大きすぎます。系統充電は時間帯を設定しません",
@@ -198,6 +198,34 @@ class AmpereClockCard extends HTMLElement {
       @container (max-width: 380px) {
         .grid { grid-template-columns: 1fr; padding-left: 14px; padding-right: 14px; }
         .head, .state, .btns, .hint, .err { padding-left: 14px; padding-right: 14px; }
+      }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${CK_ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
       }
     </style>`;
   }

@@ -31,6 +31,15 @@ The integration follows the Home Assistant system language (Settings → System 
 * Operation registers (charge/discharge slots, limits, app mode …) have translated names. Expert and locked registers and the extended register sensors keep the technical English name of the SAJ protocol, so they can be matched with the protocol document; their option values (e.g. app mode "Self-use") stay English as well.
 * Translations live in one table, [`tools/build_translations.py`](tools/build_translations.py), which generates `strings.json` and `translations/*.json`; runtime messages are in `custom_components/ampere_modbus/i18n.py`.
 
+Accessibility (from 1.9.0b4)
+
+The cards follow Apple's Human Interface Guidelines (accessibility, widgets) and WCAG AA, checked automatically in light and dark theme:
+
+* Text contrast ≥ 4.5:1: text on filled accent surfaces (headers, active buttons) uses a darker shade of the theme's primary colour; labels, chart ticks and status texts are mixed towards the text colour.
+* Text ≥ 11 px (chart ticks were 10 px), touch targets ≥ 44 px (mode buttons, sliders, control rows).
+* Status is never shown by colour alone (dot/pill always carries a text), buttons expose `aria-pressed`, sliders carry their label, keyboard focus is visible, and transitions are switched off when the system asks for reduced motion.
+* Card-picker descriptions start with a verb and are localized.
+
 Upgrade notes 1.9.0b3 → 1.9.0b4
 
 * Entity ids, recorder history, long-term statistics, units and stored settings stay unchanged (checked with `tests/ha_migration_check.py`: old and new version on the same configuration with recorder). Only displayed names change, e.g. "App Mode" → "Betriebsart" on a German system; names you set yourself in Home Assistant keep priority.

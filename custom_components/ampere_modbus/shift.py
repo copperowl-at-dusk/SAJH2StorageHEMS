@@ -250,3 +250,58 @@ def step(inp: ShiftInput, state: Optional[DayState]) -> ShiftResult:
     # Keep braking until the release time.
     return res("braking", msg("sh_braking", time=f"{release_at:%H:%M}"),
                want_brake=True, release_at=release_at, window=window, state=state, checks=checks)
+
+
+def sanitize_store(data: dict[str, Any], today: datetime) -> tuple[dict[str, Any], list[str]]:
+    """Check the stored learning state; returns the cleaned data and what was dropped.
+
+    Invalid parts are reset instead of breaking the setup: an offset outside
+    ±OFFSET_LIMIT, a day state from the future or with unknown fields, a saved
+    charge limit that is no percentage, malformed history entries and pending
+    days older than three days.
+    """
+    out = dict(data)
+    dropped: list[str] = []
+    # Learned offset: integer within the limits.
+    try:
+        offset = int(out.get("offset_min", 0))
+        if abs(offset) > OFFSET_LIMIT:
+            raise ValueError(offset)
+        out["offset_min"] = offset
+    except (TypeError, ValueError):
+        out["offset_min"] = 0
+        dropped.append("offset_min")
+    # Today's state: must build a DayState and must not lie in the future.
+    state = out.get("state")
+    if state is not None:
+        try:
+            st = DayState(**state)
+            if st.day > today.date().isoformat():
+                raise ValueError(st.day)
+        except (TypeError, ValueError):
+            out["state"] = None
+            dropped.append("state")
+    # Saved charge power limit (restored after the brake): a percentage or nothing.
+    limit = out.get("saved_limit")
+    if limit is not None:
+        try:
+            if not 0 <= float(limit) <= 110:
+                raise ValueError(limit)
+        except (TypeError, ValueError):
+            out["saved_limit"] = None
+            dropped.append("saved_limit")
+    # History and pending days: dicts with a valid day; pending at most three days old.
+    def _day_ok(item: Any, max_age: Optional[int]) -> bool:
+        """True if ``item`` has a readable day, at most ``max_age`` days old."""
+        try:
+            day = datetime.fromisoformat(str(item["day"])).date()
+        except (KeyError, TypeError, ValueError):
+            return False
+        return max_age is None or 0 <= (today.date() - day).days <= max_age
+    for key, max_age in (("history", None), ("pending", 3)):
+        items = out.get(key) or []
+        good = [x for x in items if isinstance(x, dict) and _day_ok(x, max_age)]
+        if len(good) != len(items):
+            dropped.append(key)
+        out[key] = good
+    return out, dropped

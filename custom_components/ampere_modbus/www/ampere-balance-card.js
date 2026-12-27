@@ -1,19 +1,22 @@
 /*
- * Ampere Balance Card – Lernmodell Tagesbilanz (Nachtbedarf und Solarüberschuss)
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Balance Card – daily balance learning model (night need and solar surplus)
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-balance-card
- *   entity: sensor.<name>_tagesbilanz   # sonst automatisch gefunden
- *   title: Tagesbilanz
- *   days: 21                            # gezeigte Tage (max. 28)
+ *   entity: sensor.<name>_daily_balance   # otherwise found automatically
+ *   title: Daily balance
+ *   days: 21                              # days shown (max. 28)
  */
 
 const BL_VERSION = "1.2.0";
+// Theme colours (Home Assistant default: light blue primary, amber warning).
 const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
+// UI texts per card language; backend texts arrive already translated.
 const BL_TEXT = {
   de: {
+    confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Neu anlernen", confirmQ: "Alle gelernten Tage verwerfen und die Statistik neu auswerten?",
     pick_desc: "Lernt Nachtbedarf und Solarüberschuss der letzten Tage",
     title: "Tagesbilanz",
     t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
@@ -30,6 +33,7 @@ const BL_TEXT = {
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
   en: {
+    confirm: "Yes, reset", cancel: "Cancel", lastReset: "Last re-learned: {t} ({how})", how_manual: "manually", how_auto: "automatically", relearn: "Re-learn", confirmQ: "Discard all learned days and evaluate the statistics again?",
     pick_desc: "Learn the night need and solar surplus of recent days",
     title: "Daily balance",
     t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
@@ -46,6 +50,7 @@ const BL_TEXT = {
     night_info: "{h} h night, {kw} kW on average",
   },
   zh: {
+    confirm: "确定重置", cancel: "取消", lastReset: "上次重新学习：{t}（{how}）", how_manual: "手动", how_auto: "自动", relearn: "重新学习", confirmQ: "放弃所有已学习的天数并重新分析统计数据？",
     pick_desc: "学习最近几天的夜间需求和光伏余电",
     title: "日能量平衡",
     t_surplus: "盈余", t_tight: "紧张", t_deficit: "不足", t_dark: "无风无光", t_learning: "学习中",
@@ -62,6 +67,7 @@ const BL_TEXT = {
     night_info: "夜间 {h} 小时，平均 {kw} kW",
   },
   ja: {
+    confirm: "リセットする", cancel: "キャンセル", lastReset: "最終再学習：{t}（{how}）", how_manual: "手動", how_auto: "自動", relearn: "再学習", confirmQ: "学習済みの日をすべて破棄し、統計を再評価しますか？",
     pick_desc: "最近の夜間の必要量と太陽光の余剰を学習します",
     title: "1 日の電力収支",
     t_surplus: "余剰", t_tight: "ぎりぎり", t_deficit: "不足", t_dark: "暗い凪", t_learning: "学習中",
@@ -88,6 +94,7 @@ function blLang(hass) {
   if (code.startsWith("ja")) return "ja";
   return "en";
 }
+// Colour per day type (always shown together with its text).
 const BL_TYPE_COLOR = {
   surplus: "var(--success-color, #43a047)", tight: "var(--warning-color, #ffa600)",
   deficit: "var(--error-color, #db4437)", dark: "var(--purple-color, #926bc7)", learning: "var(--disabled-text-color, #9e9e9e)",
@@ -95,14 +102,19 @@ const BL_TYPE_COLOR = {
 const blEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereBalanceCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { days: 21, ...(config || {}) };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() { return 7; }
+  /** Size hints for the sections dashboard. */
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
+  /** Card added to the page: create the shadow DOM and watch the width. */
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) {
       this._ro = new ResizeObserver(() => {
@@ -112,28 +124,35 @@ class AmpereBalanceCard extends HTMLElement {
     }
     this._ro?.observe(this);
   }
+  /** Card removed: stop observers and timers. */
   disconnectedCallback() { this._ro?.disconnect(); }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const st = this._state();
     if (st !== this._last) { this._last = st; this._render(); }
   }
 
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
   _lang() { return blLang(this._hass); }
+  /** Locale for number, date and time formatting. */
   _loc() { return BL_LOCALES[this._lang()]; }
   // Backend texts come in every language; show the viewer's, else the system language.
   _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(k, vars) {
     let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
     return s;
   }
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
     const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return unit ? `${s} ${unit}` : s;
   }
+  /** The sensor state this card shows (configured entity or found by its marker attribute). */
   _state() {
     const states = this._hass?.states || {};
     if (this._config?.entity) return states[this._config.entity];
@@ -143,6 +162,7 @@ class AmpereBalanceCard extends HTMLElement {
     return hit;
   }
 
+  /** SVG bar chart: night need vs. solar surplus per day, plus the 'battery full' row. */
   _chart(days) {
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 196 : 166, L = 30, R = 6, T = 16, B = 22;
@@ -164,7 +184,7 @@ class AmpereBalanceCard extends HTMLElement {
       if (i % every === 0 || i === n - 1) ticks += `<text class="tick" x="${(x0 + bw).toFixed(1)}" y="${H - 7}" text-anchor="middle">${blEsc(label)}</text>`;
     });
     const yl = [0, max / 2, max].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
-    // Zeile „Speicher voll um“ (6–18 Uhr)
+    // Row "battery full at" (06:00–18:00)
     const HH = 54, yt = (m) => 8 + (HH - 18) * (1 - (m - 360) / 720);
     let dots = "";
     days.forEach((d, i) => {
@@ -187,6 +207,7 @@ class AmpereBalanceCard extends HTMLElement {
       <svg viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}">${fl}${dots}</svg>`;
   }
 
+  /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
     const st = this._last;
@@ -218,11 +239,41 @@ class AmpereBalanceCard extends HTMLElement {
         <div class="chart">${this._chart(days)}</div>
         ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
         ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
+        ${this._err ? `<div class="err">${blEsc(this._err)}</div>` : ""}
         <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
+        ${this._resetRow(a.entities?.relearn, a.relearned)}
       </ha-card>${this._style()}`;
+    this._bindReset(a.entities?.relearn);
   }
 
+  /** Reset row: last re-learn info and a button; destructive, so it asks with confirm/cancel. */
+  _resetRow(entityId, info) {
+    if (!entityId) return "";
+    const when = info?.at ? new Date(info.at).toLocaleString(this._loc(), { dateStyle: "short", timeStyle: "short" }) : "";
+    const last = when ? this._t("lastReset", { t: when, how: this._t(info.how === "auto" ? "how_auto" : "how_manual") }) : "";
+    const body = this._confirm
+      ? `<span class="rq">${blEsc(this._t("confirmQ"))}</span>
+         <span class="rbtns"><button class="rb" data-r="cancel">${blEsc(this._t("cancel"))}</button>
+         <button class="rb warn" data-r="go">${blEsc(this._t("confirm"))}</button></span>`
+      : `<span class="rinfo">${blEsc(last)}</span><button class="rb" data-r="ask">${blEsc(this._t("relearn"))}</button>`;
+    return `<div class="reset">${body}</div>`;
+  }
+
+  /** Handle the reset row: ask → confirm (press the button entity) or cancel. */
+  _bindReset(entityId) {
+    this.shadowRoot.querySelectorAll(".rb").forEach((b) => b.addEventListener("click", () => {
+      const step = b.dataset.r;
+      this._confirm = step === "ask";
+      if (step === "go" && entityId) {
+        this._hass.callService("button", "press", { entity_id: entityId }).catch((e) => { this._err = e?.message || String(e); this._render(); });
+      }
+      this._render();
+    }));
+  }
+
+
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
@@ -256,6 +307,15 @@ class AmpereBalanceCard extends HTMLElement {
               font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       @container (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
       @container (max-width: 380px) { .head, .kpis, .chart, .foot, .err { padding-left: 14px; padding-right: 14px; } }
+      .reset { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+               padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rinfo, .rq { color: var(--secondary-text-color); font-size: .9em; flex: 1 1 200px; }
+      .rbtns { display: flex; gap: 8px; }
+      .rb { min-height: 44px; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; background: transparent;
+            color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .rb.warn { border-color: var(--error-color, #db4437); color: var(--error-color, #db4437); font-weight: 600; }
+      .rb.warn { color: color-mix(in srgb, var(--error-color, #db4437) 70%, var(--primary-text-color, #212121)); }
+      .rb:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
          targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */

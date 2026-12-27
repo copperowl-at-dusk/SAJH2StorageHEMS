@@ -1,3 +1,5 @@
+"""Main sensors of the integration plus the sensors of all features (setup of the sensor platform)."""
+
 from __future__ import annotations
 
 import logging

@@ -1,3 +1,10 @@
+"""Setup and options dialogs.
+
+Both dialogs use the same form.  Options are written back into the entry data
+(the integration reads only ``entry.data``), and the entry reloads to apply
+them.  Writing to the inverter stays off until the user enables it here.
+"""
+
 from __future__ import annotations
 
 import ipaddress
@@ -141,7 +148,7 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 ),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
 
-            # Registerzugriff
+            # Register access
             vol.Optional(
                 CONF_EXTENDED_READ,
                 default=defaults.get(CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
@@ -155,7 +162,7 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 default=defaults.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
             ): cv.boolean,
 
-            # Netzladen (Preise aus der Tibber-Integration, optionale PV-Prognose)
+            # Grid charging (prices from the Tibber integration, optional PV forecast)
             vol.Optional(
                 CONF_TIBBER_HOME,
                 description={"suggested_value": defaults.get(CONF_TIBBER_HOME) or ""},
@@ -164,7 +171,7 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_PV_FORECAST_ENTITY,
                 description={"suggested_value": defaults.get(CONF_PV_FORECAST_ENTITY)},
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
-            # Abwesenheitskalender (z. B. Lokaler Kalender „Abwesenheiten“)
+            # Absence calendar (e.g. a local calendar "Abwesenheiten")
             vol.Optional(
                 CONF_ABSENCE_CALENDAR,
                 description={"suggested_value": defaults.get(CONF_ABSENCE_CALENDAR)},
@@ -206,6 +213,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     """Normalize user-provided config values."""
     normalized = dict(user_input)
 
+    # Trim text fields; an empty name falls back to the default.
     if CONF_HOST in normalized and isinstance(normalized[CONF_HOST], str):
         normalized[CONF_HOST] = normalized[CONF_HOST].strip()
 
@@ -223,6 +231,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_CLIPPING_SAFETY_RESERVE_W: DEFAULT_CLIPPING_SAFETY_RESERVE_W,
     }
 
+    # Switches are always stored as booleans.
     for key, default in (
         (CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
         (CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
@@ -230,10 +239,12 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     ):
         normalized[key] = bool(normalized.get(key, default))
 
+    # Optional texts and entity selectors: empty means "not used" (None).
     for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY, CONF_ABSENCE_CALENDAR):
         value = normalized.get(key)
         normalized[key] = value.strip() if isinstance(value, str) and value.strip() else None
 
+    # Plant parameters as floats, defaults for empty fields.
     for key, default in float_defaults.items():
         if key not in normalized or normalized[key] in (None, ""):
             normalized[key] = float(default)
@@ -258,6 +269,7 @@ class AmpereModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if not host_valid(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
             else:
+                # One entry per inverter: host, port and unit id identify it.
                 unique_id = (
                     f"{user_input[CONF_HOST]}:"
                     f"{user_input[CONF_PORT]}:"
@@ -301,6 +313,7 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
         """Manage integration options."""
         errors: dict[str, str] = {}
 
+        # Show the current values as defaults.
         current_values = {
             **self._config_entry.data,
             **self._config_entry.options,
@@ -312,6 +325,7 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
             if not host_valid(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
             else:
+                # Merge into the entry data and clear options (data is the single source).
                 new_data = dict(self._config_entry.data)
                 new_data.update(user_input)
 

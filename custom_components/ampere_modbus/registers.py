@@ -1,21 +1,24 @@
-"""Vollständige Registertabelle SAJ H2 / HS2 (Ampere Storage Pro).
+"""Complete register table SAJ H2 / HS2 (Ampere Storage Pro).
 
-Einzige Quelle der Wahrheit für Lesen, Schreiben und Dokumentation.
-Grundlage: SAJ "H2-36K-S2 single phase communication protocol" (2022-12-02, EN)
-sowie die Community-Tabelle saj-modbus-h2.xlsx. Abweichungen sind im Feld
-``note`` vermerkt. Keine Home-Assistant-Abhängigkeit, nur Standardbibliothek.
+Single source of truth for reading, writing and documentation.
+Basis: SAJ "H2-36K-S2 single phase communication protocol" (2022-12-02, EN)
+and the community table saj-modbus-h2.xlsx.  Deviations are recorded in the
+field ``note``.  No Home Assistant dependency, standard library only.
 
-Begriffe:
-    dtype   u16, i16, u32, i32, str, time (hh:mm), hi/lo (Byte eines Registers),
-            datetime (4 Register yyyy|MMdd|HHmm|sszz), raw (unbewertet)
-    scale   Faktor auf den Rohwert (Ratio -1 -> 0.1). Prozentwerte mit Ratio -3
-            werden als Prozent mit Faktor 0.1 geführt (1000 = 100 %).
-    access  R (lesen), RW (lesen/schreiben), W (nur schreiben, Befehl)
-    tier    op      = Betrieb (Schreiben, wenn "Schreiben erlauben" aktiv)
-            expert  = Experte (zusätzlich "Expertenmodus" nötig)
-            locked  = gesperrt (wird nie geschrieben: Kommunikation, Schutz,
-                      Netzanschlussregeln, Firmware, Werksreset)
-    group   Lese-Takt: fast | medium | slow | config | static | none
+The ``desc`` and ``note`` texts are German register descriptions (data, shown
+as attributes); the ``name`` is the technical English name of the protocol.
+
+Terms:
+    dtype   u16, i16, u32, i32, str, time (hh:mm), hi/lo (one byte of a register),
+            datetime (4 registers yyyy|MMdd|HHmm|sszz), raw (not evaluated)
+    scale   factor on the raw value (ratio -1 -> 0.1).  Percentages with ratio -3
+            are kept as percent with factor 0.1 (1000 = 100 %).
+    access  R (read), RW (read/write), W (write only, command)
+    tier    op      = operation (writable when "Allow writing" is on)
+            expert  = expert (additionally needs "Expert mode")
+            locked  = locked (never written: communication, protection,
+                      grid-code rules, firmware, factory reset)
+    group   read cadence: fast | medium | slow | config | static | none
 """
 
 from __future__ import annotations
@@ -26,12 +29,14 @@ from datetime import datetime, time
 from typing import Any, Callable, Iterable, Optional
 
 # ----------------------------------------------------------------------
-# Datenmodell
+# Data model
 # ----------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Reg:
+    """One register (or byte/field of a register) with everything needed to read and write it."""
+
     key: str
     address: int
     name: str
@@ -47,22 +52,26 @@ class Reg:
     step: Optional[float] = None
     default: Optional[float] = None
     options: Optional[dict[int, str]] = None
-    enabled: bool = False  # in HA standardmäßig aktiv
+    enabled: bool = False  # entity enabled by default in HA
     note: str = ""
     source: str = "PDF"
 
     @property
     def writable(self) -> bool:
+        """Writable at all (access RW/W and tier op or expert)."""
         return self.access in ("RW", "W") and self.tier in ("op", "expert")
 
     @property
     def decimals(self) -> int:
+        """Decimal places that follow from the scale (0.01 → 2)."""
         s = f"{self.scale:.6f}".rstrip("0")
         return len(s.split(".")[1]) if "." in s else 0
 
 
 @dataclass(frozen=True)
 class Block:
+    """A contiguous range read in one request, with its read cadence group."""
+
     name: str
     start: int
     count: int
@@ -72,13 +81,15 @@ class Block:
 
 
 # ----------------------------------------------------------------------
-# Hilfen zum Aufbau der Tabelle
+# Helpers to build the table
 # ----------------------------------------------------------------------
 def r(key, address, name, desc="", **kw) -> Reg:
+    """Short constructor for table rows."""
     return Reg(key=key, address=address, name=name, desc=desc, **kw)
 
 
 def _phase(prefix: str, base: int, fields: Iterable[tuple], label: str) -> list[Reg]:
+    """The same fields for phases R, S and T, one block of fields after the other."""
     out: list[Reg] = []
     for p_index, phase in enumerate(("r", "s", "t")):
         flist = list(fields)
@@ -98,8 +109,10 @@ def _phase(prefix: str, base: int, fields: Iterable[tuple], label: str) -> list[
     return out
 
 
+# Percent with 0.1 resolution (raw 1000 = 100 %).
 PCT_PERMILLE = dict(scale=0.1, unit="%", min=0, max=110, step=0.1)
 
+# Option tables (values as in the SAJ protocol).
 APP_MODES = {0: "Self-use", 1: "Time mode", 2: "Backup", 3: "Passive"}
 APP_MODES_READ = {**APP_MODES, 14: "Old/aging mode"}
 DEVICE_TYPES = {
@@ -125,7 +138,7 @@ BAT_TYPES = {1: "50 Ah", 2: "80 Ah", 3: "100 Ah"}
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 # ----------------------------------------------------------------------
-# 1. Geräteinformation 0x8F00 (statisch)
+# 1. Device information 0x8F00 (static)
 # ----------------------------------------------------------------------
 DEVICE_INFO = [
     r("dev_type", 0x8F00, "Device Type", "Gerätetyp", options=DEVICE_TYPES, enabled=True),
@@ -142,7 +155,7 @@ DEVICE_INFO = [
 ]
 
 # ----------------------------------------------------------------------
-# 2. BMS-/Pack-Information 0x8E00 (statisch), je BMS 20 Register
+# 2. BMS/pack information 0x8E00 (static), 20 registers per BMS
 # ----------------------------------------------------------------------
 BMS_INFO: list[Reg] = []
 for n in range(5):
@@ -158,7 +171,7 @@ for n in range(5):
     ]
 
 # ----------------------------------------------------------------------
-# 3. Echtzeit 0x4000–0x4030
+# 3. Real time 0x4000–0x4030
 # ----------------------------------------------------------------------
 STATUS = [
     r("inverter_time", 0x4000, "Inverter Time", "Uhrzeit des Wechselrichters", dtype="datetime", length=4, enabled=True),
@@ -278,6 +291,7 @@ POWER = [
 
 
 def _energy(base: int, keys_names: list[tuple[str, str, str]], **kw) -> list[Reg]:
+    """Consecutive UInt32 energy counters (0.01 kWh) starting at ``base``."""
     out = []
     for i, (key, nm, ds) in enumerate(keys_names):
         out.append(r(key, base + 2 * i, nm, ds, dtype="u32", length=2, scale=0.01, unit="kWh", **kw))
@@ -285,6 +299,7 @@ def _energy(base: int, keys_names: list[tuple[str, str, str]], **kw) -> list[Reg
 
 
 def _periods(prefix: str, name: str, desc: str) -> list[tuple[str, str, str]]:
+    """Today/month/year/total variants of one energy counter."""
     return [
         (f"{prefix}_today", f"{name} Today", f"{desc} heute"),
         (f"{prefix}_month", f"{name} Month", f"{desc} Monat"),
@@ -329,7 +344,7 @@ ENERGY_SUM = _energy(
 )
 
 # ----------------------------------------------------------------------
-# 4. BMS-Block 0xA000–0xA037 und Zähler 0xA03C–0xA065
+# 4. BMS block 0xA000–0xA037 and meters 0xA03C–0xA065
 # ----------------------------------------------------------------------
 BMS = [
     r("bms_bat_count", 0xA000, "BMS Battery Count", "Anzahl Batterien", note="im Hub als battery_module_count", enabled=True),
@@ -373,6 +388,7 @@ BMS += [
 
 
 def _meter(prefix: str, label: str, status_addr: int, first: int, phases: int, src3: str) -> list[Reg]:
+    """Registers of one external meter: status and 6 values per phase."""
     out = [r(f"{prefix}_status", status_addr, f"{label} Status", f"{label} Status (0 offline, 1 online)", options={0: "Offline", 1: "Online"})]
     for p in range(phases):
         b = first + 6 * p
@@ -393,7 +409,7 @@ METER_A = _meter("meter_a", "Meter A", 0xA03C, 0xA03D, 3, "Community")
 METER_B = _meter("meter_b", "Meter B", 0xA053, 0xA054, 3, "PDF")
 
 # ----------------------------------------------------------------------
-# 5. Steuerbereich 0x3604–0x367C (lesen/schreiben)
+# 5. Control area 0x3604–0x367C (read/write)
 # ----------------------------------------------------------------------
 CONTROL: list[Reg] = [
     r("charge_slot_enable", 0x3604, "Charge Slots Enable Mask", "Bitmaske Ladefenster (Bit0 = Fenster 1 …)",
@@ -538,7 +554,7 @@ CONTROL += [
 ]
 
 # ----------------------------------------------------------------------
-# 6. Befehle (nur schreiben)
+# 6. Commands (write only)
 # ----------------------------------------------------------------------
 COMMANDS = [
     r("cmd_clear_faults", 0x8015, "Clear Faults", "1 Fehlerhistorie löschen, 2 aktuellen Fehler quittieren", access="W", tier="op",
@@ -552,10 +568,11 @@ COMMANDS = [
 ]
 
 # ----------------------------------------------------------------------
-# Leseblöcke (Reihenfolge = Lesereihenfolge). Keine Lücken überbrücken,
-# die SAJ mit Illegal Data Address beantwortet (z. B. 0x40FF–0x4136).
+# Read blocks (order = read order).  Never span gaps that the SAJ answers
+# with Illegal Data Address (e.g. 0x40FF–0x4136).
 # ----------------------------------------------------------------------
 def _sel(regs: list[Reg], lo: int, hi: int) -> tuple[Reg, ...]:
+    """Registers with an address in lo..hi."""
     return tuple(x for x in regs if lo <= x.address <= hi)
 
 
@@ -591,7 +608,7 @@ BLOCKS: tuple[Block, ...] = (
     Block("control_3", 0x364D, 0x30, "config", _sel(CONTROL, 0x364D, 0x367C)),
 )
 
-# Register, die der Hub schon mit eigenen, bewährten Blöcken liest
+# Registers the hub already reads with its own proven legacy blocks
 LEGACY_COVERED = {
     0x8F00: "read_modbus_inverter_data", 0x4004: "read_modbus_device_data",
     0x4031: "read_modbus_grid_ac_data", 0x4069: "read_modbus_realtime_data",
@@ -599,19 +616,26 @@ LEGACY_COVERED = {
     0x4167: "read_modbus_longterm_data", 0xA000: "read_modbus_battery_health_data",
 }
 
+# Lookup tables by key.
 CONTROL_BY_KEY = {x.key: x for x in CONTROL + COMMANDS}
 REGISTERS_BY_KEY = {x.key: x for x in ALL_READ + CONTROL + COMMANDS}
 
 
 # ----------------------------------------------------------------------
-# Dekodieren / Kodieren
+# Decoding / encoding
 # ----------------------------------------------------------------------
 def _s16(v: int) -> int:
+    """Register word as signed 16 bit."""
     return v - 0x10000 if v & 0x8000 else v
 
 
 def decode_reg(reg: Reg, words: list[int]) -> Any:
-    """Rohwerte eines Registers in einen Wert umrechnen (None = ungültig)."""
+    """Convert the raw words of a register into a value.
+
+    Returns:
+        Scaled number, option code, text, time or datetime; None for invalid
+        or unavailable raw values (never raises).
+    """
     w0 = words[0] & 0xFFFF
     dt = reg.dtype
     if dt == "str":
@@ -654,6 +678,7 @@ def decode_reg(reg: Reg, words: list[int]) -> Any:
 
 
 def decode_block(block: Block, words: list[int]) -> dict[str, Any]:
+    """Decode every register of a block from its words (short answers skip missing registers)."""
     out: dict[str, Any] = {}
     for reg in block.regs:
         off = reg.address - block.start
@@ -665,11 +690,23 @@ def decode_block(block: Block, words: list[int]) -> dict[str, Any]:
 
 
 class RegisterValueError(ValueError):
-    """Wert verletzt Bereich oder Optionen."""
+    """The value violates the range or the options."""
 
 
 def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list[int]:
-    """Wert in Registerwörter umrechnen. Prüft Bereich und Optionen."""
+    """Convert a value into register words; checks range and options.
+
+    Args:
+        reg: the register.
+        value: value in engineering units (time, datetime, option code or number).
+        current_word: current register word, needed for hi/lo registers (read-modify-write).
+
+    Returns:
+        The register words to write.
+
+    Raises:
+        RegisterValueError: value outside min/max, unknown option or byte/word overflow.
+    """
     dt = reg.dtype
     if dt == "time":
         if isinstance(value, time):
@@ -739,13 +776,14 @@ def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[tu
 
 
 def weekdays_text(mask: Optional[int]) -> str:
+    """Weekday bit mask (bit 0 = Monday) as short names, e.g. "Mo,Di"."""
     if mask is None:
         return ""
     return ",".join(d for i, d in enumerate(WEEKDAYS) if mask & (1 << i)) or "–"
 
 
 def iter_all_documented() -> list[Reg]:
-    """Alle Register (eindeutig je Schlüssel), sortiert nach Adresse – für die Dokumentation."""
+    """All registers (unique per key) sorted by address – for the documentation."""
     regs = list(REGISTERS_BY_KEY.values())
     return sorted(regs, key=lambda x: (x.address, x.dtype != "lo"))
 
@@ -754,15 +792,15 @@ _MODULE_KEY = re.compile(r"^bms_bat(\d)_")
 
 
 def module_index(key: str) -> Optional[int]:
-    """Nummer des Batteriemoduls (1–4) für Schlüssel bms_batN_…, sonst None."""
+    """Battery module number (1–4) for keys bms_batN_…, else None."""
     m = _MODULE_KEY.match(key)
     return int(m.group(1)) if m else None
 
 
 def reported_module_count(data: Optional[dict[str, Any]]) -> int:
-    """Vom Wechselrichter gemeldete Anzahl Batteriemodule (0xA000), begrenzt auf 1–4.
+    """Number of battery modules reported by the inverter (0xA000), limited to 1–4.
 
-    Unbekannt (noch keine Daten): 4, damit nichts fälschlich ausgeblendet wird.
+    Unknown (no data yet): 4, so nothing is hidden by mistake.
     """
     raw = (data or {}).get("battery_module_count")
     try:

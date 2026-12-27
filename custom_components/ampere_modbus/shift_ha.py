@@ -36,7 +36,7 @@ from .const import (
 )
 from .control_entity import ha_error
 from .i18n import language_of, msg, render, render_all, t, tagged
-from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, step
+from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, sanitize_store, step
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,6 +83,7 @@ class ShiftController:
         self._unsubs: list = []
         self._stop_unsub = None
         self._busy = False
+        self.reset_info: Optional[dict[str, str]] = None   # last reset: time and how (manual/auto)
 
     @property
     def lang(self) -> str:
@@ -93,6 +94,13 @@ class ShiftController:
     async def async_setup(self) -> None:
         """Load the stored state and start the one-minute tick."""
         data = await self._store.async_load() or {}
+        # Automatic self-repair: broken parts of the learning state are reset, not fatal.
+        data, dropped = sanitize_store(data, dt_util.now())
+        if dropped:
+            _LOGGER.warning("Solar shift: stored learning state partly broken, reset: %s", ", ".join(dropped))
+            self.reset_info = {"at": dt_util.now().isoformat(timespec="seconds"), "how": "auto"}
+        else:
+            self.reset_info = data.get("reset_info")
         # Restore settings (unknown keys are ignored).
         self.settings.update({k: v for k, v in (data.get("settings") or {}).items() if k in SETTINGS})
         self.offset_min = int(data.get("offset_min", 0))
@@ -123,11 +131,29 @@ class ShiftController:
         if self.braking:
             await self._async_release_limit("unload")
 
+    async def async_reset(self, how: str = "manual") -> None:
+        """Reset the learned state (offset, history, today's decision) and decide again.
+
+        The charge power limit is restored first if the brake is active, so the
+        inverter is never left throttled.  Settings (mode, control, brake power …)
+        are kept; the decision is taken again from the current daily balance.
+        """
+        _LOGGER.info("Solar shift: learning state reset (%s)", how)
+        if self.braking:
+            await self._async_release_limit("end")
+        self.offset_min = 0
+        self.history, self.pending = [], []
+        self.state = None
+        self.error = None
+        self.reset_info = {"at": dt_util.now().isoformat(timespec="seconds"), "how": how}
+        await self._async_save()
+        await self._async_tick()
+
     async def _async_save(self) -> None:
         """Persist everything needed to continue after a restart."""
         await self._store.async_save({
             "settings": self.settings, "offset_min": self.offset_min, "history": self.history,
-            "saved_limit": self.saved_limit, "pending": self.pending,
+            "saved_limit": self.saved_limit, "pending": self.pending, "reset_info": self.reset_info,
             "state": self.state.as_dict() if self.state else None,
         })
 
@@ -153,7 +179,16 @@ class ShiftController:
         return bool(getattr(self.hub, "write_enabled", False))
 
     async def async_set(self, key: str, value: Any) -> None:
-        """Change one setting from an entity or the card."""
+        """Change one setting from an entity or the card.
+
+        Args:
+            key: a key of SETTINGS; numbers are clamped to LIMITS.
+            value: the new value (mode: off/auto).
+
+        Raises:
+            ValueError: unknown mode.
+            PermissionError: control switched on while writing is disabled (tagged for translation).
+        """
         # Validate and clamp the new value.
         if key == "mode" and value not in MODES:
             raise ValueError(value)
@@ -386,6 +421,7 @@ class ShiftController:
             "latest_release": self.settings["latest_release"], "export_limit_pct": self.settings["export_limit_pct"],
             "checks": res.checks, "history": self._history_view(),
             "day_type": (self.balance.info.get("type") if self.balance else None),
+            "reset_info": self.reset_info,
         }
 
 
@@ -424,6 +460,7 @@ class ShiftModeSelect(_Base, SelectEntity):
     _attr_options = list(MODES)
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "mode", "mdi:sun-clock")
 
     @property
@@ -441,16 +478,20 @@ class ShiftActiveSwitch(_Base, SwitchEntity):
     """Allows the controller to write the brake."""
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "active", "mdi:shield-sun")
 
     @property
     def is_on(self) -> bool:
+        """True while the setting is on."""
         return bool(self.ctl.settings["active"])
 
     async def async_turn_on(self, **kw) -> None:
+        """Switch on (the controller checks whether writing is allowed)."""
         await self._set("active", True)
 
     async def async_turn_off(self, **kw) -> None:
+        """Switch off."""
         await self._set("active", False)
 
 
@@ -460,6 +501,7 @@ class ShiftNumber(_Base, NumberEntity):
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, ctl, entry_id, platform_name, device_info, spec) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         key, unit, lo, hi, stp, icon = spec
         self._init(ctl, entry_id, device_info, key, icon)
         self._key = key
@@ -468,9 +510,11 @@ class ShiftNumber(_Base, NumberEntity):
 
     @property
     def native_value(self) -> float:
+        """Current value shown by Home Assistant."""
         return float(self.ctl.settings[self._key])
 
     async def async_set_native_value(self, value: float) -> None:
+        """Pass the new value to the controller (clamped there)."""
         await self._set(self._key, value)
 
 
@@ -481,11 +525,13 @@ class ShiftSensor(_Base, SensorEntity):
                                        "release_reasons"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "status", "mdi:sun-clock-outline")
         self._entry_id = entry_id
 
     @property
     def native_value(self) -> str:
+        """Current value shown by Home Assistant."""
         return self.ctl.result.status
 
     @property
@@ -495,7 +541,8 @@ class ShiftSensor(_Base, SensorEntity):
         if self.hass is not None:
             reg = er.async_get(self.hass)
             ids = {}
-            for key, domain in (("mode", "select"), ("active", "switch"), *((n[0], "number") for n in NUMBERS)):
+            for key, domain in (("mode", "select"), ("active", "switch"), ("reset", "button"),
+                                *((n[0], "number") for n in NUMBERS)):
                 eid = reg.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_shift_{key}")
                 if eid:
                     ids[key] = eid

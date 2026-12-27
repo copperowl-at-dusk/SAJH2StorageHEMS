@@ -1,4 +1,4 @@
-"""Auswahl-Steuerregister (Betriebsart, Passivbetrieb, Einspeisemodus …)."""
+"""Select entities: option registers (app mode, passive mode, …) and the feature modes."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ from .registers import CONTROL
 
 
 def select_registers():
+    """Writable registers that have an option table."""
     return [r for r in CONTROL if r.access == "RW" and r.tier in ("op", "expert") and r.options]
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
+    """Register selects, then the mode selects of grid charging and solar shift."""
     hub, name, device_info = hub_and_device(hass, entry)
     if hub is None:
         return False
@@ -31,17 +33,22 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
 
 
 class AmpereSelect(AmpereControlEntity, SelectEntity):
+    """An option register; the options are the labels of the register table."""
+
     _platform_key = "select"
 
     def __init__(self, *args) -> None:
+        """Build the label ↔ code lookup."""
         super().__init__(*args)
         self._by_label = {label: code for code, label in self.reg.options.items()}
         self._attr_options = list(self.reg.options.values())
 
     @property
     def current_option(self):
+        """Label of the current code, None for unknown codes."""
         v = self.raw_value
         return self.reg.options.get(v) if isinstance(v, int) else None
 
     async def async_select_option(self, option: str) -> None:
+        """Write the code of the chosen label."""
         await self._write(self._by_label[option])

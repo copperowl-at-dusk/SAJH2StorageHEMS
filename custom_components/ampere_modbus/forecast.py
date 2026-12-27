@@ -113,7 +113,19 @@ class Series:
 
 def parse_forecast(data: dict[str, Any], now: datetime,
                    parse: Callable[[str], Optional[datetime]] = datetime.fromisoformat) -> dict[str, Series]:
-    """Check the action data; returns the given series by name."""
+    """Check the action data and build the given series.
+
+    Args:
+        data: action data (start, step_minutes, pv_kw and/or dunkelflaute, source).
+        now: current time (received time, future limit).
+        parse: datetime parser (Home Assistant passes its own).
+
+    Returns:
+        The series by name ("pv_kw", "dunkelflaute").
+
+    Raises:
+        ForecastError: invalid start, step, list or value; the error carries a text key.
+    """
     # Start time: must exist, have a time zone and not lie too far ahead.
     raw_start = data.get("start")
     try:

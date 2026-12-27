@@ -123,3 +123,23 @@ class BalanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StoredDaysTests(unittest.TestCase):
+    def _day(self, day, **kw):
+        base = dict(day=day, pv_kwh=10.0, load_kwh=12.0, surplus_kwh=5.0, night_kwh=8.0, night_hours=16.0,
+                    pv_start="08:00", pv_end="16:00", full_time=None, ratio=0.6, type="deficit")
+        base.update(kw)
+        return bl.DayBalance(**base)
+
+    def test_valid(self):
+        days = [self._day("2026-12-20"), self._day("2026-12-21")]
+        self.assertTrue(bl.stored_days_valid(days, date(2026, 12, 27)))
+
+    def test_invalid(self):
+        today = date(2026, 12, 27)
+        self.assertFalse(bl.stored_days_valid([self._day("2026-12-27")], today))           # today not finished
+        self.assertFalse(bl.stored_days_valid([self._day("2026-12-21"), self._day("2026-12-20")], today))  # order
+        self.assertFalse(bl.stored_days_valid([self._day("2026-12-20", pv_kwh=-1)], today))
+        self.assertFalse(bl.stored_days_valid([self._day("2026-12-20", pv_start="8 Uhr")], today))
+        self.assertFalse(bl.stored_days_valid([self._day("2026-12-20", type="weird")], today))

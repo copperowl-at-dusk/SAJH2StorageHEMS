@@ -80,7 +80,11 @@ class ReadClockButton(ButtonEntity):
         self._attr_device_info = device_info
 
     async def async_press(self) -> None:
-        """Read 0x4000 now; the offset sensor updates with the result."""
+        """Read 0x4000 now; the offset sensor updates with the result.
+
+        Raises:
+            HomeAssistantError: the clock could not be read (translated message).
+        """
         try:
             await self.hub.async_read_clock()
         except (ModbusError, asyncio.TimeoutError) as err:

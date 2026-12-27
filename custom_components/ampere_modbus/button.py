@@ -1,13 +1,15 @@
-"""Command buttons: clear faults, set the time, restart (expert)."""
+"""Buttons: inverter commands (clear faults, set the time, restart) and the re-learn buttons."""
 
 from __future__ import annotations
 
 import asyncio
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from .clock import ReadClockButton
+from .const import DOMAIN
 from .control_entity import AmpereControlEntity, hub_and_device
 from .registers import CONTROL_BY_KEY
 
@@ -30,7 +32,36 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         for key, value, label in BUTTONS
     )
     async_add_entities([ReadClockButton(hub, entry.entry_id, name, device_info)])
+    # Re-learn buttons of the learning modules (only if they are set up).
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id, {})
+    extra = []
+    if data.get("balance") is not None:
+        extra.append(RelearnButton(data["balance"].async_relearn, entry.entry_id, device_info,
+                                   "balance_relearn", "mdi:school-outline"))
+    if data.get("shift") is not None:
+        extra.append(RelearnButton(data["shift"].async_reset, entry.entry_id, device_info,
+                                   "shift_reset", "mdi:restore"))
+    async_add_entities(extra)
     return True
+
+
+class RelearnButton(ButtonEntity):
+    """Manual reset of a learning module: forget the learned state and evaluate again."""
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, action, entry_id: str, device_info, key: str, icon: str) -> None:
+        """Bind the button to the module's reset coroutine; the name comes from the translations."""
+        self._action = action
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_{key}"
+        self._attr_device_info = device_info
+        self._attr_icon = icon
+
+    async def async_press(self) -> None:
+        """Run the reset (manual)."""
+        await self._action("manual")
 
 
 class AmpereButton(AmpereControlEntity, ButtonEntity):
@@ -39,6 +70,7 @@ class AmpereButton(AmpereControlEntity, ButtonEntity):
     _platform_key = "button"
 
     def __init__(self, hub, entry_id, platform_name, device_info, reg, value, label) -> None:
+        """Command button for one register and value; the name comes from the translations."""
         super().__init__(hub, entry_id, platform_name, device_info, reg)
         self._value = value
         # Name from the translation files; one register may have several buttons.

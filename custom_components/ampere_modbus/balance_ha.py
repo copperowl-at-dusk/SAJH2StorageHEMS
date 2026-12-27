@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, summary
+from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, stored_days_valid, summary
 from .const import DOMAIN
 from .i18n import language_of, msg, render, render_all, t
 
@@ -38,6 +38,8 @@ SOURCES = {
 SOC_KEYS = ("batterypercent", "battery_1_soc")
 # How many days of statistics are read.
 DAYS_BACK = 29
+# Retry a failed or empty evaluation this often instead of waiting for the next hour.
+RETRY = timedelta(minutes=5)
 
 
 class BalanceModel:
@@ -59,6 +61,8 @@ class BalanceModel:
         self._unsubs: list = []
         # Last result, so a restart shows the learned days at once (no new learning phase).
         self._store = Store(hass, 1, f"{DOMAIN}.balance.{entry_id}")
+        self.relearned: Optional[dict[str, str]] = None   # last re-learn: time and how (manual/auto)
+        self._retry_unsub = None
 
     @property
     def lang(self) -> str:
@@ -80,17 +84,29 @@ class BalanceModel:
         else:
             @callback
             def _started(_event) -> None:
+                """Home Assistant has started: refresh one minute later."""
                 self._unsubs.append(async_call_later(self.hass, 60, self._async_refresh_cb))
 
             self._unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
 
     async def _async_restore(self) -> None:
-        """Load the days stored by the last refresh; broken data is ignored."""
+        """Load the days stored by the last refresh.
+
+        Automatic self-repair: stored data that cannot be read or fails the
+        plausibility check is dropped and the model learns again from the
+        statistics right away (instead of waiting a minute).
+        """
         try:
             stored = await self._store.async_load() or {}
             days = [DayBalance(**d) for d in stored.get("days") or []]
-        except (TypeError, ValueError):
-            _LOGGER.debug("Stored daily balance ignored", exc_info=True)
+            self.relearned = stored.get("relearned")
+            if not stored_days_valid(days, dt_util.now().date()):
+                raise ValueError("implausible stored days")
+        except Exception as err:  # noqa: BLE001 - any broken store means: learn again
+            _LOGGER.warning("Stored daily balance is broken (%s) – learning again from the statistics", err)
+            await self._store.async_remove()
+            self._mark_relearned("auto")
+            self.hass.async_create_task(self.async_refresh())
             return
         if days:
             self.days = days
@@ -103,10 +119,36 @@ class BalanceModel:
         await self._store.async_save({
             "days": [d.as_dict() for d in self.days],
             "updated": self.updated.isoformat() if self.updated else None,
+            "relearned": self.relearned,
         })
+
+    def _mark_relearned(self, how: str) -> None:
+        """Remember when and how the model was re-learned (shown in the card)."""
+        self.relearned = {"at": dt_util.now().isoformat(timespec="seconds"), "how": how}
+
+    async def async_relearn(self, how: str = "manual") -> None:
+        """Forget all learned days and evaluate the statistics again (reset button)."""
+        _LOGGER.info("Daily balance: re-learning from the statistics (%s)", how)
+        self.days, self.info, self.error, self.updated = [], summary([]), None, None
+        self._mark_relearned(how)
+        await self._store.async_remove()
+        self._notify()
+        await self.async_refresh()
+
+    def _schedule_retry(self) -> None:
+        """Try again in RETRY after a failed or empty evaluation (automatic self-repair)."""
+        if self._retry_unsub is None:
+            async def _retry(_now) -> None:
+                """Timer fired: evaluate again."""
+                self._retry_unsub = None
+                await self.async_refresh()
+            self._retry_unsub = async_call_later(self.hass, RETRY, _retry)
 
     def async_unload(self) -> None:
         """Remove all timers and listeners (already fired ones raise ValueError)."""
+        if self._retry_unsub:
+            self._retry_unsub()
+            self._retry_unsub = None
         for unsub in self._unsubs:
             try:
                 unsub()
@@ -173,6 +215,7 @@ class BalanceModel:
         except Exception as err:  # the learning model must never break the integration
             self.error = msg("bl_stats_failed", error=str(err))
             _LOGGER.debug("statistics_during_period failed", exc_info=True)
+            self._schedule_retry()
             self._notify()
             return
 
@@ -204,11 +247,14 @@ class BalanceModel:
         if not days and self.days:
             # Statistics not ready yet (e.g. right after a restart): keep the stored days.
             _LOGGER.debug("Daily balance: no days in the statistics yet, keeping %s stored days", len(self.days))
+            self._schedule_retry()
             self._notify()
             return
         self.days = days
         self.info = summary(self.days)
         self.error = None if self.days else msg("bl_no_days")
+        if not self.days:
+            self._schedule_retry()
         self.updated = now
         await self._async_persist()
         self._notify()
@@ -288,10 +334,12 @@ class _BalanceSensor(SensorEntity):
 class BalanceModelSensor(_BalanceSensor):
     """State: day type of the last 7 days (surplus | tight | deficit | dark | learning)."""
 
-    _unrecorded_attributes = frozenset({"days", "errors", "calendar_errors"})
+    _unrecorded_attributes = frozenset({"days", "errors", "calendar_errors", "entities"})
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "model", "mdi:scale-balance")
+        self._entry_id = entry_id
 
     @property
     def native_value(self) -> Optional[str]:
@@ -314,9 +362,13 @@ class BalanceModelSensor(_BalanceSensor):
             "absence_calendar": self.model.calendar,
             "absent_now": self.model.absent_now(),
             "absences_known": len(self.model.absences),
+            "relearned": self.model.relearned,
             "calendar_error": render(self.model.lang, self.model.calendar_error) if self.model.calendar_error else None,
             "calendar_errors": render_all(self.model.calendar_error) if self.model.calendar_error else None,
             "days": [d.as_dict() for d in self.model.days],
+            # The re-learn button, so the card can offer it.
+            "entities": {"relearn": er.async_get(self.hass).async_get_entity_id(
+                "button", DOMAIN, f"{DOMAIN}_{self._entry_id}_balance_relearn")} if self.hass else {},
         }
 
 
@@ -328,10 +380,12 @@ class NightNeedSensor(_BalanceSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "night", "mdi:weather-night")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.model.info.get("night_kwh")
 
 
@@ -343,8 +397,10 @@ class SurplusSensor(_BalanceSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "surplus", "mdi:solar-power-variant-outline")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.model.info.get("surplus_kwh")

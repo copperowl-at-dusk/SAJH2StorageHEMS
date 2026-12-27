@@ -180,10 +180,12 @@ class PvForecastSensor(_ForecastSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, fc, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(fc, entry_id, platform_name, device_info, "pv", "mdi:solar-power-variant")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.fc.pv_energy_kwh(24.0)
 
     @property
@@ -215,6 +217,7 @@ class DunkelflauteSensor(_ForecastSensor):
     _attr_suggested_display_precision = 0
 
     def __init__(self, fc, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(fc, entry_id, platform_name, device_info, "dunkelflaute", "mdi:weather-cloudy-alert")
 
     @property

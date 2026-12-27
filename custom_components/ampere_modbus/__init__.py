@@ -1,4 +1,11 @@
-"""The Ampere Storage Pro Modbus Integration."""
+"""The Ampere Storage Pro Modbus integration (MAG-Ampere-Storage-Pro-Connect).
+
+Setup order per config entry: hub (Modbus polling) → forecast input → daily
+balance → backup reserve → grid charging → solar shift → entity platforms.
+Every feature after the hub is optional: if it fails, the integration still
+runs with the hub's sensors.  The dashboard cards are served from ``www/`` and
+registered as dashboard resources.
+"""
 
 from __future__ import annotations
 
@@ -37,6 +44,7 @@ from .hub import AmpereStorageProModbusHub
 
 _LOGGER = logging.getLogger(__name__)
 
+# YAML schema (legacy; setup normally happens through the config flow).
 AMPERE_MODBUS_SCHEMA = vol.Schema(
     {
         vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
@@ -51,29 +59,33 @@ CONFIG_SCHEMA = vol.Schema(
     {DOMAIN: vol.Schema({cv.slug: AMPERE_MODBUS_SCHEMA})}, extra=vol.ALLOW_EXTRA
 )
 
+# Entity platforms set up for every config entry.
 PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch", "time", "button"]
 
 
+# Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
 CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js", "ampere-shift-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
 async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> bool:
-    """Karten als Dashboard-Ressourcen (Typ JavaScript-Modul) eintragen.
+    """Add the cards as dashboard resources (type JavaScript module).
 
-    Seit etwa Home Assistant 2026.8 werden Karten, die über extra_module_url
-    geladen werden, teils zu früh definiert und erscheinen dann nicht
-    („Custom element doesn't exist“). Ressourcen lädt der Frontend zuverlässig.
-    Vorhandene Einträge (auch von Hand angelegte) werden nur aktualisiert.
-    Gibt False zurück, wenn Ressourcen nicht verwaltbar sind (YAML-Modus).
+    Since about Home Assistant 2026.8, cards loaded through extra_module_url are
+    sometimes defined too early and then do not appear ("Custom element
+    doesn't exist").  The frontend loads resources reliably.  Existing entries
+    (also ones created by hand) are only updated.  Returns False if resources
+    cannot be managed (dashboards in YAML mode).
     """
+    # The lovelace data moved to a typed key in newer Home Assistant versions.
     try:
         from homeassistant.components.lovelace.const import LOVELACE_DATA
 
         ll = hass.data.get(LOVELACE_DATA)
     except ImportError:
         ll = hass.data.get("lovelace")
+    # Only the storage mode can be changed from code.
     resources = getattr(ll, "resources", None)
     if resources is None or getattr(ll, "resource_mode", "storage") != "storage" \
             or not hasattr(resources, "async_create_item"):
@@ -81,6 +93,7 @@ async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> boo
     if not getattr(resources, "loaded", True):
         await resources.async_load()
         resources.loaded = True
+    # One entry per card; the ?v= query changes with the file and busts the cache.
     for url in urls:
         base = url.split("?")[0]
         items = [i for i in resources.async_items() if str(i.get("url", "")).split("?")[0] == base]
@@ -91,7 +104,7 @@ async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> boo
         first, *dupes = items
         if first.get("url") != url or first.get("type") != "module":
             await resources.async_update_item(first["id"], {"res_type": "module", "url": url})
-        for d in dupes:  # doppelte Einträge entfernen
+        for d in dupes:  # remove duplicate entries
             await resources.async_delete_item(d["id"])
     return True
 
@@ -100,6 +113,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
     """Serve the dashboard cards and make the frontend load them (no manual step needed)."""
     if getattr(hass, "http", None) is None or hass.data.get(f"{DOMAIN}_card_registered"):
         return
+    # Serve the files; the modification time is the cache-busting version.
     try:
         from homeassistant.components.http import StaticPathConfig
 
@@ -112,7 +126,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         )
         hass.data[f"{DOMAIN}_card_registered"] = True
         urls = [f"{url}?v={mtime}" for (url, _), mtime in zip(files, mtimes)]
-    except Exception:  # Karten sind optional, Integration läuft auch ohne
+    except Exception:  # cards are optional, the integration runs without them
         _LOGGER.warning("Could not serve the Ampere dashboard cards.", exc_info=True)
         return
 
@@ -122,7 +136,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
     except Exception:
         _LOGGER.warning("Could not add the Ampere cards as dashboard resources.", exc_info=True)
 
-    # Rückfall (Dashboards im YAML-Modus): Laden über extra_module_url
+    # Fallback (dashboards in YAML mode): load through extra_module_url
     from homeassistant.components.frontend import add_extra_js_url
 
     for url in urls:
@@ -141,6 +155,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up an Ampere Storage Pro Modbus config entry."""
     hass.data.setdefault(DOMAIN, {})
 
+    # Connection settings from the config entry.
     host = entry.data[CONF_HOST]
     name = entry.data.get(CONF_NAME, DEFAULT_NAME)
     port = entry.data[CONF_PORT]
@@ -158,6 +173,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         PLATFORMS,
     )
 
+    # The hub polls the inverter and performs every write.
     hub = AmpereStorageProModbusHub(
         hass,
         name,
@@ -177,6 +193,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "name": name,
     }
 
+    # Without a first successful poll Home Assistant retries the entry later.
     try:
         await hub.async_config_entry_first_refresh()
     except Exception as err:
@@ -195,44 +212,47 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             f"Initial Modbus refresh failed for {name} at {host}:{port}"
         ) from err
 
+    # Optional features; each one only logs a warning if it fails.
     forecast = ForecastInput(hass, entry.entry_id)
     try:
         await forecast.async_setup()
         hass.data[DOMAIN][entry.entry_id]["forecast"] = forecast
-    except Exception:  # Prognose-Eingang ist optional
+    except Exception:  # the forecast input is optional
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
 
     balance = BalanceModel(hass, entry.entry_id, entry.data.get(CONF_ABSENCE_CALENDAR))
     try:
         await balance.async_setup()
         hass.data[DOMAIN][entry.entry_id]["balance"] = balance
-    except Exception:  # Lernmodell ist optional
+    except Exception:  # the learning model is optional
         _LOGGER.warning("Daily balance model could not be set up.", exc_info=True)
 
     reserve = ReserveModel(hass, entry, hub, forecast, balance)
     try:
         await reserve.async_setup()
         hass.data[DOMAIN][entry.entry_id]["reserve"] = reserve
-    except Exception:  # Anzeige der Reserve ist optional
+    except Exception:  # the reserve display is optional
         _LOGGER.warning("Backup reserve model could not be set up.", exc_info=True)
 
     gridcharge = GridChargeController(hass, entry, hub, forecast)
     try:
         await gridcharge.async_setup()
         hass.data[DOMAIN][entry.entry_id]["gridcharge"] = gridcharge
-    except Exception:  # Netzladen ist optional
+    except Exception:  # grid charging is optional
         _LOGGER.warning("Grid charging could not be set up.", exc_info=True)
 
     shift = ShiftController(hass, entry, hub, balance, gridcharge)
     try:
         await shift.async_setup()
         hass.data[DOMAIN][entry.entry_id]["shift"] = shift
-    except Exception:  # Solarverschiebung ist optional
+    except Exception:  # solar shifting is optional
         _LOGGER.warning("Solar charge shifting could not be set up.", exc_info=True)
 
+    # Entities last, so they find all controllers in hass.data.
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
+        # Undo everything; the controllers restore inverter settings they changed.
         await shift.async_unload()
         await gridcharge.async_unload()
         forecast.async_unload()
@@ -266,6 +286,7 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload an Ampere Storage Pro Modbus config entry."""
     hub = _get_hub(hass, entry)
+    # Controllers first: they restore inverter values they changed (needs the hub).
     shift = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shift")
     if shift is not None:
         await shift.async_unload()

@@ -1,17 +1,18 @@
 /*
- * Ampere Grid Charge Card – Netzladen des Speichers nach Strompreis
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Grid Charge Card – charging the battery from the grid by electricity price
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-grid-charge-card
- *   entity: sensor.<name>_netzladen_plan   # sonst automatisch gefunden
- *   title: Netzladen
- *   hours: 36                               # sichtbarer Preiszeitraum
- *   history_hours: 48                       # Verlauf Backup-Reserve / Dunkelflaute
+ *   entity: sensor.<name>_grid_charging_plan   # otherwise found automatically
+ *   title: Grid charging
+ *   hours: 36                                  # visible price period
+ *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
 const GC_VERSION = "1.2.0";
 
+// UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
   de: {
     pick_desc: "Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Tibber-Preise)",
@@ -137,8 +138,10 @@ function gcLang(hass) {
   return "en";
 }
 
+// Theme colours: accent for planned charging and reserve, purple for dark doldrums.
 const GC_ACCENT = "var(--primary-color, #03a9f4)";
 const GC_DF = "var(--purple-color, #926bc7)";
+// Colour of the status pill per plan state (always shown with its text).
 const GC_STATUS_COLOR = {
   charging: "var(--success-color, #43a047)", planned: GC_ACCENT, waiting: "var(--warning-color, #ffa600)",
   full: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
@@ -148,8 +151,10 @@ const GC_STATUS_COLOR = {
 const gcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereGridChargeCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
 
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { hours: 36, history_hours: 48, ...(config || {}) };
     this._hist = null;
@@ -158,8 +163,10 @@ class AmpereGridChargeCard extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() { return 9; }
 
+  /** Card added to the page: create the shadow DOM and watch the width. */
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) {
       this._ro = new ResizeObserver(() => {
@@ -170,9 +177,12 @@ class AmpereGridChargeCard extends HTMLElement {
     this._ro?.observe(this);
   }
 
+  /** Card removed: stop observers and timers. */
   disconnectedCallback() { this._ro?.disconnect(); }
+  /** Size hints for the sections dashboard. */
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const id = this._entityId();
@@ -183,16 +193,20 @@ class AmpereGridChargeCard extends HTMLElement {
     this._render();
   }
 
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
   _lang() { return gcLang(this._hass); }
+  /** Locale for number, date and time formatting. */
   _loc() { return GC_LOCALES[this._lang()]; }
   // Backend texts come in every language; show the viewer's, else the system language.
   _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(k, vars) {
     let s = GC_TEXT[this._lang()][k] ?? GC_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
     return s;
   }
 
+  /** Entity id of the plan sensor (configured or found by its marker attribute). */
   _entityId() {
     if (this._config?.entity) return this._config.entity;
     if (this._autoId && this._hass?.states[this._autoId]) return this._autoId;
@@ -201,18 +215,20 @@ class AmpereGridChargeCard extends HTMLElement {
     return this._autoId;
   }
 
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return "–";
     const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return unit ? `${s} ${unit}` : s;
   }
 
+  /** Clock time (hh:mm) in the card locale. */
   _time(iso) {
     const d = new Date(iso);
     return d.toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" });
   }
 
-  // ------------------------------------------------------------------ Aktionen
+  // ------------------------------------------------------------------ actions
   _call(domain, service, data) {
     return this._hass.callService(domain, service, data).catch((err) => {
       this._error = err?.message || String(err);
@@ -220,6 +236,7 @@ class AmpereGridChargeCard extends HTMLElement {
     });
   }
 
+  /** Switch the mode select (sends the option key off/limit/auto). */
   _setMode(mode) {
     const id = this._attrs?.entities?.mode;
     if (!id) return;
@@ -227,24 +244,26 @@ class AmpereGridChargeCard extends HTMLElement {
     this._call("select", "select_option", { entity_id: id, option: mode });
   }
 
+  /** Set one number entity from a slider. */
   _setNumber(key, value) {
     const id = this._attrs?.entities?.[key];
     if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
   }
 
+  /** Turn the control switch on or off. */
   _setActive(on) {
     const id = this._attrs?.entities?.active;
     if (id) { this._error = null; this._call("switch", on ? "turn_on" : "turn_off", { entity_id: id }); }
   }
 
-  // ------------------------------------------------------------------ Diagramm
+  // ------------------------------------------------------------------ chart
   _chart(a) {
     const rows = (a.prices || []).map(([t, p, sel]) => ({ t: new Date(t), p: Number(p), sel: !!sel }));
     const now = new Date();
     const until = new Date(now.getTime() + this._config.hours * 3600e3);
     const data = rows.filter((r) => r.t <= until);
     if (!data.length) return `<div class="empty">–</div>`;
-    // Breite in echten Pixeln, damit Schrift nicht verzerrt wird
+    // width in real pixels so the text is not distorted
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
     const H = host >= 700 ? 220 : 190, L = 30, R = 6, T = 10, B = 24;
@@ -284,7 +303,7 @@ class AmpereGridChargeCard extends HTMLElement {
       <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span><span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span></div>`;
   }
 
-  // ------------------------------------------------------------------ Reserve & Dunkelflaute
+  // ------------------------------------------------------------------ reserve & dark doldrums
   _maybeFetchHistory(a) {
     const ids = [a.entities?.backup, a.entities?.dunkelflaute].filter(Boolean);
     if (!ids.length || !this._hass?.callWS || this._histBusy) return;
@@ -306,6 +325,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .finally(() => { this._histBusy = false; if (!this._dragging) this._render(); });
   }
 
+  /** Backup reserve and dark-doldrums block: key figures and chart. */
   _reserveSection(a) {
     const bId = a.entities?.backup, dId = a.entities?.dunkelflaute;
     if (!bId && !dId) return "";
@@ -330,6 +350,7 @@ class AmpereGridChargeCard extends HTMLElement {
       ${note}</div>`;
   }
 
+  /** Chart of the reserve (kWh, left axis) and probability (%, right axis): measured past, forecast ahead. */
   _reserveChart(bPast, bFut, dPast, dFut, thr, cap) {
     const now = Date.now();
     const host = this.clientWidth || 600;
@@ -376,7 +397,7 @@ class AmpereGridChargeCard extends HTMLElement {
       <span>— ${gcEsc(this._t("r_past"))} · - - ${gcEsc(this._t("r_future"))}</span></div>`;
   }
 
-  // ------------------------------------------------------------------ Regler
+  // ------------------------------------------------------------------ sliders
   _slider(key, label, value, min, max, step, unit, digits) {
     return `<div class="srow">
       <div class="slabel"><span>${gcEsc(label)}</span><b id="v-${key}">${gcEsc(this._num(value, digits, unit))}</b></div>
@@ -384,22 +405,27 @@ class AmpereGridChargeCard extends HTMLElement {
     </div>`;
   }
 
+  /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
+    // Without the plan sensor only a hint is shown.
     const id = this._entityId();
     const st = id ? this._hass.states[id] : undefined;
     if (!st) {
       this.shadowRoot.innerHTML = `<ha-card><div class="notfound">${gcEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
       return;
     }
+    // Plan attributes; the reserve history is fetched in the background.
     const a = (this._attrs = st.attributes || {});
     this._maybeFetchHistory(a);
     const status = st.state;
     const mode = a.mode || "off";
     const rated = Number(this._hass.states[a.entities?.charge_kw]?.attributes?.max ?? 10);
+    // Mode buttons (option keys, labels translated).
     const segs = ["off", "limit", "auto"].map((m) =>
       `<button class="seg${m === mode ? " on" : ""}" aria-pressed="${m === mode}" data-mode="${m}">${gcEsc(this._t(m))}</button>`).join("");
 
+    // Only the sliders that matter in the current mode.
     const sliders = [];
     if (mode === "limit") sliders.push(this._slider("price_limit", this._t("s_limit"), a.price_limit,
       Math.min(-10, Math.floor(Number(a.price_limit))), Math.max(60, Math.ceil(Number(a.price_limit))), 0.5, "ct/kWh", 1));
@@ -413,6 +439,7 @@ class AmpereGridChargeCard extends HTMLElement {
       }
     }
 
+    // Control switch; the whole row is the touch target, locked without write permission.
     const locked = !a.write_allowed;
     const ctrl = `<label class="ctrl${locked ? " locked" : ""}">
         <span class="ctext"><b>${gcEsc(this._t("control"))}</b>
@@ -420,11 +447,13 @@ class AmpereGridChargeCard extends HTMLElement {
         <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}>
       </label>`;
 
+    // Footer lines and the error text (local action error first, else backend problem).
     const socLine = a.soc != null ? this._t("socLine", { soc: this._num(a.soc, 0), target: this._num(a.target_soc, 0) }) : "";
     const pvLine = a.pv_forecast_kwh != null && a.target_eff != null && Number(a.target_eff) < Number(a.target_soc)
       ? this._t("pvLine", { pv: this._num(a.pv_forecast_kwh, 1), eff: this._num(a.target_eff, 0) }) : "";
     const err = this._error || this._msg(a.errors, a.error);
 
+    // Header (title, status, plan text), modes, key figures + chart, settings, reserve, footer.
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head">
@@ -462,6 +491,7 @@ class AmpereGridChargeCard extends HTMLElement {
     this._bind();
   }
 
+  /** Attach event handlers after rendering. */
   _bind() {
     const root = this.shadowRoot;
     root.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => this._setMode(b.dataset.mode)));
@@ -484,6 +514,7 @@ class AmpereGridChargeCard extends HTMLElement {
     if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
   }
 
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }

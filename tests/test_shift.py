@@ -86,3 +86,25 @@ class ShiftTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SanitizeTests(unittest.TestCase):
+    def test_clean_store_passes(self):
+        data = {"offset_min": 30, "state": {"day": "2027-06-15", "decided": True}, "saved_limit": 100.0,
+                "history": [{"day": "2027-06-14"}], "pending": [{"day": "2027-06-14"}]}
+        out, dropped = sh.sanitize_store(data, D)
+        self.assertEqual(dropped, [])
+        self.assertEqual(out["offset_min"], 30)
+
+    def test_broken_parts_are_reset(self):
+        data = {"offset_min": 999, "state": {"day": "2030-01-01"}, "saved_limit": "x",
+                "history": ["bad", {"day": "2027-06-10"}], "pending": [{"day": "2027-05-01"}]}
+        out, dropped = sh.sanitize_store(data, D)
+        self.assertEqual(sorted(dropped), ["history", "offset_min", "pending", "saved_limit", "state"])
+        self.assertEqual((out["offset_min"], out["state"], out["saved_limit"]), (0, None, None))
+        self.assertEqual(out["history"], [{"day": "2027-06-10"}])
+        self.assertEqual(out["pending"], [])
+
+    def test_unknown_state_field(self):
+        out, dropped = sh.sanitize_store({"state": {"day": "2027-06-15", "nonsense": 1}}, D)
+        self.assertIsNone(out["state"])

@@ -1,4 +1,4 @@
-"""Zeitfenster Beginn/Ende der 7 Lade- und 7 Entladefenster."""
+"""Time entities: start/end of the 7 charge and 7 discharge slots."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from .registers import CONTROL
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
+    """Create one time entity per writable time register."""
     hub, name, device_info = hub_and_device(hass, entry)
     if hub is None:
         return False
@@ -23,10 +24,13 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
 
 
 class AmpereTime(AmpereControlEntity, TimeEntity):
+    """A slot start or end time (register holds hour << 8 | minute)."""
+
     _platform_key = "time"
 
     @property
     def native_value(self) -> time | None:
+        """Decoded "HH:MM" as a time, None before the first read."""
         v = self.raw_value
         if not isinstance(v, str) or ":" not in v:
             return None
@@ -34,4 +38,5 @@ class AmpereTime(AmpereControlEntity, TimeEntity):
         return time(int(h), int(m))
 
     async def async_set_value(self, value: time) -> None:
+        """Write the new time through the hub (checked and read back)."""
         await self._write(value)

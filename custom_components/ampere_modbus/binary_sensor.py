@@ -1,3 +1,5 @@
+"""Binary sensors: island mode and grid mode (derived from the device status)."""
+
 from __future__ import annotations
 
 import logging

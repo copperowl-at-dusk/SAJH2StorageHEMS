@@ -82,6 +82,7 @@ class _Refused(RuntimeError):
     """A change refused on purpose; ``part`` is the language-neutral reason."""
 
     def __init__(self, part: list) -> None:
+        """Keep the reason part; the English text is the exception message."""
         self.part = part
         super().__init__(render("en", part))
 
@@ -185,7 +186,16 @@ class GridChargeController:
         return self.entry.data.get(CONF_PV_FORECAST_ENTITY) or None
 
     async def async_set(self, key: str, value: Any) -> None:
-        """Change one setting from an entity or the card."""
+        """Change one setting from an entity or the card.
+
+        Args:
+            key: a key of SETTINGS_DEFAULTS; numbers are clamped to SETTINGS_LIMITS.
+            value: the new value (mode: off/limit/auto).
+
+        Raises:
+            ValueError: unknown key or mode.
+            PermissionError: control switched on while writing is disabled (tagged for translation).
+        """
         # Validate and clamp the new value.
         if key not in self.settings:
             raise ValueError(key)
@@ -251,6 +261,7 @@ class GridChargeController:
     def _rebuild_slots(self) -> None:
         """Turn the raw price list into intervals (with the surcharge)."""
         def _parse(text: str) -> datetime:
+            """Parse a Tibber timestamp; naive times are local times."""
             d = dt_util.parse_datetime(text)
             if d is None:
                 raise ValueError(text)

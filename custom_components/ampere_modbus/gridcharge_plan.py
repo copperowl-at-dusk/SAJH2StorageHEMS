@@ -96,7 +96,11 @@ class PlanResult:
 
 
 def quantile(values: list[float], q: float) -> float:
-    """Linear-interpolated quantile ``q`` (0…1) of ``values``."""
+    """Linear-interpolated quantile ``q`` (0…1) of ``values``.
+
+    Raises:
+        ValueError: ``values`` is empty.
+    """
     # Sort a copy; an empty list has no quantile.
     ordered = sorted(values)
     if not ordered:

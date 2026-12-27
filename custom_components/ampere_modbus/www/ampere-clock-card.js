@@ -1,15 +1,17 @@
 /*
- * Ampere Clock Card – Uhrzeit des Wechselrichters im Vergleich zur Realzeit
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Clock Card – inverter clock compared with real time
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-clock-card
- *   entity: sensor.<name>_inverter_clock_offset   # sonst automatisch gefunden
- *   title: Uhrzeit Wechselrichter
+ *   entity: sensor.<name>_inverter_clock_offset   # otherwise found automatically
+ *   title: Inverter clock
  */
 
 const CK_VERSION = "1.1.0";
+// Accent colour follows the theme.
 const CK_ACCENT = "var(--primary-color, #03a9f4)";
+// UI texts per card language.
 const CK_TEXT = {
   de: {
     pick_desc: "Vergleicht die Wechselrichter-Uhr mit der Realzeit und synchronisiert sie",
@@ -65,29 +67,40 @@ function ckLang(hass) {
 const ckEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereClockCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { ...(config || {}) };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() { return 4; }
+  /** Size hints for the sections dashboard. */
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
+  /** Card added to the page: create the shadow DOM and watch the width. */
   connectedCallback() {
     this._timer = setInterval(() => this._tick(), 1000);
   }
+  /** Card removed: stop observers and timers. */
   disconnectedCallback() { clearInterval(this._timer); }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const st = this._state();
     if (st !== this._last || !this._built) { this._last = st; this._render(); }
   }
 
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
   _lang() { return ckLang(this._hass); }
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(k) { return CK_TEXT[this._lang()][k] ?? CK_TEXT.en[k] ?? k; }
+  /** Locale for number, date and time formatting. */
   _loc() { return CK_LOCALES[this._lang()]; }
 
+  /** The sensor state this card shows (configured entity or found by its marker attribute). */
   _state() {
     const states = this._hass?.states || {};
     if (this._config?.entity) return states[this._config.entity];
@@ -97,10 +110,12 @@ class AmpereClockCard extends HTMLElement {
     return hit;
   }
 
+  /** Clock time with seconds in the card locale. */
   _fmtTime(d) {
     return d.toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
 
+  /** Press a button entity (sync or read time) and show the result. */
   _press(key, msgKey) {
     const id = this._last?.attributes?.entities?.[key];
     if (!id || this._busy) return;
@@ -111,6 +126,7 @@ class AmpereClockCard extends HTMLElement {
       .finally(() => { this._busy = false; this._render(); });
   }
 
+  /** Update the extrapolated inverter time every second without re-rendering. */
   _tick() {
     if (!this.shadowRoot || !this._built) return;
     const now = new Date();
@@ -130,6 +146,7 @@ class AmpereClockCard extends HTMLElement {
     }
   }
 
+  /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
     const st = this._last;
@@ -172,6 +189,7 @@ class AmpereClockCard extends HTMLElement {
     this._tick();
   }
 
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }

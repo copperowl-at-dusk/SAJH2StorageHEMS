@@ -1,16 +1,17 @@
 /*
- * Ampere Battery Card – Gesundheitsstatus des Batteriespeichers
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Battery Card – health status of the battery storage
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-battery-card
- *   entity: sensor.<name>_battery_health   # sonst automatisch gefunden
- *   title: Batteriecluster
- *   history_days: 30                         # Verlauf SOH/Temperatur
+ *   entity: sensor.<name>_battery_health   # otherwise found automatically
+ *   title: Battery cluster
+ *   history_days: 30                       # SOH/temperature history
  */
 
 const CARD_VERSION = "1.2.0";
 
+// UI texts per card language.
 const TEXT = {
   de: {
     pick_desc: "Zeigt Gesundheit und Werte des SAJ/Ampere-Batteriespeichers",
@@ -184,8 +185,9 @@ function btLang(hass) {
   return "en";
 }
 
-// Akzentfarbe folgt dem Theme (HA-Standard: Hellblau #03A9F4)
+// Accent colour follows the theme (HA default: light blue #03A9F4)
 const ACCENT = "var(--primary-color, #03a9f4)";
+// Status colours (always combined with a text or icon).
 const COLORS = {
   green: "#43A047",
   amber: "#F0C43C",
@@ -193,11 +195,13 @@ const COLORS = {
   grey: "#9AA4AD",
 };
 
+// Escape text for HTML.
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 class AmpereBatteryCard extends HTMLElement {
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { history_days: 30, ...(config || {}) };
     this._history = null;
@@ -206,14 +210,17 @@ class AmpereBatteryCard extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() {
     return { history_days: 30 };
   }
 
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() {
     return 9;
   }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const entityId = this._findEntity();
@@ -229,16 +236,19 @@ class AmpereBatteryCard extends HTMLElement {
     }
   }
 
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(key) {
     return TEXT[btLang(this._hass)][key] ?? TEXT.en[key] ?? key;
   }
 
+  /** Entity id of the battery health sensor (configured or found by marker). */
   _findEntity() {
     if (this._config.entity) return this._config.entity;
     const states = this._hass?.states || {};
     return Object.keys(states).find((id) => id.startsWith("sensor.") && states[id].attributes?.ampere_battery_health === true);
   }
 
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _fmt(value, digits = 1, unit = "") {
     if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return "–";
     const lang = BT_LOCALES[btLang(this._hass)];
@@ -246,17 +256,20 @@ class AmpereBatteryCard extends HTMLElement {
     return unit ? `${txt} ${unit}` : txt;
   }
 
+  /** Firmware version as 'v1.20' from the raw register value. */
   _version(value) {
     if (value === null || value === undefined || value === "") return "–";
     return `v${Number(value).toFixed(2)}`;
   }
 
+  /** Fault/warning word as hex text. */
   _hex(value) {
     if (value === null || value === undefined) return "–";
     const n = Number(value);
     return n === 0 ? "0" : `0x${n.toString(16).toUpperCase().padStart(4, "0")}`;
   }
 
+  /** Fetch the SOH/temperature history once per hour from the recorder. */
   async _loadHistory(state) {
     const a = state.attributes;
     const ids = [a.entity_soh, a.entity_temperature].filter(Boolean);
@@ -283,6 +296,7 @@ class AmpereBatteryCard extends HTMLElement {
     this._render(this._hass.states[this._findEntity()]);
   }
 
+  /** Circular gauge (SVG) for a percentage, with an accessible label. */
   _ring(value, label, color) {
     const r = 42;
     const c = 2 * Math.PI * r;
@@ -301,6 +315,7 @@ class AmpereBatteryCard extends HTMLElement {
       </div>`;
   }
 
+  /** Small trend line (SVG) with min/max/now. */
   _spark(points, unit, color) {
     if (!points || points.length < 2) return `<div class="nodata">${esc(this._t("noData"))}</div>`;
     const w = 300, h = 60, pad = 4;
@@ -321,10 +336,12 @@ class AmpereBatteryCard extends HTMLElement {
       </div>`;
   }
 
+  /** One label/value row of the detail list. */
   _row(label, value, cls = "") {
     return `<div class="row"><span class="label">${esc(label)}</span><span class="value ${cls}">${value}</span></div>`;
   }
 
+  /** Build the whole card from the battery health sensor. */
   _render(state) {
     if (!this.shadowRoot) return;
     if (!state) {
@@ -420,6 +437,7 @@ class AmpereBatteryCard extends HTMLElement {
       ${this._style()}`;
   }
 
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
@@ -453,7 +471,7 @@ class AmpereBatteryCard extends HTMLElement {
       .spark-scale { display: flex; justify-content: space-between; font-size: .8em; color: var(--secondary-text-color); }
       .nodata { font-size: .9em; color: var(--secondary-text-color); padding: 6px 0; }
       .footer { text-align: center; color: var(--secondary-text-color); padding: 12px; font-size: .95em; }
-      /* Breite Karte (PC): Kopfzeile als Kacheln, zwei Spalten */
+      /* Wide card (PC): header as tiles, two columns */
       @container (min-width: 640px) {
         .banner { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; padding: 16px 22px 14px; }
         .banner-title { grid-column: 1 / -1; }
@@ -465,7 +483,7 @@ class AmpereBatteryCard extends HTMLElement {
         .trend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
         .trend .section-title { grid-column: 1 / -1; }
       }
-      /* Schmale Karte (Handy) */
+      /* Narrow card (phone) */
       @container (max-width: 380px) {
         .section, .banner { padding-left: 14px; padding-right: 14px; }
         .row { font-size: .95em; }

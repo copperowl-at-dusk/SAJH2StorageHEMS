@@ -13,7 +13,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .i18n import language_of, t
+from .control_entity import ha_error
+from .i18n import language_of, tagged
 from .modbus_tcp import ModbusError
 
 READ_UID = "button_read_time"
@@ -83,4 +84,4 @@ class ReadClockButton(ButtonEntity):
         try:
             await self.hub.async_read_clock()
         except (ModbusError, asyncio.TimeoutError) as err:
-            raise HomeAssistantError(t(language_of(self.hass), "clock_read_failed", error=err)) from err
+            raise ha_error(tagged(HomeAssistantError, language_of(self.hass), "clock_read_failed", error=err)) from err

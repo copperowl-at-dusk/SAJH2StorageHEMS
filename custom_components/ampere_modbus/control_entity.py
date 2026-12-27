@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
 from .hub import AmpereStorageProModbusHub, WriteNotAllowedError, WriteVerifyError
-from .i18n import language_of, t
+from .i18n import language_of, t, tagged
 from .modbus_tcp import ModbusError
 from .registers import Reg, RegisterValueError
 
@@ -47,6 +47,19 @@ def translation_for(reg: Reg) -> Optional[tuple[str, dict[str, str]]]:
     if reg.key in TRANSLATED_REGS:
         return f"reg_{reg.key}", {}
     return None
+
+
+def ha_error(err: Exception) -> HomeAssistantError:
+    """Home Assistant error for ``err``; tagged errors keep their translation key.
+
+    With a translation key the frontend shows the message in the viewer's
+    language (section "exceptions" of the translation files).
+    """
+    key = getattr(err, "i18n_key", None)
+    if key:
+        return HomeAssistantError(str(err), translation_domain=DOMAIN, translation_key=key,
+                                  translation_placeholders=getattr(err, "i18n_params", {}))
+    return HomeAssistantError(str(err))
 
 
 def hub_and_device(hass, entry) -> tuple[AmpereStorageProModbusHub | None, str, dict[str, Any]]:
@@ -113,6 +126,7 @@ class AmpereControlEntity(CoordinatorEntity):
         try:
             await self.hub.async_write_value(self.reg.key, value)
         except (WriteNotAllowedError, RegisterValueError, WriteVerifyError) as err:
-            raise HomeAssistantError(str(err)) from err
+            raise ha_error(err) from err
         except ModbusError as err:
-            raise HomeAssistantError(t(language_of(self.hass), "modbus_write_error", name=self.reg.name, error=err)) from err
+            raise ha_error(tagged(HomeAssistantError, language_of(self.hass), "modbus_write_error",
+                                  name=self.reg.name, error=err)) from err

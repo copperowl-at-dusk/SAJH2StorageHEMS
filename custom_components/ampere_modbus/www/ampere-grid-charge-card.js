@@ -185,6 +185,8 @@ class AmpereGridChargeCard extends HTMLElement {
 
   _lang() { return gcLang(this._hass); }
   _loc() { return GC_LOCALES[this._lang()]; }
+  // Backend texts come in every language; show the viewer's, else the system language.
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
   _t(k, vars) {
     let s = GC_TEXT[this._lang()][k] ?? GC_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
@@ -421,7 +423,7 @@ class AmpereGridChargeCard extends HTMLElement {
     const socLine = a.soc != null ? this._t("socLine", { soc: this._num(a.soc, 0), target: this._num(a.target_soc, 0) }) : "";
     const pvLine = a.pv_forecast_kwh != null && a.target_eff != null && Number(a.target_eff) < Number(a.target_soc)
       ? this._t("pvLine", { pv: this._num(a.pv_forecast_kwh, 1), eff: this._num(a.target_eff, 0) }) : "";
-    const err = this._error || a.error;
+    const err = this._error || this._msg(a.errors, a.error);
 
     this.shadowRoot.innerHTML = `
       <ha-card>
@@ -430,7 +432,7 @@ class AmpereGridChargeCard extends HTMLElement {
             <span class="htitle">${gcEsc(this._config.title || this._t("title"))}</span>
             <span class="pill" style="--pc:${GC_STATUS_COLOR[status] || GC_ACCENT}">${gcEsc(this._t("st_" + status))}</span>
           </div>
-          <div class="hmsg">${gcEsc(a.plan_message || a.message || "")}</div>
+          <div class="hmsg">${gcEsc(this._msg(a.plan_messages, a.plan_message) || this._msg(a.messages, a.message) || "")}</div>
         </div>
         <div class="segs" role="group" aria-label="${gcEsc(this._t("title"))}">${segs}</div>
         <div class="layout">

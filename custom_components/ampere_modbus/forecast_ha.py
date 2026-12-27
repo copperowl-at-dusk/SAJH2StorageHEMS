@@ -112,11 +112,14 @@ def async_register_services(hass: HomeAssistant) -> None:
         targets = [v["forecast"] for k, v in entries.items()
                    if isinstance(v, dict) and v.get("forecast") and (not wanted or k == wanted)]
         if not targets:
-            raise ServiceValidationError(t(lang, "fc_no_system"))
+            raise ServiceValidationError(t(lang, "fc_no_system"), translation_domain=DOMAIN, translation_key="fc_no_system")
         try:
             new = parse_forecast(dict(call.data), dt_util.now(), parse=dt_util.parse_datetime)
         except ForecastError as err:
-            raise ServiceValidationError(t(lang, "fc_rejected", error=err.text(lang))) from err
+            raise ServiceValidationError(
+                t(lang, "fc_rejected", error=err.text(lang)), translation_domain=DOMAIN,
+                translation_key=err.text_key, translation_placeholders={k: str(v) for k, v in err.params.items()},
+            ) from err
         for target in targets:
             await target.async_update(new)
         # Answer for the caller (visible in developer tools and scripts).

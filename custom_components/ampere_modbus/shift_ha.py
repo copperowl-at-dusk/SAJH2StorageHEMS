@@ -34,8 +34,9 @@ from .const import (
     DEFAULT_PV_NOMINAL_POWER_KW,
     DOMAIN,
 )
-from .i18n import language_of, t
-from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_text, step
+from .control_entity import ha_error
+from .i18n import language_of, msg, render, render_all, t, tagged
+from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, step
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -75,8 +76,8 @@ class ShiftController:
         self.saved_limit: Optional[float] = None    # set = brake active (single source of truth)
         self.pending: list[dict[str, Any]] = []     # finished days whose balance is still missing
         self._applied_pct: Optional[float] = None
-        self.error: Optional[str] = None
-        self.result = ShiftResult("off", t(self.lang, "sh_off"))
+        self.error: Optional[list] = None   # problem as language-neutral message part
+        self.result = ShiftResult("off", t(self.lang, "sh_off"), parts=[msg("sh_off")])
         self._store = Store(hass, 1, f"{DOMAIN}.shift.{entry.entry_id}")
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list = []
@@ -162,7 +163,7 @@ class ShiftController:
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
-                raise PermissionError(t(self.lang, "write_disabled"))
+                raise tagged(PermissionError, self.lang, "write_disabled")
             self.error = None
         self.settings[key] = value
         # Switching off during the brake counts as today's release (no new brake today).
@@ -302,7 +303,7 @@ class ShiftController:
     async def _async_brake(self) -> None:
         """Save the current limit (once) and write the brake power."""
         if not self.write_allowed:
-            self.error = t(self.lang, "write_disabled")
+            self.error = msg("write_disabled")
             return
         pct = self._brake_pct()
         st = self.result.state
@@ -314,7 +315,7 @@ class ShiftController:
                 if current is not None and current <= pct:
                     if st:
                         st.skip = True
-                    self.error = t(self.lang, "sh_limit_low", pct=f"{current:.0f}")
+                    self.error = msg("sh_limit_low", pct=f"{current:.0f}")
                     return
                 # Save before writing so a crash can still restore it.
                 self.saved_limit = current if current is not None else 110.0
@@ -326,7 +327,7 @@ class ShiftController:
             self.error = None
             _LOGGER.info("Solar shift: charge power limit %s %% (before %s %%)", pct, self.saved_limit)
         except Exception as err:
-            self.error = t(self.lang, "sh_brake_failed", error=err)
+            self.error = msg("sh_brake_failed", error=str(err))
             _LOGGER.warning("Solar shift: %s", err)
 
     async def _async_release_limit(self, reason: Optional[str]) -> None:
@@ -334,7 +335,7 @@ class ShiftController:
         if self.saved_limit is None:
             return
         if not self.write_allowed:
-            self.error = t(self.lang, "sh_still_limited", pct=f"{self.saved_limit:.0f}")
+            self.error = msg("sh_still_limited", pct=f"{self.saved_limit:.0f}")
             return
         try:
             await self.hub.async_write_value(LIMIT_KEY, self.saved_limit)
@@ -343,7 +344,7 @@ class ShiftController:
             self._applied_pct = None
             await self._async_save()
         except Exception as err:
-            self.error = t(self.lang, "sh_restore_failed", error=err)
+            self.error = msg("sh_restore_failed", error=str(err))
             _LOGGER.warning("Solar shift: %s", err)
 
     # ---------------------------------------------------------- display
@@ -356,8 +357,11 @@ class ShiftController:
             learning = item.get("learning")
             # New entries store a text key; entries of older versions store plain text.
             if isinstance(learning, dict):
-                entry["learning"] = t(lang, learning["key"], reason=reason_text(lang, learning.get("reason")))
+                part = msg(learning["key"], reason=reason_part(learning.get("reason")))
+                entry["learning"] = render(lang, part)
+                entry["learning_texts"] = render_all(part)
             entry["release_reason"] = reason_text(lang, item.get("release_reason"))
+            entry["release_reason_texts"] = render_all(reason_part(item.get("release_reason")))
             out.append(entry)
         return out
 
@@ -368,11 +372,15 @@ class ShiftController:
         return {
             "ampere_shift": True,
             "mode": self.settings["mode"], "active": self.settings["active"], "write_allowed": self.write_allowed,
-            "message": res.message, "error": self.error, "braking": self.braking,
+            # Texts in the system language plus all languages for the card (viewer's language).
+            "message": render(self.lang, *res.parts) or res.message, "messages": render_all(*res.parts),
+            "error": render(self.lang, self.error) if self.error else None,
+            "errors": render_all(self.error) if self.error else None, "braking": self.braking,
             "pv_start": window[0].isoformat() if window else None, "pv_end": window[1].isoformat() if window else None,
             "release_at": res.release_at.isoformat() if res.release_at else None,
             "released_at": st.released_at if st else None,
             "release_reason": reason_text(self.lang, st.release_reason) if st else None,
+            "release_reasons": render_all(reason_part(st.release_reason)) if st and st.release_reason else None,
             "shift_today": st.shift if st else None, "decided": st.decided if st else None,
             "offset_min": self.offset_min, "brake_kw": self.settings["brake_kw"],
             "latest_release": self.settings["latest_release"], "export_limit_pct": self.settings["export_limit_pct"],
@@ -404,8 +412,10 @@ class _Base:
         """Forward a change to the controller; report problems to the user."""
         try:
             await self.ctl.async_set(key, value)
-        except (PermissionError, ValueError) as err:
-            raise HomeAssistantError(str(err)) from err
+        except PermissionError as err:
+            raise ha_error(err) from err
+        except ValueError as err:
+            raise ha_error(tagged(ValueError, language_of(self.hass), "invalid_value", error=err)) from err
 
 
 class ShiftModeSelect(_Base, SelectEntity):
@@ -467,7 +477,7 @@ class ShiftNumber(_Base, NumberEntity):
 class ShiftSensor(_Base, SensorEntity):
     """State: off | no_data | waiting_pv | not_today | braking | released | done."""
 
-    _unrecorded_attributes = frozenset({"history", "checks", "message", "entities"})
+    _unrecorded_attributes = frozenset({"history", "checks", "message", "messages", "errors", "entities"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
         self._init(ctl, entry_id, device_info, "status", "mdi:sun-clock-outline")

@@ -41,7 +41,7 @@ from .const import (
     DOMAIN,
 )
 from .gridcharge_plan import PlanInput, PlanResult, plan, slots_from_entries, write_window
-from .i18n import language_of, t
+from .i18n import language_of, msg, render, render_all, t, tagged
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +78,14 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
 }
 
 
+class _Refused(RuntimeError):
+    """A change refused on purpose; ``part`` is the language-neutral reason."""
+
+    def __init__(self, part: list) -> None:
+        self.part = part
+        super().__init__(render("en", part))
+
+
 def _num(v: Any) -> Optional[float]:
     """Float or None for missing and non-numeric values."""
     try:
@@ -105,8 +113,9 @@ class GridChargeController:
         self._stop_unsub: Optional[CALLBACK_TYPE] = None
         self._entries: list[dict[str, Any]] = []
         self._prices_at: Optional[datetime] = None
-        self._price_error: Optional[str] = None
-        self._control_error: Optional[str] = None
+        # Problems are kept as language-neutral message parts (see i18n.msg).
+        self._price_error: Optional[list] = None
+        self._control_error: Optional[list] = None
         self._pause_until: Optional[datetime] = None
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
@@ -188,7 +197,7 @@ class GridChargeController:
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
-                raise PermissionError(t(self.lang, "write_disabled"))
+                raise tagged(PermissionError, self.lang, "write_disabled")
             self._control_error = None
             self._pause_until = None
         self.settings[key] = value
@@ -206,7 +215,7 @@ class GridChargeController:
         # on errors, try again after one minute
         self._prices_at = now - PRICE_REFRESH + PRICE_RETRY
         if not self.hass.services.has_service("tibber", "get_prices"):
-            self._price_error = t(self.lang, "gc_no_tibber")
+            self._price_error = msg("gc_no_tibber")
             self._entries = []
             self._rebuild_slots()
             return
@@ -220,7 +229,7 @@ class GridChargeController:
                 blocking=True, return_response=True,
             )
         except Exception as err:  # the price source must never break the integration
-            self._price_error = t(self.lang, "gc_tibber_failed", error=err)
+            self._price_error = msg("gc_tibber_failed", error=str(err))
             _LOGGER.debug("tibber.get_prices failed", exc_info=True)
             return
         # Pick the configured home, else the first one.
@@ -228,10 +237,10 @@ class GridChargeController:
         wanted = (self.entry.data.get(CONF_TIBBER_HOME) or "").strip()
         key = wanted if wanted in homes else next(iter(homes), None)
         if key is None:
-            self._price_error = t(self.lang, "gc_tibber_empty")
+            self._price_error = msg("gc_tibber_empty")
             return
         if wanted and wanted not in homes:
-            self._price_error = t(self.lang, "gc_tibber_home", wanted=wanted, used=key)
+            self._price_error = msg("gc_tibber_home", wanted=wanted, used=key)
         else:
             self._price_error = None
         self._entries = list(homes[key])
@@ -356,7 +365,7 @@ class GridChargeController:
                 await self._async_release("no charge block active")
             return
         if not self.write_allowed:
-            self._control_error = t(self.lang, "write_disabled")
+            self._control_error = msg("write_disabled")
             return
         if self._pause_until and now < self._pause_until:
             return
@@ -369,7 +378,7 @@ class GridChargeController:
         # The inverter only knows clock times: refuse if its clock is off.
         off = self.clock_offset()
         if off is not None and abs(off) > CLOCK_TOLERANCE:
-            self._control_error = t(self.lang, "gc_clock", minutes=f"{off.total_seconds() / 60:.0f}")
+            self._control_error = msg("gc_clock", minutes=f"{off.total_seconds() / 60:.0f}")
             return
         await self._async_engage(*want, now=now)
 
@@ -380,7 +389,7 @@ class GridChargeController:
         if not changed:
             return False
         # Step back: switch control off and forget our window.
-        self._control_error = t(self.lang, "gc_override", keys=", ".join(changed))
+        self._control_error = msg("gc_override", keys=", ".join(changed))
         _LOGGER.warning("Grid charging: other system overwrote %s, control switched off", changed)
         self.settings["active"] = False
         self.hass.async_create_task(self._async_save())
@@ -402,7 +411,7 @@ class GridChargeController:
             mask = int(fresh["charge_slot_enable"])
             if self._saved is None:
                 if app_mode not in RESTORABLE_MODES:
-                    raise RuntimeError(t(self.lang, "gc_mode_unrestorable", mode=app_mode))
+                    raise _Refused(msg("gc_mode_unrestorable", mode=app_mode))
                 self._saved = {"app_mode": app_mode, "tou_outside_mode": outside}
                 await self._async_save()
             # The slot itself.
@@ -428,11 +437,11 @@ class GridChargeController:
             # Hint if the grid import limit is lower than the requested power.
             limit = (self.hub.data or {}).get("grid_max_charge_power")
             if isinstance(limit, (int, float)) and limit < pct:
-                self._control_error = t(self.lang, "gc_import_limited", limit=f"{limit:.0f}", pct=pct)
+                self._control_error = msg("gc_import_limited", limit=f"{limit:.0f}", pct=pct)
             _LOGGER.info("Grid charging: charge window %s–%s at %s %% set", start, end, pct)
         except Exception as err:
             # Pause, then undo whatever part was written.
-            self._control_error = t(self.lang, "gc_set_failed", error=err)
+            self._control_error = msg("gc_set_failed", error=getattr(err, "part", None) or str(err))
             self._pause_until = now + ERROR_PAUSE
             _LOGGER.warning("Grid charging: %s", err)
             if self._saved or self._applied:
@@ -462,7 +471,7 @@ class GridChargeController:
             await self._async_save()
             _LOGGER.info("Grid charging: charge window removed (%s)", reason)
         except Exception as err:
-            self._control_error = t(self.lang, "gc_reset_failed", error=err)
+            self._control_error = msg("gc_reset_failed", error=str(err))
             self._pause_until = dt_util.now() + ERROR_PAUSE
             _LOGGER.warning("Grid charging: reset failed (%s): %s", reason, err)
 
@@ -471,6 +480,9 @@ class GridChargeController:
         """State attributes read by the grid charging card."""
         r = self.result
         now = dt_util.now()
+        # A control or price problem replaces the plan text in the header.
+        problem = self._control_error or self._price_error
+        shown = [problem] if problem else r.parts
         # Prices from one hour ago on; 1 marks planned intervals.
         horizon = now - timedelta(hours=1)
         sel = {s.start for s in r.selected}
@@ -483,9 +495,13 @@ class GridChargeController:
             "mode": self.settings["mode"],
             "active": self.settings["active"],
             "write_allowed": self.write_allowed,
-            "message": self._control_error or self._price_error or r.message,
+            # Text in the system language plus all languages for the card (viewer's language).
+            "message": render(self.lang, *shown),
+            "messages": render_all(*shown),
+            "plan_messages": render_all(*r.parts),
             "plan_message": r.message,
-            "error": self._control_error or self._price_error,
+            "error": render(self.lang, problem) if problem else None,
+            "errors": render_all(problem) if problem else None,
             "current_price": r.current_price,
             "avg_price": r.avg_price,
             "reference_price": r.reference_price,

@@ -131,6 +131,8 @@ class AmpereShiftCard extends HTMLElement {
   _lang() { return shLang(this._hass); }
   _t(k) { return SH_TEXT[this._lang()][k] ?? SH_TEXT.en[k] ?? k; }
   _loc() { return SH_LOCALES[this._lang()]; }
+  // Backend texts come in every language; show the viewer's, else the system language.
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
   _hm(iso) { return iso ? new Date(iso).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }) : "–"; }
   _num(v, d = 1, u = "") {
     if (v == null || Number.isNaN(Number(v))) return "–";
@@ -198,13 +200,13 @@ class AmpereShiftCard extends HTMLElement {
     const segs = ["off", "auto"].map((m) => `<button class="seg${m === mode ? " on" : ""}" aria-pressed="${m === mode}" data-mode="${m}">${shEsc(this._t(m))}</button>`).join("");
     const hist = (a.history || []).slice().reverse().map((h) => `<tr><td>${shEsc(new Date(h.day + "T12:00").toLocaleDateString(this._loc(), { day: "2-digit", month: "2-digit" }))}</td>
       <td>${shEsc(h.shift ? this._t("yes") : this._t("no"))}</td><td>${shEsc(h.released_at ? this._hm(h.released_at) : this._t("none"))}</td>
-      <td>${shEsc(h.full_time || this._t("none"))}</td><td class="why">${shEsc(h.release_reason || h.learning || "")}</td></tr>`).join("");
+      <td>${shEsc(h.full_time || this._t("none"))}</td><td class="why">${shEsc(this._msg(h.release_reason_texts, h.release_reason) || this._msg(h.learning_texts, h.learning))}</td></tr>`).join("");
     const relLabel = a.released_at ? this._hm(a.released_at) : a.release_at ? this._hm(a.release_at) : "–";
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head"><div class="htop"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>
           <span class="pill" style="--pc:${SH_STATUS_COLOR[status] || SH_ACCENT}">${shEsc(this._t("s_" + status))}</span></div>
-          <div class="hmsg">${shEsc(a.message || "")}</div></div>
+          <div class="hmsg">${shEsc(this._msg(a.messages, a.message))}</div></div>
         <div class="segs" role="group" aria-label="${shEsc(this._t("title"))}">${segs}</div>
         <div class="layout">
           <div class="col">
@@ -224,7 +226,7 @@ class AmpereShiftCard extends HTMLElement {
             ${mode === "auto" ? `<label class="ctrl${locked ? " locked" : ""}"><span class="ctext"><b>${shEsc(this._t("control"))}</b>
               <small>${shEsc(locked ? this._t("controlLocked") : a.active ? this._t("controlOn") : this._t("controlOff"))}</small></span>
               <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}></label>` : ""}
-            ${this._err || a.error ? `<div class="err">${shEsc(this._err || a.error)}</div>` : ""}
+            ${this._err || a.error ? `<div class="err">${shEsc(this._err || this._msg(a.errors, a.error))}</div>` : ""}
           </div>
         </div>
         ${hist ? `<div class="hist"><div class="htitle">${shEsc(this._t("history"))}</div><table>

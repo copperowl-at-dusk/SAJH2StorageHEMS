@@ -11,12 +11,19 @@ Each entry is (English, German, Simplified Chinese, Japanese).
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 
 # Output order of the languages in every tuple below.
 LANGS = ("en", "de", "zh-Hans", "ja")
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ampere_modbus"
+
+# Runtime texts of the integration; the ones raised as errors become the
+# "exceptions" section, so the frontend can translate error messages.
+_spec = importlib.util.spec_from_file_location("i18n", ROOT / "i18n.py")
+I18N = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(I18N)
 
 # ---------------------------------------------------------------- config / options
 FIELDS = {
@@ -297,6 +304,10 @@ def build(lang_index: int) -> dict:
             "fields": {k: {"name": pick(n), "description": pick(d)} for k, (n, d) in SERVICE_FIELDS.items()},
         }},
     }
+    # Error messages (Home Assistant shows them in the viewer's language).
+    lang_code = LANGS[lang_index]
+    out["exceptions"] = {key: {"message": I18N.TEXTS[key].get(lang_code) or I18N.TEXTS[key]["en"]}
+                         for key in I18N.EXCEPTION_KEYS}
     # States of text sensors.
     for key, states in SENSOR_STATES.items():
         out["entity"]["sensor"][key]["state"] = {s: pick(t) for s, t in states.items()}

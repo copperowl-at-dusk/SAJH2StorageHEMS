@@ -701,5 +701,67 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "集成选项中已禁用写入。"
+    },
+    "invalid_value": {
+      "message": "无效值：{error}"
+    },
+    "modbus_write_error": {
+      "message": "写入 {name} 时出现 Modbus 错误：{error}"
+    },
+    "expert_only": {
+      "message": "{name}：仅在专家模式下可写。"
+    },
+    "register_locked": {
+      "message": "{name} 已锁定（{note}）。"
+    },
+    "comm_paused": {
+      "message": "通信因错误暂停；下一次成功轮询后才能写入。"
+    },
+    "verify_failed": {
+      "message": "{name}：写入 {written}，回读 {read}。可能有其他系统（如 KiwiGrid HEMS）覆盖了该值。"
+    },
+    "soc_rule_upper": {
+      "message": "充电上限 {upper}% 必须大于并网放电下限 {ongrid}% + 5。"
+    },
+    "soc_rule_ongrid": {
+      "message": "并网放电下限 {ongrid}% 必须大于离网下限 {offgrid}% + 5。"
+    },
+    "clock_read_failed": {
+      "message": "无法读取逆变器时间：{error}"
+    },
+    "fc_start_missing": {
+      "message": "缺少 start 或不是时间点"
+    },
+    "fc_start_tz": {
+      "message": "start 需要时区，例如 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start 距今超过两天"
+    },
+    "fc_step": {
+      "message": "step_minutes 必须为 5、10、15、30 或 60"
+    },
+    "fc_list": {
+      "message": "{key} 必须是非空列表"
+    },
+    "fc_too_many": {
+      "message": "{key}：最多 {max} 个值"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] 不是数字"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} 超出 {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "请提供 pv_kw 或 dunkelflaute"
+    },
+    "fc_no_system": {
+      "message": "未找到匹配的 Ampere 系统。"
+    }
   }
 }

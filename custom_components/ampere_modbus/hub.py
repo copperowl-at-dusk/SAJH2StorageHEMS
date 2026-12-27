@@ -30,7 +30,7 @@ from .modbus_tcp import (
     to_uint32,
 )
 
-from .i18n import language_of, t
+from .i18n import language_of, t, tagged
 from .registers import (
     BLOCKS,
     CONTROL_BY_KEY,
@@ -587,19 +587,19 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             raise WriteNotAllowedError(f"Unknown register key {key}")
         if not self.can_write(reg):
             if not self.write_enabled:
-                raise WriteNotAllowedError(t(lang, "write_disabled"))
+                raise tagged(WriteNotAllowedError, lang, "write_disabled")
             if reg.tier == "expert":
-                raise WriteNotAllowedError(t(lang, "expert_only", name=reg.name))
-            raise WriteNotAllowedError(t(lang, "register_locked", name=reg.name,
-                                         note=reg.note or t(lang, "not_released")))
+                raise tagged(WriteNotAllowedError, lang, "expert_only", name=reg.name)
+            raise tagged(WriteNotAllowedError, lang, "register_locked", name=reg.name,
+                         note=reg.note or t(lang, "not_released"))
 
         if asyncio.get_running_loop().time() < self._suspend_until:
-            raise WriteNotAllowedError(t(lang, "comm_paused"))
+            raise tagged(WriteNotAllowedError, lang, "comm_paused")
 
         # Protective rules between the three state-of-charge limits.
         rule_error = check_soc_rules(key, float(value), self.data or {}) if reg.unit == "%" else None
         if rule_error:
-            raise RegisterValueError(t(lang, rule_error[0], **rule_error[1]))
+            raise tagged(RegisterValueError, lang, rule_error[0], **rule_error[1])
 
         async with self._io_lock:
             try:
@@ -622,7 +622,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 await asyncio.sleep(self.WRITE_SETTLE_SECONDS)
                 back = await self.read_holding_registers(self._unit, reg.address, reg.length, max_retries=1)
                 if back != words:
-                    raise WriteVerifyError(t(lang, "verify_failed", name=reg.name, written=words, read=back))
+                    raise tagged(WriteVerifyError, lang, "verify_failed", name=reg.name, written=words, read=back)
                 for i, w in enumerate(back):
                     self._raw_words[reg.address + i] = w
                 new_value = decode_reg(reg, back)

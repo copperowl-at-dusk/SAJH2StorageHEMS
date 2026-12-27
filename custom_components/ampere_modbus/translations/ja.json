@@ -701,5 +701,67 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "統合のオプションで書き込みが無効になっています。"
+    },
+    "invalid_value": {
+      "message": "無効な値です：{error}"
+    },
+    "modbus_write_error": {
+      "message": "{name} の書き込み中に Modbus エラー：{error}"
+    },
+    "expert_only": {
+      "message": "{name}：エキスパートモードでのみ書き込めます。"
+    },
+    "register_locked": {
+      "message": "{name} はロックされています（{note}）。"
+    },
+    "comm_paused": {
+      "message": "エラーのため通信を一時停止中です。次のポーリングが成功した後に書き込みできます。"
+    },
+    "verify_failed": {
+      "message": "{name}：{written} を書き込み、{read} を読み戻しました。別のシステム（例：KiwiGrid HEMS）が値を上書きしている可能性があります。"
+    },
+    "soc_rule_upper": {
+      "message": "充電上限 {upper}% は系統連系時の放電下限 {ongrid}% + 5 より大きくする必要があります。"
+    },
+    "soc_rule_ongrid": {
+      "message": "系統連系時の放電下限 {ongrid}% は自立運転時の下限 {offgrid}% + 5 より大きくする必要があります。"
+    },
+    "clock_read_failed": {
+      "message": "インバーターの時刻を読み取れませんでした：{error}"
+    },
+    "fc_start_missing": {
+      "message": "start がないか、日時ではありません"
+    },
+    "fc_start_tz": {
+      "message": "start にはタイムゾーンが必要です（例：2026-12-28T00:00:00+01:00）"
+    },
+    "fc_start_future": {
+      "message": "start が 2 日以上先です"
+    },
+    "fc_step": {
+      "message": "step_minutes は 5、10、15、30、60 のいずれかにしてください"
+    },
+    "fc_list": {
+      "message": "{key} は空でないリストである必要があります"
+    },
+    "fc_too_many": {
+      "message": "{key}：値は最大 {max} 個までです"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] は数値ではありません"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} は {lo} … {hi} の範囲外です"
+    },
+    "fc_nothing": {
+      "message": "pv_kw または dunkelflaute を指定してください"
+    },
+    "fc_no_system": {
+      "message": "一致する Ampere システムが見つかりません。"
+    }
   }
 }

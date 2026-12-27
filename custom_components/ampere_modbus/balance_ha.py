@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, summary
 from .const import DOMAIN
-from .i18n import language_of, t
+from .i18n import language_of, msg, render, render_all, t
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,10 +48,10 @@ class BalanceModel:
         self.entry_id = entry_id
         self.calendar = calendar or None
         self.absences: list[tuple[datetime, datetime]] = []
-        self.calendar_error: Optional[str] = None
+        self.calendar_error: Optional[list] = None
         self.days: list[DayBalance] = []
         self.info: dict[str, Any] = summary([])
-        self.error: Optional[str] = None
+        self.error: Optional[list] = None   # problem as language-neutral message part
         self.updated: Optional[datetime] = None
         self.sources: dict[str, str] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -121,13 +121,12 @@ class BalanceModel:
 
     async def async_refresh(self) -> None:
         """Read the statistics and rebuild all daily balances."""
-        lang = self.lang
         # The recorder is optional in theory; without it there is nothing to learn from.
         try:
             from homeassistant.components.recorder.statistics import statistics_during_period
             from homeassistant.helpers.recorder import get_instance
         except ImportError:
-            self.error = t(lang, "bl_no_recorder")
+            self.error = msg("bl_no_recorder")
             self._notify()
             return
         # All energy counters are required.
@@ -135,7 +134,7 @@ class BalanceModel:
         self.sources = ids
         missing = [f for f in SOURCES if f not in ids]
         if missing:
-            self.error = t(lang, "bl_missing_sensors", keys=", ".join(SOURCES[f] for f in missing))
+            self.error = msg("bl_missing_sensors", keys=", ".join(SOURCES[f] for f in missing))
             self._notify()
             return
         # Hourly change (energy) and maximum (state of charge) since DAYS_BACK days.
@@ -147,7 +146,7 @@ class BalanceModel:
                 set(ids.values()), "hour", None, {"change", "max"},
             )
         except Exception as err:  # the learning model must never break the integration
-            self.error = t(lang, "bl_stats_failed", error=err)
+            self.error = msg("bl_stats_failed", error=str(err))
             _LOGGER.debug("statistics_during_period failed", exc_info=True)
             self._notify()
             return
@@ -178,7 +177,7 @@ class BalanceModel:
         # Build the days and the summary.
         self.days = daily_balances(list(hours.values()), now.date(), self.absences)
         self.info = summary(self.days)
-        self.error = None if self.days else t(lang, "bl_no_days")
+        self.error = None if self.days else msg("bl_no_days")
         self.updated = now
         self._notify()
 
@@ -188,7 +187,7 @@ class BalanceModel:
         if not self.calendar:
             return
         if self.hass.states.get(self.calendar) is None:
-            self.calendar_error = t(self.lang, "bl_calendar_missing", entity=self.calendar)
+            self.calendar_error = msg("bl_calendar_missing", entity=self.calendar)
             return
         try:
             resp = await self.hass.services.async_call(
@@ -197,7 +196,7 @@ class BalanceModel:
                 blocking=True, return_response=True,
             )
         except Exception as err:
-            self.calendar_error = t(self.lang, "bl_calendar_failed", error=err)
+            self.calendar_error = msg("bl_calendar_failed", error=str(err))
             return
         # Keep every event with a valid start and end.
         for event in (resp or {}).get(self.calendar, {}).get("events", []):
@@ -275,13 +274,16 @@ class BalanceModelSensor(_BalanceSensor):
         return {
             "ampere_balance": True,
             **self.model.info,
-            "error": self.model.error,
+            # Problems in the system language plus all languages for the card.
+            "error": render(self.model.lang, self.model.error) if self.model.error else None,
+            "errors": render_all(self.model.error) if self.model.error else None,
             "updated": self.model.updated.isoformat(timespec="seconds") if self.model.updated else None,
             "source": t(self.model.lang, "bl_source"),
             "absence_calendar": self.model.calendar,
             "absent_now": self.model.absent_now(),
             "absences_known": len(self.model.absences),
-            "calendar_error": self.model.calendar_error,
+            "calendar_error": render(self.model.lang, self.model.calendar_error) if self.model.calendar_error else None,
+            "calendar_errors": render_all(self.model.calendar_error) if self.model.calendar_error else None,
             "days": [d.as_dict() for d in self.model.days],
         }
 

@@ -701,5 +701,67 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "Schreiben ist in den Optionen der Integration deaktiviert."
+    },
+    "invalid_value": {
+      "message": "Ungültiger Wert: {error}"
+    },
+    "modbus_write_error": {
+      "message": "Modbus-Fehler beim Schreiben von {name}: {error}"
+    },
+    "expert_only": {
+      "message": "{name}: nur im Expertenmodus schreibbar."
+    },
+    "register_locked": {
+      "message": "{name} ist gesperrt ({note})."
+    },
+    "comm_paused": {
+      "message": "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage."
+    },
+    "verify_failed": {
+      "message": "{name}: geschrieben {written}, zurückgelesen {read}. Ein anderes System (z. B. KiwiGrid-HEMS) könnte den Wert überschreiben."
+    },
+    "soc_rule_upper": {
+      "message": "Ladegrenze {upper} % muss größer sein als Entladegrenze netzparallel {ongrid} % + 5."
+    },
+    "soc_rule_ongrid": {
+      "message": "Entladegrenze netzparallel {ongrid} % muss größer sein als Inselgrenze {offgrid} % + 5."
+    },
+    "clock_read_failed": {
+      "message": "Uhrzeit konnte nicht gelesen werden: {error}"
+    },
+    "fc_start_missing": {
+      "message": "start fehlt oder ist kein Zeitpunkt"
+    },
+    "fc_start_tz": {
+      "message": "start braucht eine Zeitzone, z. B. 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start liegt mehr als zwei Tage in der Zukunft"
+    },
+    "fc_step": {
+      "message": "step_minutes muss 5, 10, 15, 30 oder 60 sein"
+    },
+    "fc_list": {
+      "message": "{key} muss eine nicht leere Liste sein"
+    },
+    "fc_too_many": {
+      "message": "{key}: höchstens {max} Werte"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] ist keine Zahl"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} liegt außerhalb {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "pv_kw oder dunkelflaute angeben"
+    },
+    "fc_no_system": {
+      "message": "Keine passende Ampere-Anlage gefunden."
+    }
   }
 }

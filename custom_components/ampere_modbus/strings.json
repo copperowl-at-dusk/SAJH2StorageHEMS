@@ -701,5 +701,67 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "Writing is disabled in the integration options."
+    },
+    "invalid_value": {
+      "message": "Invalid value: {error}"
+    },
+    "modbus_write_error": {
+      "message": "Modbus error while writing {name}: {error}"
+    },
+    "expert_only": {
+      "message": "{name}: writable in expert mode only."
+    },
+    "register_locked": {
+      "message": "{name} is locked ({note})."
+    },
+    "comm_paused": {
+      "message": "Communication paused after errors; writing resumes after the next successful poll."
+    },
+    "verify_failed": {
+      "message": "{name}: wrote {written}, read back {read}. Another system (e.g. KiwiGrid HEMS) may be overwriting the value."
+    },
+    "soc_rule_upper": {
+      "message": "Charge limit {upper} % must be greater than on-grid discharge limit {ongrid} % + 5."
+    },
+    "soc_rule_ongrid": {
+      "message": "On-grid discharge limit {ongrid} % must be greater than off-grid limit {offgrid} % + 5."
+    },
+    "clock_read_failed": {
+      "message": "Could not read the inverter time: {error}"
+    },
+    "fc_start_missing": {
+      "message": "start is missing or not a point in time"
+    },
+    "fc_start_tz": {
+      "message": "start needs a time zone, e.g. 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start is more than two days in the future"
+    },
+    "fc_step": {
+      "message": "step_minutes must be 5, 10, 15, 30 or 60"
+    },
+    "fc_list": {
+      "message": "{key} must be a non-empty list"
+    },
+    "fc_too_many": {
+      "message": "{key}: at most {max} values"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] is not a number"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} is outside {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "provide pv_kw or dunkelflaute"
+    },
+    "fc_no_system": {
+      "message": "No matching Ampere system found."
+    }
   }
 }

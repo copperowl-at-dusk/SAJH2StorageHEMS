@@ -34,9 +34,9 @@ from typing import Any, Optional
 
 # Relative import inside the integration, direct import in standalone tests.
 try:
-    from .i18n import num, t
+    from .i18n import TEXTS, fnum, msg, render, t
 except ImportError:  # pragma: no cover - standalone use in tests
-    from i18n import num, t
+    from i18n import TEXTS, fnum, msg, render, t
 
 # Surplus must be this many times the free battery capacity to shift.
 SURPLUS_FACTOR = 1.5
@@ -52,6 +52,13 @@ REASON_TIME = "time"
 REASON_EXPORT = "export"
 REASON_BEHIND = "behind"
 REASON_GRID = "grid"
+
+
+def reason_part(code: Optional[str]) -> Any:
+    """Language-neutral reason: a message part for known codes, else the stored text."""
+    if not code:
+        return ""
+    return msg(f"reason_{code}") if f"reason_{code}" in TEXTS else code
 
 
 def reason_text(lang: str, code: Optional[str]) -> str:
@@ -91,7 +98,7 @@ class DayState:
     day: str
     decided: bool = False
     shift: bool = False
-    reason: str = ""                      # translated decision text
+    reason: Any = ""                      # decision as message part (text in old versions)
     release_at: Optional[str] = None      # planned release (ISO)
     released_at: Optional[str] = None     # actual release (ISO)
     release_reason: Optional[str] = None  # reason code
@@ -130,12 +137,13 @@ class ShiftResult:
     """Result of one step."""
 
     status: str        # off | no_data | waiting_pv | not_today | braking | released | done
-    message: str
+    message: str       # text in the language of ShiftInput.lang
     want_brake: bool = False
     release_at: Optional[datetime] = None
     window: Optional[tuple[datetime, datetime]] = None
     state: Optional[DayState] = None
     checks: dict[str, Any] = field(default_factory=dict)
+    parts: list = field(default_factory=list)   # the message, language-neutral (i18n.msg parts)
 
 
 def adapt_offset(offset: int, shifted_yesterday: bool, full_time: Optional[str],
@@ -159,20 +167,24 @@ def step(inp: ShiftInput, state: Optional[DayState]) -> ShiftResult:
     """Run one minute of the shifting logic and return what to do."""
     now, lang = inp.now, inp.lang
     today = now.date().isoformat()
+
+    def res(status: str, part: Any, **kw) -> ShiftResult:
+        """Result with the message as text (input language) and as neutral part."""
+        return ShiftResult(status, render(lang, part), parts=[part], **kw)
     # A new day starts with a fresh state.
     if state is None or state.day != today:
         state = DayState(day=today, offset_min=inp.offset_min)
     # Mode off or missing data: nothing to do.
     if inp.mode != "auto":
-        return ShiftResult("off", t(lang, "sh_off"), state=state)
+        return res("off", msg("sh_off"), state=state)
     if not inp.pv_start or not inp.pv_end or inp.soc is None or not inp.capacity_kwh:
-        return ShiftResult("no_data", t(lang, "sh_no_data"), state=state)
+        return res("no_data", msg("sh_no_data"), state=state)
 
     # Today's learned PV window.
     start, end = _at(now, inp.pv_start), _at(now, inp.pv_end)
     window = (start, end)
     if now >= end:
-        return ShiftResult("done", state.reason or t(lang, "sh_done"), window=window, state=state)
+        return res("done", state.reason or msg("sh_done"), window=window, state=state)
 
     # Free battery capacity in kWh.
     room = max(0.0, (100.0 - inp.soc) / 100.0 * inp.capacity_kwh)
@@ -180,17 +192,16 @@ def step(inp: ShiftInput, state: Optional[DayState]) -> ShiftResult:
     # Decide once a day, as soon as PV produces.
     if not state.decided:
         if now < start and inp.pv_w < 100:
-            return ShiftResult("waiting_pv", t(lang, "sh_waiting", start=f"{inp.pv_start:%H:%M}"),
-                               window=window, state=state)
+            return res("waiting_pv", msg("sh_waiting", start=f"{inp.pv_start:%H:%M}"), window=window, state=state)
         surplus = inp.balance.get("surplus_kwh") or 0.0
         day_type = inp.balance.get("type")
         state.decided = True
         if day_type != "surplus":
             # Only surplus days are shifted.
-            state.reason = t(lang, "sh_not_type", type=t(lang, f"type_{day_type or 'learning'}"))
+            state.reason = msg("sh_not_type", type=msg(f"type_{day_type or 'learning'}"))
         elif surplus < SURPLUS_FACTOR * room:
             # Not enough surplus to be sure the battery still gets full.
-            state.reason = t(lang, "sh_not_room", surplus=num(lang, surplus, 1), room=num(lang, room, 1))
+            state.reason = msg("sh_not_room", surplus=fnum(surplus, 1), room=fnum(room, 1))
         else:
             # Planned release: middle of the window − 90 min + learned offset, within bounds.
             mid = start + (end - start) / 2
@@ -201,20 +212,19 @@ def step(inp: ShiftInput, state: Optional[DayState]) -> ShiftResult:
             planned = max(lo, min(hi, planned)) if hi > lo else lo
             state.shift = True
             state.release_at = planned.isoformat()
-            state.reason = t(lang, "sh_active", time=f"{planned:%H:%M}")
+            state.reason = msg("sh_active", time=f"{planned:%H:%M}")
         if not state.shift:
-            return ShiftResult("not_today", state.reason, window=window, state=state)
+            return res("not_today", state.reason, window=window, state=state)
 
     # Not a shift day.
     if not state.shift:
-        return ShiftResult("not_today", state.reason, window=window, state=state)
+        return res("not_today", state.reason, window=window, state=state)
     release_at = datetime.fromisoformat(state.release_at)
     # Already released today: stay released.
     if state.released_at:
-        return ShiftResult("released", t(lang, "sh_released",
-                                         time=f"{datetime.fromisoformat(state.released_at):%H:%M}",
-                                         reason=reason_text(lang, state.release_reason)),
-                           release_at=release_at, window=window, state=state)
+        return res("released", msg("sh_released", time=f"{datetime.fromisoformat(state.released_at):%H:%M}",
+                                   reason=reason_part(state.release_reason)),
+                   release_at=release_at, window=window, state=state)
 
     # Protection rules.
     safe_end = end - timedelta(hours=1)
@@ -235,8 +245,8 @@ def step(inp: ShiftInput, state: Optional[DayState]) -> ShiftResult:
         # Release now and remember why.
         state.released_at = now.isoformat()
         state.release_reason = reason
-        return ShiftResult("released", t(lang, "sh_released", time=f"{now:%H:%M}", reason=reason_text(lang, reason)),
-                           release_at=release_at, window=window, state=state, checks=checks)
+        return res("released", msg("sh_released", time=f"{now:%H:%M}", reason=reason_part(reason)),
+                   release_at=release_at, window=window, state=state, checks=checks)
     # Keep braking until the release time.
-    return ShiftResult("braking", t(lang, "sh_braking", time=f"{release_at:%H:%M}"),
-                       want_brake=True, release_at=release_at, window=window, state=state, checks=checks)
+    return res("braking", msg("sh_braking", time=f"{release_at:%H:%M}"),
+               want_brake=True, release_at=release_at, window=window, state=state, checks=checks)

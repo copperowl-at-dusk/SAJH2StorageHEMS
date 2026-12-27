@@ -431,3 +431,72 @@ def t(language: str, key: str, /, **params: Any) -> str:
         return template.format(**params)
     except (KeyError, IndexError, ValueError):
         return template
+
+
+# ---------------------------------------------------------------- language-neutral messages
+# The backend runs in the Home Assistant *system* language, but every user can
+# pick their own profile language in the frontend.  Messages are therefore kept
+# as language-neutral parts and rendered for all supported languages; the cards
+# show the one that matches the viewer.  Parts are JSON-serialisable so they can
+# be stored (e.g. the daily decision of the solar shift).
+
+
+# Texts that are also raised as errors; tools/build_translations.py copies them
+# into the "exceptions" section so the frontend shows them in the viewer's language.
+EXCEPTION_KEYS = (
+    "write_disabled", "invalid_value", "modbus_write_error", "expert_only", "register_locked",
+    "comm_paused", "verify_failed", "soc_rule_upper", "soc_rule_ongrid", "clock_read_failed",
+    "fc_start_missing", "fc_start_tz", "fc_start_future", "fc_step", "fc_list", "fc_too_many",
+    "fc_not_number", "fc_range", "fc_nothing", "fc_no_system",
+)
+
+
+def tagged(exc_type: type, language: str, key: str, **params: Any) -> Exception:
+    """Exception with the text in ``language`` that also carries ``key`` and ``params``.
+
+    Entities turn such errors into Home Assistant errors with a translation key,
+    so the message is shown in the viewer's language.
+    """
+    err = exc_type(t(language, key, **params))
+    err.i18n_key = key
+    err.i18n_params = {k: str(v) for k, v in params.items()}
+    return err
+
+
+def msg(key: str, **params: Any) -> list:
+    """One message part: a text key and its parameters (values may be fnum() or msg())."""
+    return [key, params]
+
+
+def fnum(value: float | None, digits: int = 1) -> dict:
+    """A number that is formatted per language when the message is rendered."""
+    return {"__num__": value, "d": digits}
+
+
+def _resolve(language: str, value: Any) -> Any:
+    """Turn fnum() values and nested msg() parts into text for ``language``."""
+    if isinstance(value, dict) and "__num__" in value:
+        return num(language, value["__num__"], value.get("d", 1))
+    if isinstance(value, (list, tuple)) and len(value) == 2 and isinstance(value[0], str) and isinstance(value[1], dict):
+        return render(language, value)
+    return value
+
+
+def render(language: str, *parts: Any) -> str:
+    """Render message parts (or plain strings of older versions) as one text."""
+    out = []
+    for part in parts:
+        if not part:
+            continue
+        # Plain text (stored by an older version): show it as it is.
+        if isinstance(part, str):
+            out.append(part)
+            continue
+        key, params = part
+        out.append(t(language, key, **{k: _resolve(language, v) for k, v in params.items()}))
+    return "".join(out)
+
+
+def render_all(*parts: Any) -> dict[str, str]:
+    """The message in every supported language, e.g. for a card attribute."""
+    return {lang: render(lang, *parts) for lang in SUPPORTED}

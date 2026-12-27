@@ -122,6 +122,8 @@ class AmpereBalanceCard extends HTMLElement {
 
   _lang() { return blLang(this._hass); }
   _loc() { return BL_LOCALES[this._lang()]; }
+  // Backend texts come in every language; show the viewer's, else the system language.
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
   _t(k, vars) {
     let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
@@ -214,8 +216,8 @@ class AmpereBalanceCard extends HTMLElement {
             <em>${a.window_days ? `${blEsc(a.full_days ?? 0)}/${blEsc(a.window_days)}` : ""}</em></div>
         </div>
         <div class="chart">${this._chart(days)}</div>
-        ${a.error ? `<div class="err">${blEsc(a.error)}</div>` : ""}
-        ${a.calendar_error ? `<div class="err">${blEsc(a.calendar_error)}</div>` : ""}
+        ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
+        ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
         <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
       </ha-card>${this._style()}`;

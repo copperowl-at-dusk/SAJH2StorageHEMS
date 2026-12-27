@@ -25,9 +25,9 @@ from typing import Any, Iterable, Optional
 # The translation module is imported relatively inside the integration and
 # directly when the tests load this file on its own.
 try:
-    from .i18n import num, t
+    from .i18n import fnum, msg, render
 except ImportError:  # pragma: no cover - standalone use in tests
-    from i18n import num, t
+    from i18n import fnum, msg, render
 
 # Valid planner modes.
 MODES = ("off", "limit", "auto")
@@ -75,7 +75,8 @@ class PlanResult:
     """Outcome of one planning run."""
 
     status: str                      # off | no_prices | no_data | full | waiting | planned | charging
-    message: str                     # translated explanation for the user
+    message: str                     # explanation in the language of PlanInput.lang
+    parts: list = field(default_factory=list)  # the same, language-neutral (i18n.msg parts)
     selected: list[PriceSlot] = field(default_factory=list)
     need_kwh: float = 0.0            # energy missing in the battery
     grid_kwh: float = 0.0            # planned energy drawn from the grid
@@ -157,19 +158,24 @@ def plan(inp: PlanInput) -> PlanResult:
     # Intervals that still have at least MIN_SLOT_REST left, and the running one.
     future = [s for s in inp.slots if s.end - max(s.start, now) >= MIN_SLOT_REST]
     current = next((s for s in inp.slots if s.contains(now)), None)
-    res = PlanResult(status="off", message=t(lang, "gc_off"),
-                     current_price=current.price if current else None)
+    res = PlanResult(status="off", message="", current_price=current.price if current else None)
+
+    def say(*parts) -> PlanResult:
+        """Set the message parts and their text, return the result."""
+        res.parts = list(parts)
+        res.message = render(lang, *parts)
+        return res
 
     # Mode off: nothing to plan.
     if inp.mode not in MODES or inp.mode == "off":
-        return res
+        return say(msg("gc_off"))
     # Without prices or battery data no plan is possible.
     if not future:
-        res.status, res.message = "no_prices", t(lang, "gc_no_prices")
-        return res
+        res.status = "no_prices"
+        return say(msg("gc_no_prices"))
     if inp.soc is None or not inp.capacity_kwh:
-        res.status, res.message = "no_data", t(lang, "gc_no_data")
-        return res
+        res.status = "no_data"
+        return say(msg("gc_no_data"))
 
     # Target state of charge, lowered by the credited PV forecast.
     target = float(inp.target_soc)
@@ -183,8 +189,7 @@ def plan(inp: PlanInput) -> PlanResult:
     res.need_kwh = round(need, 2)
     if need <= FULL_EPSILON_KWH:
         res.status = "full"
-        res.message = t(lang, "gc_full", target=num(lang, target, 0))
-        return res
+        return say(msg("gc_full", target=fnum(target, 0)))
 
     # Energy to draw from the grid: the charging path loses √efficiency.
     eta_charge = math.sqrt(max(0.5, min(1.0, inp.efficiency)))
@@ -193,12 +198,12 @@ def plan(inp: PlanInput) -> PlanResult:
     # Threshold and the explanation text for the chosen mode.
     if inp.mode == "limit":
         threshold = float(inp.price_limit)
-        why = t(lang, "gc_why_limit", limit=num(lang, threshold, 1))
+        why = msg("gc_why_limit", limit=fnum(threshold, 1))
     else:
         ref = quantile([s.price for s in future], 0.75)
         res.reference_price = round(ref, 2)
         threshold = ref * inp.efficiency - inp.min_spread
-        why = t(lang, "gc_why_auto", spread=num(lang, inp.min_spread, 1), ref=num(lang, ref, 1))
+        why = msg("gc_why_auto", spread=fnum(inp.min_spread, 1), ref=fnum(ref, 1))
     res.threshold = round(threshold, 2)
 
     # Candidate intervals.
@@ -221,8 +226,7 @@ def plan(inp: PlanInput) -> PlanResult:
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
     if not candidates:
         res.status = "waiting"
-        res.message = t(lang, "gc_waiting", why=why)
-        return res
+        return say(msg("gc_waiting", why=why))
 
     # Take intervals until the needed grid energy is covered.
     chosen: list[PriceSlot] = []
@@ -255,14 +259,13 @@ def plan(inp: PlanInput) -> PlanResult:
     short = energy < grid_needed - 0.05
     if res.current_block:
         res.status = "charging"
-        res.message = t(lang, "gc_charging", end=f"{res.current_block[1]:%H:%M}", why=why)
+        head = msg("gc_charging", end=f"{res.current_block[1]:%H:%M}", why=why)
     else:
         res.status = "planned"
         a, b = res.next_block
-        res.message = t(lang, "gc_planned", start=f"{a:%H:%M}", end=f"{b:%H:%M}", why=why)
-    if short:
-        res.message += t(lang, "gc_short", energy=num(lang, energy, 1), needed=num(lang, grid_needed, 1))
-    return res
+        head = msg("gc_planned", start=f"{a:%H:%M}", end=f"{b:%H:%M}", why=why)
+    tail = msg("gc_short", energy=fnum(energy, 1), needed=fnum(grid_needed, 1)) if short else None
+    return say(head, tail)
 
 
 def write_window(block: tuple[datetime, datetime], now: datetime) -> tuple[str, str]:

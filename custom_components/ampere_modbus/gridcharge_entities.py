@@ -19,7 +19,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
-from .i18n import language_of, t
+from .control_entity import ha_error
+from .i18n import language_of, tagged
 
 # Mode options; Home Assistant shows them translated.
 MODES = ("off", "limit", "auto")
@@ -65,9 +66,9 @@ class _Base(Entity):
         try:
             await self.ctl.async_set(key, value)
         except PermissionError as err:
-            raise HomeAssistantError(str(err)) from err
+            raise ha_error(err) from err
         except ValueError as err:
-            raise HomeAssistantError(t(language_of(self.hass), "invalid_value", error=err)) from err
+            raise ha_error(tagged(ValueError, language_of(self.hass), "invalid_value", error=err)) from err
 
 
 class GridChargeModeSelect(_Base, SelectEntity):
@@ -148,7 +149,7 @@ class GridChargePlanSensor(_Base, SensorEntity):
     """State: off | no_prices | no_data | full | waiting | planned | charging."""
 
     # The price list changes every minute; keep it out of the database.
-    _unrecorded_attributes = frozenset({"prices", "entities", "message", "plan_message"})
+    _unrecorded_attributes = frozenset({"prices", "entities", "message", "plan_message", "messages", "plan_messages", "errors"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
         super().__init__(ctl, entry_id, platform_name, device_info, "plan", "mdi:calendar-clock")

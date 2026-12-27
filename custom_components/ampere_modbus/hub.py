@@ -504,6 +504,27 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     await self._client.write_registers(address, words, unit=self._unit)
         await asyncio.sleep(self.READ_PACING_SECONDS)
 
+    async def async_read_values(self, keys: list[str]) -> dict[str, Any]:
+        """Read single control registers fresh, serialised with polling and writes.
+
+        Used before decisions that must not rely on the slowly polled config block.
+        """
+        out: dict[str, Any] = {}
+        async with self._io_lock:
+            try:
+                for key in keys:
+                    reg = CONTROL_BY_KEY[key]
+                    words = await self.read_holding_registers(self._unit, reg.address, reg.length, max_retries=1)
+                    if len(words) < reg.length:
+                        raise ModbusIOException(f"{key}: short read")
+                    out[key] = decode_reg(reg, words)
+            finally:
+                await self.close()
+        data = dict(self.data or {})
+        data.update(out)
+        self.data = data
+        return out
+
     async def async_write_value(self, key: str, value: Any) -> Any:
         """Write one register value with range check, read-modify-write and read-back.
 

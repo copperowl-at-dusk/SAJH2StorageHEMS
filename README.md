@@ -40,6 +40,42 @@ It shows the battery cluster (count, BMS type and versions), real-time status, h
 
 ⸻
 
+Grid charging by price (from 1.8.0b1)
+
+Charges the battery from the grid when electricity is cheap. Prices come from the Home Assistant Tibber integration (action `tibber.get_prices`, hourly or 15-minute prices). No price data is stored in the database.
+
+* Modes: **Off**, **Price limit** (only intervals at or below your limit) and **Automatic** (only intervals that are clearly cheaper than the expensive hours: price ≤ 75th percentile of the coming prices × round-trip efficiency − minimum spread).
+* The planner computes the missing energy to the target state of charge and picks only as many of the cheapest intervals as needed. An optional PV forecast sensor (kWh, set in the options) lowers the target.
+* **Planning only by default.** The switch "Grid charging control" applies the plan on the inverter, and only if "Allow writing" is enabled in the options. It then sets charge slot 7 (slots 1–6 stay untouched) for the running block, enables it in 0x3604, sets time mode (0x3647 = 1) with self-use outside the slots (0x365F = 1). Afterwards everything is restored to the values read before.
+* Safety: slot 7 is written for today's weekday only and ends at its end time even if Home Assistant fails; on Home Assistant stop everything is restored. Mask, app mode and outside-slot mode are read fresh before every change, and only values still set by the integration are restored. If another EMS overwrites them, control switches itself off. No charge window is set if the inverter clock deviates by more than 3 minutes.
+* Disable price-based charging in the Ampere.IQ app before you turn on control, otherwise two systems control the battery.
+
+```yaml
+type: custom:ampere-grid-charge-card
+# optional:
+# entity: sensor.<name>_netzladen_plan
+# title: Grid charging
+# hours: 36
+```
+
+Forecast input for an outer control loop (from 1.8.0b1)
+
+An external forecast model can deliver a PV forecast and a dark-doldrums ("Dunkelflaute") probability as time series (default 15 minutes, up to two days) with the action `ampere_modbus.set_forecast`. Both series are independent, survive restarts and expire after 36 hours.
+
+```yaml
+action: ampere_modbus.set_forecast
+data:
+  start: "2026-12-28T00:00:00+01:00"   # start of the first interval, with time zone
+  step_minutes: 15
+  pv_kw: [0, 0, 0.3, 1.2]              # mean PV power per interval in kW
+  dunkelflaute: [0.2, 0.2, 0.4, 0.7]   # probability per interval, 0 … 1
+  source: "my model"
+```
+
+From outside Home Assistant: `POST /api/services/ampere_modbus/set_forecast?return_response` with a long-lived access token. Sensors: "PV-Prognose 24 h" (kWh) and "Dunkelflaute-Wahrscheinlichkeit" (% maximum of the next 48 h); the full series are in the attributes `points` (not recorded). Grid charging prefers this PV forecast over the optional forecast sensor.
+
+⸻
+
 Overview
 
 This version focuses on stability, robustness and extended functionality,

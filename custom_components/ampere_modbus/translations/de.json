@@ -19,7 +19,9 @@
           "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
-          "expert_write": "Expertenmodus (Expertenregister schreibbar)"
+          "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
+          "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)"
         }
       }
     },
@@ -52,12 +54,46 @@
           "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
-          "expert_write": "Expertenmodus (Expertenregister schreibbar)"
+          "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
+          "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)"
         }
       }
     },
     "error": {
       "invalid_host": "Ungültige Adresse"
+    }
+  },
+  "services": {
+    "set_forecast": {
+      "name": "Prognose übergeben",
+      "description": "Äußerer Regelkreis: PV-Prognose und Dunkelflaute-Wahrscheinlichkeit als Zeitreihe (Standard 15 min, bis zwei Tage).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage",
+          "description": "Optional; ohne Angabe gilt die Prognose für alle Anlagen."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Beginn des ersten Intervalls, ISO 8601 mit Zeitzone."
+        },
+        "step_minutes": {
+          "name": "Intervall",
+          "description": "Länge eines Intervalls in Minuten (Standard 15)."
+        },
+        "pv_kw": {
+          "name": "PV-Leistung",
+          "description": "Liste der mittleren PV-Leistung je Intervall in kW."
+        },
+        "dunkelflaute": {
+          "name": "Dunkelflaute",
+          "description": "Liste der Wahrscheinlichkeiten je Intervall, 0 bis 1."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Name des Prognosemodells."
+        }
+      }
     }
   }
 }

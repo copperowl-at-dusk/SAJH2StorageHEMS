@@ -9,6 +9,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import callback
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import selector
 
 from .const import (
     CONF_UNIT,
@@ -26,6 +27,8 @@ from .const import (
     CONF_MAX_STORAGE_CHARGE_POWER_W,
     CONF_CLIPPING_SAFETY_RESERVE_W,
     CONF_EXPERT_WRITE,
+    CONF_PV_FORECAST_ENTITY,
+    CONF_TIBBER_HOME,
     CONF_EXTENDED_READ,
     CONF_WRITE_ENABLED,
     DEFAULT_EXPERT_WRITE,
@@ -150,6 +153,16 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_EXPERT_WRITE,
                 default=defaults.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
             ): cv.boolean,
+
+            # Netzladen (Preise aus der Tibber-Integration, optionale PV-Prognose)
+            vol.Optional(
+                CONF_TIBBER_HOME,
+                description={"suggested_value": defaults.get(CONF_TIBBER_HOME) or ""},
+            ): cv.string,
+            vol.Optional(
+                CONF_PV_FORECAST_ENTITY,
+                description={"suggested_value": defaults.get(CONF_PV_FORECAST_ENTITY)},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         }
     )
 
@@ -210,6 +223,10 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         (CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
     ):
         normalized[key] = bool(normalized.get(key, default))
+
+    for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY):
+        value = normalized.get(key)
+        normalized[key] = value.strip() if isinstance(value, str) and value.strip() else None
 
     for key, default in float_defaults.items():
         if key not in normalized or normalized[key] in (None, ""):

@@ -19,7 +19,9 @@
           "clipping_safety_reserve_w": "Clipping safety reserve (W)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
-          "expert_write": "Expert mode (expert registers writable)"
+          "expert_write": "Expert mode (expert registers writable)",
+          "tibber_home": "Tibber home (optional, nickname)",
+          "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)"
         }
       }
     },
@@ -52,12 +54,46 @@
           "clipping_safety_reserve_w": "Clipping safety reserve (W)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
-          "expert_write": "Expert mode (expert registers writable)"
+          "expert_write": "Expert mode (expert registers writable)",
+          "tibber_home": "Tibber home (optional, nickname)",
+          "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)"
         }
       }
     },
     "error": {
       "invalid_host": "Invalid host"
+    }
+  },
+  "services": {
+    "set_forecast": {
+      "name": "Set forecast",
+      "description": "Outer control loop: PV forecast and dark-doldrums probability as time series (default 15 min, up to two days).",
+      "fields": {
+        "config_entry_id": {
+          "name": "System",
+          "description": "Optional; without it the forecast applies to all systems."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Start of the first interval, ISO 8601 with time zone."
+        },
+        "step_minutes": {
+          "name": "Interval",
+          "description": "Interval length in minutes (default 15)."
+        },
+        "pv_kw": {
+          "name": "PV power",
+          "description": "List of mean PV power per interval in kW."
+        },
+        "dunkelflaute": {
+          "name": "Dark doldrums",
+          "description": "List of probabilities per interval, 0 to 1."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Name of the forecast model."
+        }
+      }
     }
   }
 }

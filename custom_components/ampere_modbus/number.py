@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.number import NumberEntity, NumberMode
 
 from .control_entity import AmpereControlEntity, hub_and_device
+from .gridcharge_entities import GridChargeNumber, NUMBERS, controller_for
 from .registers import CONTROL
 
 
@@ -22,6 +23,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     async_add_entities(
         AmpereNumber(hub, entry.entry_id, name, device_info, reg) for reg in number_registers()
     )
+    ctl = controller_for(hass, entry)
+    if ctl is not None:
+        async_add_entities([GridChargeNumber(ctl, entry.entry_id, name, device_info, spec) for spec in NUMBERS])
     return True
 
 

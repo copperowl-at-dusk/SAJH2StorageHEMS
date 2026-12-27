@@ -52,7 +52,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 
 
 WWW = Path(__file__).parent / "www"
-CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js")
+CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 

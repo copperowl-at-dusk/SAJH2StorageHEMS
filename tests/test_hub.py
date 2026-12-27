@@ -42,6 +42,13 @@ def _install_ha_stubs() -> None:
     sys.modules["homeassistant.core"] = core
     sys.modules["homeassistant.helpers"] = types.ModuleType("homeassistant.helpers")
     sys.modules["homeassistant.helpers.update_coordinator"] = coord
+    import datetime as _dt
+    util = types.ModuleType("homeassistant.util")
+    dtmod = types.ModuleType("homeassistant.util.dt")
+    dtmod.now = lambda: _dt.datetime.now().astimezone()
+    util.dt = dtmod
+    sys.modules["homeassistant.util"] = util
+    sys.modules["homeassistant.util.dt"] = dtmod
     # Paket ampere_modbus ohne dessen __init__ (braucht echtes HA) laden
     pkg = types.ModuleType("ampere_modbus")
     pkg.__path__ = [str(ROOT / "custom_components" / "ampere_modbus")]
@@ -204,6 +211,29 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         h15 = hub_mod.AmpereStorageProModbusHub(hass, "t", "127.0.0.1", 1, 2, 15)
         self.assertEqual((h5.MEDIUM_EVERY, h5.SLOW_EVERY), (12, 60))
         self.assertEqual((h15.MEDIUM_EVERY, h15.SLOW_EVERY), (4, 20))
+
+    async def test_slow_blocks_bounded_by_time(self) -> None:
+        # Zyklen dauern länger als das Abfrageintervall: Blöcke werden trotzdem rechtzeitig gelesen
+        self.hub._cycle = 7
+        self.hub._force_config_read = False
+        names = {b.name for b in self.hub._blocks_due()}
+        self.assertNotIn("energy_2", names)
+        self.hub._group_read_at["slow"] -= 400
+        self.hub._group_read_at["medium"] -= 100
+        names = {b.name for b in self.hub._blocks_due()}
+        self.assertIn("energy_2", names)
+        self.assertIn("time", names)          # Uhrzeit liegt jetzt im 60-s-Takt
+        self.assertNotIn("control_1", names)  # höchstens eine langsame Gruppe je Zyklus
+
+    async def test_clock_offset_stamped(self) -> None:
+        R = importlib.import_module("ampere_modbus.registers")
+        from datetime import datetime, timedelta
+        t = datetime.now() - timedelta(minutes=5)
+        self.inv.registers.update({0x4000: t.year, 0x4001: (t.month << 8) | t.day,
+                                   0x4002: (t.hour << 8) | t.minute, 0x4003: t.second << 8})
+        data = await self.hub.async_read_clock()
+        self.assertAlmostEqual(data["inverter_clock_offset"], -300, delta=3)
+        self.assertIn("inverter_time_read_at", data)
 
     async def test_full_update_cycle(self) -> None:
         R = importlib.import_module("ampere_modbus.registers")

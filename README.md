@@ -40,6 +40,16 @@ It shows the battery cluster (count, BMS type and versions), real-time status, h
 
 ⸻
 
+Inverter clock card (from 1.8.0b3)
+
+```yaml
+type: custom:ampere-clock-card
+```
+
+Shows the real time and the inverter clock (extrapolated from the last read), the offset (sensor "Inverter Clock Offset", recorded), and buttons to sync the time (needs "Allow writing") and to read it immediately (button "Read Inverter Time"). After syncing, the time is read back automatically. The clock register is now read every minute, and slow register blocks are read at least every 6 minutes even when Modbus cycles take longer than the scan interval.
+
+⸻
+
 Grid charging by price (from 1.8.0b1)
 
 Charges the battery from the grid when electricity is cheap. Prices come from the Home Assistant Tibber integration (action `tibber.get_prices`, hourly or 15-minute prices). No price data is stored in the database.

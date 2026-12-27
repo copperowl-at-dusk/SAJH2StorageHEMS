@@ -24,6 +24,34 @@ Disable the KiwiGrid/EKD HEMS before enabling writes, otherwise both systems ove
 
 ⸻
 
+Dashboard and cards
+
+A complete dashboard ("PV Anlage") is maintained in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml). Paste it into the raw configuration editor of an empty dashboard; it is updated whenever cards change. Screenshots use demo data.
+
+| Card | Desktop | Phone |
+|---|---|---|
+| Grid charging `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
+| Solar charge shifting `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
+| Daily balance `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
+| Battery health `ampere-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
+| Inverter clock `ampere-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
+
+⸻
+
+Solar charge shifting (from 1.9.0b3)
+
+On days with plenty of solar surplus the battery charges slowly in the morning and takes the midday peak, which lowers the feed-in peak into the grid while the battery still gets full. No hourly forecast is needed: the decision uses the learned daily balance, protection rules run every minute.
+
+* Shift today only if the 7-day day type is "surplus" and the average solar surplus ≥ 1.5 × the free battery capacity.
+* Planned release of full charging power: middle of the learned PV window − 90 min + learned offset, limited to PV start + 1 h … min(latest release, PV end − 3 h).
+* Earlier release when feed-in reaches the feed-in limit (default 60 % of PV nominal power), when the battery falls behind (free capacity > remaining time × half the max. charge power), or when grid charging runs. Once released, it stays released for the day.
+* Learning: if the battery was full more than 3 h before PV end on a shifted day, release 30 min later next time; if it did not get full, 60 min earlier (±180 min). Days released early by a protection rule do not change the offset.
+* Field check needed: the SAJ protocol does not state which rated value the percentage of 0x364D refers to; the brake power is converted with the inverter's rated power. Compare the brake setting with the measured battery power once. Feed-in detection uses the internal CT (0x40A1) with the grid direction flag.
+* Switching mode or control off during the brake phase restores the limit and counts as the day's release; learning only uses days that were actually braked and released by time.
+* Planning only by default. With the switch "Solarverschiebung Steuerung" (and "Allow writing") the battery charge power limit 0x364D is set to the brake power during the brake phase and restored to the previous value afterwards – at most two writes per day, restored on Home Assistant stop.
+
+⸻
+
 Battery health card (from 1.7.0b4)
 
 The integration ships its own dashboard card, loaded automatically (no third-party code). From 1.8.0b2 the cards are added as dashboard resources (Settings → Dashboards → Resources) on start, because cards loaded via `extra_module_url` may not appear since Home Assistant 2026.8; for dashboards in YAML mode the old way is used:

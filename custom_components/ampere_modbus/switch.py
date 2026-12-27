@@ -12,4 +12,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if hub is None or ctl is None:
         return False
     async_add_entities([GridChargeActiveSwitch(ctl, entry.entry_id, name, device_info)])
+    sc = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("shift")
+    if sc is not None:
+        from .shift_ha import ShiftActiveSwitch
+        async_add_entities([ShiftActiveSwitch(sc, entry.entry_id, name, device_info)])
     return True

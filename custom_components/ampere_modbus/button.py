@@ -70,6 +70,7 @@ class AmpereButton(AmpereControlEntity, ButtonEntity):
     _platform_key = "button"
 
     def __init__(self, hub, entry_id, platform_name, device_info, reg, value, label) -> None:
+        """Command button for one register and value; the name comes from the translations."""
         super().__init__(hub, entry_id, platform_name, device_info, reg)
         self._value = value
         # Name from the translation files; one register may have several buttons.

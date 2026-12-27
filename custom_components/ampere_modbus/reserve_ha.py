@@ -142,6 +142,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.model.snapshot()["kwh"]
 
     @property
@@ -183,11 +184,14 @@ class DunkelflauteThresholdNumber(NumberEntity):
         self._attr_device_info = device_info
 
     async def async_added_to_hass(self) -> None:
+        """Write the state whenever the model changes."""
         self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
 
     @property
     def native_value(self) -> float:
+        """Current value shown by Home Assistant."""
         return self.model.threshold
 
     async def async_set_native_value(self, value: float) -> None:
+        """Pass the new value to the controller (clamped there)."""
         await self.model.async_set_threshold(value)

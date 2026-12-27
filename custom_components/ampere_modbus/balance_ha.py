@@ -84,6 +84,7 @@ class BalanceModel:
         else:
             @callback
             def _started(_event) -> None:
+                """Home Assistant has started: refresh one minute later."""
                 self._unsubs.append(async_call_later(self.hass, 60, self._async_refresh_cb))
 
             self._unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
@@ -335,6 +336,7 @@ class BalanceModelSensor(_BalanceSensor):
     _unrecorded_attributes = frozenset({"days", "errors", "calendar_errors", "entities"})
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "model", "mdi:scale-balance")
         self._entry_id = entry_id
 
@@ -377,10 +379,12 @@ class NightNeedSensor(_BalanceSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "night", "mdi:weather-night")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.model.info.get("night_kwh")
 
 
@@ -392,8 +396,10 @@ class SurplusSensor(_BalanceSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, model, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(model, entry_id, platform_name, device_info, "surplus", "mdi:solar-power-variant-outline")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Current value shown by Home Assistant."""
         return self.model.info.get("surplus_kwh")

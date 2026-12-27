@@ -132,6 +132,7 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def native_value(self) -> Optional[str]:
+        """Current value shown by Home Assistant."""
         return health_state(self.coordinator.data or {})
 
     @property

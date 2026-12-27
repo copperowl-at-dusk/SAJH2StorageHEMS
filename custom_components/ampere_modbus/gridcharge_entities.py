@@ -77,6 +77,7 @@ class GridChargeModeSelect(_Base, SelectEntity):
     _attr_options = list(MODES)
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(ctl, entry_id, platform_name, device_info, "mode", "mdi:transmission-tower-import")
 
     @property
@@ -94,10 +95,12 @@ class GridChargeActiveSwitch(_Base, SwitchEntity):
     """Off = plan and show only, on = set the charge window on the inverter."""
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(ctl, entry_id, platform_name, device_info, "active", "mdi:shield-check")
 
     @property
     def is_on(self) -> bool:
+        """True while the setting is on."""
         return bool(self.ctl.settings["active"])
 
     @property
@@ -106,9 +109,11 @@ class GridChargeActiveSwitch(_Base, SwitchEntity):
         return {"write_allowed": self.ctl.write_allowed}
 
     async def async_turn_on(self, **kwargs) -> None:
+        """Switch on (the controller checks whether writing is allowed)."""
         await self._set("active", True)
 
     async def async_turn_off(self, **kwargs) -> None:
+        """Switch off."""
         await self._set("active", False)
 
 
@@ -118,6 +123,7 @@ class GridChargeNumber(_Base, NumberEntity):
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, ctl, entry_id, platform_name, device_info, spec) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         key, unit, lo, hi, step, icon = spec
         super().__init__(ctl, entry_id, platform_name, device_info, key, icon)
         self._key = key
@@ -139,9 +145,11 @@ class GridChargeNumber(_Base, NumberEntity):
 
     @property
     def native_value(self) -> float:
+        """Current value shown by Home Assistant."""
         return float(self.ctl.settings[self._key])
 
     async def async_set_native_value(self, value: float) -> None:
+        """Pass the new value to the controller (clamped there)."""
         await self._set(self._key, value)
 
 
@@ -152,11 +160,13 @@ class GridChargePlanSensor(_Base, SensorEntity):
     _unrecorded_attributes = frozenset({"prices", "entities", "message", "plan_message", "messages", "plan_messages", "errors"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         super().__init__(ctl, entry_id, platform_name, device_info, "plan", "mdi:calendar-clock")
         self._entry_id = entry_id
 
     @property
     def native_value(self) -> str:
+        """Current value shown by Home Assistant."""
         return self.ctl.result.status
 
     @property

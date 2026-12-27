@@ -451,6 +451,7 @@ class ShiftModeSelect(_Base, SelectEntity):
     _attr_options = list(MODES)
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "mode", "mdi:sun-clock")
 
     @property
@@ -468,16 +469,20 @@ class ShiftActiveSwitch(_Base, SwitchEntity):
     """Allows the controller to write the brake."""
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "active", "mdi:shield-sun")
 
     @property
     def is_on(self) -> bool:
+        """True while the setting is on."""
         return bool(self.ctl.settings["active"])
 
     async def async_turn_on(self, **kw) -> None:
+        """Switch on (the controller checks whether writing is allowed)."""
         await self._set("active", True)
 
     async def async_turn_off(self, **kw) -> None:
+        """Switch off."""
         await self._set("active", False)
 
 
@@ -487,6 +492,7 @@ class ShiftNumber(_Base, NumberEntity):
     _attr_mode = NumberMode.SLIDER
 
     def __init__(self, ctl, entry_id, platform_name, device_info, spec) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         key, unit, lo, hi, stp, icon = spec
         self._init(ctl, entry_id, device_info, key, icon)
         self._key = key
@@ -495,9 +501,11 @@ class ShiftNumber(_Base, NumberEntity):
 
     @property
     def native_value(self) -> float:
+        """Current value shown by Home Assistant."""
         return float(self.ctl.settings[self._key])
 
     async def async_set_native_value(self, value: float) -> None:
+        """Pass the new value to the controller (clamped there)."""
         await self._set(self._key, value)
 
 
@@ -508,11 +516,13 @@ class ShiftSensor(_Base, SensorEntity):
                                        "release_reasons"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller or model, unique id, device and icon."""
         self._init(ctl, entry_id, device_info, "status", "mdi:sun-clock-outline")
         self._entry_id = entry_id
 
     @property
     def native_value(self) -> str:
+        """Current value shown by Home Assistant."""
         return self.ctl.result.status
 
     @property

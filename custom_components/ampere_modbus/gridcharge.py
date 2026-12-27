@@ -82,6 +82,7 @@ class _Refused(RuntimeError):
     """A change refused on purpose; ``part`` is the language-neutral reason."""
 
     def __init__(self, part: list) -> None:
+        """Keep the reason part; the English text is the exception message."""
         self.part = part
         super().__init__(render("en", part))
 
@@ -251,6 +252,7 @@ class GridChargeController:
     def _rebuild_slots(self) -> None:
         """Turn the raw price list into intervals (with the surcharge)."""
         def _parse(text: str) -> datetime:
+            """Parse a Tibber timestamp; naive times are local times."""
             d = dt_util.parse_datetime(text)
             if d is None:
                 raise ValueError(text)

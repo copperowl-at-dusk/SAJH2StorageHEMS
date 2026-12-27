@@ -27,6 +27,7 @@ from .const import (
     CONF_MAX_STORAGE_CHARGE_POWER_W,
     CONF_CLIPPING_SAFETY_RESERVE_W,
     CONF_EXPERT_WRITE,
+    CONF_ABSENCE_CALENDAR,
     CONF_PV_FORECAST_ENTITY,
     CONF_TIBBER_HOME,
     CONF_EXTENDED_READ,
@@ -163,6 +164,11 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_PV_FORECAST_ENTITY,
                 description={"suggested_value": defaults.get(CONF_PV_FORECAST_ENTITY)},
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            # Abwesenheitskalender (z. B. Lokaler Kalender „Abwesenheiten“)
+            vol.Optional(
+                CONF_ABSENCE_CALENDAR,
+                description={"suggested_value": defaults.get(CONF_ABSENCE_CALENDAR)},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
         }
     )
 
@@ -224,7 +230,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     ):
         normalized[key] = bool(normalized.get(key, default))
 
-    for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY):
+    for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY, CONF_ABSENCE_CALENDAR):
         value = normalized.get(key)
         normalized[key] = value.strip() if isinstance(value, str) and value.strip() else None
 

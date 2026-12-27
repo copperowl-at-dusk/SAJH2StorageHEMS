@@ -54,6 +54,8 @@ The integration analyses Home Assistant's long-term statistics of the existing e
 * Solar surplus = export + battery charge during PV hours, without the part charged from the grid.
 * The load formula includes inverter losses and standby consumption (a few percent), which errs on the safe side for the reserve. Hours with implausible counter jumps (> 20 kWh/h) discard the day; DST nights are counted correctly.
 * Day type from the 7-day averages: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 % of night need).
+* Absence calendar (option, e.g. a Local Calendar "Abwesenheiten"): a day counts as away when an event covers at least half of its night. Away days are learned separately (own night need) and do not distort the normal averages; the card shows them greyed out.
+* "Battery full" counts only within PV hours (night grid charging does not count).
 * Sensors "Tagesbilanz" (type), "Nachtbedarf" and "Solarüberschuss" (kWh, recorded). The backup reserve preview uses the learned night consumption per hour × 12 h × 1.2.
 
 ⸻

@@ -10,8 +10,12 @@ Je Tag D:
   (Netzladung in der Nacht zählt damit nicht mit)
 - Nachtbedarf: Hausverbrauch vom Ende der PV-Erzeugung an D bis zu ihrem
   Beginn an D+1; Hausverbrauch = PV + Bezug + Entladung − Einspeisung − Ladung
-- Speicher voll: erste Stunde mit Ladezustand ≥ FULL_SOC
+- Speicher voll: erste PV-Stunde mit Ladezustand ≥ FULL_SOC (Netzladung nachts zählt nicht)
 - Verhältnis = Überschuss ÷ Nachtbedarf → Tagestyp
+
+Abwesenheiten (Kalender) werden getrennt ausgewertet: Ein Tag gilt als
+abwesend, wenn ein Termin mindestens die Hälfte seiner Nacht (sonst des Tages)
+abdeckt. Die normalen Mittel nutzen nur Tage mit Anwesenheit.
 
 Gleitende Mittel über die letzten Tage folgen den Jahreszeiten von selbst;
 einzelne Stunden werden nicht vorhergesagt.
@@ -67,6 +71,7 @@ class DayBalance:
     full_time: Optional[str]
     ratio: Optional[float]
     type: Optional[str]
+    absent: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -91,8 +96,21 @@ def _pv_window(hours: list[Hour]) -> tuple[Optional[datetime], Optional[datetime
     return pv[0].start, pv[-1].start + timedelta(hours=1)
 
 
-def daily_balances(hours: list[Hour], today: date) -> list[DayBalance]:
+def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]) -> float:
+    """Anteil des Zeitraums a–b, der von Abwesenheiten abgedeckt ist (0…1)."""
+    total = b.timestamp() - a.timestamp()
+    if total <= 0:
+        return 0.0
+    cov = 0.0
+    for s, e in absences:
+        cov += max(0.0, min(e.timestamp(), b.timestamp()) - max(s.timestamp(), a.timestamp()))
+    return min(1.0, cov / total)
+
+
+def daily_balances(hours: list[Hour], today: date,
+                   absences: Optional[list[tuple[datetime, datetime]]] = None) -> list[DayBalance]:
     """Tagesbilanzen bis gestern (heute ist noch nicht abgeschlossen)."""
+    absences = absences or []
     by_day: dict[date, list[Hour]] = {}
     for h in sorted(hours, key=lambda x: x.start):
         by_day.setdefault(h.start.date(), []).append(h)
@@ -115,15 +133,22 @@ def daily_balances(hours: list[Hour], today: date) -> list[DayBalance]:
             if len(span) >= 0.8 * hours_real and not any(h.bad for h in span):
                 night = sum(h.load for h in span)
                 night_h = hours_real
-        full = next((h.start for h in hs if h.soc_max is not None and h.soc_max >= FULL_SOC), None)
+        # nur in den PV-Stunden: voll durch Netzladung in der Nacht zählt nicht
+        full = next((h.start for h in hs if a and a <= h.start < b
+                     and h.soc_max is not None and h.soc_max >= FULL_SOC), None)
         ratio = round(surplus / night, 2) if night else None
+        if b and a2:
+            absent = _covered(b, a2, absences) >= 0.5
+        else:
+            day0 = hs[0].start.replace(hour=0, minute=0, second=0, microsecond=0)
+            absent = _covered(day0, day0 + timedelta(days=1), absences) >= 0.5
         out.append(DayBalance(
             day=d.isoformat(), pv_kwh=round(pv, 2), load_kwh=round(load, 2), surplus_kwh=round(surplus, 2),
             night_kwh=round(night, 2) if night is not None else None,
             night_hours=round(night_h, 1) if night_h is not None else None,
             pv_start=f"{a:%H:%M}" if a else None, pv_end=f"{b:%H:%M}" if b else None,
             full_time=f"{full:%H:%M}" if full else None,
-            ratio=ratio, type=classify(ratio, surplus, night),
+            ratio=ratio, type=classify(ratio, surplus, night), absent=absent,
         ))
     return out[-KEEP:]
 
@@ -134,7 +159,9 @@ def _mean(vals: list[float]) -> Optional[float]:
 
 
 def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
-    recent = days[-window:]
+    home = [d for d in days if not d.absent]
+    away = [d for d in days if d.absent]
+    recent = home[-window:]
     nights = [d for d in recent if d.night_kwh is not None and d.night_hours]
     night = _mean([d.night_kwh for d in nights])
     surplus = _mean([d.surplus_kwh for d in recent])
@@ -159,4 +186,8 @@ def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
         "type": classify(ratio, surplus or 0.0, night) if len(recent) >= 3 else "learning",
         "full_days": len(full_minutes),
         "full_time_mean": full_mean,
+        "absent_days": len(away),
+        "absent_night_kwh": _mean([d.night_kwh for d in away[-window:] if d.night_kwh is not None]),
+        "absent_night_kw": _mean([d.night_kwh / d.night_hours for d in away[-window:]
+                                  if d.night_kwh is not None and d.night_hours]),
     }

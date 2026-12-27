@@ -88,6 +88,29 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(d.day, "2026-10-24")
         self.assertEqual(d.night_hours, 19.0)       # 15:00 bis 09:00 mit Zeitumstellung = 19 h
 
+    def test_full_only_during_pv(self):
+        hours = make_days(2)
+        for h in hours:
+            if h.start.hour < 6:
+                h.soc_max = 100.0            # nachts aus dem Netz vollgeladen
+            elif h.start.hour < 15:
+                h.soc_max = 60.0
+        d = bl.daily_balances(hours, date(2026, 12, 3))[0]
+        self.assertIsNone(d.full_time)
+
+    def test_absence_separated(self):
+        hours = make_days(10)
+        for h in hours:                              # Abwesenheit: halber Verbrauch nachts
+            if h.start >= datetime(2026, 12, 8, 15, tzinfo=TZ) and not h.pv:
+                h.dis = 0.3
+        away = [(datetime(2026, 12, 8, 12, tzinfo=TZ), datetime(2026, 12, 12, tzinfo=TZ))]
+        days = bl.daily_balances(hours, date(2026, 12, 11), away)
+        self.assertEqual([d.day for d in days if d.absent], ["2026-12-08", "2026-12-09", "2026-12-10"])
+        s = bl.summary(days)
+        self.assertEqual(s["absent_days"], 3)
+        self.assertAlmostEqual(s["night_kw"], 0.6, places=2)          # nur Anwesenheit
+        self.assertAlmostEqual(s["absent_night_kw"], 0.3, places=2)
+
     def test_summary(self):
         s = bl.summary(bl.daily_balances(make_days(10), date(2026, 12, 11)))
         self.assertEqual(s["window_days"], 7)

@@ -22,18 +22,24 @@ views:
         column_span: 2
         cards:
           - type: heading
-            heading: Solarverschiebung
-            icon: mdi:sun-clock
-          - type: custom:ampere-shift-card
+            heading: Tagesbilanz
+            icon: mdi:scale-balance
+          - type: custom:ampere-balance-card
             grid_options:
               columns: full
+  - title: Solarverschiebung
+    path: solarverschiebung
+    icon: mdi:sun-clock
+    type: sections
+    max_columns: 4
+    sections:
       - type: grid
         column_span: 2
         cards:
           - type: heading
-            heading: Tagesbilanz
-            icon: mdi:scale-balance
-          - type: custom:ampere-balance-card
+            heading: Solarverschiebung
+            icon: mdi:sun-clock
+          - type: custom:ampere-shift-card
             grid_options:
               columns: full
   - title: Wartung

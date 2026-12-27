@@ -9,10 +9,11 @@
  *   history_days: 30                         # Verlauf SOH/Temperatur
  */
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
 
 const TEXT = {
   de: {
+    pick_desc: "Gesundheitsstatus des SAJ/Ampere-Batteriespeichers",
     title: "Batteriecluster",
     count: "Anzahl der Batterien",
     bmsType: "BMS-Typ",
@@ -52,6 +53,7 @@ const TEXT = {
     now: "aktuell",
   },
   en: {
+    pick_desc: "Health status of the SAJ/Ampere battery storage",
     title: "Battery cluster",
     count: "Number of batteries",
     bmsType: "BMS type",
@@ -90,7 +92,97 @@ const TEXT = {
     max: "Max",
     now: "now",
   },
+  zh: {
+    pick_desc: "SAJ/Ampere 电池储能的健康状态",
+    title: "电池簇",
+    count: "电池数量",
+    bmsType: "BMS 类型",
+    bmsSw: "BMS 软件版本",
+    bmsHw: "BMS 硬件版本",
+    realtime: "实时状态",
+    health: "健康",
+    charging: "充电中",
+    discharging: "放电中",
+    idle: "空闲",
+    ok: "正常",
+    warning: "警告",
+    fault: "故障",
+    unknown: "未知",
+    soc: "荷电状态",
+    soh: "健康状态",
+    stack: "电池堆",
+    voltage: "电压",
+    current: "电流",
+    power: "功率",
+    temperature: "温度",
+    capacity: "容量",
+    cycles: "完整循环（计算值）",
+    discharged: "累计放电量",
+    today: "今日充电 / 放电",
+    limits: "电流上限 充电 / 放电",
+    words: "故障 / 警告字",
+    bmsWord: "BMS 故障字",
+    errors: "逆变器故障计数",
+    trend: "趋势",
+    days: "天",
+    updated: "更新于",
+    notFound: "未找到“电池健康”传感器。请使用集成 1.7.0b4 或更新版本，或设置 entity。",
+    noData: "暂无历史数据",
+    min: "最小",
+    max: "最大",
+    now: "当前",
+  },
+  ja: {
+    pick_desc: "SAJ/Ampere 蓄電池の健全性",
+    title: "蓄電池クラスター",
+    count: "蓄電池の数",
+    bmsType: "BMS の種類",
+    bmsSw: "BMS ソフトウェアバージョン",
+    bmsHw: "BMS ハードウェアバージョン",
+    realtime: "リアルタイム状態",
+    health: "健全性",
+    charging: "充電中",
+    discharging: "放電中",
+    idle: "待機中",
+    ok: "正常",
+    warning: "警告",
+    fault: "故障",
+    unknown: "不明",
+    soc: "充電率",
+    soh: "健全度",
+    stack: "蓄電池スタック",
+    voltage: "電圧",
+    current: "電流",
+    power: "電力",
+    temperature: "温度",
+    capacity: "容量",
+    cycles: "フルサイクル（計算値）",
+    discharged: "累計放電量",
+    today: "本日の充電 / 放電",
+    limits: "電流上限 充電 / 放電",
+    words: "エラー / 警告ワード",
+    bmsWord: "BMS エラーワード",
+    errors: "インバーターのエラー数",
+    trend: "推移",
+    days: "日",
+    updated: "更新",
+    notFound: "「蓄電池の健全性」センサーが見つかりません。統合 1.7.0b4 以降を使うか、entity を設定してください。",
+    noData: "履歴はまだありません",
+    min: "最小",
+    max: "最大",
+    now: "現在",
+  },
 };
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const BT_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function btLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
 
 // Akzentfarbe folgt dem Theme (HA-Standard: Hellblau #03A9F4)
 const ACCENT = "var(--primary-color, #03a9f4)";
@@ -138,8 +230,7 @@ class AmpereBatteryCard extends HTMLElement {
   }
 
   _t(key) {
-    const lang = (this._hass?.locale?.language || this._hass?.language || "de").slice(0, 2);
-    return (TEXT[lang] || TEXT.en)[key] ?? TEXT.de[key] ?? key;
+    return TEXT[btLang(this._hass)][key] ?? TEXT.en[key] ?? key;
   }
 
   _findEntity() {
@@ -150,7 +241,7 @@ class AmpereBatteryCard extends HTMLElement {
 
   _fmt(value, digits = 1, unit = "") {
     if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return "–";
-    const lang = this._hass?.locale?.language || "de";
+    const lang = BT_LOCALES[btLang(this._hass)];
     const txt = Number(value).toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
     return unit ? `${txt} ${unit}` : txt;
   }
@@ -250,7 +341,7 @@ class AmpereBatteryCard extends HTMLElement {
     const sohColor = soh >= 90 ? COLORS.green : soh >= 80 ? COLORS.amber : COLORS.red;
     const temp = Number(a.temperature);
     const tempCls = Number.isFinite(temp) && (temp < 5 || temp > 40) ? "warn" : "";
-    const lang = this._hass?.locale?.language || "de";
+    const lang = BT_LOCALES[btLang(this._hass)];
     const updated = new Date(state.last_updated).toLocaleString(lang);
     const days = Number(this._config.history_days || 30);
     const hist = this._history || {};
@@ -391,8 +482,8 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-battery-card")) {
   window.customCards.push({
     type: "ampere-battery-card",
-    name: "Ampere Battery Card",
-    description: "Gesundheitsstatus des SAJ/Ampere-Batteriespeichers",
+    name: `Ampere ${TEXT[btLang({ locale: { language: navigator.language } })].title}`,
+    description: TEXT[btLang({ locale: { language: navigator.language } })].pick_desc,
     preview: true,
   });
 }

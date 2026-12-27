@@ -8,28 +8,60 @@
  *   title: Uhrzeit Wechselrichter
  */
 
-const CK_VERSION = "1.0.0";
+const CK_VERSION = "1.1.0";
 const CK_ACCENT = "var(--primary-color, #03a9f4)";
 const CK_TEXT = {
   de: {
+    pick_desc: "Uhrzeit des Wechselrichters im Vergleich zur Realzeit, mit Synchronisieren",
     title: "Uhrzeit Wechselrichter", real: "Realzeit", inverter: "Wechselrichter (hochgerechnet)",
     offset: "Abweichung", read: "Zuletzt gelesen", sync: "Uhrzeit synchronisieren", fetch: "Uhrzeit abrufen",
     ok: "Uhr stimmt", warn: "Leichte Abweichung", bad: "Abweichung zu groß – Netzladen setzt kein Fenster",
     unknown: "Noch nicht gelesen", locked: "Synchronisieren braucht „Schreiben erlauben“ in den Optionen",
     busy: "Bitte warten …", done: "Uhrzeit gelesen", synced: "Synchronisiert und neu gelesen",
     notFound: "Kein Sensor „Inverter Clock Offset“ gefunden. Bitte Integration ab Version 1.8.0b3 verwenden.",
-    sec: "s", ago: "vor",
+    sec: "s", ago: "vor {t}", min: "min",
   },
   en: {
+    pick_desc: "Inverter clock compared with real time, with sync",
     title: "Inverter clock", real: "Real time", inverter: "Inverter (extrapolated)",
     offset: "Offset", read: "Last read", sync: "Sync time", fetch: "Read time",
     ok: "Clock is correct", warn: "Slight offset", bad: "Offset too large – grid charging sets no window",
     unknown: "Not read yet", locked: "Sync needs “Allow writing” in the options",
     busy: "Please wait …", done: "Time read", synced: "Synced and read back",
     notFound: "No “Inverter Clock Offset” sensor found. Use integration 1.8.0b3 or newer.",
-    sec: "s", ago: "ago",
+    sec: "s", ago: "{t} ago", min: "min",
+  },
+  zh: {
+    pick_desc: "逆变器时钟与实际时间对比，可同步",
+    title: "逆变器时钟", real: "实际时间", inverter: "逆变器（推算）",
+    offset: "偏差", read: "最后读取", sync: "同步时间", fetch: "读取时间",
+    ok: "时钟准确", warn: "略有偏差", bad: "偏差过大——电网充电不会设置时段",
+    unknown: "尚未读取", locked: "同步需要在选项中“允许写入”",
+    busy: "请稍候 …", done: "已读取时间", synced: "已同步并回读",
+    notFound: "未找到“逆变器时钟偏差”传感器。请使用集成 1.8.0b3 或更新版本。",
+    sec: "秒", ago: "{t}前", min: "分钟",
+  },
+  ja: {
+    pick_desc: "インバーターの時計を実時刻と比較し、同期できます",
+    title: "インバーターの時計", real: "実時刻", inverter: "インバーター（推定）",
+    offset: "ずれ", read: "最終読み取り", sync: "時刻を同期", fetch: "時刻を読み取る",
+    ok: "時計は正確です", warn: "わずかなずれ", bad: "ずれが大きすぎます。系統充電は時間帯を設定しません",
+    unknown: "まだ読み取っていません", locked: "同期にはオプションの「書き込みを許可」が必要です",
+    busy: "お待ちください …", done: "時刻を読み取りました", synced: "同期して読み戻しました",
+    notFound: "「インバーターの時計のずれ」センサーが見つかりません。統合 1.8.0b3 以降を使用してください。",
+    sec: "秒", ago: "{t}前", min: "分",
   },
 };
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const CK_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function ckLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
 const ckEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereClockCard extends HTMLElement {
@@ -52,9 +84,9 @@ class AmpereClockCard extends HTMLElement {
     if (st !== this._last || !this._built) { this._last = st; this._render(); }
   }
 
-  _lang() { return (this._hass?.locale?.language || "de").startsWith("de") ? "de" : "en"; }
-  _t(k) { return CK_TEXT[this._lang()][k] ?? CK_TEXT.de[k] ?? k; }
-  _loc() { return this._lang() === "de" ? "de-DE" : "en-US"; }
+  _lang() { return ckLang(this._hass); }
+  _t(k) { return CK_TEXT[this._lang()][k] ?? CK_TEXT.en[k] ?? k; }
+  _loc() { return CK_LOCALES[this._lang()]; }
 
   _state() {
     const states = this._hass?.states || {};
@@ -93,7 +125,8 @@ class AmpereClockCard extends HTMLElement {
     const ago = this.shadowRoot.getElementById("ago");
     if (ago && a.read_at) {
       const s = Math.max(0, Math.round((now - new Date(a.read_at)) / 1000));
-      ago.textContent = `${this._t("ago")} ${s < 120 ? s + " s" : Math.round(s / 60) + " min"}`;
+      const span = s < 120 ? `${s} ${this._t("sec")}` : `${Math.round(s / 60)} ${this._t("min")}`;
+      ago.textContent = this._t("ago").replace("{t}", span);
     }
   }
 
@@ -173,7 +206,7 @@ class AmpereClockCard extends HTMLElement {
 if (!customElements.get("ampere-clock-card")) customElements.define("ampere-clock-card", AmpereClockCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-clock-card")) {
-  window.customCards.push({ type: "ampere-clock-card", name: "Ampere Uhrzeit",
-    description: "Uhrzeit des Wechselrichters im Vergleich zur Realzeit, mit Synchronisieren", preview: false });
+  window.customCards.push({ type: "ampere-clock-card", name: `Ampere ${CK_TEXT[ckLang({ locale: { language: navigator.language } })].title}`,
+    description: CK_TEXT[ckLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
 console.info(`%c AMPERE-CLOCK-CARD %c ${CK_VERSION} `, "color:#fff;background:#03a9f4", "");

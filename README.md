@@ -24,6 +24,20 @@ Disable the KiwiGrid/EKD HEMS before enabling writes, otherwise both systems ove
 
 ⸻
 
+Languages (from 1.9.0b4)
+
+The integration follows the Home Assistant system language (Settings → System → General): German, English, Simplified Chinese and Japanese; every other language falls back to English. This covers the setup and options dialogs, entity names and states, the `set_forecast` action, all runtime messages (plan texts, warnings, errors) and the dashboard cards (texts, number, date and time formats).
+
+* Operation registers (charge/discharge slots, limits, app mode …) have translated names. Expert and locked registers and the extended register sensors keep the technical English name of the SAJ protocol, so they can be matched with the protocol document; their option values (e.g. app mode "Self-use") stay English as well.
+* Translations live in one table, [`tools/build_translations.py`](tools/build_translations.py), which generates `strings.json` and `translations/*.json`; runtime messages are in `custom_components/ampere_modbus/i18n.py`.
+
+Upgrade notes 1.9.0b3 → 1.9.0b4
+
+* Entity ids, recorder history, long-term statistics, units and stored settings stay unchanged (checked with `tests/ha_migration_check.py`: old and new version on the same configuration with recorder). Only displayed names change, e.g. "App Mode" → "Betriebsart" on a German system; names you set yourself in Home Assistant keep priority.
+* Breaking: the mode selects "Grid charging mode" and "Solar shift mode" now use the option values `off`, `limit`, `auto` (shown translated). Automations, scripts or templates that set or compare the old German texts ("Aus", "Preisgrenze", "Automatisch") must be changed to these values. The cards already use them.
+
+⸻
+
 Dashboard and cards
 
 A complete dashboard ("PV Anlage") is maintained in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml). Paste it into the raw configuration editor of an empty dashboard; it is updated whenever cards change. Screenshots use demo data.

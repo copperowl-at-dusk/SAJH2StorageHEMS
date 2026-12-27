@@ -8,11 +8,12 @@
  *   title: Solarverschiebung
  */
 
-const SH_VERSION = "1.0.0";
+const SH_VERSION = "1.1.0";
 const SH_ACCENT = "var(--primary-color, #03a9f4)";
 const SH_SUN = "var(--warning-color, #ffa600)";
 const SH_TEXT = {
   de: {
+    pick_desc: "Speicher an Überschusstagen erst zur Mittagsspitze voll laden",
     title: "Solarverschiebung",
     s_off: "Aus", s_no_data: "Keine Daten", s_waiting_pv: "Wartet auf PV", s_not_today: "Heute nicht",
     s_braking: "Bremst", s_released: "Freigegeben", s_done: "Tag beendet",
@@ -30,6 +31,7 @@ const SH_TEXT = {
     notFound: "Kein Sensor „Solarverschiebung“ gefunden. Bitte Integration ab Version 1.9.0b3 verwenden.",
   },
   en: {
+    pick_desc: "On surplus days, fill the battery at the midday peak",
     title: "Solar charge shifting",
     s_off: "Off", s_no_data: "No data", s_waiting_pv: "Waiting for PV", s_not_today: "Not today",
     s_braking: "Braking", s_released: "Released", s_done: "Day over",
@@ -46,7 +48,53 @@ const SH_TEXT = {
     hint_auto: "On surplus days the battery charges slowly in the morning and takes the midday peak. With little sun or dark doldrums nothing changes.",
     notFound: "No “solar charge shifting” sensor found. Use integration 1.9.0b3 or newer.",
   },
+  zh: {
+    pick_desc: "在盈余日于中午高峰时再充满电池",
+    title: "光伏充电延后",
+    s_off: "关闭", s_no_data: "无数据", s_waiting_pv: "等待光伏", s_not_today: "今天不延后",
+    s_braking: "限速中", s_released: "已放开", s_done: "今日结束",
+    off: "关闭", auto: "自动",
+    dayType: "日类型", release: "全功率充电起始", offset: "学习偏移", brake: "限速功率",
+    t_surplus: "盈余", t_tight: "紧张", t_deficit: "不足", t_dark: "无风无光", t_learning: "学习中",
+    s_brake: "上午限速功率", s_latest: "最晚放开", s_export: "馈网上限（光伏功率的 %）",
+    control: "在逆变器上执行", controlOn: "开——已设置充电功率上限",
+    controlOff: "关——仅计划，不控制", controlLocked: "选项中已禁用写入",
+    pv: "光伏时段（学习值）", braked: "限速", planned: "计划放开", actual: "放开", latest: "最晚",
+    history: "最近几天", h_day: "日期", h_shift: "延后", h_rel: "放开", h_full: "充满", h_why: "原因",
+    yes: "是", no: "否", none: "–",
+    hint_off: "电池照常立即用光伏充电。",
+    hint_auto: "在盈余日，电池上午慢充，吸收中午高峰。阳光少或无风无光时不做改变。",
+    notFound: "未找到“光伏充电延后”传感器。请使用集成 1.9.0b3 或更新版本。",
+  },
+  ja: {
+    pick_desc: "余剰の日は昼のピークで蓄電池を満充電",
+    title: "太陽光充電シフト",
+    s_off: "オフ", s_no_data: "データなし", s_waiting_pv: "太陽光を待機中", s_not_today: "本日はなし",
+    s_braking: "抑制中", s_released: "解除済み", s_done: "本日は終了",
+    off: "オフ", auto: "自動",
+    dayType: "日タイプ", release: "フル充電の開始", offset: "学習したオフセット", brake: "抑制電力",
+    t_surplus: "余剰", t_tight: "ぎりぎり", t_deficit: "不足", t_dark: "暗い無風期", t_learning: "学習中",
+    s_brake: "午前の抑制電力", s_latest: "最終解除時刻", s_export: "売電上限（太陽光出力の %）",
+    control: "インバーターに反映", controlOn: "オン：充電電力上限を設定します",
+    controlOff: "オフ：計画のみ、制御しません", controlLocked: "オプションで書き込みが無効です",
+    pv: "太陽光の時間帯（学習値）", braked: "抑制", planned: "解除予定", actual: "解除", latest: "最終",
+    history: "最近の日", h_day: "日付", h_shift: "シフト", h_rel: "解除", h_full: "満充電", h_why: "理由",
+    yes: "はい", no: "いいえ", none: "–",
+    hint_off: "蓄電池はいつもどおりすぐに太陽光で充電します。",
+    hint_auto: "余剰の日は午前にゆっくり充電し、昼のピークを取り込みます。日照が少ない日や暗い無風期は何も変えません。",
+    notFound: "「太陽光充電シフト」センサーが見つかりません。統合 1.9.0b3 以降を使用してください。",
+  },
 };
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const SH_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function shLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
 const SH_STATUS_COLOR = {
   braking: SH_ACCENT, released: "var(--success-color, #43a047)", not_today: "var(--disabled-text-color, #9e9e9e)",
   waiting_pv: SH_SUN, done: "var(--disabled-text-color, #9e9e9e)", off: "var(--disabled-text-color, #9e9e9e)",
@@ -80,13 +128,13 @@ class AmpereShiftCard extends HTMLElement {
     if (st !== this._last && !this._dragging) { this._last = st; this._render(); }
   }
 
-  _lang() { return (this._hass?.locale?.language || "de").startsWith("de") ? "de" : "en"; }
-  _t(k) { return SH_TEXT[this._lang()][k] ?? SH_TEXT.de[k] ?? k; }
-  _loc() { return this._lang() === "de" ? "de-DE" : "en-US"; }
+  _lang() { return shLang(this._hass); }
+  _t(k) { return SH_TEXT[this._lang()][k] ?? SH_TEXT.en[k] ?? k; }
+  _loc() { return SH_LOCALES[this._lang()]; }
   _hm(iso) { return iso ? new Date(iso).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }) : "–"; }
   _num(v, d = 1, u = "") {
     if (v == null || Number.isNaN(Number(v))) return "–";
-    if (u === "h") { const m = Math.round(Number(v) * 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} Uhr`; }
+    if (u === "h") { const m = Math.round(Number(v) * 60); return new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }); }
     const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return u ? `${s} ${u}` : s;
   }
@@ -188,7 +236,7 @@ class AmpereShiftCard extends HTMLElement {
   _bind() {
     const r = this.shadowRoot, ids = this._a?.entities || {};
     r.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
-      if (ids.mode) { this._err = null; this._call("select", "select_option", { entity_id: ids.mode, option: SH_TEXT.de[b.dataset.mode] }); }
+      if (ids.mode) { this._err = null; this._call("select", "select_option", { entity_id: ids.mode, option: b.dataset.mode }); }
     }));
     r.querySelectorAll('input[type="range"]').forEach((el) => {
       const key = el.dataset.key;
@@ -260,7 +308,7 @@ class AmpereShiftCard extends HTMLElement {
 if (!customElements.get("ampere-shift-card")) customElements.define("ampere-shift-card", AmpereShiftCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-shift-card")) {
-  window.customCards.push({ type: "ampere-shift-card", name: "Ampere Solarverschiebung",
-    description: "Speicher an Überschusstagen erst zur Mittagsspitze voll laden", preview: false });
+  window.customCards.push({ type: "ampere-shift-card", name: `Ampere ${SH_TEXT[shLang({ locale: { language: navigator.language } })].title}`,
+    description: SH_TEXT[shLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
 console.info(`%c AMPERE-SHIFT-CARD %c ${SH_VERSION} `, "color:#fff;background:#03a9f4", "");

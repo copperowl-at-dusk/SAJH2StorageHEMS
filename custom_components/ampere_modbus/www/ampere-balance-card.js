@@ -27,7 +27,7 @@ const BL_TEXT = {
     m_learning: "Das Lernmodell sammelt noch Tage (mindestens 3).",
     night: "Nachtbedarf Ø", surplus: "Solarüberschuss Ø", ratio: "Verhältnis", full: "Speicher voll Ø",
     perDay: "je Tag", never: "nie", chartN: "Nachtbedarf", chartS: "Solarüberschuss",
-    fullRow: "Speicher voll um", learned: "{n} Tage gelernt", updated: "Stand",
+    fullRow: "Speicher voll um", learned: "{n} Tage gelernt", source: "Langzeitstatistik (stündlich)", updated: "Stand",
     away: "abwesend", awayKpi: "Abwesend Ø", awayDays: "{n} Tage", awayNow: "Jetzt abwesend",
     notFound: "Kein Sensor „Tagesbilanz“ gefunden. Bitte Integration ab Version 1.9.0b1 verwenden.",
     night_info: "{h} h Nacht, {kw} kW im Mittel",
@@ -44,7 +44,7 @@ const BL_TEXT = {
     m_learning: "The model is still collecting days (at least 3).",
     night: "Night need avg.", surplus: "Solar surplus avg.", ratio: "Ratio", full: "Battery full avg.",
     perDay: "per day", never: "never", chartN: "Night need", chartS: "Solar surplus",
-    fullRow: "Battery full at", learned: "{n} days learned", updated: "Updated",
+    fullRow: "Battery full at", learned: "{n} days learned", source: "Long-term statistics (hourly)", updated: "Updated",
     away: "away", awayKpi: "Away avg.", awayDays: "{n} days", awayNow: "Away now",
     notFound: "No “daily balance” sensor found. Use integration 1.9.0b1 or newer.",
     night_info: "{h} h night, {kw} kW on average",
@@ -61,7 +61,7 @@ const BL_TEXT = {
     m_learning: "模型仍在收集数据（至少 3 天）。",
     night: "平均夜间需求", surplus: "平均光伏余电", ratio: "比率", full: "平均充满时间",
     perDay: "每天", never: "从未", chartN: "夜间需求", chartS: "光伏余电",
-    fullRow: "充满时间", learned: "已学习 {n} 天", updated: "更新于",
+    fullRow: "充满时间", learned: "已学习 {n} 天", source: "长期统计（每小时）", updated: "更新于",
     away: "外出", awayKpi: "平均外出", awayDays: "{n} 天", awayNow: "当前外出",
     notFound: "未找到“日能量平衡”传感器。请使用集成 1.9.0b1 或更新版本。",
     night_info: "夜间 {h} 小时，平均 {kw} kW",
@@ -78,7 +78,7 @@ const BL_TEXT = {
     m_learning: "モデルはまだデータを集めています（最低 3 日）。",
     night: "夜間の必要量（平均）", surplus: "太陽光の余剰（平均）", ratio: "比率", full: "満充電時刻（平均）",
     perDay: "1 日あたり", never: "なし", chartN: "夜間の必要量", chartS: "太陽光の余剰",
-    fullRow: "満充電の時刻", learned: "{n} 日分を学習", updated: "更新",
+    fullRow: "満充電の時刻", learned: "{n} 日分を学習", source: "長期統計（1 時間ごと）", updated: "更新",
     away: "不在", awayKpi: "不在時（平均）", awayDays: "{n} 日", awayNow: "現在不在",
     notFound: "「1 日の電力収支」センサーが見つかりません。統合 1.9.0b1 以降を使用してください。",
     night_info: "夜間 {h} 時間、平均 {kw} kW",
@@ -240,7 +240,7 @@ class AmpereBalanceCard extends HTMLElement {
         ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
         ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
         ${this._err ? `<div class="err">${blEsc(this._err)}</div>` : ""}
-        <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
+        <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source ? this._t("source") : "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
         ${this._resetRow(a.entities?.relearn, a.relearned)}
       </ha-card>${this._style()}`;

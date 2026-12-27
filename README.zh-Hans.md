@@ -40,11 +40,11 @@
 
 | 卡片 | 电脑 | 手机 |
 |---|---|---|
-| 电网充电 `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
-| 光伏充电延后 `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
-| 日能量平衡 `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
-| 电池健康 `ampere-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
-| 逆变器时钟 `ampere-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
+| 电网充电 `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.zh-Hans.png) | ![](docs/images/grid-charge-card-phone.zh-Hans.png) |
+| 光伏充电延后 `ampere-shift-card` | ![](docs/images/shift-card-desktop.zh-Hans.png) | ![](docs/images/shift-card-phone.zh-Hans.png) |
+| 日能量平衡 `ampere-balance-card` | ![](docs/images/balance-card-desktop.zh-Hans.png) | ![](docs/images/balance-card-phone.zh-Hans.png) |
+| 电池健康 `ampere-battery-card` | ![](docs/images/battery-card-desktop.zh-Hans.png) | ![](docs/images/battery-card-phone.zh-Hans.png) |
+| 逆变器时钟 `ampere-clock-card` | ![](docs/images/clock-card-desktop.zh-Hans.png) | ![](docs/images/clock-card-phone.zh-Hans.png) |
 
 卡片随集成一起提供，启动时自动添加为仪表盘资源（设置 → 仪表盘 → 资源）。每张卡片会自动找到对应的传感器；所有选项都是可选的：
 

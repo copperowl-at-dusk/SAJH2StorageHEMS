@@ -102,6 +102,11 @@ class CodecTest(unittest.TestCase):
         self.assertIsNone(R.decode_reg(self.reg("iso_pv3"), [0xFFFF]))
         self.assertEqual(R.decode_reg(self.reg("bms_bat3_discharge_total"), [0x0001, 0x0002]), 65538)
 
+    def test_bms_current_limits_scale(self) -> None:
+        # an der Anlage: Rohwerte 1380 / 3000 -> 13,8 A / 30 A
+        self.assertEqual(R.decode_reg(self.reg("bms_charge_curr_limit"), [1380]), 13.8)
+        self.assertEqual(R.decode_reg(self.reg("bms_discharge_curr_limit"), [3000]), 30.0)
+
     def test_strings(self) -> None:
         words = [int.from_bytes(b"B2"[i:i + 2], "big") for i in (0,)] + [0] * 7
         self.assertEqual(R.decode_reg(self.reg("bat1_serial"), words), "B2")

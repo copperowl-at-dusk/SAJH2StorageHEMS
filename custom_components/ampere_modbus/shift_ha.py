@@ -179,7 +179,16 @@ class ShiftController:
         return bool(getattr(self.hub, "write_enabled", False))
 
     async def async_set(self, key: str, value: Any) -> None:
-        """Change one setting from an entity or the card."""
+        """Change one setting from an entity or the card.
+
+        Args:
+            key: a key of SETTINGS; numbers are clamped to LIMITS.
+            value: the new value (mode: off/auto).
+
+        Raises:
+            ValueError: unknown mode.
+            PermissionError: control switched on while writing is disabled (tagged for translation).
+        """
         # Validate and clamp the new value.
         if key == "mode" and value not in MODES:
             raise ValueError(value)

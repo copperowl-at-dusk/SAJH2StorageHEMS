@@ -596,7 +596,18 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     async def async_write_value(self, key: str, value: Any) -> Any:
         """Write one register value with range check, read-modify-write and read-back.
 
-        Returns the value read back from the inverter.
+        Args:
+            key: register key of registers.CONTROL_BY_KEY.
+            value: value in engineering units ("now" for cmd_set_time).
+
+        Returns:
+            The value read back from the inverter (the written value for write-only commands).
+
+        Raises:
+            WriteNotAllowedError: writing disabled, expert/locked register or communication paused.
+            RegisterValueError: value out of range or breaks the SOC protective rules.
+            WriteVerifyError: the value read back differs from the written one.
+            ModbusError: transport or protocol error.
         """
         # Messages follow the Home Assistant system language.
         lang = language_of(self.hass)

@@ -60,7 +60,7 @@ title: Netzladen                       #           ampere-battery-card, ampere-c
 
 ## Voraussetzungen
 
-- Home Assistant 2025.1 oder neuer (getestet mit 2026.2).
+- Home Assistant 2025.1 oder neuer (Testumgebung 2026.2; im täglichen Einsatz auf der aktuellen Version).
 - Wechselrichter Ampere Storage Pro / SAJ H2 oder HS2, per Modbus TCP erreichbar (Port 502, Unit-ID meist 2) – direkt oder über das SAJ-Kommunikationsmodul.
 - Optional: die **Tibber**-Integration (Preise fürs Netzladen), ein Kalender für Abwesenheiten (z. B. *Lokaler Kalender*), ein PV-Prognose-Sensor oder ein eigenes Prognosemodell.
 - Keine Python-Pakete: Modbus-Client und gesamte Logik nutzen nur die Python-Standardbibliothek.
@@ -82,16 +82,19 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 
 | Feld | Bedeutung | Standard |
 |---|---|---|
+| Name | Gerätename, Präfix der Entitätsnamen | Ampere.StoragePro |
 | IP-Adresse, Modbus-TCP-Port, Unit-ID | Verbindung zum Wechselrichter | –, 502, 2 |
 | Abfrageintervall | Sekunden zwischen zwei Abfragen | 15 |
-| Batteriekapazität, PV-Leistung, Wechselrichterleistung | Anlagendaten; genutzt, wenn der Wechselrichter sie nicht meldet | 16 kWh, 8 kW, 6 kW |
-| PV-Einspeisegrenze | Obergrenze für die Solarverschiebung | 60 % |
+| Batteriekapazität, Wechselrichterleistung | genutzt, wenn der Wechselrichter sie nicht meldet (Kapazität aus Spannung × Ah, Nennleistung) | 16 kWh, 6 kW |
+| PV-Leistung | PV-Nennleistung; die Einspeisegrenze der Solarverschiebung ist ein Prozentsatz davon | 8 kW |
 | Alle Register lesen | erweiterte Registertabelle (gestaffelt, KiwiGrid-verträglich) | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden | **aus** |
 | Expertenmodus | zusätzlich Expertenregister schreibbar | aus |
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
+
+Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max. Speicher-Ladeleistung* und *Sicherheitsreserve Abregelung* werden gespeichert, aber noch nicht genutzt (vorgesehen für spätere Steuerfunktionen). Die Solarverschiebung nutzt ihre eigene Zahl-Entität *Solarverschiebung Einspeisegrenze* (Standard 60 %, 30–100 %).
 
 ## Funktionen
 
@@ -111,13 +114,14 @@ An Tagen mit viel Solarüberschuss lädt der Speicher morgens gebremst und nimmt
 - Vorzeitige Freigabe, wenn die Einspeisung die Einspeisegrenze erreicht, wenn der Speicher zurückfällt oder wenn Netzladen läuft.
 - Lernen: mehr als 3 h vor PV-Ende voll → nächstes Mal 30 min später; nicht voll → 60 min früher (Grenze ±180 min).
 - Mit eingeschalteter Steuerung wird die Ladeleistungsgrenze 0x364D während der Bremsphase auf die Bremsleistung gesetzt und danach zurückgestellt (höchstens zwei Schreibvorgänge am Tag).
+- Feldtest: Das SAJ-Protokoll nennt nicht, auf welche Nennleistung sich der Prozentwert von 0x364D bezieht; die Bremsleistung wird mit der Nennleistung des Wechselrichters umgerechnet. Einmal die eingestellte Bremse mit der gemessenen Batterieleistung vergleichen.
 
 ### Tagesbilanz und Abwesenheitskalender
 Stündlich liest die Integration die Langzeitstatistik ihrer eigenen Energiezähler und bildet Tagesbilanzen – vergangene Wochen stehen sofort zur Verfügung.
 
 - Tag = Stunden mit PV ≥ 0,05 kWh (keine Sonnenaufgangstabellen; Jahreszeit, Verschattung und Zeitumstellung sind abgedeckt).
 - Nachtbedarf = Hausverbrauch vom PV-Ende bis zum nächsten PV-Beginn; Solarüberschuss = Einspeisung + Batterieladung in den PV-Stunden ohne Netzladung.
-- Tagestyp aus 7-Tage-Mitteln: Überschuss (≥ 1,5 × Nachtbedarf), knapp, Defizit, Dunkelflaute (Überschuss < 20 %).
+- Tagestyp aus 7-Tage-Mitteln: Überschuss (≥ 1,5 × Nachtbedarf), knapp, Defizit, Dunkelflaute (Überschuss < 20 % des Nachtbedarfs).
 - Ein Tag gilt als *abwesend*, wenn ein Termin des Abwesenheitskalenders mindestens die Hälfte seiner Nacht abdeckt; abwesende Tage werden getrennt gelernt.
 - **Bleibt über Neustarts erhalten:** Die gelernten Tage werden gespeichert und nach einem Neustart sofort angezeigt; findet die erste Auswertung noch keine Statistik, bleiben sie stehen.
 
@@ -128,7 +132,7 @@ Beide Lernmodule können neu beginnen:
 - **Automatisch:** Beim Start wird der gespeicherte Lernstand geprüft (nur abgeschlossene Tage, plausible Energien und Zeiten, Versatz innerhalb ±180 min, gültiger Tageszustand). Kaputte oder unplausible Daten werden verworfen und neu ausgewertet, statt die Einrichtung abstürzen zu lassen; fehlgeschlagene oder leere Auswertungen werden nach 5 Minuten wiederholt.
 
 ### Backup-Reserve und Prognose-Eingang
-- Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Liegt die Dunkelflaute-Wahrscheinlichkeit über der Schwelle, wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
+- Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Erreicht die Dunkelflaute-Wahrscheinlichkeit die Schwelle (Zahl *Dunkelflaute-Schwelle*, Standard 50 %), wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
 - Ein äußerer Regelkreis kann PV-Prognose und Dunkelflaute-Wahrscheinlichkeit liefern (15-Minuten-Reihen, bis zwei Tage, 36 h gültig):
 
 ```yaml
@@ -141,7 +145,9 @@ data:
   source: "mein Modell"
 ```
 
-Von außerhalb: `POST /api/services/ampere_modbus/set_forecast?return_response` mit einem langlebigen Zugriffstoken. Ungültige Daten werden mit einer Meldung abgelehnt, die das Feld nennt.
+Bei mehreren Wechselrichtern wählt `config_entry_id` einen aus (Standard: alle). Die Antwort nennt die übernommenen Werte, Beginn und Ende. Von außerhalb: `POST /api/services/ampere_modbus/set_forecast?return_response` mit einem langlebigen Zugriffstoken. Ungültige Daten werden mit einer Meldung abgelehnt, die das Feld nennt.
+
+Sensoren *PV-Prognose 24 h* (kWh) und *Dunkelflaute-Wahrscheinlichkeit* (% des laufenden Intervalls; Höchstwerte 24/48 h und die Zeitreihe in den Attributen). Netzladen nutzt diese PV-Prognose vorrangig vor dem optionalen Prognose-Sensor.
 
 ### Uhrzeit des Wechselrichters
 Der Wechselrichter kennt nur Uhrzeiten, deshalb zählt seine Uhr für die Ladefenster. Die Uhrzeit-Karte zeigt Realzeit, hochgerechnete Wechselrichterzeit und Abweichung (Sensor, aufgezeichnet), mit den Knöpfen *Uhrzeit synchronisieren* (braucht *Schreiben erlauben*) und *Uhrzeit abrufen*.
@@ -163,13 +169,15 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS (bzw. das preisbasierte Laden in der Ampere.IQ-App) abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
 - Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
 - Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
-- Die Ladegrenzen behalten ihre Schutzreihenfolge: Ladegrenze > Entladegrenze netzparallel + 5 > Inselgrenze + 5.
+- Für die Ladegrenzen gelten zwei Schutzregeln: Ladegrenze > Entladegrenze netzparallel + 5, und Entladegrenze netzparallel > Inselgrenze + 5.
+
+**Netzwerksicherheit**: Modbus TCP kennt keine Anmeldung – wer Port 502 erreicht, kann lesen und je nach Wechselrichter schreiben. Den Wechselrichter in einem eigenen Netzsegment bzw. VLAN betreiben, Port 502 nie ins Internet freigeben und Zugriffstoken für den REST-Aufruf `set_forecast` nur dem Prognosesystem geben; nicht mehr benötigte Token widerrufen.
 
 ## Sprachen und Barrierefreiheit
 
 - Die Integration folgt der Systemsprache von Home Assistant; Karten und Fehlermeldungen folgen der Profilsprache des jeweiligen Betrachters. Unterstützt: Deutsch, Englisch, vereinfachtes Chinesisch (auch für traditionelles Chinesisch) und Japanisch; alle anderen auf Englisch.
 - Technische Namen der Experten- und gesperrten Register und ihre Optionswerte (z. B. Betriebsart „Self-use“) bleiben englisch, damit sie zum SAJ-Protokoll passen; die Registerbeschreibungen sind deutsch.
-- Die Karten folgen Apples Human Interface Guidelines und WCAG AA, automatisch geprüft im hellen und dunklen Theme: Kontrast ≥ 4,5:1, Schrift ≥ 11 px, Tippflächen ≥ 44 px, beschriftete Bedienelemente, sichtbarer Fokus, keine Bewegung bei *Bewegung reduzieren*.
+- Die Karten folgen Apples Human Interface Guidelines und WCAG AA, während der Entwicklung mit einer automatischen Prüfung im hellen und dunklen Theme getestet: Kontrast ≥ 4,5:1, Schrift ≥ 11 px, Tippflächen ≥ 44 px, beschriftete Bedienelemente, sichtbarer Fokus, keine Bewegung bei *Bewegung reduzieren*.
 
 ## Aktualisieren
 
@@ -192,7 +200,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 | „…: geschrieben …, zurückgelesen …“ | der Wechselrichter hat den Wert nicht übernommen (anderes System oder abgelehnter Wert) |
 | „Kommunikation pausiert nach Fehlern“ | Netz oder Wechselrichter ausgelastet; die nächste erfolgreiche Abfrage gibt das Schreiben wieder frei |
 | Reparatur-Hinweis „alte Modus-Texte“ | in den genannten Dateien „Aus“/„Preisgrenze“/„Automatisch“ durch `off`/`limit`/`auto` ersetzen |
-| Tagesbilanz bleibt „Lernt noch“ | braucht den Recorder und mindestens 3 vollständige Tage der Energiezähler; *Tagesbilanz neu anlernen* wertet neu aus |
+| Tagesbilanz bleibt bei „Lernt“ | braucht den Recorder und mindestens 3 vollständige Tage der Energiezähler; *Tagesbilanz neu anlernen* wertet neu aus |
 | Gelernte Werte wirken nach einer Änderung falsch | *Tagesbilanz neu anlernen* bzw. *Solarverschiebung Lernstand zurücksetzen* drücken |
 | Vorübergehende Lesefehler im Log | kurze Störungen von Wechselrichter oder Netz; zwischengespeicherte Werte bleiben, andere Blöcke laufen weiter |
 
@@ -216,7 +224,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `legacy.py` | Update-Prüfung auf alte Modus-Texte (Reparatur-Hinweis) |
 | `www/*.js` | die fünf Karten (ohne Fremdcode) |
 
-Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
+Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
 - `python -m unittest discover -s tests` – 85 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
@@ -224,7 +232,7 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.
 
-**Mitarbeit**: Issues und Pull Requests sind willkommen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
+**Mitarbeit**: Issues und Pull Requests sind willkommen. Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
 
 ## Lizenz und Dank
 

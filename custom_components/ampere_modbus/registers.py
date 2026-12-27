@@ -630,7 +630,12 @@ def _s16(v: int) -> int:
 
 
 def decode_reg(reg: Reg, words: list[int]) -> Any:
-    """Convert the raw words of a register into a value (None = invalid)."""
+    """Convert the raw words of a register into a value.
+
+    Returns:
+        Scaled number, option code, text, time or datetime; None for invalid
+        or unavailable raw values (never raises).
+    """
     w0 = words[0] & 0xFFFF
     dt = reg.dtype
     if dt == "str":
@@ -691,7 +696,16 @@ class RegisterValueError(ValueError):
 def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list[int]:
     """Convert a value into register words; checks range and options.
 
-    ``current_word`` is needed for hi/lo registers (read-modify-write).
+    Args:
+        reg: the register.
+        value: value in engineering units (time, datetime, option code or number).
+        current_word: current register word, needed for hi/lo registers (read-modify-write).
+
+    Returns:
+        The register words to write.
+
+    Raises:
+        RegisterValueError: value outside min/max, unknown option or byte/word overflow.
     """
     dt = reg.dtype
     if dt == "time":

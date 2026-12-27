@@ -219,6 +219,10 @@ class ModbusTcpClient:
 
         Returns:
             The register words (0..65535).
+
+        Raises:
+            ValueError: invalid address or count (1..125).
+            ModbusConnectionError, ModbusProtocolError, ModbusExceptionResponse: see _transact.
         """
         _check_address(address)
         if not 1 <= count <= MAX_READ_COUNT or address + count - 1 > 0xFFFF:
@@ -237,7 +241,13 @@ class ModbusTcpClient:
         return list(struct.unpack(f">{count}H", body[2:]))
 
     async def write_register(self, address: int, value: int, unit: int = 1) -> None:
-        """Write one register (function 0x06); the device echoes the request."""
+        """Write one register (function 0x06); the device echoes the request.
+
+        Raises:
+            ValueError: invalid address or value.
+            ModbusProtocolError: the echo does not match (connection closed).
+            ModbusConnectionError, ModbusExceptionResponse: see _transact.
+        """
         _check_address(address)
         _check_register_value(value)
         request = struct.pack(">BHH", FC_WRITE_SINGLE, address, value)
@@ -249,7 +259,13 @@ class ModbusTcpClient:
     async def write_registers(
         self, address: int, values: Sequence[int], unit: int = 1
     ) -> None:
-        """Write consecutive registers (function 0x10); the device echoes address and count."""
+        """Write consecutive registers (function 0x10); the device echoes address and count.
+
+        Raises:
+            ValueError: invalid address, count (1..123) or value.
+            ModbusProtocolError: the echo does not match (connection closed).
+            ModbusConnectionError, ModbusExceptionResponse: see _transact.
+        """
         _check_address(address)
         count = len(values)
         if not 1 <= count <= MAX_WRITE_COUNT or address + count - 1 > 0xFFFF:

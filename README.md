@@ -60,7 +60,7 @@ title: Grid charging                   #       ampere-battery-card, ampere-clock
 
 ## Requirements
 
-- Home Assistant 2025.1 or newer (tested with 2026.2).
+- Home Assistant 2025.1 or newer (test environment 2026.2; in daily use on the current release).
 - Ampere Storage Pro / SAJ H2 or HS2 inverter reachable by Modbus TCP (port 502, unit id usually 2) – directly or via the SAJ communication module.
 - Optional: the **Tibber** integration (prices for grid charging), a calendar for absences (e.g. *Local Calendar*), a PV forecast sensor or your own forecast model.
 - No Python packages: the Modbus client and all logic use only the Python standard library.
@@ -82,16 +82,19 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 
 | Field | Meaning | Default |
 |---|---|---|
+| Name | device name, prefix of the entity names | Ampere.StoragePro |
 | IP address, Modbus TCP port, unit id | connection to the inverter | –, 502, 2 |
 | Polling interval | seconds between polls | 15 |
-| Battery capacity, PV power, inverter power | plant data; used when the inverter does not report them | 16 kWh, 8 kW, 6 kW |
-| PV feed-in limit | upper bound for solar shifting | 60 % |
+| Battery capacity, inverter power | used when the inverter does not report them (capacity from voltage × Ah, rated power) | 16 kWh, 6 kW |
+| PV power | PV nominal power; the solar shift's feed-in limit is a percentage of it | 8 kW |
 | Read all registers | extended register table (staggered, KiwiGrid-safe) | on |
 | **Allow writing** | operation registers may be written | **off** |
 | Expert mode | expert registers may be written as well | off |
 | Tibber home | nickname of the Tibber home (empty = first home) | – |
 | PV forecast sensor | optional sensor in kWh (e.g. remaining today) | – |
 | Absence calendar | calendar whose events mark absences | – |
+
+The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max storage charge power* and *Clipping safety reserve* are stored but not used yet (reserved for later control features). The solar shift uses its own number entity *Solar shift feed-in limit* (default 60 %, 30–100 %).
 
 ## Features
 
@@ -111,13 +114,14 @@ On days with plenty of solar surplus the battery charges slowly in the morning a
 - Earlier release when feed-in reaches the feed-in limit, when the battery falls behind, or when grid charging runs.
 - Learning: full more than 3 h before PV end → 30 min later next time; not full → 60 min earlier (limit ±180 min).
 - With control on, the battery charge power limit 0x364D is set to the brake power during the brake phase and restored afterwards (at most two writes per day).
+- Field check: the SAJ protocol does not state which rated value the percentage of 0x364D refers to; the brake power is converted with the inverter's rated power. Compare the brake setting with the measured battery power once.
 
 ### Daily balance and absence calendar
 Every hour the integration reads Home Assistant's long-term statistics of its own energy counters and builds daily balances – past weeks are available immediately.
 
 - Day = hours with PV ≥ 0.05 kWh (no sunrise tables; season, shading and DST are covered).
 - Night need = house load from PV end to the next PV start; solar surplus = feed-in + battery charge in PV hours without grid charging.
-- Day type from 7-day means: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 %).
+- Day type from 7-day means: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 % of the night need).
 - A day counts as *away* when an event of the absence calendar covers at least half of its night; away days are learned separately.
 - **Kept across restarts:** the learned days are stored and shown immediately after a restart; a first evaluation that finds no statistics yet keeps them.
 
@@ -128,7 +132,7 @@ Both learning modules can start over:
 - **Automatically:** on start the stored learning data is checked (finished days only, plausible energies and times, offset within ±180 min, valid day state). Broken or implausible data is dropped and evaluated again instead of failing; failed or empty evaluations are retried after 5 minutes.
 
 ### Backup reserve and forecast input
-- Sensor *Backup reserve* (kWh) = (on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity, recorded in real time. Preview: when the dark-doldrums probability exceeds the threshold, the reserve for 12 hours of the learned night load × 1.2 is shown (preview only, not written yet).
+- Sensor *Backup reserve* (kWh) = (on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity, recorded in real time. Preview: when the dark-doldrums probability reaches the threshold (number *Dark-doldrums threshold*, default 50 %), the reserve for 12 hours of the learned night load × 1.2 is shown (preview only, not written yet).
 - An outer control loop can deliver a PV forecast and a dark-doldrums probability (15-minute series, up to two days, valid 36 h):
 
 ```yaml
@@ -141,7 +145,9 @@ data:
   source: "my model"
 ```
 
-From outside Home Assistant: `POST /api/services/ampere_modbus/set_forecast?return_response` with a long-lived access token. Invalid data is rejected with a message naming the field.
+With several inverters, `config_entry_id` selects one (default: all). The response lists the accepted values, start and end. From outside Home Assistant: `POST /api/services/ampere_modbus/set_forecast?return_response` with a long-lived access token. Invalid data is rejected with a message naming the field.
+
+Sensors *PV forecast 24 h* (kWh) and *Dark-doldrums probability* (% of the running interval; maxima of 24/48 h and the series in the attributes). Grid charging prefers this PV forecast over the optional forecast sensor.
 
 ### Inverter clock
 The inverter only knows clock times, so its clock matters for charge slots. The clock card shows real time, the extrapolated inverter time and the offset (sensor, recorded), with buttons *Sync inverter time* (needs *Allow writing*) and *Read inverter time*.
@@ -163,13 +169,15 @@ Every write is range-checked, uses read-modify-write for shared registers and is
 - **Writing is off by default.** Disable the KiwiGrid/EKD HEMS (or its price-based charging in the Ampere.IQ app) before you enable control, otherwise both systems overwrite each other. The integration detects foreign changes and steps back.
 - The proven read blocks run exactly as in version 1.6; extended blocks are staggered by cycle and bounded by time, so a parallel HEMS keeps its Modbus slot.
 - Controllers restore what they changed when Home Assistant stops or the integration unloads; values that another system changed in the meantime are left alone.
-- The SOC limits keep their protective order: charge upper limit > on-grid limit + 5 > off-grid limit + 5.
+- The SOC limits keep two protective rules: charge upper limit > on-grid discharge limit + 5, and on-grid discharge limit > off-grid limit + 5.
+
+**Network security**: Modbus TCP has no authentication – anyone who reaches port 502 can read and, depending on the inverter, write. Keep the inverter in a separate network segment or VLAN, never forward port 502 to the internet, and give access tokens for the `set_forecast` REST call only to the forecast system; revoke them when they are no longer needed.
 
 ## Languages and accessibility
 
 - The integration follows the Home Assistant system language; the cards and error messages follow each viewer's profile language. Supported: German, English, Simplified Chinese (also used for Traditional Chinese) and Japanese; all others fall back to English.
 - Technical names of expert/locked registers and their option values (e.g. app mode "Self-use") stay English, so they match the SAJ protocol; register descriptions are German (from the register table).
-- Cards follow Apple's Human Interface Guidelines and WCAG AA, checked automatically in light and dark theme: contrast ≥ 4.5:1, text ≥ 11 px, touch targets ≥ 44 px, labelled controls, visible focus, no motion with *reduce motion*.
+- Cards follow Apple's Human Interface Guidelines and WCAG AA, checked during development with an automated audit in light and dark theme: contrast ≥ 4.5:1, text ≥ 11 px, touch targets ≥ 44 px, labelled controls, visible focus, no motion with *reduce motion*.
 
 ## Upgrading
 
@@ -216,7 +224,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `legacy.py` | upgrade check for old mode texts (repair issue) |
 | `www/*.js` | the five cards (no third-party code) |
 
-Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments are English: a docstring for every function and a comment for every logical step.
+Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
 - `python -m unittest discover -s tests` – 85 unit tests with a simulated inverter, no Home Assistant needed.
@@ -224,7 +232,7 @@ Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.
 
-**Contributing**: issues and pull requests are welcome. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
+**Contributing**: issues and pull requests are welcome. Development needs Python 3.12+ for the unit tests (no packages) and, for `tests/ha_migration_check.py`, a Home Assistant installation; after changing texts run `python3 tools/build_translations.py`. Please keep the rules above: no third-party libraries, writing off by default, KiwiGrid-safe polling, tests for pure logic, texts in all four languages.
 
 ## License and credits
 

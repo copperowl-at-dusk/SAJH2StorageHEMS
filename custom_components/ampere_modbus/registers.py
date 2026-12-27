@@ -20,7 +20,7 @@ Begriffe:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from typing import Any, Callable, Iterable, Optional
 
@@ -216,7 +216,10 @@ OUT_FIELDS = [
     ("power", "Power", "u16", 1, "W", "Wirkleistung"),
     ("va", "Apparent Power", "u16", 1, "VA", "Scheinleistung"),
 ]
-GRID_PHASES = _phase("grid", 0x4031, GRID_FIELDS, "Grid")
+GRID_PHASES = [
+    replace(x, note="PDF/XLSX nennen Einheit W; als Scheinleistung in VA geführt") if x.key.endswith("_va") else x
+    for x in _phase("grid", 0x4031, GRID_FIELDS, "Grid")
+]
 INV_PHASES = _phase("inv", 0x4046, INV_FIELDS, "Inverter")
 OUT_PHASES = _phase("backup", 0x4055, OUT_FIELDS, "Backup Output")
 
@@ -439,7 +442,7 @@ CONTROL += [
       options={0: "Off", 1: "On"}, default=0),
     r("ongrid_discharge_depth", 0x3644, "On-Grid Discharge Limit", "Entladegrenze netzparallel (SOC)", unit="%",
       access="RW", tier="op", min=5, max=100, step=1, default=20, enabled=True,
-      note="Regel: Ladegrenze 3646H > dieser Wert + 5 und dieser Wert > Inselgrenze 3645H + 5"),
+      note="Regel der Integration (aus Community-Doku, nicht im PDF): Ladegrenze 3646H > dieser Wert + 5 und dieser Wert > Inselgrenze 3645H + 5"),
     r("offgrid_discharge_depth", 0x3645, "Off-Grid Discharge Limit", "Entladegrenze Inselbetrieb (SOC)", unit="%",
       access="RW", tier="op", min=5, max=100, step=1, default=10, enabled=True),
     r("charge_upper_limit", 0x3646, "Charge Upper Limit", "obere Ladegrenze (SOC)", unit="%",
@@ -703,7 +706,10 @@ def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list
 
 
 def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[str]:
-    """Plausibilitätsregeln aus dem Protokoll (3644H/3645H/3646H).
+    """Plausibilitätsregeln für 3644H/3645H/3646H.
+
+    Quelle: Community-Dokumentation (stanus74/home-assistant-saj-h2-modbus),
+    nicht im offiziellen SAJ-PDF; als Schutzregel der Integration umgesetzt.
 
     Ladegrenze > Entladegrenze netzparallel + 5 und
     Entladegrenze netzparallel > Entladegrenze Insel + 5.

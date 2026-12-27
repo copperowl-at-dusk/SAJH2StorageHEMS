@@ -56,12 +56,48 @@ CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
+async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> bool:
+    """Karten als Dashboard-Ressourcen (Typ JavaScript-Modul) eintragen.
+
+    Seit etwa Home Assistant 2026.8 werden Karten, die über extra_module_url
+    geladen werden, teils zu früh definiert und erscheinen dann nicht
+    („Custom element doesn't exist“). Ressourcen lädt der Frontend zuverlässig.
+    Vorhandene Einträge (auch von Hand angelegte) werden nur aktualisiert.
+    Gibt False zurück, wenn Ressourcen nicht verwaltbar sind (YAML-Modus).
+    """
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+        ll = hass.data.get(LOVELACE_DATA)
+    except ImportError:
+        ll = hass.data.get("lovelace")
+    resources = getattr(ll, "resources", None)
+    if resources is None or getattr(ll, "resource_mode", "storage") != "storage" \
+            or not hasattr(resources, "async_create_item"):
+        return False
+    if not getattr(resources, "loaded", True):
+        await resources.async_load()
+        resources.loaded = True
+    for url in urls:
+        base = url.split("?")[0]
+        items = [i for i in resources.async_items() if str(i.get("url", "")).split("?")[0] == base]
+        if not items:
+            await resources.async_create_item({"res_type": "module", "url": url})
+            _LOGGER.info("Added dashboard resource %s", url)
+            continue
+        first, *dupes = items
+        if first.get("url") != url or first.get("type") != "module":
+            await resources.async_update_item(first["id"], {"res_type": "module", "url": url})
+        for d in dupes:  # doppelte Einträge entfernen
+            await resources.async_delete_item(d["id"])
+    return True
+
+
 async def _async_register_card(hass: HomeAssistant) -> None:
-    """Serve the dashboard cards and load them in the frontend (no manual resource needed)."""
+    """Serve the dashboard cards and make the frontend load them (no manual step needed)."""
     if getattr(hass, "http", None) is None or hass.data.get(f"{DOMAIN}_card_registered"):
         return
     try:
-        from homeassistant.components.frontend import add_extra_js_url
         from homeassistant.components.http import StaticPathConfig
 
         files = [(f"/{DOMAIN}/{n}", WWW / n) for n in CARDS]
@@ -71,11 +107,23 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url, str(path), True) for url, path in files]
         )
-        for (url, _), mtime in zip(files, mtimes):
-            add_extra_js_url(hass, f"{url}?v={mtime}")
         hass.data[f"{DOMAIN}_card_registered"] = True
+        urls = [f"{url}?v={mtime}" for (url, _), mtime in zip(files, mtimes)]
     except Exception:  # Karten sind optional, Integration läuft auch ohne
-        _LOGGER.warning("Could not register the Ampere dashboard cards.", exc_info=True)
+        _LOGGER.warning("Could not serve the Ampere dashboard cards.", exc_info=True)
+        return
+
+    try:
+        if await _async_lovelace_resources(hass, urls):
+            return
+    except Exception:
+        _LOGGER.warning("Could not add the Ampere cards as dashboard resources.", exc_info=True)
+
+    # Rückfall (Dashboards im YAML-Modus): Laden über extra_module_url
+    from homeassistant.components.frontend import add_extra_js_url
+
+    for url in urls:
+        add_extra_js_url(hass, url)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:

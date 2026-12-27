@@ -112,6 +112,15 @@ class CodecTest(unittest.TestCase):
         self.assertEqual(R.decode_reg(self.reg("bat1_serial"), words), "B2")
 
 
+class ModuleFilterTest(unittest.TestCase):
+    def test_module_helpers(self) -> None:
+        self.assertEqual(R.module_index("bms_bat3_soc"), 3)
+        self.assertIsNone(R.module_index("bms_bat_count"))
+        self.assertEqual(R.reported_module_count({"battery_module_count": 1}), 1)
+        self.assertEqual(R.reported_module_count({"battery_module_count": 9}), 4)
+        self.assertEqual(R.reported_module_count({}), 4)
+
+
 class RulesTest(unittest.TestCase):
     def test_soc_rules(self) -> None:
         data = {"charge_upper_limit": 100, "ongrid_discharge_depth": 20, "offgrid_discharge_depth": 10}

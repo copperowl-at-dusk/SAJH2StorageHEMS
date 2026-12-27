@@ -9,7 +9,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .registers import BLOCKS, Reg, weekdays_text
+from .registers import BLOCKS, Reg, module_index, reported_module_count, weekdays_text
 
 _UNIT_CLASS = {
     "V": SensorDeviceClass.VOLTAGE,
@@ -26,8 +26,11 @@ _UNIT_CLASS = {
 _UNIT_HA = {"mA": "mA", "mV": "mV", "kΩ": "kΩ"}
 
 
-def extended_sensor_registers() -> list[Reg]:
-    """Alle gelesenen Register ohne eigene Steuer-Entität."""
+def extended_sensor_registers(module_count: int = 4) -> list[Reg]:
+    """Alle gelesenen Register ohne eigene Steuer-Entität.
+
+    Module oberhalb der gemeldeten Anzahl werden weggelassen.
+    """
     out: list[Reg] = []
     seen: set[str] = set()
     for block in BLOCKS:
@@ -37,6 +40,9 @@ def extended_sensor_registers() -> list[Reg]:
             seen.add(reg.key)
             if reg.access == "RW" and reg.tier in ("op", "expert"):
                 continue  # number/select/time zeigt den Wert bereits
+            idx = module_index(reg.key)
+            if idx is not None and idx > module_count:
+                continue  # Modul vom Wechselrichter nicht gemeldet
             out.append(reg)
     return out
 

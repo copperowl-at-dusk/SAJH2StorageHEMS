@@ -1,6 +1,6 @@
 # Development strategy – MAG-Ampere-Storage-Pro-Connect
 
-Status: 1.9.0b8 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.0.0 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -124,7 +124,7 @@ After that, the old HEMS can be switched off. Until then, coexistence (principle
 ## 4. Release process
 
 1. Every change goes in a branch, then a pull request (description in English), then a review, then a merge into `main`.
-2. The version in `manifest.json` equals the release tag (PEP 440, for example `1.9.0b8`). Betas are published as pre-releases in the Marketplace.
+2. The version in `manifest.json` equals the release tag (PEP 440, for example `2.0.0` or `2.1.0b1`). Betas are published as pre-releases in the Marketplace.
 3. Before each release:
    - unit tests
    - `node --check` on all cards

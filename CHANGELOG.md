@@ -2,6 +2,20 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.0.0
+First stable release of the 1.9 beta line. It is the basis for replacing an existing HEMS; until that is done, the integration still runs alongside the KiwiGrid/EKD HEMS.
+
+- **Grid charging by price** (Tibber): plan only, price limit or automatic; efficiency check, own charge slot, original settings restored.
+- **Learned daily balance**: night need, solar surplus, day type and absences come from long-term statistics. What has been learned survives restarts, and can be re-learned by hand or repairs itself.
+- **Self-adapting solar charge shifting** to the midday peak, with a feed-in limit and a learned offset.
+- **Forecast interface** `set_forecast` (PV, dark-doldrums probability) and a backup-reserve preview.
+- **Battery health, inverter clock and full register access** with safety tiers and SOC protection rules.
+- **Multilingual**: UI in English, German, Simplified Chinese and Japanese; documentation in English, German and Simplified Chinese with screenshots per language.
+- **Cards** follow the Apple Human Interface Guidelines and WCAG AA.
+- **Migration from 1.x**: entity IDs and recorder history are kept. A repair issue points to dashboards or automations that still use the old mode texts.
+- **Documentation**: English code comments throughout; `dev_strategy.md` with the principles and the roadmap.
+- **Breaking change from 1.8 and earlier**: mode select options are now `off` / `limit` / `auto`.
+
 ## 1.9.0b8
 - Daily balance card: the statistics source line ("Long-term statistics (hourly)") follows the viewer's language instead of the server language.
 - README screenshots per language: English, German and Simplified Chinese versions of all card images.

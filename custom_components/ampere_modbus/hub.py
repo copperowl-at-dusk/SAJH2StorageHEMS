@@ -1,4 +1,11 @@
-"""Ampere Modbus Hub."""
+"""Ampere Modbus hub: polling, extended register blocks and all writes.
+
+The hub is a DataUpdateCoordinator.  Every poll first reads the proven legacy
+blocks exactly as in version 1.6 (KiwiGrid coexistence), then the extended
+blocks of registers.py staggered by cycle and bounded by time.  Writes and
+polls never run at the same time (``_io_lock``); every write is range
+checked, uses read-modify-write for shared registers and is read back.
+"""
 
 import asyncio
 import logging
@@ -48,11 +55,11 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class WriteNotAllowedError(Exception):
-    """Schreiben ist für dieses Register oder in dieser Konfiguration nicht erlaubt."""
+    """Writing is not allowed for this register or in this configuration."""
 
 
 class WriteVerifyError(Exception):
-    """Rücklesen nach dem Schreiben ergab einen anderen Wert."""
+    """Reading back after the write returned a different value."""
 
 
 class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
@@ -105,9 +112,16 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         extended_read: bool = True,
         config_entry: Any = None,
     ):
+        """Set up polling; nothing is read until the first refresh.
+
+        Args:
+            write_enabled: allow writing operation registers.
+            expert_enabled: also allow expert registers (requires write_enabled).
+            extended_read: read the complete register table besides the legacy blocks.
+        """
         coordinator_kwargs: dict[str, Any] = {}
         if config_entry is not None:
-            # HA erwartet den Config-Entry explizit (Pflicht ab HA 2026.8)
+            # HA expects the config entry explicitly (required from HA 2026.8)
             coordinator_kwargs["config_entry"] = config_entry
         super().__init__(
             hass,
@@ -136,24 +150,24 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self._failure_count: int = 0
         self._last_good_grid_ac_data: dict = {}
 
-        # Erweiterung: vollständige Registertabelle (registers.py)
+        # Extension: complete register table (registers.py)
         self.write_enabled = bool(write_enabled)
         self.expert_enabled = bool(expert_enabled)
         self.extended_read = bool(extended_read)
-        self._io_lock = asyncio.Lock()  # Update-Zyklus und Schreibvorgänge nie gleichzeitig
+        self._io_lock = asyncio.Lock()  # update cycle and writes never at the same time
         self._cycle: int = 0
         self._block_exceptions: dict[str, int] = {}
         self._unsupported_blocks: set[str] = set()
         self._static_done: set[str] = set()
         self._force_config_read = True
         self._last_setting_sn: Optional[int] = None
-        self._raw_words: dict[int, int] = {}  # zuletzt gelesene Rohwerte des Steuerbereichs
+        self._raw_words: dict[int, int] = {}  # last raw words of the control area
         interval = max(1.0, float(scan_interval))
         self.MEDIUM_EVERY = max(1, round(self.MEDIUM_SECONDS / interval))
         self.SLOW_EVERY = max(self.MEDIUM_EVERY, round(self.SLOW_SECONDS / interval))
-        # Zeitbasierte Untergrenze: Dauert ein Zyklus länger als das Abfrageintervall
-        # (Pausen für den Parallelbetrieb mit KiwiGrid), werden Blöcke trotzdem
-        # spätestens nach Intervall × 1,2 gelesen.
+        # Time-based lower bound: if a cycle takes longer than the polling
+        # interval (pauses for KiwiGrid coexistence), blocks are still read at
+        # the latest after interval × 1.2.
         _t0 = time.monotonic()
         self._group_read_at: dict[str, float] = {g: _t0 for g in ("static", "medium", "slow", "config")}
 
@@ -175,8 +189,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
 
         try:
             await client.close()
-            # Wie bisher: kurze Pause nach dem Schließen, damit der TCP-Stack
-            # des SAJ (parallel KiwiGrid) den Socket sicher freigibt.
+            # As before: short pause after closing so that the SAJ TCP stack
+            # (shared with KiwiGrid) reliably frees the socket.
             await asyncio.sleep(0.20)
             return not client.connected
 
@@ -320,8 +334,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 asyncio.TimeoutError,
             ) as e:
                 last_error = e
-                # Erweiterte Blöcke (reset_on_exception=False) nur im Debug-Log,
-                # damit die Warnungszahl mit der Vorversion vergleichbar bleibt.
+                # Extended blocks (reset_on_exception=False) log at debug level only,
+                # so the number of warnings stays comparable with the previous version.
                 (_LOGGER.warning if reset_on_exception else _LOGGER.debug)(
                     "Modbus read attempt %s/%s failed at address %s (count %s): %s [%s]",
                     attempt,
@@ -331,8 +345,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     e,
                     type(e).__name__,
                 )
-                # Eine Exception-Antwort des Geräts (z. B. Illegal Data Address) ist
-                # kein Transportfehler; für die erweiterten Blöcke bleibt der Socket offen.
+                # An exception response of the device (e.g. Illegal Data Address) is
+                # no transport error; for the extended blocks the socket stays open.
                 if reset_on_exception or not isinstance(e, ModbusExceptionResponse):
                     await self._reset_connection_after_error()
 
@@ -410,19 +424,20 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             return False
 
     # ------------------------------------------------------------------
-    # Erweiterte Register (registers.py)
+    # Extended registers (registers.py)
     # ------------------------------------------------------------------
-    # Takt der erweiterten Blöcke in Sekunden; daraus werden die Zyklen je nach
-    # Abfrageintervall berechnet (bei 5 s: alle 12 bzw. 60 Zyklen).
+    # Cadence of the extended blocks in seconds; the cycles follow from the
+    # polling interval (at 5 s: every 12 or 60 cycles).
     MEDIUM_SECONDS = 60
     SLOW_SECONDS = 300
     MEDIUM_EVERY = 4
     SLOW_EVERY = 20
-    UNSUPPORTED_AFTER = 2  # Illegal-Address-Antworten in Folge -> Block abschalten
-    WRITE_SETTLE_SECONDS = 0.5
-    EXTENDED_BUDGET_SECONDS = 40.0  # eigenes Zeitbudget, gefährdet den Kernzyklus nicht
+    UNSUPPORTED_AFTER = 2  # Illegal Data Address answers in a row -> switch the block off
+    WRITE_SETTLE_SECONDS = 0.5   # wait before reading back a write
+    EXTENDED_BUDGET_SECONDS = 40.0  # own time budget, never endangers the core cycle
 
     def _group_overdue(self, group: str, now: float) -> bool:
+        """True if a slow group has not been read for its cadence × 1.2."""
         seconds = self.MEDIUM_SECONDS if group == "medium" else self.SLOW_SECONDS
         return now - self._group_read_at.get(group, now) >= seconds * 1.2
 
@@ -430,7 +445,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         """Return the extended blocks due in this cycle (staggered by cycle, bounded by time)."""
         c = self._cycle
         now = time.monotonic()
-        # höchstens eine der langsamen Gruppen je Zyklus nachholen (Staffelung)
+        # catch up at most one of the slow groups per cycle (staggering)
         late = next((g for g in ("config", "slow", "static") if self._group_overdue(g, now)), None)
         due: list[Block] = []
         for block in BLOCKS:
@@ -452,7 +467,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return due
 
     def _stamp_clock(self, target: dict) -> None:
-        """Abweichung der Wechselrichter-Uhr zum Lesezeitpunkt festhalten."""
+        """Record the inverter clock offset at the moment of reading."""
         raw = target.get("inverter_time")
         if not raw:
             return
@@ -465,7 +480,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         target["inverter_time_read_at"] = now.isoformat(timespec="seconds")
 
     async def async_read_clock(self) -> dict:
-        """Uhrzeit des Wechselrichters sofort lesen (0x4000, 4 Register)."""
+        """Read the inverter clock now (0x4000, 4 registers)."""
         reg = next(r for r in STATUS if r.key == "inverter_time")
         async with self._io_lock:
             try:
@@ -479,6 +494,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return data
 
     async def _read_block(self, block: Block) -> dict:
+        """Read one extended block (no retry, socket kept on exception answers) and decode it."""
         words = await self.read_holding_registers(
             self._unit, block.start, block.count, max_retries=0, reset_on_exception=False
         )
@@ -511,7 +527,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     if block.group == "config":
                         config_ok = False
                     continue
-                # Transportfehler: Rest dieses Zyklus auslassen, nicht weiter neu verbinden
+                # transport error: skip the rest of this cycle, do not reconnect again
                 _LOGGER.debug("Extended block %s failed, skipping remaining blocks this cycle: %s", block.name, err)
                 if block.group == "config":
                     config_ok = False
@@ -535,14 +551,16 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             self._last_setting_sn = sn
 
     # ------------------------------------------------------------------
-    # Schreiben
+    # Writing
     # ------------------------------------------------------------------
     def can_write(self, reg: Reg) -> bool:
+        """True if the options allow writing this register (tier op, or expert in expert mode)."""
         if not self.write_enabled or not reg.writable:
             return False
         return reg.tier == "op" or (reg.tier == "expert" and self.expert_enabled)
 
     async def _write_words(self, address: int, words: list[int]) -> None:
+        """Send words to consecutive registers (single or multiple write)."""
         await self.ensure_modbus_connection()
         async with self._read_lock:
             if not self._client or not self._client.connected:
@@ -605,11 +623,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             try:
                 current = None
                 if reg.dtype in ("hi", "lo"):
-                    # Read-modify-write: das andere Byte (Tage bzw. Leistung) erhalten
+                    # read-modify-write: keep the other byte (weekdays or power)
                     current = (await self.read_holding_registers(self._unit, reg.address, 1, max_retries=1))[0]
                 if key == "cmd_set_time" and value == "now":
-                    # Zeit erst hier bestimmen: Das Warten auf die laufende Abfrage
-                    # (Parallelbetrieb mit KiwiGrid) dauert sonst mehrere Sekunden.
+                    # Take the time only here: waiting for the running poll
+                    # (KiwiGrid coexistence) would otherwise take several seconds.
                     stamp = dt_util.now() + timedelta(milliseconds=500)
                     value = stamp.replace(microsecond=0, tzinfo=None)
                 words = encode_reg(reg, value, current)
@@ -628,7 +646,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 new_value = decode_reg(reg, back)
                 data = dict(self.data or {})
                 data[key] = new_value
-                # Partner-Feld im selben Register (Tage/Leistung) aktualisieren
+                # update the partner field in the same register (weekdays/power)
                 for other in CONTROL_BY_KEY.values():
                     if other.address == reg.address and other.key != key and other.dtype in ("hi", "lo"):
                         data[other.key] = decode_reg(other, back)
@@ -817,6 +835,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
 
 
     def decode_16bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
+        """Legacy decoder: UInt16 at ``position``; returns (value, next position)."""
         value: Any = 0
         try:
             value = to_uint16([register[position]])
@@ -827,6 +846,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return value, position
 
     def decode_16bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
+        """Legacy decoder: Int16 at ``position``; returns (value, next position)."""
         value: Any = 0
         try:
             value = to_int16([register[position]])
@@ -837,6 +857,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return value, position
 
     def decode_32bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
+        """Legacy decoder: UInt32 (high word first); returns (value, next position)."""
         value: Any = 0
         try:
             value = to_uint32(register[position : position + 2])
@@ -847,6 +868,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return value, position
 
     def decode_32bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
+        """Legacy decoder: Int32 (high word first); returns (value, next position)."""
         value: Any = 0
         try:
             value = to_int32(register[position : position + 2])
@@ -859,6 +881,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     def decode_string(
         self, length: int, register: List[int], position: int
     ) -> tuple[str, int]:
+        """Legacy decoder: ASCII string of ``length`` registers; returns (text, next position)."""
         register_of_string: List[int] = []
         for i in range(length):
             register_of_string.append(register[position + i])
@@ -997,6 +1020,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return data
 
     async def read_modbus_inverter_data(self) -> dict:
+        """Legacy block 0x8F00 (29 registers): device type, serial number, versions."""
         register_list = await self.read_holding_registers(self._unit, 0x8F00, 29)
         position = 0
         data = {}
@@ -1037,6 +1061,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         return data
 
     async def read_modbus_device_data(self) -> dict:
+        """Legacy block 0x4004 (7 registers): working mode, faults."""
         register_list = await self.read_holding_registers(self._unit, 0x4004, 7)
         position = 0
         data = {}

@@ -32,6 +32,7 @@ from .forecast_ha import ForecastInput, async_register_services
 from .gridcharge import GridChargeController
 from .reserve_ha import ReserveModel
 from .balance_ha import BalanceModel
+from .shift_ha import ShiftController
 from .hub import AmpereStorageProModbusHub
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 
 
 WWW = Path(__file__).parent / "www"
-CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js")
+CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js", "ampere-shift-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
@@ -222,9 +223,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # Netzladen ist optional
         _LOGGER.warning("Grid charging could not be set up.", exc_info=True)
 
+    shift = ShiftController(hass, entry, hub, balance, gridcharge)
+    try:
+        await shift.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["shift"] = shift
+    except Exception:  # Solarverschiebung ist optional
+        _LOGGER.warning("Solar charge shifting could not be set up.", exc_info=True)
+
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
+        await shift.async_unload()
         await gridcharge.async_unload()
         forecast.async_unload()
         balance.async_unload()
@@ -252,6 +261,9 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload an Ampere Storage Pro Modbus config entry."""
     hub = _get_hub(hass, entry)
+    shift = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shift")
+    if shift is not None:
+        await shift.async_unload()
     gridcharge = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("gridcharge")
     if gridcharge is not None:
         await gridcharge.async_unload()

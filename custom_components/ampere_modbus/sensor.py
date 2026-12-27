@@ -102,6 +102,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
                      NightNeedSensor(bal, entry.entry_id, hub_name, device_info),
                      SurplusSensor(bal, entry.entry_id, hub_name, device_info)]
 
+    sc = hub_data.get("shift")
+    if sc is not None:
+        from .shift_ha import ShiftSensor
+
+        entities.append(ShiftSensor(sc, entry.entry_id, hub_name, device_info))
+
     from .clock import InverterClockOffsetSensor
 
     entities.append(InverterClockOffsetSensor(hub, entry.entry_id, hub_name, device_info))

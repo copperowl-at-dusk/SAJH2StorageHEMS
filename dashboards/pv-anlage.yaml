@@ -1,0 +1,61 @@
+# Dashboard „PV Anlage“ für MAG-Ampere-Storage-Pro-Connect
+# Stand: Version 1.9.0b3
+# Einfügen: Dashboard öffnen → ⋮ → Bearbeiten → ⋮ → Raw-Konfigurationseditor → alles ersetzen.
+# Die Karten werden von der Integration selbst als Dashboard-Ressourcen eingetragen.
+views:
+  - title: Parametrierung
+    path: parametrierung
+    icon: mdi:tune-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Netzladen
+            icon: mdi:transmission-tower-import
+          - type: custom:ampere-grid-charge-card
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Solarverschiebung
+            icon: mdi:sun-clock
+          - type: custom:ampere-shift-card
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Tagesbilanz
+            icon: mdi:scale-balance
+          - type: custom:ampere-balance-card
+            grid_options:
+              columns: full
+  - title: Wartung
+    path: wartung
+    icon: mdi:battery-heart-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Batteriespeicher
+            icon: mdi:home-battery
+          - type: custom:ampere-battery-card
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: Uhrzeit
+            icon: mdi:clock-outline
+          - type: custom:ampere-clock-card
+            grid_options:
+              columns: full

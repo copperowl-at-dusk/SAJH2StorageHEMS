@@ -1,0 +1,266 @@
+/*
+ * Ampere Shift Card – Solar-Ladeverschiebung (Mittagsspitze statt Morgen)
+ * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ *
+ * Konfiguration (alles optional):
+ *   type: custom:ampere-shift-card
+ *   entity: sensor.<name>_solarverschiebung
+ *   title: Solarverschiebung
+ */
+
+const SH_VERSION = "1.0.0";
+const SH_ACCENT = "var(--primary-color, #03a9f4)";
+const SH_SUN = "var(--warning-color, #ffa600)";
+const SH_TEXT = {
+  de: {
+    title: "Solarverschiebung",
+    s_off: "Aus", s_no_data: "Keine Daten", s_waiting_pv: "Wartet auf PV", s_not_today: "Heute nicht",
+    s_braking: "Bremst", s_released: "Freigegeben", s_done: "Tag beendet",
+    off: "Aus", auto: "Automatisch",
+    dayType: "Tagestyp", release: "Volle Ladung ab", offset: "Lernversatz", brake: "Bremsleistung",
+    t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
+    s_brake: "Bremsleistung am Morgen", s_latest: "Späteste Freigabe", s_export: "Einspeisegrenze (% PV-Leistung)",
+    control: "Am Wechselrichter umsetzen", controlOn: "Ein – Ladeleistungsgrenze wird gesetzt",
+    controlOff: "Aus – nur Planung, kein Eingriff", controlLocked: "Schreiben ist in den Optionen gesperrt",
+    pv: "PV-Fenster (gelernt)", braked: "gebremst", planned: "geplante Freigabe", actual: "Freigabe", latest: "späteste",
+    history: "Letzte Tage", h_day: "Tag", h_shift: "Verschoben", h_rel: "Freigabe", h_full: "Voll um", h_why: "Grund",
+    yes: "ja", no: "nein", none: "–",
+    hint_off: "Der Speicher lädt wie gewohnt sofort mit Solarstrom.",
+    hint_auto: "An Überschusstagen lädt der Speicher morgens gebremst und nimmt die Mittagsspitze auf. Bei knapper Sonne oder Dunkelflaute bleibt alles wie gewohnt.",
+    notFound: "Kein Sensor „Solarverschiebung“ gefunden. Bitte Integration ab Version 1.9.0b3 verwenden.",
+  },
+  en: {
+    title: "Solar charge shifting",
+    s_off: "Off", s_no_data: "No data", s_waiting_pv: "Waiting for PV", s_not_today: "Not today",
+    s_braking: "Braking", s_released: "Released", s_done: "Day over",
+    off: "Off", auto: "Automatic",
+    dayType: "Day type", release: "Full charge from", offset: "Learned offset", brake: "Brake power",
+    t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
+    s_brake: "Brake power in the morning", s_latest: "Latest release", s_export: "Feed-in limit (% of PV power)",
+    control: "Apply on inverter", controlOn: "On – charge power limit is set",
+    controlOff: "Off – planning only, no control", controlLocked: "Writing is disabled in the options",
+    pv: "PV window (learned)", braked: "braked", planned: "planned release", actual: "release", latest: "latest",
+    history: "Recent days", h_day: "Day", h_shift: "Shifted", h_rel: "Release", h_full: "Full at", h_why: "Reason",
+    yes: "yes", no: "no", none: "–",
+    hint_off: "The battery charges from solar right away as usual.",
+    hint_auto: "On surplus days the battery charges slowly in the morning and takes the midday peak. With little sun or dark doldrums nothing changes.",
+    notFound: "No “solar charge shifting” sensor found. Use integration 1.9.0b3 or newer.",
+  },
+};
+const SH_STATUS_COLOR = {
+  braking: SH_ACCENT, released: "var(--success-color, #43a047)", not_today: "var(--disabled-text-color, #9e9e9e)",
+  waiting_pv: SH_SUN, done: "var(--disabled-text-color, #9e9e9e)", off: "var(--disabled-text-color, #9e9e9e)",
+  no_data: "var(--error-color, #db4437)",
+};
+const shEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+class AmpereShiftCard extends HTMLElement {
+  static getStubConfig() { return {}; }
+  setConfig(config) {
+    this._config = { ...(config || {}) };
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+  getCardSize() { return 8; }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this.clientWidth;
+        if (w && Math.abs(w - (this._w || 0)) > 8 && !this._dragging) { this._w = w; this._render(); }
+      });
+    }
+    this._ro?.observe(this);
+  }
+  disconnectedCallback() { this._ro?.disconnect(); }
+
+  set hass(hass) {
+    this._hass = hass;
+    const st = this._state();
+    if (st !== this._last && !this._dragging) { this._last = st; this._render(); }
+  }
+
+  _lang() { return (this._hass?.locale?.language || "de").startsWith("de") ? "de" : "en"; }
+  _t(k) { return SH_TEXT[this._lang()][k] ?? SH_TEXT.de[k] ?? k; }
+  _loc() { return this._lang() === "de" ? "de-DE" : "en-US"; }
+  _hm(iso) { return iso ? new Date(iso).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }) : "–"; }
+  _num(v, d = 1, u = "") {
+    if (v == null || Number.isNaN(Number(v))) return "–";
+    if (u === "h") { const m = Math.round(Number(v) * 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} Uhr`; }
+    const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
+    return u ? `${s} ${u}` : s;
+  }
+  _state() {
+    const states = this._hass?.states || {};
+    if (this._config?.entity) return states[this._config.entity];
+    if (this._id && states[this._id]) return states[this._id];
+    const hit = Object.values(states).find((s) => s.attributes?.ampere_shift === true);
+    this._id = hit?.entity_id;
+    return hit;
+  }
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data)
+      .then(() => { if (this._err) { this._err = null; this._render(); } })
+      .catch((e) => { this._err = e?.message || String(e); this._render(); });
+  }
+
+  _timeline(a) {
+    const host = this.clientWidth || 600;
+    const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36)), H = 64, L = 8, R = 8, Y = 22, BH = 16;
+    const day = new Date(); day.setHours(0, 0, 0, 0);
+    const t0 = day.getTime() + 4 * 3600e3, t1 = day.getTime() + 22 * 3600e3;
+    const x = (iso) => { const t = typeof iso === "number" ? iso : new Date(iso).getTime(); return L + (W - L - R) * ((Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0)); };
+    let svg = `<rect class="track" x="${L}" y="${Y}" width="${W - L - R}" height="${BH}" rx="4"/>`;
+    if (a.pv_start && a.pv_end) svg += `<rect class="pvw" x="${x(a.pv_start)}" y="${Y}" width="${x(a.pv_end) - x(a.pv_start)}" height="${BH}" rx="4"/>`;
+    if (a.shift_today && a.pv_start) {
+      const endB = a.released_at || a.release_at;
+      if (endB) svg += `<rect class="brk" x="${x(a.pv_start)}" y="${Y + 3}" width="${Math.max(0, x(endB) - x(a.pv_start))}" height="${BH - 6}" rx="3"/>`;
+    }
+    const lat = day.getTime() + Number(a.latest_release || 14) * 3600e3;
+    svg += `<line class="lat" x1="${x(lat)}" x2="${x(lat)}" y1="${Y - 4}" y2="${Y + BH + 4}"/>`;
+    if (a.release_at) svg += `<line class="plan" x1="${x(a.release_at)}" x2="${x(a.release_at)}" y1="${Y - 6}" y2="${Y + BH + 6}"/>`;
+    if (a.released_at) svg += `<line class="act" x1="${x(a.released_at)}" x2="${x(a.released_at)}" y1="${Y - 6}" y2="${Y + BH + 6}"/>`;
+    svg += `<line class="now" x1="${x(Date.now())}" x2="${x(Date.now())}" y1="${Y - 8}" y2="${Y + BH + 8}"/>`;
+    for (let h = 4; h <= 22; h += (W < 500 ? 4 : 2)) {
+      svg += `<text class="tick" x="${x(day.getTime() + h * 3600e3)}" y="${H - 4}" text-anchor="middle">${h}</text>`;
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${svg}</svg>
+      <div class="legend"><span><i class="sw" style="background:${SH_SUN};opacity:.35"></i>${shEsc(this._t("pv"))}</span>
+      <span><i class="sw" style="background:${SH_ACCENT}"></i>${shEsc(this._t("braked"))}</span>
+      <span><i class="ln dash"></i>${shEsc(this._t("planned"))}</span><span><i class="ln act"></i>${shEsc(this._t("actual"))}</span>
+      <span><i class="ln lat"></i>${shEsc(this._t("latest"))}</span></div>`;
+  }
+
+  _slider(key, label, value, min, max, step, unit, d) {
+    return `<div class="srow"><div class="slabel"><span>${shEsc(label)}</span><b id="v-${key}">${shEsc(this._num(value, d, unit))}</b></div>
+      <input type="range" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._hass) return;
+    const st = this._last;
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="msg">${shEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
+      return;
+    }
+    const a = this._a = st.attributes || {};
+    const status = st.state;
+    const mode = a.mode || "off";
+    const locked = !a.write_allowed;
+    const segs = ["off", "auto"].map((m) => `<button class="seg${m === mode ? " on" : ""}" data-mode="${m}">${shEsc(this._t(m))}</button>`).join("");
+    const hist = (a.history || []).slice().reverse().map((h) => `<tr><td>${shEsc(new Date(h.day + "T12:00").toLocaleDateString(this._loc(), { day: "2-digit", month: "2-digit" }))}</td>
+      <td>${shEsc(h.shift ? this._t("yes") : this._t("no"))}</td><td>${shEsc(h.released_at ? this._hm(h.released_at) : this._t("none"))}</td>
+      <td>${shEsc(h.full_time || this._t("none"))}</td><td class="why">${shEsc(h.release_reason || h.learning || "")}</td></tr>`).join("");
+    const relLabel = a.released_at ? this._hm(a.released_at) : a.release_at ? this._hm(a.release_at) : "–";
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head"><div class="htop"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>
+          <span class="pill" style="--pc:${SH_STATUS_COLOR[status] || SH_ACCENT}">${shEsc(this._t("s_" + status))}</span></div>
+          <div class="hmsg">${shEsc(a.message || "")}</div></div>
+        <div class="segs">${segs}</div>
+        <div class="layout">
+          <div class="col">
+            <div class="kpis">
+              <div class="kpi"><span>${shEsc(this._t("dayType"))}</span><b>${shEsc(this._t("t_" + (a.day_type || "learning")))}</b></div>
+              <div class="kpi"><span>${shEsc(this._t("release"))}</span><b>${shEsc(a.shift_today ? relLabel : "–")}</b></div>
+              <div class="kpi"><span>${shEsc(this._t("offset"))}</span><b>${shEsc((a.offset_min > 0 ? "+" : "") + (a.offset_min ?? 0))}</b><small>min</small></div>
+              <div class="kpi"><span>${shEsc(this._t("brake"))}</span><b>${shEsc(this._num(a.brake_kw, 1))}</b><small>kW</small></div>
+            </div>
+            <div class="tl">${this._timeline(a)}</div>
+          </div>
+          <div class="col side">
+            <div class="hint">${shEsc(this._t("hint_" + mode))}</div>
+            ${mode === "auto" ? this._slider("brake_kw", this._t("s_brake"), a.brake_kw, 0.2, 6, 0.1, "kW", 1)
+              + this._slider("latest_release", this._t("s_latest"), a.latest_release, 11, 16, 0.5, "h", 1)
+              + this._slider("export_limit_pct", this._t("s_export"), a.export_limit_pct, 30, 100, 5, "%", 0) : ""}
+            ${mode === "auto" ? `<label class="ctrl${locked ? " locked" : ""}"><span class="ctext"><b>${shEsc(this._t("control"))}</b>
+              <small>${shEsc(locked ? this._t("controlLocked") : a.active ? this._t("controlOn") : this._t("controlOff"))}</small></span>
+              <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}></label>` : ""}
+            ${this._err || a.error ? `<div class="err">${shEsc(this._err || a.error)}</div>` : ""}
+          </div>
+        </div>
+        ${hist ? `<div class="hist"><div class="htitle">${shEsc(this._t("history"))}</div><table>
+          <tr><th>${shEsc(this._t("h_day"))}</th><th>${shEsc(this._t("h_shift"))}</th><th>${shEsc(this._t("h_rel"))}</th><th>${shEsc(this._t("h_full"))}</th><th class="why">${shEsc(this._t("h_why"))}</th></tr>${hist}</table></div>` : ""}
+      </ha-card>${this._style()}`;
+    this._bind();
+  }
+
+  _bind() {
+    const r = this.shadowRoot, ids = this._a?.entities || {};
+    r.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
+      if (ids.mode) { this._err = null; this._call("select", "select_option", { entity_id: ids.mode, option: SH_TEXT.de[b.dataset.mode] }); }
+    }));
+    r.querySelectorAll('input[type="range"]').forEach((el) => {
+      const key = el.dataset.key;
+      const send = () => { this._dragging = false; if (ids[key]) this._call("number", "set_value", { entity_id: ids[key], value: Number(el.value) }); };
+      el.addEventListener("input", () => { this._dragging = true; const v = r.getElementById(`v-${key}`); if (v) v.textContent = this._num(el.value, Number(el.dataset.d), el.dataset.unit); });
+      el.addEventListener("change", send);
+      el.addEventListener("blur", () => { if (this._dragging) send(); });
+    });
+    const tg = r.querySelector(".toggle");
+    if (tg) tg.addEventListener("change", () => { if (ids.active) this._call("switch", tg.checked ? "turn_on" : "turn_off", { entity_id: ids.active }); });
+  }
+
+  _style() {
+    return `<style>
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
+      .msg { padding: 16px; color: var(--secondary-text-color); }
+      .head { background: ${SH_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
+      .htop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .title { font-size: 1.2em; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .hmsg { margin-top: 6px; line-height: 1.35; opacity: .95; }
+      .segs { display: flex; gap: 6px; padding: 12px 18px 4px; max-width: 360px; }
+      .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color);
+             padding: 8px 6px; border-radius: 10px; font: inherit; cursor: pointer; }
+      .seg.on { background: ${SH_ACCENT}; border-color: ${SH_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
+      .layout { display: block; } .col { min-width: 0; padding: 8px 18px; }
+      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .kpi b { font-size: 1.2em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .tl { margin-top: 10px; } .tl svg { width: 100%; height: auto; display: block; }
+      .track { fill: var(--secondary-background-color, rgba(127,127,127,.12)); }
+      .pvw { fill: ${SH_SUN}; opacity: .35; } .brk { fill: ${SH_ACCENT}; }
+      .plan { stroke: var(--primary-text-color); stroke-width: 1.5; stroke-dasharray: 3 3; }
+      .act { stroke: var(--success-color, #43a047); stroke-width: 2.5; }
+      .lat { stroke: var(--error-color, #db4437); stroke-width: 1.2; opacity: .8; }
+      .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .6; }
+      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .8em; color: var(--secondary-text-color); margin-top: 2px; }
+      .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+      .ln { display: inline-block; width: 12px; height: 0; border-top: 2px solid var(--primary-text-color); margin-right: 5px; vertical-align: 3px; }
+      .ln.dash { border-top-style: dashed; } .ln.act { border-color: var(--success-color, #43a047); } .ln.lat { border-color: var(--error-color, #db4437); }
+      .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .srow { padding: 6px 0; } .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
+      input[type="range"] { width: 100%; accent-color: ${SH_ACCENT}; margin: 6px 0 0; }
+      .ctrl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px;
+              border-radius: 10px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); cursor: pointer; }
+      .ctrl.locked { opacity: .6; cursor: not-allowed; } .ctext small { display: block; color: var(--secondary-text-color); margin-top: 2px; }
+      .toggle { appearance: none; width: 40px; height: 22px; border-radius: 11px; background: var(--disabled-text-color, #bbb); position: relative; flex: 0 0 auto; }
+      .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
+      .toggle:checked { background: ${SH_ACCENT}; } .toggle:checked::after { left: 21px; }
+      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: .9em; }
+      .hist { padding: 6px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .htitle { font-weight: 600; margin: 6px 0; }
+      table { width: 100%; border-collapse: collapse; font-size: .9em; }
+      th { text-align: left; color: var(--secondary-text-color); font-weight: 500; padding: 4px 6px 4px 0; }
+      td { padding: 4px 6px 4px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.15)); }
+      @container (min-width: 700px) {
+        .layout { display: grid; grid-template-columns: 3fr 2fr; }
+        .col.side { border-left: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+        .kpis { grid-template-columns: repeat(4, 1fr); }
+      }
+      @container (max-width: 420px) { .why { display: none; } .head, .segs, .col, .hist { padding-left: 14px; padding-right: 14px; } }
+    </style>`;
+  }
+}
+
+if (!customElements.get("ampere-shift-card")) customElements.define("ampere-shift-card", AmpereShiftCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ampere-shift-card")) {
+  window.customCards.push({ type: "ampere-shift-card", name: "Ampere Solarverschiebung",
+    description: "Speicher an Überschusstagen erst zur Mittagsspitze voll laden", preview: false });
+}
+console.info(`%c AMPERE-SHIFT-CARD %c ${SH_VERSION} `, "color:#fff;background:#03a9f4", "");

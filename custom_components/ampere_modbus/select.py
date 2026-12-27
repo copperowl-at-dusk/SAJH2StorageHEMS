@@ -23,6 +23,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     ctl = controller_for(hass, entry)
     if ctl is not None:
         async_add_entities([GridChargeModeSelect(ctl, entry.entry_id, name, device_info)])
+    sc = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("shift")
+    if sc is not None:
+        from .shift_ha import ShiftModeSelect
+        async_add_entities([ShiftModeSelect(sc, entry.entry_id, name, device_info)])
     return True
 
 

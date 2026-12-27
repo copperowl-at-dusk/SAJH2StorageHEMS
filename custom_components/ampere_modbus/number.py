@@ -31,6 +31,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if reserve is not None:
         from .reserve_ha import DunkelflauteThresholdNumber
         async_add_entities([DunkelflauteThresholdNumber(reserve, entry.entry_id, name, device_info)])
+    sc = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shift")
+    if sc is not None:
+        from .shift_ha import NUMBERS as SHIFT_NUMBERS, ShiftNumber
+        async_add_entities([ShiftNumber(sc, entry.entry_id, name, device_info, spec) for spec in SHIFT_NUMBERS])
     return True
 
 

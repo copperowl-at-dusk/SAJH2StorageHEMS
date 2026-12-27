@@ -20,6 +20,7 @@ Begriffe:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from typing import Any, Callable, Iterable, Optional
@@ -747,3 +748,25 @@ def iter_all_documented() -> list[Reg]:
     """Alle Register (eindeutig je Schlüssel), sortiert nach Adresse – für die Dokumentation."""
     regs = list(REGISTERS_BY_KEY.values())
     return sorted(regs, key=lambda x: (x.address, x.dtype != "lo"))
+
+
+_MODULE_KEY = re.compile(r"^bms_bat(\d)_")
+
+
+def module_index(key: str) -> Optional[int]:
+    """Nummer des Batteriemoduls (1–4) für Schlüssel bms_batN_…, sonst None."""
+    m = _MODULE_KEY.match(key)
+    return int(m.group(1)) if m else None
+
+
+def reported_module_count(data: Optional[dict[str, Any]]) -> int:
+    """Vom Wechselrichter gemeldete Anzahl Batteriemodule (0xA000), begrenzt auf 1–4.
+
+    Unbekannt (noch keine Daten): 4, damit nichts fälschlich ausgeblendet wird.
+    """
+    raw = (data or {}).get("battery_module_count")
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return 4
+    return min(max(n, 1), 4)

@@ -25,6 +25,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
 from .hub import AmpereStorageProModbusHub
+from homeassistant.helpers import entity_registry as er
+
+from .registers import REGISTERS_BY_KEY, module_index, reported_module_count
 from .sensor_ext import AmpereRegisterSensor, extended_sensor_registers
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,13 +66,29 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     ]
 
     if getattr(hub, "extended_read", True):
+        module_count = reported_module_count(hub.data)
         entities.extend(
             AmpereRegisterSensor(hub, entry.entry_id, hub_name, device_info, reg)
-            for reg in extended_sensor_registers()
+            for reg in extended_sensor_registers(module_count)
         )
+        _remove_unreported_module_entities(hass, entry.entry_id, module_count)
 
     async_add_entities(entities)
     return True
+
+
+def _remove_unreported_module_entities(hass, entry_id: str, module_count: int) -> None:
+    """Remove registry entries of battery modules the inverter does not report."""
+    registry = er.async_get(hass)
+    for key in REGISTERS_BY_KEY:
+        idx = module_index(key)
+        if idx is None or idx <= module_count:
+            continue
+        unique_id = f"{DOMAIN}_{entry_id}_reg_{key}"
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+        if entity_id:
+            _LOGGER.debug("Removing %s: battery module %s not reported by inverter", entity_id, idx)
+            registry.async_remove(entity_id)
 
 
 class AmpereSensor(CoordinatorEntity, SensorEntity):

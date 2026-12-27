@@ -9,7 +9,7 @@
  *   history_days: 30                         # Verlauf SOH/Temperatur
  */
 
-const CARD_VERSION = "1.0.0";
+const CARD_VERSION = "1.1.0";
 
 const TEXT = {
   de: {
@@ -92,8 +92,10 @@ const TEXT = {
   },
 };
 
+// Akzentfarbe folgt dem Theme (HA-Standard: Hellblau #03A9F4)
+const ACCENT = "var(--primary-color, #03a9f4)";
 const COLORS = {
-  green: "#7CBF3F",
+  green: "#43A047",
   amber: "#F0C43C",
   red: "#E5533D",
   grey: "#9AA4AD",
@@ -272,6 +274,8 @@ class AmpereBatteryCard extends HTMLElement {
           <div class="brow"><span>${esc(this._t("bmsHw"))}</span><b>${esc(this._version(a.bms_hardware))}</b></div>
         </div>
 
+        <div class="layout">
+        <div class="col">
         <div class="section">
           <div class="row status">
             <span class="label">${esc(this._t("realtime"))}</span>
@@ -284,10 +288,12 @@ class AmpereBatteryCard extends HTMLElement {
         </div>
 
         <div class="section rings">
-          ${this._ring(a.soc, this._t("soc"), COLORS.green)}
+          ${this._ring(a.soc, this._t("soc"), ACCENT)}
           ${this._ring(a.soh, this._t("soh"), sohColor)}
         </div>
 
+        </div>
+        <div class="col">
         <div class="section">
           <div class="section-title">${esc(this._t("stack"))}</div>
           ${this._row(this._t("voltage"), esc(this._fmt(a.voltage, 1, "V")))}
@@ -304,12 +310,18 @@ class AmpereBatteryCard extends HTMLElement {
           ${this._row(this._t("errors"), esc(a.error_count ?? "–"))}
         </div>
 
-        <div class="section">
+        </div>
+        </div>
+        <div class="section trend">
           <div class="section-title">${esc(this._t("trend"))} · ${esc(days)} ${esc(this._t("days"))}</div>
-          <div class="trend-label">${esc(this._t("soh"))}</div>
-          ${this._spark(hist[a.entity_soh], "%", sohColor)}
-          <div class="trend-label">${esc(this._t("temperature"))}</div>
-          ${this._spark(hist[a.entity_temperature], "°C", COLORS.amber)}
+          <div class="trend-item">
+            <div class="trend-label">${esc(this._t("soh"))}</div>
+            ${this._spark(hist[a.entity_soh], "%", sohColor)}
+          </div>
+          <div class="trend-item">
+            <div class="trend-label">${esc(this._t("temperature"))}</div>
+            ${this._spark(hist[a.entity_temperature], "°C", COLORS.amber)}
+          </div>
         </div>
 
         <div class="footer">${esc(this._t("updated"))}: ${esc(updated)}</div>
@@ -319,17 +331,21 @@ class AmpereBatteryCard extends HTMLElement {
 
   _style() {
     return `<style>
-      ha-card { overflow: hidden; }
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; }
-      .banner { background: ${COLORS.green}; color: #fff; padding: 14px 18px 10px; }
+      .banner { background: ${ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 10px; }
       .banner-title { font-size: 1.25em; font-weight: 600; margin-bottom: 6px; }
-      .brow { display: flex; justify-content: space-between; padding: 4px 0; font-size: 1em; }
+      .brow { display: flex; justify-content: space-between; padding: 4px 0; font-size: 1em; gap: 12px; }
+      .brow span { opacity: .9; }
+      .layout { display: block; }
+      .col { min-width: 0; }
       .brow b { font-weight: 600; }
       .section { padding: 10px 18px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .section-title { font-weight: 600; margin: 2px 0 6px; }
       .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; gap: 12px; }
       .label { color: var(--secondary-text-color); }
-      .value { font-weight: 600; text-align: right; display: inline-flex; align-items: center; gap: 6px; }
+      .value { font-weight: 600; text-align: right; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
       .value.warn { color: ${COLORS.red}; }
       .icon { width: 22px; height: 22px; }
       .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
@@ -346,6 +362,24 @@ class AmpereBatteryCard extends HTMLElement {
       .spark-scale { display: flex; justify-content: space-between; font-size: .8em; color: var(--secondary-text-color); }
       .nodata { font-size: .9em; color: var(--secondary-text-color); padding: 6px 0; }
       .footer { text-align: center; color: var(--secondary-text-color); padding: 12px; font-size: .95em; }
+      /* Breite Karte (PC): Kopfzeile als Kacheln, zwei Spalten */
+      @container (min-width: 640px) {
+        .banner { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; padding: 16px 22px 14px; }
+        .banner-title { grid-column: 1 / -1; }
+        .brow { flex-direction: column; justify-content: flex-start; gap: 2px; }
+        .brow b { font-size: 1.15em; }
+        .layout { display: grid; grid-template-columns: 1fr 1fr; }
+        .layout .col:first-child { border-right: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+        .ring { max-width: 170px; }
+        .trend { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+        .trend .section-title { grid-column: 1 / -1; }
+      }
+      /* Schmale Karte (Handy) */
+      @container (max-width: 380px) {
+        .section, .banner { padding-left: 14px; padding-right: 14px; }
+        .row { font-size: .95em; }
+        .big { font-size: 18px; }
+      }
     </style>`;
   }
 }

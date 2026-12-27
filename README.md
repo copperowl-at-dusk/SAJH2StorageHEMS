@@ -24,7 +24,7 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 2. [Requirements](#requirements)
 3. [Installation](#installation)
 4. [Setup](#setup)
-5. [Features](#features) – grid charging · solar charge shifting · daily balance · backup reserve and forecast input · inverter clock · battery health · register access
+5. [Features](#features) – grid charging · solar charge shifting · daily balance · re-learn and self-repair · backup reserve and forecast input · inverter clock · battery health · register access
 6. [Safety and KiwiGrid/EKD coexistence](#safety-and-kiwigridekd-coexistence)
 7. [Languages and accessibility](#languages-and-accessibility)
 8. [Upgrading](#upgrading)
@@ -119,6 +119,13 @@ Every hour the integration reads Home Assistant's long-term statistics of its ow
 - Night need = house load from PV end to the next PV start; solar surplus = feed-in + battery charge in PV hours without grid charging.
 - Day type from 7-day means: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 %).
 - A day counts as *away* when an event of the absence calendar covers at least half of its night; away days are learned separately.
+- **Kept across restarts:** the learned days are stored and shown immediately after a restart; a first evaluation that finds no statistics yet keeps them.
+
+### Re-learn and self-repair
+Both learning modules can start over:
+
+- **By hand:** button *Re-learn daily balance* (forget all days, evaluate the statistics again) and *Reset solar shift learning* (clear learned offset, history and today's decision, decide again from the current balance; an active brake is released first, settings stay). Both cards offer the button at the bottom with a confirmation step and show when and how the last re-learn happened.
+- **Automatically:** on start the stored learning data is checked (finished days only, plausible energies and times, offset within ±180 min, valid day state). Broken or implausible data is dropped and evaluated again instead of failing; failed or empty evaluations are retried after 5 minutes.
 
 ### Backup reserve and forecast input
 - Sensor *Backup reserve* (kWh) = (on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity, recorded in real time. Preview: when the dark-doldrums probability exceeds the threshold, the reserve for 12 hours of the learned night load × 1.2 is shown (preview only, not written yet).
@@ -185,7 +192,8 @@ Earlier versions: see [CHANGELOG.md](CHANGELOG.md).
 | "…: wrote …, read back …" | the inverter did not keep the value (another system or a rejected value) |
 | "Communication paused after errors" | network or inverter busy; the next successful poll resumes writing |
 | Repair issue "old mode texts" | replace "Aus"/"Preisgrenze"/"Automatisch" with `off`/`limit`/`auto` in the listed files |
-| Daily balance stays "learning" | needs the recorder and at least 3 complete days of the energy counters |
+| Daily balance stays "learning" | needs the recorder and at least 3 complete days of the energy counters; *Re-learn daily balance* evaluates again |
+| Learned values look wrong after a change | press *Re-learn daily balance* or *Reset solar shift learning* |
 | Temporary read errors in the log | short inverter/network faults; cached values are kept, other blocks continue |
 
 For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `configuration.yaml`.
@@ -211,7 +219,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
-- `python -m unittest discover -s tests` – 80 unit tests with a simulated inverter, no Home Assistant needed.
+- `python -m unittest discover -s tests` – 85 unit tests with a simulated inverter, no Home Assistant needed.
 - `tests/ha_migration_check.py` – old vs. new version on the same configuration with recorder (needs a Home Assistant installation); exits non-zero on unexpected changes.
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.

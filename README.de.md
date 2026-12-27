@@ -24,7 +24,7 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 2. [Voraussetzungen](#voraussetzungen)
 3. [Installation](#installation)
 4. [Einrichtung](#einrichtung)
-5. [Funktionen](#funktionen) – Netzladen · Solarverschiebung · Tagesbilanz · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
+5. [Funktionen](#funktionen) – Netzladen · Solarverschiebung · Tagesbilanz · Neu anlernen · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
 6. [Sicherheit und Parallelbetrieb mit KiwiGrid/EKD](#sicherheit-und-parallelbetrieb-mit-kiwigridekd)
 7. [Sprachen und Barrierefreiheit](#sprachen-und-barrierefreiheit)
 8. [Aktualisieren](#aktualisieren)
@@ -119,6 +119,13 @@ Stündlich liest die Integration die Langzeitstatistik ihrer eigenen Energiezäh
 - Nachtbedarf = Hausverbrauch vom PV-Ende bis zum nächsten PV-Beginn; Solarüberschuss = Einspeisung + Batterieladung in den PV-Stunden ohne Netzladung.
 - Tagestyp aus 7-Tage-Mitteln: Überschuss (≥ 1,5 × Nachtbedarf), knapp, Defizit, Dunkelflaute (Überschuss < 20 %).
 - Ein Tag gilt als *abwesend*, wenn ein Termin des Abwesenheitskalenders mindestens die Hälfte seiner Nacht abdeckt; abwesende Tage werden getrennt gelernt.
+- **Bleibt über Neustarts erhalten:** Die gelernten Tage werden gespeichert und nach einem Neustart sofort angezeigt; findet die erste Auswertung noch keine Statistik, bleiben sie stehen.
+
+### Neu anlernen und Selbstreparatur
+Beide Lernmodule können neu beginnen:
+
+- **Von Hand:** Knopf *Tagesbilanz neu anlernen* (alle Tage verwerfen, Statistik neu auswerten) und *Solarverschiebung Lernstand zurücksetzen* (gelernten Versatz, Verlauf und die heutige Entscheidung löschen, aus der aktuellen Tagesbilanz neu entscheiden; eine laufende Bremse wird vorher gelöst, Einstellungen bleiben). Beide Karten bieten den Knopf unten mit Rückfrage an und zeigen, wann und wie zuletzt neu angelernt wurde.
+- **Automatisch:** Beim Start wird der gespeicherte Lernstand geprüft (nur abgeschlossene Tage, plausible Energien und Zeiten, Versatz innerhalb ±180 min, gültiger Tageszustand). Kaputte oder unplausible Daten werden verworfen und neu ausgewertet, statt die Einrichtung abstürzen zu lassen; fehlgeschlagene oder leere Auswertungen werden nach 5 Minuten wiederholt.
 
 ### Backup-Reserve und Prognose-Eingang
 - Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Liegt die Dunkelflaute-Wahrscheinlichkeit über der Schwelle, wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
@@ -185,7 +192,8 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 | „…: geschrieben …, zurückgelesen …“ | der Wechselrichter hat den Wert nicht übernommen (anderes System oder abgelehnter Wert) |
 | „Kommunikation pausiert nach Fehlern“ | Netz oder Wechselrichter ausgelastet; die nächste erfolgreiche Abfrage gibt das Schreiben wieder frei |
 | Reparatur-Hinweis „alte Modus-Texte“ | in den genannten Dateien „Aus“/„Preisgrenze“/„Automatisch“ durch `off`/`limit`/`auto` ersetzen |
-| Tagesbilanz bleibt „Lernt noch“ | braucht den Recorder und mindestens 3 vollständige Tage der Energiezähler |
+| Tagesbilanz bleibt „Lernt noch“ | braucht den Recorder und mindestens 3 vollständige Tage der Energiezähler; *Tagesbilanz neu anlernen* wertet neu aus |
+| Gelernte Werte wirken nach einer Änderung falsch | *Tagesbilanz neu anlernen* bzw. *Solarverschiebung Lernstand zurücksetzen* drücken |
 | Vorübergehende Lesefehler im Log | kurze Störungen von Wechselrichter oder Netz; zwischengespeicherte Werte bleiben, andere Blöcke laufen weiter |
 
 Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_components.ampere_modbus: debug` eintragen.
@@ -211,7 +219,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
-- `python -m unittest discover -s tests` – 80 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
+- `python -m unittest discover -s tests` – 85 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
 - `tests/ha_migration_check.py` – alte gegen neue Version auf derselben Konfiguration mit Recorder (braucht eine Home-Assistant-Installation); schlägt bei unerwarteten Änderungen fehl.
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.

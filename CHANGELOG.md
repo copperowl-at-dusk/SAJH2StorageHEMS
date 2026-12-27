@@ -2,6 +2,11 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 1.9.0b6
+- The learned daily balance is stored and restored on start; the solar shift no longer starts without its PV window after a restart.
+- **Re-learn by hand:** buttons *Re-learn daily balance* and *Reset solar shift learning*, also in both cards with a confirmation step.
+- **Automatic self-repair:** broken or implausible stored learning data is reset on start and evaluated again; failed or empty evaluations are retried after 5 minutes.
+
 ## 1.9.0b5
 - Repair issue (Settings → Repairs) when YAML files or dashboards still use the old mode texts "Aus", "Preisgrenze" or "Automatisch" together with the mode selects. Nothing is changed automatically.
 - Card colours of the accessibility layer only apply in browsers that support `color-mix()`; older app WebViews keep the previous colours.

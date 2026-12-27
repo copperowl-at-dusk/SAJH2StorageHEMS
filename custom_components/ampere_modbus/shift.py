@@ -292,6 +292,7 @@ def sanitize_store(data: dict[str, Any], today: datetime) -> tuple[dict[str, Any
             dropped.append("saved_limit")
     # History and pending days: dicts with a valid day; pending at most three days old.
     def _day_ok(item: Any, max_age: Optional[int]) -> bool:
+        """True if ``item`` has a readable day, at most ``max_age`` days old."""
         try:
             day = datetime.fromisoformat(str(item["day"])).date()
         except (KeyError, TypeError, ValueError):

@@ -1,17 +1,19 @@
 /*
- * Ampere Balance Card – Lernmodell Tagesbilanz (Nachtbedarf und Solarüberschuss)
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Balance Card – daily balance learning model (night need and solar surplus)
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-balance-card
- *   entity: sensor.<name>_tagesbilanz   # sonst automatisch gefunden
- *   title: Tagesbilanz
- *   days: 21                            # gezeigte Tage (max. 28)
+ *   entity: sensor.<name>_daily_balance   # otherwise found automatically
+ *   title: Daily balance
+ *   days: 21                              # days shown (max. 28)
  */
 
 const BL_VERSION = "1.2.0";
+// Theme colours (Home Assistant default: light blue primary, amber warning).
 const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
+// UI texts per card language; backend texts arrive already translated.
 const BL_TEXT = {
   de: {
     confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Neu anlernen", confirmQ: "Alle gelernten Tage verwerfen und die Statistik neu auswerten?",
@@ -92,6 +94,7 @@ function blLang(hass) {
   if (code.startsWith("ja")) return "ja";
   return "en";
 }
+// Colour per day type (always shown together with its text).
 const BL_TYPE_COLOR = {
   surplus: "var(--success-color, #43a047)", tight: "var(--warning-color, #ffa600)",
   deficit: "var(--error-color, #db4437)", dark: "var(--purple-color, #926bc7)", learning: "var(--disabled-text-color, #9e9e9e)",
@@ -99,14 +102,19 @@ const BL_TYPE_COLOR = {
 const blEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereBalanceCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { days: 21, ...(config || {}) };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() { return 7; }
+  /** Size hints for the sections dashboard. */
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
+  /** Card added to the page: create the shadow DOM and watch the width. */
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) {
       this._ro = new ResizeObserver(() => {
@@ -116,28 +124,35 @@ class AmpereBalanceCard extends HTMLElement {
     }
     this._ro?.observe(this);
   }
+  /** Card removed: stop observers and timers. */
   disconnectedCallback() { this._ro?.disconnect(); }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const st = this._state();
     if (st !== this._last) { this._last = st; this._render(); }
   }
 
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
   _lang() { return blLang(this._hass); }
+  /** Locale for number, date and time formatting. */
   _loc() { return BL_LOCALES[this._lang()]; }
   // Backend texts come in every language; show the viewer's, else the system language.
   _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(k, vars) {
     let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
     return s;
   }
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
     const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return unit ? `${s} ${unit}` : s;
   }
+  /** The sensor state this card shows (configured entity or found by its marker attribute). */
   _state() {
     const states = this._hass?.states || {};
     if (this._config?.entity) return states[this._config.entity];
@@ -147,6 +162,7 @@ class AmpereBalanceCard extends HTMLElement {
     return hit;
   }
 
+  /** SVG bar chart: night need vs. solar surplus per day, plus the 'battery full' row. */
   _chart(days) {
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 196 : 166, L = 30, R = 6, T = 16, B = 22;
@@ -168,7 +184,7 @@ class AmpereBalanceCard extends HTMLElement {
       if (i % every === 0 || i === n - 1) ticks += `<text class="tick" x="${(x0 + bw).toFixed(1)}" y="${H - 7}" text-anchor="middle">${blEsc(label)}</text>`;
     });
     const yl = [0, max / 2, max].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
-    // Zeile „Speicher voll um“ (6–18 Uhr)
+    // Row "battery full at" (06:00–18:00)
     const HH = 54, yt = (m) => 8 + (HH - 18) * (1 - (m - 360) / 720);
     let dots = "";
     days.forEach((d, i) => {
@@ -191,6 +207,7 @@ class AmpereBalanceCard extends HTMLElement {
       <svg viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}">${fl}${dots}</svg>`;
   }
 
+  /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
     const st = this._last;
@@ -256,6 +273,7 @@ class AmpereBalanceCard extends HTMLElement {
   }
 
 
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }

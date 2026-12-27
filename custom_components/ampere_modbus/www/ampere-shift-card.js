@@ -1,16 +1,18 @@
 /*
- * Ampere Shift Card – Solar-Ladeverschiebung (Mittagsspitze statt Morgen)
- * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ * Ampere Shift Card – solar charge shifting (midday peak instead of morning)
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
  *
- * Konfiguration (alles optional):
+ * Configuration (all optional):
  *   type: custom:ampere-shift-card
- *   entity: sensor.<name>_solarverschiebung
- *   title: Solarverschiebung
+ *   entity: sensor.<name>_solar_charge_shifting   # otherwise found automatically
+ *   title: Solar charge shifting
  */
 
 const SH_VERSION = "1.1.0";
+// Theme colours: accent for the brake phase, amber for the PV window.
 const SH_ACCENT = "var(--primary-color, #03a9f4)";
 const SH_SUN = "var(--warning-color, #ffa600)";
+// UI texts per card language; backend texts arrive already translated.
 const SH_TEXT = {
   de: {
     confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Lernstand zurücksetzen", confirmQ: "Gelernten Versatz und Verlauf löschen und heute neu entscheiden? Die Einstellungen bleiben.",
@@ -99,6 +101,7 @@ function shLang(hass) {
   if (code.startsWith("ja")) return "ja";
   return "en";
 }
+// Colour of the status pill per state (always shown with its text).
 const SH_STATUS_COLOR = {
   braking: SH_ACCENT, released: "var(--success-color, #43a047)", not_today: "var(--disabled-text-color, #9e9e9e)",
   waiting_pv: SH_SUN, done: "var(--disabled-text-color, #9e9e9e)", off: "var(--disabled-text-color, #9e9e9e)",
@@ -107,14 +110,19 @@ const SH_STATUS_COLOR = {
 const shEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 class AmpereShiftCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
+  /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { ...(config || {}) };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
+  /** Approximate height in rows for the masonry dashboard. */
   getCardSize() { return 8; }
+  /** Size hints for the sections dashboard. */
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
+  /** Card added to the page: create the shadow DOM and watch the width. */
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) {
       this._ro = new ResizeObserver(() => {
@@ -124,30 +132,38 @@ class AmpereShiftCard extends HTMLElement {
     }
     this._ro?.observe(this);
   }
+  /** Card removed: stop observers and timers. */
   disconnectedCallback() { this._ro?.disconnect(); }
 
+  /** Home Assistant pushes a new state object; re-render only if our data changed. */
   set hass(hass) {
     this._hass = hass;
     const st = this._state();
     if (st !== this._last && !this._dragging) { this._last = st; this._render(); }
   }
 
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
   _lang() { return shLang(this._hass); }
+  /** Translated UI text for key, with {placeholders} filled in. */
   _t(k, vars) {
     let s = SH_TEXT[this._lang()][k] ?? SH_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
     return s;
   }
+  /** Locale for number, date and time formatting. */
   _loc() { return SH_LOCALES[this._lang()]; }
   // Backend texts come in every language; show the viewer's, else the system language.
   _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
+  /** Clock time (hh:mm) of an ISO timestamp in the card locale. */
   _hm(iso) { return iso ? new Date(iso).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }) : "–"; }
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _num(v, d = 1, u = "") {
     if (v == null || Number.isNaN(Number(v))) return "–";
     if (u === "h") { const m = Math.round(Number(v) * 60); return new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }); }
     const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return u ? `${s} ${u}` : s;
   }
+  /** The sensor state this card shows (configured entity or found by its marker attribute). */
   _state() {
     const states = this._hass?.states || {};
     if (this._config?.entity) return states[this._config.entity];
@@ -156,12 +172,14 @@ class AmpereShiftCard extends HTMLElement {
     this._id = hit?.entity_id;
     return hit;
   }
+  /** Call a Home Assistant action and show errors in the card. */
   _call(domain, service, data) {
     return this._hass.callService(domain, service, data)
       .then(() => { if (this._err) { this._err = null; this._render(); } })
       .catch((e) => { this._err = e?.message || String(e); this._render(); });
   }
 
+  /** Day timeline: learned PV window, brake phase, planned/actual/latest release. */
   _timeline(a) {
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36)), H = 64, L = 8, R = 8, Y = 22, BH = 16;
@@ -189,13 +207,16 @@ class AmpereShiftCard extends HTMLElement {
       <span><i class="ln lat"></i>${shEsc(this._t("latest"))}</span></div>`;
   }
 
+  /** One labelled range slider for a number entity. */
   _slider(key, label, value, min, max, step, unit, d) {
     return `<div class="srow"><div class="slabel"><span>${shEsc(label)}</span><b id="v-${key}">${shEsc(this._num(value, d, unit))}</b></div>
       <input type="range" aria-label="${shEsc(label)}" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
   }
 
+  /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
+    // Without the status sensor only a hint is shown.
     const st = this._last;
     if (!st) {
       this.shadowRoot.innerHTML = `<ha-card><div class="msg">${shEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
@@ -205,11 +226,15 @@ class AmpereShiftCard extends HTMLElement {
     const status = st.state;
     const mode = a.mode || "off";
     const locked = !a.write_allowed;
+    // Mode buttons (option keys, labels translated).
     const segs = ["off", "auto"].map((m) => `<button class="seg${m === mode ? " on" : ""}" aria-pressed="${m === mode}" data-mode="${m}">${shEsc(this._t(m))}</button>`).join("");
+    // Recent days, newest first; the reason column is hidden on narrow cards.
     const hist = (a.history || []).slice().reverse().map((h) => `<tr><td>${shEsc(new Date(h.day + "T12:00").toLocaleDateString(this._loc(), { day: "2-digit", month: "2-digit" }))}</td>
       <td>${shEsc(h.shift ? this._t("yes") : this._t("no"))}</td><td>${shEsc(h.released_at ? this._hm(h.released_at) : this._t("none"))}</td>
       <td>${shEsc(h.full_time || this._t("none"))}</td><td class="why">${shEsc(this._msg(h.release_reason_texts, h.release_reason) || this._msg(h.learning_texts, h.learning))}</td></tr>`).join("");
+    // Actual release time if released, else the planned one.
     const relLabel = a.released_at ? this._hm(a.released_at) : a.release_at ? this._hm(a.release_at) : "–";
+    // Header, modes, key figures + timeline, settings (auto mode only), history, reset row.
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head"><div class="htop"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>
@@ -271,6 +296,7 @@ class AmpereShiftCard extends HTMLElement {
   }
 
 
+  /** Attach event handlers after rendering. */
   _bind() {
     const r = this.shadowRoot, ids = this._a?.entities || {};
     r.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
@@ -287,6 +313,7 @@ class AmpereShiftCard extends HTMLElement {
     if (tg) tg.addEventListener("change", () => { if (ids.active) this._call("switch", tg.checked ? "turn_on" : "turn_off", { entity_id: ids.active }); });
   }
 
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }

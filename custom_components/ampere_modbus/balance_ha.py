@@ -139,6 +139,7 @@ class BalanceModel:
         """Try again in RETRY after a failed or empty evaluation (automatic self-repair)."""
         if self._retry_unsub is None:
             async def _retry(_now) -> None:
+                """Timer fired: evaluate again."""
                 self._retry_unsub = None
                 await self.async_refresh()
             self._retry_unsub = async_call_later(self.hass, RETRY, _retry)

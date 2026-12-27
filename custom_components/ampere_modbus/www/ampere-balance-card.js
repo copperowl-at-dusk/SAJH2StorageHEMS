@@ -1,0 +1,212 @@
+/*
+ * Ampere Balance Card – Lernmodell Tagesbilanz (Nachtbedarf und Solarüberschuss)
+ * Teil von MAG-Ampere-Storage-Pro-Connect. Keine Fremdbibliotheken.
+ *
+ * Konfiguration (alles optional):
+ *   type: custom:ampere-balance-card
+ *   entity: sensor.<name>_tagesbilanz   # sonst automatisch gefunden
+ *   title: Tagesbilanz
+ *   days: 21                            # gezeigte Tage (max. 28)
+ */
+
+const BL_VERSION = "1.0.0";
+const BL_ACCENT = "var(--primary-color, #03a9f4)";
+const BL_SUN = "var(--warning-color, #ffa600)";
+const BL_TEXT = {
+  de: {
+    title: "Tagesbilanz",
+    t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
+    m_surplus: "Der Solarüberschuss reicht {r}× für Abend und Nacht – der Speicher könnte später am Tag laden.",
+    m_tight: "Der Solarüberschuss deckt Abend und Nacht gerade so ({r}×) – Laden nicht verschieben.",
+    m_deficit: "Der Solarüberschuss deckt nur {p} % von Abend und Nacht – hier hilft die Netzladung.",
+    m_dark: "Kaum Solarüberschuss – Dunkelflaute. Netzladung und Reserve sind gefragt.",
+    m_learning: "Das Lernmodell sammelt noch Tage (mindestens 3).",
+    night: "Nachtbedarf Ø", surplus: "Solarüberschuss Ø", ratio: "Verhältnis", full: "Speicher voll Ø",
+    perDay: "je Tag", never: "nie", chartN: "Nachtbedarf", chartS: "Solarüberschuss",
+    fullRow: "Speicher voll um", learned: "{n} Tage gelernt", updated: "Stand",
+    notFound: "Kein Sensor „Tagesbilanz“ gefunden. Bitte Integration ab Version 1.9.0b1 verwenden.",
+    night_info: "{h} h Nacht, {kw} kW im Mittel",
+  },
+  en: {
+    title: "Daily balance",
+    t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
+    m_surplus: "Solar surplus covers evening and night {r}× – the battery could charge later in the day.",
+    m_tight: "Solar surplus just covers evening and night ({r}×) – do not delay charging.",
+    m_deficit: "Solar surplus covers only {p} % of evening and night – grid charging helps here.",
+    m_dark: "Hardly any solar surplus – dark doldrums. Grid charging and reserve matter.",
+    m_learning: "The model is still collecting days (at least 3).",
+    night: "Night need avg.", surplus: "Solar surplus avg.", ratio: "Ratio", full: "Battery full avg.",
+    perDay: "per day", never: "never", chartN: "Night need", chartS: "Solar surplus",
+    fullRow: "Battery full at", learned: "{n} days learned", updated: "Updated",
+    notFound: "No “daily balance” sensor found. Use integration 1.9.0b1 or newer.",
+    night_info: "{h} h night, {kw} kW on average",
+  },
+};
+const BL_TYPE_COLOR = {
+  surplus: "var(--success-color, #43a047)", tight: "var(--warning-color, #ffa600)",
+  deficit: "var(--error-color, #db4437)", dark: "var(--purple-color, #926bc7)", learning: "var(--disabled-text-color, #9e9e9e)",
+};
+const blEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+class AmpereBalanceCard extends HTMLElement {
+  static getStubConfig() { return {}; }
+  setConfig(config) {
+    this._config = { days: 21, ...(config || {}) };
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+  getCardSize() { return 7; }
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this.clientWidth;
+        if (w && Math.abs(w - (this._w || 0)) > 8) { this._w = w; this._render(); }
+      });
+    }
+    this._ro?.observe(this);
+  }
+  disconnectedCallback() { this._ro?.disconnect(); }
+
+  set hass(hass) {
+    this._hass = hass;
+    const st = this._state();
+    if (st !== this._last) { this._last = st; this._render(); }
+  }
+
+  _lang() { return (this._hass?.locale?.language || "de").startsWith("de") ? "de" : "en"; }
+  _t(k, vars) {
+    let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.de[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
+    return s;
+  }
+  _num(v, d = 1, unit = "") {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
+    const s = Number(v).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    return unit ? `${s} ${unit}` : s;
+  }
+  _state() {
+    const states = this._hass?.states || {};
+    if (this._config?.entity) return states[this._config.entity];
+    if (this._id && states[this._id]) return states[this._id];
+    const hit = Object.values(states).find((s) => s.attributes?.ampere_balance === true);
+    this._id = hit?.entity_id;
+    return hit;
+  }
+
+  _chart(days) {
+    const host = this.clientWidth || 600;
+    const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 196 : 166, L = 30, R = 6, T = 16, B = 22;
+    const n = days.length;
+    if (!n) return "";
+    const vals = days.flatMap((d) => [d.night_kwh || 0, d.surplus_kwh || 0]);
+    const max = Math.max(1, ...vals) * 1.1;
+    const y = (v) => T + (H - T - B) * (1 - v / max);
+    const slot = (W - L - R) / n, bw = Math.max(2, slot * 0.36);
+    const loc = this._lang() === "de" ? "de-DE" : "en-US";
+    let bars = "", ticks = "";
+    days.forEach((d, i) => {
+      const x0 = L + i * slot + slot * 0.12;
+      const label = new Date(`${d.day}T12:00:00`).toLocaleDateString(loc, { day: "2-digit", month: "2-digit" });
+      if (d.night_kwh != null) bars += `<rect class="bn" x="${x0.toFixed(1)}" y="${y(d.night_kwh).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.night_kwh)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartN"))} ${blEsc(this._num(d.night_kwh, 1, "kWh"))}</title></rect>`;
+      bars += `<rect class="bs" x="${(x0 + bw).toFixed(1)}" y="${y(d.surplus_kwh || 0).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(d.surplus_kwh || 0)).toFixed(1)}"><title>${blEsc(label)} · ${blEsc(this._t("chartS"))} ${blEsc(this._num(d.surplus_kwh, 1, "kWh"))}</title></rect>`;
+      const every = W < 500 ? 7 : 3;
+      if (i % every === 0 || i === n - 1) ticks += `<text class="tick" x="${(x0 + bw).toFixed(1)}" y="${H - 7}" text-anchor="middle">${blEsc(label)}</text>`;
+    });
+    const yl = [0, max / 2, max].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
+    // Zeile „Speicher voll um“ (6–18 Uhr)
+    const HH = 54, yt = (m) => 8 + (HH - 18) * (1 - (m - 360) / 720);
+    let dots = "";
+    days.forEach((d, i) => {
+      const cx = L + i * slot + slot * 0.12 + bw;
+      if (d.full_time) {
+        const m = Math.min(1080, Math.max(360, Number(d.full_time.slice(0, 2)) * 60 + Number(d.full_time.slice(3))));
+        dots += `<circle class="dot" cx="${cx.toFixed(1)}" cy="${yt(m).toFixed(1)}" r="3.5"><title>${blEsc(d.day)} · ${blEsc(d.full_time)}</title></circle>`;
+      } else {
+        dots += `<text class="never" x="${cx.toFixed(1)}" y="${HH - 6}" text-anchor="middle">·</text>`;
+      }
+    });
+    const fl = [[360, "6"], [720, "12"], [1080, "18"]].map(([m, l]) => `<text class="tick" x="${L - 5}" y="${yt(m) + 4}" text-anchor="end">${l}</text><line class="grid" x1="${L}" x2="${W - R}" y1="${yt(m)}" y2="${yt(m)}"/>`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        ${yl}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>${bars}${ticks}
+        <text class="tick" x="${L - 5}" y="9" text-anchor="end">kWh</text></svg>
+      <div class="legend"><span><i class="sw" style="background:${BL_ACCENT}"></i>${blEsc(this._t("chartN"))}</span>
+        <span><i class="sw" style="background:${BL_SUN}"></i>${blEsc(this._t("chartS"))}</span></div>
+      <div class="sub">${blEsc(this._t("fullRow"))}</div>
+      <svg viewBox="0 0 ${W} ${HH}" width="${W}" height="${HH}">${fl}${dots}</svg>`;
+  }
+
+  _render() {
+    if (!this.shadowRoot || !this._hass) return;
+    const st = this._last;
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="msg">${blEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
+      return;
+    }
+    const a = st.attributes || {};
+    const type = st.state in BL_TYPE_COLOR ? st.state : "learning";
+    const r = a.ratio == null ? NaN : Number(a.ratio);
+    const msg = this._t(`m_${type}`, { r: this._num(r, 1), p: Number.isFinite(r) ? Math.round(r * 100) : "–" });
+    const days = (a.days || []).slice(-Math.min(28, Number(this._config.days) || 21));
+    const updated = a.updated ? new Date(a.updated).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { dateStyle: "short", timeStyle: "short" }) : "–";
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head"><div class="htop"><span class="title">${blEsc(this._config.title || this._t("title"))}</span>
+          <span class="pill" style="--pc:${BL_TYPE_COLOR[type]}">${blEsc(this._t(`t_${type}`))}</span></div>
+          <div class="hmsg">${blEsc(msg)}</div></div>
+        <div class="kpis">
+          <div class="kpi"><span>${blEsc(this._t("night"))}</span><b>${blEsc(this._num(a.night_kwh, 1))}</b><small>kWh</small>
+            <em>${a.night_hours ? blEsc(this._t("night_info", { h: this._num(a.night_hours, 0), kw: this._num(a.night_kw, 2) })) : ""}</em></div>
+          <div class="kpi"><span>${blEsc(this._t("surplus"))}</span><b>${blEsc(this._num(a.surplus_kwh, 1))}</b><small>kWh</small><em>${blEsc(this._t("perDay"))}</em></div>
+          <div class="kpi"><span>${blEsc(this._t("ratio"))}</span><b>${blEsc(this._num(a.ratio, 1))}</b><small>×</small></div>
+          <div class="kpi"><span>${blEsc(this._t("full"))}</span><b>${blEsc(a.full_time_mean || this._t("never"))}</b>
+            <em>${a.window_days ? `${blEsc(a.full_days ?? 0)}/${blEsc(a.window_days)}` : ""}</em></div>
+        </div>
+        <div class="chart">${this._chart(days)}</div>
+        ${a.error ? `<div class="err">${blEsc(a.error)}</div>` : ""}
+        <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
+          <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
+      </ha-card>${this._style()}`;
+  }
+
+  _style() {
+    return `<style>
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
+      .msg { padding: 16px; color: var(--secondary-text-color); }
+      .head { background: ${BL_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
+      .htop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .title { font-size: 1.2em; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .hmsg { margin-top: 6px; line-height: 1.35; opacity: .95; }
+      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 12px 18px 4px; }
+      .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .kpi b { font-size: 1.25em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .kpi em { display: block; font-style: normal; color: var(--secondary-text-color); font-size: .8em; }
+      .chart { padding: 8px 18px 4px; }
+      .chart svg { width: 100%; height: auto; display: block; }
+      .bn { fill: ${BL_ACCENT}; } .bs { fill: ${BL_SUN}; opacity: .9; }
+      .axis { stroke: var(--secondary-text-color); stroke-width: .6; opacity: .6; }
+      .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
+      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .dot { fill: var(--success-color, #43a047); } .never { fill: var(--disabled-text-color, #9e9e9e); font-size: 14px; }
+      .legend { display: flex; gap: 14px; font-size: .8em; color: var(--secondary-text-color); margin: 2px 0 6px; flex-wrap: wrap; }
+      .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+      .sub { font-size: .85em; color: var(--secondary-text-color); margin-top: 4px; }
+      .err { padding: 0 18px 8px; color: var(--error-color, #db4437); font-size: .9em; }
+      .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
+              font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      @container (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+      @container (max-width: 380px) { .head, .kpis, .chart, .foot, .err { padding-left: 14px; padding-right: 14px; } }
+    </style>`;
+  }
+}
+
+if (!customElements.get("ampere-balance-card")) customElements.define("ampere-balance-card", AmpereBalanceCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ampere-balance-card")) {
+  window.customCards.push({ type: "ampere-balance-card", name: "Ampere Tagesbilanz",
+    description: "Lernmodell: Nachtbedarf und Solarüberschuss der letzten Tage", preview: false });
+}
+console.info(`%c AMPERE-BALANCE-CARD %c ${BL_VERSION} `, "color:#fff;background:#03a9f4", "");

@@ -176,9 +176,14 @@ def plan(inp: PlanInput) -> PlanResult:
     else:
         # Lohnt sich nur gegenüber den Stunden, die danach kommen (die der Speicher ersetzt)
         ok = []
+        per_slot: dict[datetime, float] = {}
         for s in future:
             later = [x.price for x in future if x.start > s.start]
-            if len(later) >= 4 and s.price <= quantile(later, 0.75) * inp.efficiency - inp.min_spread:
+            if len(later) < 4:
+                continue
+            thr = quantile(later, 0.75) * inp.efficiency - inp.min_spread
+            per_slot[s.start] = thr
+            if s.price <= thr:
                 ok.append(s)
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
     if not candidates:
@@ -197,6 +202,9 @@ def plan(inp: PlanInput) -> PlanResult:
         cost += e * s.price / 100.0
 
     res.selected = sorted(chosen, key=lambda s: s.start)
+    if inp.mode == "auto" and chosen:
+        # angezeigte Schwelle = höchste Schwelle der gewählten Intervalle
+        res.threshold = round(max(per_slot[s.start] for s in chosen), 2)
     res.grid_kwh = round(energy, 2)
     res.est_cost_eur = round(cost, 2)
     res.avg_price = round(cost / energy * 100.0, 2) if energy > 0 else None

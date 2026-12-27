@@ -94,6 +94,14 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         entities += [PvForecastSensor(fc, entry.entry_id, hub_name, device_info),
                      DunkelflauteSensor(fc, entry.entry_id, hub_name, device_info)]
 
+    from .balance_ha import BalanceModelSensor, NightNeedSensor, SurplusSensor
+
+    bal = hub_data.get("balance")
+    if bal is not None:
+        entities += [BalanceModelSensor(bal, entry.entry_id, hub_name, device_info),
+                     NightNeedSensor(bal, entry.entry_id, hub_name, device_info),
+                     SurplusSensor(bal, entry.entry_id, hub_name, device_info)]
+
     from .clock import InverterClockOffsetSensor
 
     entities.append(InverterClockOffsetSensor(hub, entry.entry_id, hub_name, device_info))

@@ -30,6 +30,7 @@ from .const import (
 from .forecast_ha import ForecastInput, async_register_services
 from .gridcharge import GridChargeController
 from .reserve_ha import ReserveModel
+from .balance_ha import BalanceModel
 from .hub import AmpereStorageProModbusHub
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,7 +53,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 
 
 WWW = Path(__file__).parent / "www"
-CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js")
+CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
@@ -199,7 +200,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # Prognose-Eingang ist optional
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
 
-    reserve = ReserveModel(hass, entry, hub, forecast)
+    balance = BalanceModel(hass, entry.entry_id)
+    try:
+        await balance.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["balance"] = balance
+    except Exception:  # Lernmodell ist optional
+        _LOGGER.warning("Daily balance model could not be set up.", exc_info=True)
+
+    reserve = ReserveModel(hass, entry, hub, forecast, balance)
     try:
         await reserve.async_setup()
         hass.data[DOMAIN][entry.entry_id]["reserve"] = reserve
@@ -218,6 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:
         await gridcharge.async_unload()
         forecast.async_unload()
+        balance.async_unload()
         await _async_shutdown_hub(hub)
         _remove_entry_data(hass, entry)
 
@@ -248,6 +257,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     forecast = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("forecast")
     if forecast is not None:
         forecast.async_unload()
+    balance = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("balance")
+    if balance is not None:
+        balance.async_unload()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 

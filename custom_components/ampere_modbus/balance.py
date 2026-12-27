@@ -1,24 +1,25 @@
-"""Lernmodell Tagesbilanz (Teil 2a, reine Logik).
+"""Daily balance learning model (part 2a, pure logic).
 
-Grundlage sind Stundenwerte aus der Langzeitstatistik von Home Assistant:
-PV-Erzeugung, Netzbezug, Einspeisung, Batterieladung und -entladung (kWh je
-Stunde) sowie der höchste Ladezustand der Stunde.
+Input: hourly values from the Home Assistant long-term statistics – PV
+generation, grid import, feed-in, battery charge and discharge (kWh per hour)
+and the highest state of charge of the hour.
 
-Je Tag D:
-- Tag (PV aktiv): Stunden mit PV-Erzeugung ≥ PV_HOUR_KWH
-- Solarüberschuss: Einspeisung + Batterieladung in den PV-Stunden
-  (Netzladung in der Nacht zählt damit nicht mit)
-- Nachtbedarf: Hausverbrauch vom Ende der PV-Erzeugung an D bis zu ihrem
-  Beginn an D+1; Hausverbrauch = PV + Bezug + Entladung − Einspeisung − Ladung
-- Speicher voll: erste PV-Stunde mit Ladezustand ≥ FULL_SOC (Netzladung nachts zählt nicht)
-- Verhältnis = Überschuss ÷ Nachtbedarf → Tagestyp
+Per day D:
+- day (PV active): hours with PV generation >= PV_HOUR_KWH
+- solar surplus: feed-in + battery charge during the PV hours
+  (grid charging at night therefore does not count)
+- night need: house load from the end of PV generation on D to its start on
+  D+1; house load = PV + import + discharge − feed-in − charge
+- battery full: first PV hour with state of charge >= FULL_SOC (night-time
+  grid charging does not count)
+- ratio = surplus ÷ night need → day type
 
-Abwesenheiten (Kalender) werden getrennt ausgewertet: Ein Tag gilt als
-abwesend, wenn ein Termin mindestens die Hälfte seiner Nacht (sonst des Tages)
-abdeckt. Die normalen Mittel nutzen nur Tage mit Anwesenheit.
+Absences (calendar) are evaluated separately: a day counts as absent if an
+event covers at least half of its night (else of the day).  The normal means
+use only days at home.
 
-Gleitende Mittel über die letzten Tage folgen den Jahreszeiten von selbst;
-einzelne Stunden werden nicht vorhergesagt.
+Moving means over the last days follow the seasons by themselves; single
+hours are not forecast – the battery buffers those deviations.
 """
 
 from __future__ import annotations
@@ -27,17 +28,20 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
-PV_HOUR_KWH = 0.05      # Stunde zählt als PV-Stunde
-MAX_KWH_PER_HOUR = 20.0  # mehr ist ein Zählersprung (Fehllesung), kein Energiefluss
-FULL_SOC = 98.0
-WINDOW = 7              # Tage für gleitende Mittel
-KEEP = 28               # Tage, die gezeigt werden
+PV_HOUR_KWH = 0.05      # an hour with at least this PV energy is a PV hour
+MAX_KWH_PER_HOUR = 20.0  # more is a counter jump (misreading), not an energy flow
+FULL_SOC = 98.0         # state of charge that counts as "full"
+WINDOW = 7              # days for moving means
+KEEP = 28               # days kept and shown
 
+# Day types from much to no solar surplus.
 TYPES = ("surplus", "tight", "deficit", "dark")
 
 
 @dataclass
 class Hour:
+    """Energy values of one hour (kWh) and its highest state of charge."""
+
     start: datetime
     pv: float = 0.0
     imp: float = 0.0
@@ -45,21 +49,24 @@ class Hour:
     chg: float = 0.0
     dis: float = 0.0
     soc_max: Optional[float] = None
-    has_energy: bool = False   # mindestens ein Energiewert vorhanden
-    bad: bool = False          # unplausibler Wert (Zählersprung) → Tag verwerfen
+    has_energy: bool = False   # at least one energy value present
+    bad: bool = False          # implausible value (counter jump) → drop the day
 
     @property
     def load(self) -> float:
+        """House load: PV + import + discharge − feed-in − charge (never negative)."""
         return max(0.0, self.pv + self.imp + self.dis - self.exp - self.chg)
 
     @property
     def solar_surplus(self) -> float:
-        """Einspeisung + Batterieladung ohne den Anteil aus dem Netz."""
+        """Feed-in + battery charge without the share that came from the grid."""
         return self.exp + max(0.0, self.chg - self.imp)
 
 
 @dataclass
 class DayBalance:
+    """Result for one finished day (times as "HH:MM")."""
+
     day: str
     pv_kwh: float
     load_kwh: float
@@ -74,22 +81,25 @@ class DayBalance:
     absent: bool = False
 
     def as_dict(self) -> dict[str, Any]:
+        """Plain dict for state attributes."""
         return asdict(self)
 
 
 def classify(ratio: Optional[float], surplus: float, night: Optional[float]) -> Optional[str]:
+    """Day type from the surplus/night ratio; None without a night need."""
     if ratio is None or not night:
         return None
     if surplus < 0.2 * night:
-        return "dark"        # Dunkelflaute: kaum Überschuss
+        return "dark"        # dark doldrums: hardly any surplus
     if ratio >= 1.5:
-        return "surplus"     # deutlich mehr Überschuss als Nachtbedarf → Verschiebung möglich
+        return "surplus"     # clearly more surplus than night need → shifting possible
     if ratio >= 1.0:
         return "tight"
     return "deficit"
 
 
 def _pv_window(hours: list[Hour]) -> tuple[Optional[datetime], Optional[datetime]]:
+    """Start of the first and end of the last PV hour (None, None without PV)."""
     pv = [h for h in hours if h.pv >= PV_HOUR_KWH]
     if not pv:
         return None, None
@@ -97,7 +107,7 @@ def _pv_window(hours: list[Hour]) -> tuple[Optional[datetime], Optional[datetime
 
 
 def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]) -> float:
-    """Anteil des Zeitraums a–b, der von Abwesenheiten abgedeckt ist (0…1)."""
+    """Share of the period a–b covered by absences (0…1); timestamps keep DST right."""
     total = b.timestamp() - a.timestamp()
     if total <= 0:
         return 0.0
@@ -109,7 +119,17 @@ def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]
 
 def daily_balances(hours: list[Hour], today: date,
                    absences: Optional[list[tuple[datetime, datetime]]] = None) -> list[DayBalance]:
-    """Tagesbilanzen bis gestern (heute ist noch nicht abgeschlossen)."""
+    """Daily balances up to yesterday (today is not finished yet).
+
+    Args:
+        hours: hourly values of the last weeks, any order.
+        today: local date of today.
+        absences: (start, end) of absence calendar events.
+
+    Returns:
+        At most KEEP days, oldest first.
+    """
+    # Group the hours by local day.
     absences = absences or []
     by_day: dict[date, list[Hour]] = {}
     for h in sorted(hours, key=lambda x: x.start):
@@ -118,25 +138,29 @@ def daily_balances(hours: list[Hour], today: date,
     out: list[DayBalance] = []
     for d in days:
         hs = by_day[d]
+        # Need almost all hours and no counter jump.
         if sum(1 for h in hs if h.has_energy) < 20 or any(h.bad for h in hs):
-            continue         # lückenhafter oder gestörter Tag
+            continue         # incomplete or disturbed day
+        # PV window and the day's energies.
         a, b = _pv_window(hs)
         pv = sum(h.pv for h in hs)
         load = sum(h.load for h in hs)
         surplus = sum(h.solar_surplus for h in hs if a and a <= h.start < b) if a else 0.0
+        # Night from PV end today to PV start tomorrow.
         night = night_h = None
         nxt = by_day.get(d + timedelta(days=1), [])
         a2, _ = _pv_window(nxt)
         if b and a2:
             span = [h for h in hs + nxt if b <= h.start < a2]
-            hours_real = (a2.timestamp() - b.timestamp()) / 3600   # Zeitumstellung beachten
+            hours_real = (a2.timestamp() - b.timestamp()) / 3600   # real hours across DST changes
             if len(span) >= 0.8 * hours_real and not any(h.bad for h in span):
                 night = sum(h.load for h in span)
                 night_h = hours_real
-        # nur in den PV-Stunden: voll durch Netzladung in der Nacht zählt nicht
+        # only PV hours: full because of night-time grid charging does not count
         full = next((h.start for h in hs if a and a <= h.start < b
                      and h.soc_max is not None and h.soc_max >= FULL_SOC), None)
         ratio = round(surplus / night, 2) if night else None
+        # Absent if at least half of the night (or of the day) is covered.
         if b and a2:
             absent = _covered(b, a2, absences) >= 0.5
         else:
@@ -154,11 +178,14 @@ def daily_balances(hours: list[Hour], today: date,
 
 
 def _mean(vals: list[float]) -> Optional[float]:
+    """Mean of the values that are not None (rounded), None if there are none."""
     vals = [v for v in vals if v is not None]
     return round(sum(vals) / len(vals), 2) if vals else None
 
 
 def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
+    """Moving means over the last ``window`` days at home, plus absence means."""
+    # Days at home and away are averaged separately.
     home = [d for d in days if not d.absent]
     away = [d for d in days if d.absent]
     recent = home[-window:]
@@ -166,12 +193,14 @@ def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
     night = _mean([d.night_kwh for d in nights])
     surplus = _mean([d.surplus_kwh for d in recent])
     per_hour = _mean([d.night_kwh / d.night_hours for d in nights])
+    # Mean time the battery got full.
     full_minutes = [int(d.full_time[:2]) * 60 + int(d.full_time[3:]) for d in recent if d.full_time]
     full_mean = None
     if full_minutes:
         m = round(sum(full_minutes) / len(full_minutes))
         full_mean = f"{m // 60:02d}:{m % 60:02d}"
     ratio = round(surplus / night, 2) if night and surplus is not None else None
+    # At least three days are needed before a day type is given.
     return {
         "learned_days": len(days),
         "window_days": len(recent),

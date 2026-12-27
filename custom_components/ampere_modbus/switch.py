@@ -1,4 +1,4 @@
-"""Schalter der Integration (Netzladen Steuerung)."""
+"""Switches of the integration: grid charging control and solar shift control."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from .gridcharge_entities import GridChargeActiveSwitch, controller_for
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
+    """Create the control switches of the features that are set up."""
     hub, name, device_info = hub_and_device(hass, entry)
     ctl = controller_for(hass, entry)
     if hub is None or ctl is None:

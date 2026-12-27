@@ -1,3 +1,5 @@
+"""Constants: configuration keys, defaults and value tables of the main sensors."""
+
 DOMAIN = "ampere_modbus"
 ATTR_MANUFACTURER = "Ampere"
 
@@ -13,7 +15,7 @@ CONF_FLEXIBLE_LOAD_AVAILABLE_W = "flexible_load_available_w"
 CONF_MAX_STORAGE_CHARGE_POWER_W = "max_storage_charge_power_w"
 CONF_CLIPPING_SAFETY_RESERVE_W = "clipping_safety_reserve_w"
 
-# Lesen/Schreiben der vollständigen Registertabelle
+# Reading/writing of the complete register table
 CONF_WRITE_ENABLED = "write_enabled"
 CONF_EXPERT_WRITE = "expert_write"
 CONF_EXTENDED_READ = "extended_read"
@@ -36,6 +38,7 @@ DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W = 1700.0
 DEFAULT_MAX_STORAGE_CHARGE_POWER_W = 6000.0
 DEFAULT_CLIPPING_SAFETY_RESERVE_W = 500.0
 
+# Text tables of the main sensors (values as delivered by the inverter).
 DEVICE_STATUSSES = {
     0: "Initialization",
     1: "Waiting",
@@ -170,6 +173,7 @@ FAULT_MESSAGES = {
         0x00000001: "Relay Error",
     },
 }
+# Options of the grid charging, forecast and absence features.
 CONF_TIBBER_HOME = "tibber_home"
 CONF_PV_FORECAST_ENTITY = "pv_forecast_entity"
 CONF_ABSENCE_CALENDAR = "absence_calendar"

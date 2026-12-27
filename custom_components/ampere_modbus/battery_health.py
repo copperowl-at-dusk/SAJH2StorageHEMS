@@ -1,7 +1,7 @@
-"""Sammelsensor „Battery Health“ für die Batteriekarte.
+"""Combined sensor "Battery health" for the battery card.
 
-Zustand: ok | warning | fault – nur aus den Fehler-/Warnwörtern des BMS
-(0xA002/0xA003, 0x400B). Die Attribute bündeln alle Werte der Karte.
+State: ok | warning | fault – only from the BMS fault/warning words
+(0xA002/0xA003, 0x400B).  The attributes bundle all values the card shows.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .registers import BMS_TYPES
 
+# Possible states.
 STATE_OK = "ok"
 STATE_WARNING = "warning"
 STATE_FAULT = "fault"
 
-# Schlüssel der bewährten Sensoren, deren Verlauf die Karte zeigt
+# Keys of the proven sensors whose history the card shows
 TREND_KEYS = {
     "soh": "battery_1_soh",
     "soc": "battery_1_soc",
@@ -29,6 +30,7 @@ TREND_KEYS = {
 
 
 def _num(value: Any) -> Optional[float]:
+    """Float or None for anything that is not a number."""
     try:
         return None if value is None else float(value)
     except (TypeError, ValueError):
@@ -36,7 +38,7 @@ def _num(value: Any) -> Optional[float]:
 
 
 def battery_status(data: dict[str, Any]) -> str:
-    """Lade-/Entladezustand aus der Energierichtung 0x4096 bzw. der Leistung."""
+    """Charging/discharging/idle from the energy direction 0x4096, else from the power."""
     flow = data.get("batteryflow", data.get("dir_battery"))
     if flow == 1:
         return "discharging"
@@ -49,6 +51,7 @@ def battery_status(data: dict[str, Any]) -> str:
 
 
 def health_state(data: dict[str, Any]) -> Optional[str]:
+    """ok/warning/fault from the BMS words; None before they were read."""
     fault = data.get("bms_bat1_fault")
     warning = data.get("bms_bat1_warning")
     bms_word = data.get("fault_bms")
@@ -62,10 +65,11 @@ def health_state(data: dict[str, Any]) -> Optional[str]:
 
 
 def health_attributes(data: dict[str, Any], nominal_kwh: Optional[float]) -> dict[str, Any]:
+    """All values of the battery card; full cycles = discharged energy ÷ capacity."""
     voltage = _num(data.get("battery_1_voltage"))
     capacity_ah = _num(data.get("battery_capacity_ah"))
     discharge_total = _num(data.get("bms_bat1_discharge_total"))
-    # Bevorzugt aus BMS-Daten (Spannung × Kapazität), sonst Wert aus den Optionen
+    # Preferably from BMS data (voltage × capacity), else the value from the options
     if voltage and capacity_ah:
         nominal_kwh = round(voltage * capacity_ah / 1000.0, 1)
     cycles = None
@@ -104,7 +108,7 @@ def health_attributes(data: dict[str, Any], nominal_kwh: Optional[float]) -> dic
 
 
 class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
-    """Ein Sensor mit allen Werten für die Batteriekarte."""
+    """One sensor with all values for the battery card."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [STATE_OK, STATE_WARNING, STATE_FAULT]
@@ -114,6 +118,7 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any],
                  nominal_kwh: Optional[float]) -> None:
+        """Bind to the hub; the configured capacity is only a fallback."""
         super().__init__(coordinator=hub)
         self._entry_id = entry_id
         self._nominal_kwh = nominal_kwh if nominal_kwh and nominal_kwh > 0 else None
@@ -122,6 +127,7 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
+        """Available while the hub delivers data."""
         return bool(self.coordinator.last_update_success and self.coordinator.data)
 
     @property
@@ -130,6 +136,7 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Card values plus the entity ids of the trend sensors."""
         attrs = health_attributes(self.coordinator.data or {}, self._nominal_kwh)
         if self.hass is not None:
             registry = er.async_get(self.hass)

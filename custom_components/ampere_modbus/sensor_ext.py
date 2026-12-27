@@ -1,4 +1,8 @@
-"""Sensoren für alle zusätzlich gelesenen Register (aus registers.py erzeugt)."""
+"""Sensors for all additionally read registers (generated from registers.py).
+
+These keep the technical English SAJ name so they can be matched with the
+protocol document (no translation).
+"""
 
 from __future__ import annotations
 
@@ -11,6 +15,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .registers import BLOCKS, Reg, module_index, reported_module_count, weekdays_text
 
+# Device class per unit, so Home Assistant shows and converts values correctly.
 _UNIT_CLASS = {
     "V": SensorDeviceClass.VOLTAGE,
     "A": SensorDeviceClass.CURRENT,
@@ -23,13 +28,14 @@ _UNIT_CLASS = {
     "s": SensorDeviceClass.DURATION,
     "min": SensorDeviceClass.DURATION,
 }
+# Units written differently in Home Assistant (currently identical, kept as mapping).
 _UNIT_HA = {"mA": "mA", "mV": "mV", "kΩ": "kΩ"}
 
 
 def extended_sensor_registers(module_count: int = 4) -> list[Reg]:
-    """Alle gelesenen Register ohne eigene Steuer-Entität.
+    """All read registers that have no control entity of their own.
 
-    Module oberhalb der gemeldeten Anzahl werden weggelassen.
+    Battery modules above the reported module count are left out.
     """
     out: list[Reg] = []
     seen: set[str] = set()
@@ -39,24 +45,26 @@ def extended_sensor_registers(module_count: int = 4) -> list[Reg]:
                 continue
             seen.add(reg.key)
             if reg.access == "RW" and reg.tier in ("op", "expert"):
-                continue  # number/select/time zeigt den Wert bereits
+                continue  # number/select/time already shows the value
             idx = module_index(reg.key)
             if idx is not None and idx > module_count:
-                continue  # Modul vom Wechselrichter nicht gemeldet
+                continue  # module not reported by the inverter
             out.append(reg)
     return out
 
 
 class AmpereRegisterSensor(CoordinatorEntity, SensorEntity):
-    """Sensor für ein Register aus registers.py."""
+    """Sensor for one register of registers.py."""
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any], reg: Reg) -> None:
+        """Derive unit, device class, state class and category from the register."""
         super().__init__(coordinator=hub)
         self.reg = reg
         self._attr_device_info = device_info
         self._attr_name = f"{platform_name} {reg.name}"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_reg_{reg.key}"
         self._attr_entity_registry_enabled_default = reg.enabled
+        # Text, raw, time and option registers have no unit.
         numeric = reg.options is None and reg.dtype not in ("str", "raw", "datetime", "time")
         self._numeric = numeric
         if reg.dtype == "datetime":
@@ -68,21 +76,25 @@ class AmpereRegisterSensor(CoordinatorEntity, SensorEntity):
                 dc = SensorDeviceClass.BATTERY
             if dc:
                 self._attr_device_class = dc
+            # Energy counters: total_increasing for lifetime totals, total otherwise.
             if reg.unit == "kWh":
                 self._attr_state_class = (
                     SensorStateClass.TOTAL_INCREASING if reg.key.endswith("_total") else SensorStateClass.TOTAL
                 )
             elif reg.unit and reg.unit not in ("Ah", "min", "h", "s") and not reg.key.startswith(("bms_prot", "bms_charge_volt", "bms_discharge_cutoff")):
                 self._attr_state_class = SensorStateClass.MEASUREMENT
+        # Diagnostic section for locked, device-info and fault registers.
         if reg.tier == "locked" or reg.address >= 0x8E00 or reg.key.startswith(("fault_", "drm_", "error_", "setting_", "running_")):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def available(self) -> bool:
+        """Available while the hub delivers data."""
         return bool(self.coordinator.last_update_success and self.coordinator.data)
 
     @property
     def native_value(self):
+        """Decoded value; option registers show their label."""
         v = (self.coordinator.data or {}).get(self.reg.key)
         if v is None:
             return None
@@ -92,6 +104,7 @@ class AmpereRegisterSensor(CoordinatorEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Register address, note and readable weekdays for slot day masks."""
         attrs: dict[str, Any] = {"register": f"0x{self.reg.address:04X}"}
         if self.reg.note:
             attrs["note"] = self.reg.note

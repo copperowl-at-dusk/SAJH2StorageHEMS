@@ -10,7 +10,7 @@ Je Tag D:
   (Netzladung in der Nacht zählt damit nicht mit)
 - Nachtbedarf: Hausverbrauch vom Ende der PV-Erzeugung an D bis zu ihrem
   Beginn an D+1; Hausverbrauch = PV + Bezug + Entladung − Einspeisung − Ladung
-- Speicher voll: erste Stunde mit Ladezustand ≥ FULL_SOC
+- Speicher voll: erste PV-Stunde mit Ladezustand ≥ FULL_SOC (Netzladung nachts zählt nicht)
 - Verhältnis = Überschuss ÷ Nachtbedarf → Tagestyp
 
 Gleitende Mittel über die letzten Tage folgen den Jahreszeiten von selbst;
@@ -115,7 +115,9 @@ def daily_balances(hours: list[Hour], today: date) -> list[DayBalance]:
             if len(span) >= 0.8 * hours_real and not any(h.bad for h in span):
                 night = sum(h.load for h in span)
                 night_h = hours_real
-        full = next((h.start for h in hs if h.soc_max is not None and h.soc_max >= FULL_SOC), None)
+        # nur in den PV-Stunden: voll durch Netzladung in der Nacht zählt nicht
+        full = next((h.start for h in hs if a and a <= h.start < b
+                     and h.soc_max is not None and h.soc_max >= FULL_SOC), None)
         ratio = round(surplus / night, 2) if night else None
         out.append(DayBalance(
             day=d.isoformat(), pv_kwh=round(pv, 2), load_kwh=round(load, 2), surplus_kwh=round(surplus, 2),

@@ -24,6 +24,22 @@ Disable the KiwiGrid/EKD HEMS before enabling writes, otherwise both systems ove
 
 ⸻
 
+Battery health card (from 1.7.0b4)
+
+The integration ships its own dashboard card, loaded automatically (no extra resource, no third-party code):
+
+```yaml
+type: custom:ampere-battery-card
+# optional:
+# entity: sensor.<name>_battery_health
+# title: Battery cluster
+# history_days: 30
+```
+
+It shows the battery cluster (count, BMS type and versions), real-time status, health state from the BMS fault/warning words, SOC and SOH, stack values, calculated full cycles, current limits, and a SOH/temperature trend. Data comes from the new sensor "Battery Health".
+
+⸻
+
 Overview
 
 This version focuses on stability, robustness and extended functionality,

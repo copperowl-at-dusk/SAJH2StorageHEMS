@@ -5,11 +5,14 @@
     "@copperowl-at-dusk"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/issues",
   "requirements": [],
-  "version": "1.7.0b3"
+  "version": "1.7.0b4"
 }

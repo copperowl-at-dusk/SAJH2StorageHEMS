@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
@@ -47,9 +48,32 @@ CONFIG_SCHEMA = vol.Schema(
 PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "time", "button"]
 
 
+CARD_FILE = Path(__file__).parent / "www" / "ampere-battery-card.js"
+CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the battery card and load it in the frontend (no manual resource needed)."""
+    if getattr(hass, "http", None) is None or hass.data.get(f"{DOMAIN}_card_registered"):
+        return
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        mtime = await hass.async_add_executor_job(lambda: int(CARD_FILE.stat().st_mtime))
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(CARD_URL, str(CARD_FILE), True)]
+        )
+        add_extra_js_url(hass, f"{CARD_URL}?v={mtime}")
+        hass.data[f"{DOMAIN}_card_registered"] = True
+    except Exception:  # Karte ist optional, Integration läuft auch ohne
+        _LOGGER.warning("Could not register the Ampere battery card.", exc_info=True)
+
+
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Ampere Storage Pro Modbus component."""
     hass.data.setdefault(DOMAIN, {})
+    await _async_register_card(hass)
     return True
 
 

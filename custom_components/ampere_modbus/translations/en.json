@@ -2,12 +2,12 @@
   "config": {
     "step": {
       "user": {
-        "title": "AmpereStorage.Pro Setup",
+        "title": "AmpereStorage.Pro setup",
         "data": {
           "host": "IP address",
           "name": "Name",
           "port": "Modbus TCP port",
-          "unit": "Unit",
+          "unit": "Unit ID",
           "scan_interval": "Polling interval in seconds",
           "battery_nominal_capacity_kwh": "Battery nominal capacity (kWh)",
           "pv_nominal_power_kw": "PV nominal power (kW)",
@@ -37,13 +37,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "AmpereStorage.Pro Setup",
+        "title": "AmpereStorage.Pro setup",
         "description": "Writing stays off until you enable it. Disable the KiwiGrid/EKD HEMS before writing, otherwise both systems overwrite each other.",
         "data": {
           "host": "IP address",
           "name": "Name",
           "port": "Modbus TCP port",
-          "unit": "Unit",
+          "unit": "Unit ID",
           "scan_interval": "Polling interval in seconds",
           "battery_nominal_capacity_kwh": "Battery nominal capacity (kWh)",
           "pv_nominal_power_kw": "PV nominal power (kW)",
@@ -64,6 +64,610 @@
     },
     "error": {
       "invalid_host": "Invalid host"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "devicetype": {
+        "name": "Device type"
+      },
+      "subtype": {
+        "name": "Subtype"
+      },
+      "commver": {
+        "name": "Comms protocol version"
+      },
+      "serialnumber": {
+        "name": "Serial number"
+      },
+      "productcode": {
+        "name": "Product code"
+      },
+      "dv": {
+        "name": "Display software version"
+      },
+      "mcv": {
+        "name": "Master control software version"
+      },
+      "scv": {
+        "name": "Slave control software version"
+      },
+      "disphwversion": {
+        "name": "Display board hardware version"
+      },
+      "ctrlhwversion": {
+        "name": "Control board hardware version"
+      },
+      "powerhwversion": {
+        "name": "Power board hardware version"
+      },
+      "batteryvoltage": {
+        "name": "Battery voltage"
+      },
+      "batterycurrent": {
+        "name": "Battery current"
+      },
+      "batterypower": {
+        "name": "Battery power"
+      },
+      "batterytemperature": {
+        "name": "Battery temperature"
+      },
+      "batterypercent": {
+        "name": "Battery state of charge"
+      },
+      "battery_module_count": {
+        "name": "Battery module count"
+      },
+      "battery_capacity_ah": {
+        "name": "Battery capacity (Ah)"
+      },
+      "battery_available_capacity": {
+        "name": "Battery available capacity"
+      },
+      "battery_online_mask": {
+        "name": "Battery online mask"
+      },
+      "battery_1_soc": {
+        "name": "Battery stack state of charge"
+      },
+      "battery_1_soh": {
+        "name": "Battery stack state of health"
+      },
+      "battery_1_voltage": {
+        "name": "Battery stack voltage"
+      },
+      "battery_1_current": {
+        "name": "Battery stack current"
+      },
+      "battery_1_temperature": {
+        "name": "Battery stack temperature"
+      },
+      "battery_1_cycles": {
+        "name": "Battery stack cycles"
+      },
+      "pv1volt": {
+        "name": "PV1 voltage"
+      },
+      "pv1curr": {
+        "name": "PV1 current"
+      },
+      "pv1power": {
+        "name": "PV1 power"
+      },
+      "pv2volt": {
+        "name": "PV2 voltage"
+      },
+      "pv2curr": {
+        "name": "PV2 current"
+      },
+      "pv2power": {
+        "name": "PV2 power"
+      },
+      "totalpvpower": {
+        "name": "Total PV power"
+      },
+      "gridpower": {
+        "name": "Grid power"
+      },
+      "dailypvgeneration": {
+        "name": "PV generation today"
+      },
+      "monthpvgeneration": {
+        "name": "PV generation this month"
+      },
+      "yearpvgeneration": {
+        "name": "PV generation this year"
+      },
+      "totalpvgeneration": {
+        "name": "PV generation total"
+      },
+      "dailychargebattery": {
+        "name": "Battery charge today"
+      },
+      "monthchargebattery": {
+        "name": "Battery charge this month"
+      },
+      "yearchargebattery": {
+        "name": "Battery charge this year"
+      },
+      "totalchargebattery": {
+        "name": "Battery charge total"
+      },
+      "dailydischargebattery": {
+        "name": "Battery discharge today"
+      },
+      "monthdischargebattery": {
+        "name": "Battery discharge this month"
+      },
+      "yeardischargebattery": {
+        "name": "Battery discharge this year"
+      },
+      "totaldischargebattery": {
+        "name": "Battery discharge total"
+      },
+      "pvflowtext": {
+        "name": "PV flow text"
+      },
+      "pvflow": {
+        "name": "PV flow"
+      },
+      "batteryflowtext": {
+        "name": "Battery flow text"
+      },
+      "batteryflow": {
+        "name": "Battery flow"
+      },
+      "gridflowtext": {
+        "name": "Grid flow text"
+      },
+      "gridflow": {
+        "name": "Grid flow"
+      },
+      "devicestatus": {
+        "name": "Device status"
+      },
+      "devicestatus_raw": {
+        "name": "Device status raw"
+      },
+      "deviceerror": {
+        "name": "Device error"
+      },
+      "grid_voltage_l1": {
+        "name": "Grid voltage L1"
+      },
+      "grid_voltage_l2": {
+        "name": "Grid voltage L2"
+      },
+      "grid_voltage_l3": {
+        "name": "Grid voltage L3"
+      },
+      "grid_frequency": {
+        "name": "Grid frequency"
+      },
+      "dailygridimportenergy": {
+        "name": "Grid import today"
+      },
+      "monthgridimportenergy": {
+        "name": "Grid import this month"
+      },
+      "yeargridimportenergy": {
+        "name": "Grid import this year"
+      },
+      "totalgridimportenergy": {
+        "name": "Grid import total"
+      },
+      "dailygridexportenergy": {
+        "name": "Grid feed-in today"
+      },
+      "monthgridexportenergy": {
+        "name": "Grid feed-in this month"
+      },
+      "yeargridexportenergy": {
+        "name": "Grid feed-in this year"
+      },
+      "totalgridexportenergy": {
+        "name": "Grid feed-in total"
+      },
+      "battery_health": {
+        "name": "Battery health",
+        "state": {
+          "ok": "OK",
+          "warning": "Warning",
+          "fault": "Fault"
+        }
+      },
+      "gridcharge_plan": {
+        "name": "Grid charging plan",
+        "state": {
+          "off": "Off",
+          "no_prices": "No prices",
+          "no_data": "No data",
+          "full": "Target reached",
+          "waiting": "Waiting for cheap prices",
+          "planned": "Planned",
+          "charging": "Charging from grid"
+        }
+      },
+      "forecast_pv": {
+        "name": "PV forecast 24 h"
+      },
+      "forecast_dunkelflaute": {
+        "name": "Dark-doldrums probability"
+      },
+      "balance_model": {
+        "name": "Daily balance",
+        "state": {
+          "surplus": "Surplus",
+          "tight": "Tight",
+          "deficit": "Deficit",
+          "dark": "Dark doldrums",
+          "learning": "Learning"
+        }
+      },
+      "balance_night": {
+        "name": "Night need"
+      },
+      "balance_surplus": {
+        "name": "Solar surplus"
+      },
+      "shift_status": {
+        "name": "Solar charge shifting",
+        "state": {
+          "off": "Off",
+          "no_data": "No data",
+          "waiting_pv": "Waiting for PV",
+          "not_today": "Not today",
+          "braking": "Braking",
+          "released": "Released",
+          "done": "Done for today"
+        }
+      },
+      "inverter_clock_offset": {
+        "name": "Inverter clock offset"
+      },
+      "backup_reserve": {
+        "name": "Backup reserve"
+      }
+    },
+    "binary_sensor": {
+      "island_mode": {
+        "name": "Island mode"
+      },
+      "grid_mode": {
+        "name": "Grid mode"
+      }
+    },
+    "switch": {
+      "gridcharge_active": {
+        "name": "Grid charging control"
+      },
+      "shift_active": {
+        "name": "Solar shift control"
+      }
+    },
+    "select": {
+      "gridcharge_mode": {
+        "name": "Grid charging mode",
+        "state": {
+          "off": "Off",
+          "limit": "Price limit",
+          "auto": "Automatic"
+        }
+      },
+      "shift_mode": {
+        "name": "Solar shift mode",
+        "state": {
+          "off": "Off",
+          "auto": "Automatic"
+        }
+      },
+      "reg_charge_slot_enable": {
+        "name": "Charge slots enable mask"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Discharge slots enable mask"
+      },
+      "reg_charge_slot_start": {
+        "name": "Charge slot {slot} start"
+      },
+      "reg_charge_slot_end": {
+        "name": "Charge slot {slot} end"
+      },
+      "reg_charge_slot_days": {
+        "name": "Charge slot {slot} weekdays"
+      },
+      "reg_charge_slot_power": {
+        "name": "Charge slot {slot} power"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Discharge slot {slot} start"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Discharge slot {slot} end"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Discharge slot {slot} weekdays"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Discharge slot {slot} power"
+      },
+      "reg_buzzer": {
+        "name": "Buzzer"
+      },
+      "reg_passive_mode": {
+        "name": "Passive charge/discharge"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passive grid charge power"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passive grid discharge power"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passive battery charge power"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passive battery discharge power"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "On-grid discharge limit"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Off-grid discharge limit"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Charge upper limit"
+      },
+      "reg_app_mode": {
+        "name": "App mode"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Battery charge power limit"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Battery discharge power limit"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Grid max import power"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup reserve state of charge"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Mode outside time slots"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Time mode battery to grid"
+      },
+      "reg_led_mode": {
+        "name": "LED ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Forced charge power"
+      }
+    },
+    "number": {
+      "gridcharge_price_limit": {
+        "name": "Grid charging price limit"
+      },
+      "gridcharge_target_soc": {
+        "name": "Grid charging target state of charge"
+      },
+      "gridcharge_charge_kw": {
+        "name": "Grid charging power"
+      },
+      "gridcharge_min_spread": {
+        "name": "Grid charging minimum spread"
+      },
+      "gridcharge_efficiency": {
+        "name": "Grid charging efficiency"
+      },
+      "gridcharge_pv_credit": {
+        "name": "Grid charging PV credit"
+      },
+      "gridcharge_price_offset": {
+        "name": "Grid charging price surcharge"
+      },
+      "shift_brake_kw": {
+        "name": "Solar shift brake power"
+      },
+      "shift_latest_release": {
+        "name": "Solar shift latest release"
+      },
+      "shift_export_limit_pct": {
+        "name": "Solar shift feed-in limit"
+      },
+      "dunkelflaute_threshold": {
+        "name": "Dark-doldrums threshold"
+      },
+      "reg_charge_slot_enable": {
+        "name": "Charge slots enable mask"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Discharge slots enable mask"
+      },
+      "reg_charge_slot_start": {
+        "name": "Charge slot {slot} start"
+      },
+      "reg_charge_slot_end": {
+        "name": "Charge slot {slot} end"
+      },
+      "reg_charge_slot_days": {
+        "name": "Charge slot {slot} weekdays"
+      },
+      "reg_charge_slot_power": {
+        "name": "Charge slot {slot} power"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Discharge slot {slot} start"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Discharge slot {slot} end"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Discharge slot {slot} weekdays"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Discharge slot {slot} power"
+      },
+      "reg_buzzer": {
+        "name": "Buzzer"
+      },
+      "reg_passive_mode": {
+        "name": "Passive charge/discharge"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passive grid charge power"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passive grid discharge power"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passive battery charge power"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passive battery discharge power"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "On-grid discharge limit"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Off-grid discharge limit"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Charge upper limit"
+      },
+      "reg_app_mode": {
+        "name": "App mode"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Battery charge power limit"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Battery discharge power limit"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Grid max import power"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup reserve state of charge"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Mode outside time slots"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Time mode battery to grid"
+      },
+      "reg_led_mode": {
+        "name": "LED ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Forced charge power"
+      }
+    },
+    "button": {
+      "clear_current_fault": {
+        "name": "Clear current fault"
+      },
+      "clear_fault_history": {
+        "name": "Clear fault history"
+      },
+      "sync_time": {
+        "name": "Sync inverter time"
+      },
+      "restart": {
+        "name": "Restart inverter"
+      },
+      "read_time": {
+        "name": "Read inverter time"
+      }
+    },
+    "time": {
+      "reg_charge_slot_enable": {
+        "name": "Charge slots enable mask"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Discharge slots enable mask"
+      },
+      "reg_charge_slot_start": {
+        "name": "Charge slot {slot} start"
+      },
+      "reg_charge_slot_end": {
+        "name": "Charge slot {slot} end"
+      },
+      "reg_charge_slot_days": {
+        "name": "Charge slot {slot} weekdays"
+      },
+      "reg_charge_slot_power": {
+        "name": "Charge slot {slot} power"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Discharge slot {slot} start"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Discharge slot {slot} end"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Discharge slot {slot} weekdays"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Discharge slot {slot} power"
+      },
+      "reg_buzzer": {
+        "name": "Buzzer"
+      },
+      "reg_passive_mode": {
+        "name": "Passive charge/discharge"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passive grid charge power"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passive grid discharge power"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passive battery charge power"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passive battery discharge power"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "On-grid discharge limit"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Off-grid discharge limit"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Charge upper limit"
+      },
+      "reg_app_mode": {
+        "name": "App mode"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Battery charge power limit"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Battery discharge power limit"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Grid max import power"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Backup reserve state of charge"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Mode outside time slots"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Time mode battery to grid"
+      },
+      "reg_led_mode": {
+        "name": "LED ring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Forced charge power"
+      }
     }
   },
   "services": {
@@ -96,6 +700,68 @@
           "description": "Name of the forecast model."
         }
       }
+    }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "Writing is disabled in the integration options."
+    },
+    "invalid_value": {
+      "message": "Invalid value: {error}"
+    },
+    "modbus_write_error": {
+      "message": "Modbus error while writing {name}: {error}"
+    },
+    "expert_only": {
+      "message": "{name}: writable in expert mode only."
+    },
+    "register_locked": {
+      "message": "{name} is locked ({note})."
+    },
+    "comm_paused": {
+      "message": "Communication paused after errors; writing resumes after the next successful poll."
+    },
+    "verify_failed": {
+      "message": "{name}: wrote {written}, read back {read}. Another system (e.g. KiwiGrid HEMS) may be overwriting the value."
+    },
+    "soc_rule_upper": {
+      "message": "Charge limit {upper} % must be greater than on-grid discharge limit {ongrid} % + 5."
+    },
+    "soc_rule_ongrid": {
+      "message": "On-grid discharge limit {ongrid} % must be greater than off-grid limit {offgrid} % + 5."
+    },
+    "clock_read_failed": {
+      "message": "Could not read the inverter time: {error}"
+    },
+    "fc_start_missing": {
+      "message": "start is missing or not a point in time"
+    },
+    "fc_start_tz": {
+      "message": "start needs a time zone, e.g. 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start is more than two days in the future"
+    },
+    "fc_step": {
+      "message": "step_minutes must be 5, 10, 15, 30 or 60"
+    },
+    "fc_list": {
+      "message": "{key} must be a non-empty list"
+    },
+    "fc_too_many": {
+      "message": "{key}: at most {max} values"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] is not a number"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} is outside {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "provide pv_kw or dunkelflaute"
+    },
+    "fc_no_system": {
+      "message": "No matching Ampere system found."
     }
   }
 }

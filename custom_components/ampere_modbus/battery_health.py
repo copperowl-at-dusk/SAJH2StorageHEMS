@@ -109,6 +109,8 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [STATE_OK, STATE_WARNING, STATE_FAULT]
     _attr_icon = "mdi:battery-heart-variant"
+    _attr_has_entity_name = True
+    _attr_translation_key = "battery_health"
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any],
                  nominal_kwh: Optional[float]) -> None:
@@ -116,7 +118,6 @@ class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
         self._entry_id = entry_id
         self._nominal_kwh = nominal_kwh if nominal_kwh and nominal_kwh > 0 else None
         self._attr_device_info = device_info
-        self._attr_name = f"{platform_name} Battery Health"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_battery_health"
 
     @property

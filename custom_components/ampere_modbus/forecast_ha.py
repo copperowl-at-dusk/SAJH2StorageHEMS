@@ -1,4 +1,4 @@
-"""Prognose-Eingang in Home Assistant: Aktion ``set_forecast`` und zwei Sensoren."""
+"""Forecast input in Home Assistant: action ``set_forecast`` and two sensors."""
 
 from __future__ import annotations
 
@@ -18,10 +18,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .forecast import ForecastError, Series, parse_forecast
+from .i18n import language_of, t
 
 _LOGGER = logging.getLogger(__name__)
 
 SERVICE_SET_FORECAST = "set_forecast"
+# Arguments of the action (checked in detail by parse_forecast).
 SERVICE_SCHEMA = vol.Schema(
     {
         vol.Optional("config_entry_id"): cv.string,
@@ -35,9 +37,10 @@ SERVICE_SCHEMA = vol.Schema(
 
 
 class ForecastInput:
-    """Hält die zuletzt gelieferten Reihen einer Anlage."""
+    """Holds the series last delivered for one system."""
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Prepare storage; data is loaded in async_setup."""
         self.hass = hass
         self.series: dict[str, Series] = {}
         self._store = Store(hass, 1, f"{DOMAIN}.forecast.{entry_id}")
@@ -45,6 +48,7 @@ class ForecastInput:
         self._unsub = None
 
     async def async_setup(self) -> None:
+        """Load stored series and refresh the sensors every 5 minutes."""
         stored = await self._store.async_load() or {}
         for key, d in stored.items():
             s = Series.from_store(d, parse=dt_util.parse_datetime)
@@ -54,23 +58,28 @@ class ForecastInput:
 
     @callback
     def _async_roll(self, *_: Any) -> None:
+        """Time moves on: the current interval changes."""
         self._notify()
 
     def async_unload(self) -> None:
+        """Stop the refresh timer."""
         if self._unsub:
             self._unsub()
             self._unsub = None
 
     async def async_update(self, new: dict[str, Series]) -> None:
+        """Replace the given series, store them and update the sensors."""
         self.series.update(new)
         await self._store.async_save({k: s.to_store() for k, s in self.series.items()})
         self._notify()
 
     def get(self, key: str) -> Optional[Series]:
+        """A series if it is still fresh, else None."""
         s = self.series.get(key)
         return s if s and s.fresh(dt_util.now()) else None
 
     def pv_energy_kwh(self, hours: float = 24.0) -> Optional[float]:
+        """Expected PV energy of the next ``hours`` in kWh."""
         s = self.get("pv_kw")
         if s is None:
             return None
@@ -79,31 +88,41 @@ class ForecastInput:
 
     @callback
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Register an entity callback; returns the function that removes it."""
         self._listeners.append(cb)
         return lambda: self._listeners.remove(cb)
 
     def _notify(self) -> None:
+        """Tell all sensors to write their state."""
         for cb in list(self._listeners):
             cb()
 
 
 def async_register_services(hass: HomeAssistant) -> None:
+    """Register the action ``ampere_modbus.set_forecast`` once."""
     if hass.services.has_service(DOMAIN, SERVICE_SET_FORECAST):
         return
 
     async def _handle(call: ServiceCall) -> ServiceResponse:
+        """Check the data and hand it to all (or the chosen) systems."""
+        lang = language_of(hass)
+        # Target systems: all, or the given config entry.
         entries = hass.data.get(DOMAIN, {})
         wanted = call.data.get("config_entry_id")
         targets = [v["forecast"] for k, v in entries.items()
                    if isinstance(v, dict) and v.get("forecast") and (not wanted or k == wanted)]
         if not targets:
-            raise ServiceValidationError("Keine passende Ampere-Anlage gefunden.")
+            raise ServiceValidationError(t(lang, "fc_no_system"), translation_domain=DOMAIN, translation_key="fc_no_system")
         try:
             new = parse_forecast(dict(call.data), dt_util.now(), parse=dt_util.parse_datetime)
         except ForecastError as err:
-            raise ServiceValidationError(f"Prognose abgelehnt: {err}") from err
-        for t in targets:
-            await t.async_update(new)
+            raise ServiceValidationError(
+                t(lang, "fc_rejected", error=err.text(lang)), translation_domain=DOMAIN,
+                translation_key=err.text_key, translation_placeholders={k: str(v) for k, v in err.params.items()},
+            ) from err
+        for target in targets:
+            await target.async_update(new)
+        # Answer for the caller (visible in developer tools and scripts).
         return {
             "accepted": {k: len(s.values) for k, s in new.items()},
             "start": next(iter(new.values())).start.isoformat(),
@@ -116,22 +135,28 @@ def async_register_services(hass: HomeAssistant) -> None:
 
 
 class _ForecastSensor(SensorEntity):
+    """Common parts of both forecast sensors."""
+
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _unrecorded_attributes = frozenset({"points"})
     _key = ""
 
     def __init__(self, fc: ForecastInput, entry_id: str, platform_name: str, device_info: dict[str, Any],
-                 suffix: str, name: str, icon: str) -> None:
+                 suffix: str, icon: str) -> None:
+        """Set unique id, translation key, device and icon."""
         self.fc = fc
-        self._attr_name = f"{platform_name} {name}"
+        self._attr_translation_key = f"forecast_{suffix}"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_forecast_{suffix}"
         self._attr_device_info = device_info
         self._attr_icon = icon
 
     async def async_added_to_hass(self) -> None:
+        """Write the state whenever new data arrives."""
         self.async_on_remove(self.fc.async_add_listener(self.async_write_ha_state))
 
     def _base_attrs(self, s: Optional[Series]) -> dict[str, Any]:
+        """Attributes shared by both sensors (raw data, even if outdated)."""
         raw = self.fc.series.get(self._key)
         now = dt_util.now()
         return {
@@ -147,7 +172,7 @@ class _ForecastSensor(SensorEntity):
 
 
 class PvForecastSensor(_ForecastSensor):
-    """Zustand: erwartete PV-Energie der nächsten 24 Stunden."""
+    """State: expected PV energy of the next 24 hours."""
 
     _key = "pv_kw"
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
@@ -155,7 +180,7 @@ class PvForecastSensor(_ForecastSensor):
     _attr_suggested_display_precision = 1
 
     def __init__(self, fc, entry_id, platform_name, device_info) -> None:
-        super().__init__(fc, entry_id, platform_name, device_info, "pv", "PV-Prognose 24 h", "mdi:solar-power-variant")
+        super().__init__(fc, entry_id, platform_name, device_info, "pv", "mdi:solar-power-variant")
 
     @property
     def native_value(self) -> Optional[float]:
@@ -163,6 +188,7 @@ class PvForecastSensor(_ForecastSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Power now and energies for today, tomorrow and 48 h."""
         s = self.fc.get(self._key)
         attrs = self._base_attrs(s)
         if s:
@@ -178,9 +204,9 @@ class PvForecastSensor(_ForecastSensor):
 
 
 class DunkelflauteSensor(_ForecastSensor):
-    """Zustand: Dunkelflaute-Wahrscheinlichkeit des laufenden Intervalls in % (Echtzeitwert, aufgezeichnet).
+    """State: dark-doldrums probability of the running interval in % (real-time value, recorded).
 
-    Höchstwerte der nächsten 24/48 h und die Zeitreihe stehen in den Attributen.
+    Maxima of the next 24/48 h and the series are in the attributes.
     """
 
     _key = "dunkelflaute"
@@ -189,11 +215,11 @@ class DunkelflauteSensor(_ForecastSensor):
     _attr_suggested_display_precision = 0
 
     def __init__(self, fc, entry_id, platform_name, device_info) -> None:
-        super().__init__(fc, entry_id, platform_name, device_info, "dunkelflaute",
-                         "Dunkelflaute-Wahrscheinlichkeit", "mdi:weather-cloudy-alert")
+        super().__init__(fc, entry_id, platform_name, device_info, "dunkelflaute", "mdi:weather-cloudy-alert")
 
     @property
     def native_value(self) -> Optional[float]:
+        """Probability of the current interval in %."""
         s = self.fc.get(self._key)
         if s is None:
             return None
@@ -202,6 +228,7 @@ class DunkelflauteSensor(_ForecastSensor):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Current value and maxima of the next 24 and 48 hours in %."""
         s = self.fc.get(self._key)
         attrs = self._base_attrs(s)
         if s:

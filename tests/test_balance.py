@@ -7,6 +7,7 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ampere_modbus"
+sys.path.insert(0, str(ROOT))  # lets the module import i18n directly
 spec = importlib.util.spec_from_file_location("balance", ROOT / "balance.py")
 bl = importlib.util.module_from_spec(spec)
 sys.modules["balance"] = bl

@@ -710,15 +710,15 @@ def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list
     return [raw]
 
 
-def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[str]:
-    """Plausibilitätsregeln für 3644H/3645H/3646H.
+def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[tuple[str, dict[str, Any]]]:
+    """Plausibility rules for 3644H/3645H/3646H.
 
-    Quelle: Community-Dokumentation (stanus74/home-assistant-saj-h2-modbus),
-    nicht im offiziellen SAJ-PDF; als Schutzregel der Integration umgesetzt.
+    Source: community documentation (stanus74/home-assistant-saj-h2-modbus),
+    not in the official SAJ PDF; implemented as a protective rule.
 
-    Ladegrenze > Entladegrenze netzparallel + 5 und
-    Entladegrenze netzparallel > Entladegrenze Insel + 5.
-    Gibt eine Fehlermeldung zurück oder None.
+    charge upper limit > on-grid discharge limit + 5 and
+    on-grid discharge limit > off-grid discharge limit + 5.
+    Returns (text key, parameters) of the violated rule for ``i18n.t``, or None.
     """
     upper = data.get("charge_upper_limit")
     ongrid = data.get("ongrid_discharge_depth")
@@ -732,9 +732,9 @@ def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[st
     else:
         return None
     if upper is not None and ongrid is not None and not upper > ongrid + 5:
-        return f"Ladegrenze ({upper} %) muss größer als Entladegrenze netzparallel + 5 ({ongrid} % + 5) sein"
+        return "soc_rule_upper", {"upper": upper, "ongrid": ongrid}
     if ongrid is not None and offgrid is not None and not ongrid > offgrid + 5:
-        return f"Entladegrenze netzparallel ({ongrid} %) muss größer als Inselgrenze + 5 ({offgrid} % + 5) sein"
+        return "soc_rule_ongrid", {"ongrid": ongrid, "offgrid": offgrid}
     return None
 
 

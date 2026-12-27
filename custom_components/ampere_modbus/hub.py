@@ -30,6 +30,7 @@ from .modbus_tcp import (
     to_uint32,
 )
 
+from .i18n import language_of, t, tagged
 from .registers import (
     BLOCKS,
     CONTROL_BY_KEY,
@@ -579,24 +580,26 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
 
         Returns the value read back from the inverter.
         """
+        # Messages follow the Home Assistant system language.
+        lang = language_of(self.hass)
         reg = CONTROL_BY_KEY.get(key)
         if reg is None:
             raise WriteNotAllowedError(f"Unknown register key {key}")
         if not self.can_write(reg):
             if not self.write_enabled:
-                raise WriteNotAllowedError("Schreiben ist in den Optionen der Integration deaktiviert.")
+                raise tagged(WriteNotAllowedError, lang, "write_disabled")
             if reg.tier == "expert":
-                raise WriteNotAllowedError(f"{reg.name}: nur im Expertenmodus schreibbar.")
-            raise WriteNotAllowedError(f"{reg.name} ist gesperrt ({reg.note or 'nicht freigegeben'}).")
+                raise tagged(WriteNotAllowedError, lang, "expert_only", name=reg.name)
+            raise tagged(WriteNotAllowedError, lang, "register_locked", name=reg.name,
+                         note=reg.note or t(lang, "not_released"))
 
         if asyncio.get_running_loop().time() < self._suspend_until:
-            raise WriteNotAllowedError(
-                "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage."
-            )
+            raise tagged(WriteNotAllowedError, lang, "comm_paused")
 
+        # Protective rules between the three state-of-charge limits.
         rule_error = check_soc_rules(key, float(value), self.data or {}) if reg.unit == "%" else None
         if rule_error:
-            raise RegisterValueError(rule_error)
+            raise tagged(RegisterValueError, lang, rule_error[0], **rule_error[1])
 
         async with self._io_lock:
             try:
@@ -607,8 +610,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 if key == "cmd_set_time" and value == "now":
                     # Zeit erst hier bestimmen: Das Warten auf die laufende Abfrage
                     # (Parallelbetrieb mit KiwiGrid) dauert sonst mehrere Sekunden.
-                    t = dt_util.now() + timedelta(milliseconds=500)
-                    value = t.replace(microsecond=0, tzinfo=None)
+                    stamp = dt_util.now() + timedelta(milliseconds=500)
+                    value = stamp.replace(microsecond=0, tzinfo=None)
                 words = encode_reg(reg, value, current)
                 _LOGGER.info("Writing %s (0x%04X) = %r -> %s", key, reg.address, value, words)
                 await self._write_words(reg.address, words)
@@ -619,10 +622,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 await asyncio.sleep(self.WRITE_SETTLE_SECONDS)
                 back = await self.read_holding_registers(self._unit, reg.address, reg.length, max_retries=1)
                 if back != words:
-                    raise WriteVerifyError(
-                        f"{reg.name}: geschrieben {words}, zurückgelesen {back}. "
-                        "Ein anderes System (z. B. KiwiGrid-HEMS) könnte den Wert überschreiben."
-                    )
+                    raise tagged(WriteVerifyError, lang, "verify_failed", name=reg.name, written=words, read=back)
                 for i, w in enumerate(back):
                     self._raw_words[reg.address + i] = w
                 new_value = decode_reg(reg, back)

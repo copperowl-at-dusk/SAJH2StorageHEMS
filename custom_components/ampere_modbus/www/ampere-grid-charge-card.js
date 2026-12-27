@@ -10,10 +10,11 @@
  *   history_hours: 48                       # Verlauf Backup-Reserve / Dunkelflaute
  */
 
-const GC_VERSION = "1.1.0";
+const GC_VERSION = "1.2.0";
 
 const GC_TEXT = {
   de: {
+    pick_desc: "Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Tibber-Preise)",
     title: "Netzladen",
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
@@ -41,6 +42,7 @@ const GC_TEXT = {
     r_noForecast: "Keine aktuelle Prognose vom äußeren Regelkreis.",
   },
   en: {
+    pick_desc: "Charge the battery from the grid when power is cheap (Tibber prices)",
     title: "Grid charging",
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
@@ -67,7 +69,73 @@ const GC_TEXT = {
     r_none: "No history or forecast data yet.",
     r_noForecast: "No current forecast from the outer control loop.",
   },
+  zh: {
+    pick_desc: "在电价低时从电网为电池充电（Tibber 电价）",
+    title: "电网充电",
+    off: "关闭", limit: "价格上限", auto: "自动",
+    st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
+    st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
+    priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
+    chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
+    settings: "设置",
+    s_limit: "价格上限", s_target: "目标荷电状态", s_power: "充电功率", s_spread: "最小价差",
+    s_pv: "抵扣光伏预测",
+    control: "在逆变器上执行",
+    controlOn: "开——已设置充电时段",
+    controlOff: "关——仅计划，不控制",
+    controlLocked: "集成选项中已禁用写入",
+    socLine: "荷电状态 {soc}% → 目标 {target}%",
+    pvLine: "光伏预测 {pv} kWh 将目标降至 {eff}%",
+    source: "电价：{src} · {step} 分钟时段",
+    notFound: "未找到“电网充电计划”传感器。请使用集成 1.8.0b1 或更新版本，或设置 entity。",
+    hint_limit: "在低于价格上限的最便宜时段充电——只充到目标所缺的电量。",
+    hint_auto: "只有当电价明显低于高价时段时才充电；已计入效率损失。",
+    hint_off: "电池只用光伏充电。",
+    r_title: "备用电量与无风无光",
+    r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
+    r_past: "实测", r_future: "预测", r_threshold: "阈值",
+    r_none: "尚无历史或预测数据。",
+    r_noForecast: "外部控制回路没有当前预测。",
+  },
+  ja: {
+    pick_desc: "電気が安いときに系統から蓄電池を充電します（Tibber の価格）",
+    title: "系統充電",
+    off: "オフ", limit: "価格上限", auto: "自動",
+    st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
+    st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
+    priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
+    chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
+    settings: "設定",
+    s_limit: "価格上限", s_target: "目標充電率", s_power: "充電電力", s_spread: "最小価格差",
+    s_pv: "太陽光予測を見込む",
+    control: "インバーターに反映",
+    controlOn: "オン：充電時間帯を設定します",
+    controlOff: "オフ：計画のみ、制御しません",
+    controlLocked: "統合のオプションで書き込みが無効です",
+    socLine: "充電率 {soc}% → 目標 {target}%",
+    pvLine: "太陽光予測 {pv} kWh により目標を {eff}% に下げます",
+    source: "価格：{src} · {step} 分区間",
+    notFound: "「系統充電の計画」センサーが見つかりません。統合 1.8.0b1 以降を使うか、entity を設定してください。",
+    hint_limit: "価格上限以下の最も安い区間で、目標まで足りない分だけ充電します。",
+    hint_auto: "高価格時間帯より明らかに安いときだけ充電します。効率損失を含みます。",
+    hint_off: "蓄電池は太陽光だけで充電します。",
+    r_title: "バックアップ残量と暗い凪",
+    r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
+    r_past: "実測", r_future: "予測", r_threshold: "しきい値",
+    r_none: "履歴や予測のデータはまだありません。",
+    r_noForecast: "外側の制御ループからの最新予測がありません。",
+  },
 };
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const GC_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function gcLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
 
 const GC_ACCENT = "var(--primary-color, #03a9f4)";
 const GC_DF = "var(--purple-color, #926bc7)";
@@ -115,9 +183,12 @@ class AmpereGridChargeCard extends HTMLElement {
     this._render();
   }
 
-  _lang() { return (this._hass?.locale?.language || this._hass?.language || "de").startsWith("de") ? "de" : "en"; }
+  _lang() { return gcLang(this._hass); }
+  _loc() { return GC_LOCALES[this._lang()]; }
+  // Backend texts come in every language; show the viewer's, else the system language.
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
   _t(k, vars) {
-    let s = GC_TEXT[this._lang()][k] ?? GC_TEXT.de[k] ?? k;
+    let s = GC_TEXT[this._lang()][k] ?? GC_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, b);
     return s;
   }
@@ -132,13 +203,13 @@ class AmpereGridChargeCard extends HTMLElement {
 
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return "–";
-    const s = Number(v).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return unit ? `${s} ${unit}` : s;
   }
 
   _time(iso) {
     const d = new Date(iso);
-    return d.toLocaleTimeString(this._lang() === "de" ? "de-DE" : "en-US", { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" });
   }
 
   // ------------------------------------------------------------------ Aktionen
@@ -153,7 +224,7 @@ class AmpereGridChargeCard extends HTMLElement {
     const id = this._attrs?.entities?.mode;
     if (!id) return;
     this._error = null;
-    this._call("select", "select_option", { entity_id: id, option: GC_TEXT.de[mode] });
+    this._call("select", "select_option", { entity_id: id, option: mode });
   }
 
   _setNumber(key, value) {
@@ -199,7 +270,7 @@ class AmpereGridChargeCard extends HTMLElement {
     for (let t = first.getTime(); t <= t1; t += 3600e3) {
       const d = new Date(t);
       if (t < t0 || d.getHours() % 3) continue;
-      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._lang() === "de" ? "de-DE" : "en-US", { weekday: "short" }) : `${String(d.getHours()).padStart(2, "0")}`;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : `${String(d.getHours()).padStart(2, "0")}`;
       ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
     }
     const nowX = now.getTime() >= t0 && now.getTime() <= t1 ? `<line class="now" x1="${x(now.getTime())}" x2="${x(now.getTime())}" y1="${T - 4}" y2="${H - B}"/>` : "";
@@ -284,7 +355,7 @@ class AmpereGridChargeCard extends HTMLElement {
     for (let t = first.getTime(); t <= t1; t += 3600e3) {
       const d = new Date(t);
       if (t < t0 || d.getHours() % (W < 500 ? 12 : 6)) continue;
-      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._lang() === "de" ? "de-DE" : "en-US", { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
       ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
     }
     const thrLine = Number.isFinite(thr) ? `<line class="thr" x1="${L}" x2="${W - R}" y1="${yp(thr)}" y2="${yp(thr)}"/><text class="thr-t" x="${W - R - 2}" y="${yp(thr) - 3}" text-anchor="end">${gcEsc(this._t("r_threshold"))} ${Math.round(thr)} %</text>` : "";
@@ -309,7 +380,7 @@ class AmpereGridChargeCard extends HTMLElement {
   _slider(key, label, value, min, max, step, unit, digits) {
     return `<div class="srow">
       <div class="slabel"><span>${gcEsc(label)}</span><b id="v-${key}">${gcEsc(this._num(value, digits, unit))}</b></div>
-      <input type="range" data-key="${key}" data-unit="${gcEsc(unit)}" data-digits="${digits}" min="${min}" max="${max}" step="${step}" value="${value}">
+      <input type="range" aria-label="${gcEsc(label)}" data-key="${key}" data-unit="${gcEsc(unit)}" data-digits="${digits}" min="${min}" max="${max}" step="${step}" value="${value}">
     </div>`;
   }
 
@@ -327,7 +398,7 @@ class AmpereGridChargeCard extends HTMLElement {
     const mode = a.mode || "off";
     const rated = Number(this._hass.states[a.entities?.charge_kw]?.attributes?.max ?? 10);
     const segs = ["off", "limit", "auto"].map((m) =>
-      `<button class="seg${m === mode ? " on" : ""}" data-mode="${m}">${gcEsc(this._t(m))}</button>`).join("");
+      `<button class="seg${m === mode ? " on" : ""}" aria-pressed="${m === mode}" data-mode="${m}">${gcEsc(this._t(m))}</button>`).join("");
 
     const sliders = [];
     if (mode === "limit") sliders.push(this._slider("price_limit", this._t("s_limit"), a.price_limit,
@@ -352,7 +423,7 @@ class AmpereGridChargeCard extends HTMLElement {
     const socLine = a.soc != null ? this._t("socLine", { soc: this._num(a.soc, 0), target: this._num(a.target_soc, 0) }) : "";
     const pvLine = a.pv_forecast_kwh != null && a.target_eff != null && Number(a.target_eff) < Number(a.target_soc)
       ? this._t("pvLine", { pv: this._num(a.pv_forecast_kwh, 1), eff: this._num(a.target_eff, 0) }) : "";
-    const err = this._error || a.error;
+    const err = this._error || this._msg(a.errors, a.error);
 
     this.shadowRoot.innerHTML = `
       <ha-card>
@@ -361,9 +432,9 @@ class AmpereGridChargeCard extends HTMLElement {
             <span class="htitle">${gcEsc(this._config.title || this._t("title"))}</span>
             <span class="pill" style="--pc:${GC_STATUS_COLOR[status] || GC_ACCENT}">${gcEsc(this._t("st_" + status))}</span>
           </div>
-          <div class="hmsg">${gcEsc(a.plan_message || a.message || "")}</div>
+          <div class="hmsg">${gcEsc(this._msg(a.plan_messages, a.plan_message) || this._msg(a.messages, a.message) || "")}</div>
         </div>
-        <div class="segs" role="tablist">${segs}</div>
+        <div class="segs" role="group" aria-label="${gcEsc(this._t("title"))}">${segs}</div>
         <div class="layout">
           <div class="col">
             <div class="kpis">
@@ -486,6 +557,34 @@ class AmpereGridChargeCard extends HTMLElement {
         .head, .segs, .col, .foot, .rsec { padding-left: 14px; padding-right: 14px; }
         .seg { padding: 8px 2px; font-size: .9em; }
       }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${GC_ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
+      }
     </style>`;
   }
 }
@@ -495,8 +594,8 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-grid-charge-card")) {
   window.customCards.push({
     type: "ampere-grid-charge-card",
-    name: "Ampere Netzladen",
-    description: "Speicher aus dem Netz laden, wenn Strom günstig ist (Tibber-Preise)",
+    name: `Ampere ${GC_TEXT[gcLang({ locale: { language: navigator.language } })].title}`,
+    description: GC_TEXT[gcLang({ locale: { language: navigator.language } })].pick_desc,
     preview: false,
   });
 }

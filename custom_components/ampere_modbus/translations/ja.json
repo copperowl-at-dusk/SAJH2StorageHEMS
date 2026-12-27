@@ -1,0 +1,767 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AmpereStorage.Pro の設定",
+        "data": {
+          "host": "IP アドレス",
+          "name": "名前",
+          "port": "Modbus TCP ポート",
+          "unit": "ユニット ID",
+          "scan_interval": "ポーリング間隔（秒）",
+          "battery_nominal_capacity_kwh": "蓄電池の定格容量（kWh）",
+          "pv_nominal_power_kw": "太陽光の定格出力（kW）",
+          "inverter_nominal_power_kw": "インバーターの定格出力（kW）",
+          "pv_feed_in_limit_percent": "太陽光の売電上限（%）",
+          "base_load_w": "ベース負荷（W）",
+          "flexible_load_available_w": "利用可能な柔軟負荷（W）",
+          "max_storage_charge_power_w": "蓄電池の最大充電電力（W）",
+          "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
+          "extended_read": "すべてのレジスタを読む（拡張）",
+          "write_enabled": "書き込みを許可（運用レジスタ）",
+          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "tibber_home": "Tibber のホーム（任意、ニックネーム）",
+          "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
+          "absence_calendar": "不在カレンダー（任意）"
+        }
+      }
+    },
+    "error": {
+      "already_configured": "デバイスはすでに設定されています",
+      "invalid_host": "無効なアドレスです"
+    },
+    "abort": {
+      "already_configured": "デバイスはすでに設定されています"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AmpereStorage.Pro の設定",
+        "description": "有効にするまで書き込みはオフのままです。書き込む前に KiwiGrid/EKD の HEMS を無効にしてください。そうしないと両方のシステムが互いに上書きします。",
+        "data": {
+          "host": "IP アドレス",
+          "name": "名前",
+          "port": "Modbus TCP ポート",
+          "unit": "ユニット ID",
+          "scan_interval": "ポーリング間隔（秒）",
+          "battery_nominal_capacity_kwh": "蓄電池の定格容量（kWh）",
+          "pv_nominal_power_kw": "太陽光の定格出力（kW）",
+          "inverter_nominal_power_kw": "インバーターの定格出力（kW）",
+          "pv_feed_in_limit_percent": "太陽光の売電上限（%）",
+          "base_load_w": "ベース負荷（W）",
+          "flexible_load_available_w": "利用可能な柔軟負荷（W）",
+          "max_storage_charge_power_w": "蓄電池の最大充電電力（W）",
+          "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
+          "extended_read": "すべてのレジスタを読む（拡張）",
+          "write_enabled": "書き込みを許可（運用レジスタ）",
+          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "tibber_home": "Tibber のホーム（任意、ニックネーム）",
+          "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
+          "absence_calendar": "不在カレンダー（任意）"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "無効なアドレスです"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "devicetype": {
+        "name": "デバイスタイプ"
+      },
+      "subtype": {
+        "name": "サブタイプ"
+      },
+      "commver": {
+        "name": "通信プロトコルのバージョン"
+      },
+      "serialnumber": {
+        "name": "シリアル番号"
+      },
+      "productcode": {
+        "name": "製品コード"
+      },
+      "dv": {
+        "name": "ディスプレイのソフトウェアバージョン"
+      },
+      "mcv": {
+        "name": "メイン制御のソフトウェアバージョン"
+      },
+      "scv": {
+        "name": "サブ制御のソフトウェアバージョン"
+      },
+      "disphwversion": {
+        "name": "ディスプレイ基板のハードウェアバージョン"
+      },
+      "ctrlhwversion": {
+        "name": "制御基板のハードウェアバージョン"
+      },
+      "powerhwversion": {
+        "name": "電源基板のハードウェアバージョン"
+      },
+      "batteryvoltage": {
+        "name": "蓄電池の電圧"
+      },
+      "batterycurrent": {
+        "name": "蓄電池の電流"
+      },
+      "batterypower": {
+        "name": "蓄電池の電力"
+      },
+      "batterytemperature": {
+        "name": "蓄電池の温度"
+      },
+      "batterypercent": {
+        "name": "蓄電池の充電率"
+      },
+      "battery_module_count": {
+        "name": "蓄電池モジュール数"
+      },
+      "battery_capacity_ah": {
+        "name": "蓄電池の容量（Ah）"
+      },
+      "battery_available_capacity": {
+        "name": "蓄電池の利用可能容量"
+      },
+      "battery_online_mask": {
+        "name": "蓄電池オンラインマスク"
+      },
+      "battery_1_soc": {
+        "name": "蓄電池スタックの充電率"
+      },
+      "battery_1_soh": {
+        "name": "蓄電池スタックの健全度"
+      },
+      "battery_1_voltage": {
+        "name": "蓄電池スタックの電圧"
+      },
+      "battery_1_current": {
+        "name": "蓄電池スタックの電流"
+      },
+      "battery_1_temperature": {
+        "name": "蓄電池スタックの温度"
+      },
+      "battery_1_cycles": {
+        "name": "蓄電池スタックのサイクル数"
+      },
+      "pv1volt": {
+        "name": "PV1 電圧"
+      },
+      "pv1curr": {
+        "name": "PV1 電流"
+      },
+      "pv1power": {
+        "name": "PV1 出力"
+      },
+      "pv2volt": {
+        "name": "PV2 電圧"
+      },
+      "pv2curr": {
+        "name": "PV2 電流"
+      },
+      "pv2power": {
+        "name": "PV2 出力"
+      },
+      "totalpvpower": {
+        "name": "太陽光の合計出力"
+      },
+      "gridpower": {
+        "name": "系統電力"
+      },
+      "dailypvgeneration": {
+        "name": "本日の太陽光発電量"
+      },
+      "monthpvgeneration": {
+        "name": "今月の太陽光発電量"
+      },
+      "yearpvgeneration": {
+        "name": "今年の太陽光発電量"
+      },
+      "totalpvgeneration": {
+        "name": "太陽光の累計発電量"
+      },
+      "dailychargebattery": {
+        "name": "本日の蓄電池充電量"
+      },
+      "monthchargebattery": {
+        "name": "今月の蓄電池充電量"
+      },
+      "yearchargebattery": {
+        "name": "今年の蓄電池充電量"
+      },
+      "totalchargebattery": {
+        "name": "蓄電池の累計充電量"
+      },
+      "dailydischargebattery": {
+        "name": "本日の蓄電池放電量"
+      },
+      "monthdischargebattery": {
+        "name": "今月の蓄電池放電量"
+      },
+      "yeardischargebattery": {
+        "name": "今年の蓄電池放電量"
+      },
+      "totaldischargebattery": {
+        "name": "蓄電池の累計放電量"
+      },
+      "pvflowtext": {
+        "name": "太陽光フローのテキスト"
+      },
+      "pvflow": {
+        "name": "太陽光フロー"
+      },
+      "batteryflowtext": {
+        "name": "蓄電池フローのテキスト"
+      },
+      "batteryflow": {
+        "name": "蓄電池フロー"
+      },
+      "gridflowtext": {
+        "name": "系統フローのテキスト"
+      },
+      "gridflow": {
+        "name": "系統フロー"
+      },
+      "devicestatus": {
+        "name": "デバイスの状態"
+      },
+      "devicestatus_raw": {
+        "name": "デバイスの状態（生値）"
+      },
+      "deviceerror": {
+        "name": "デバイスのエラー"
+      },
+      "grid_voltage_l1": {
+        "name": "系統電圧 L1"
+      },
+      "grid_voltage_l2": {
+        "name": "系統電圧 L2"
+      },
+      "grid_voltage_l3": {
+        "name": "系統電圧 L3"
+      },
+      "grid_frequency": {
+        "name": "系統周波数"
+      },
+      "dailygridimportenergy": {
+        "name": "本日の買電量"
+      },
+      "monthgridimportenergy": {
+        "name": "今月の買電量"
+      },
+      "yeargridimportenergy": {
+        "name": "今年の買電量"
+      },
+      "totalgridimportenergy": {
+        "name": "累計買電量"
+      },
+      "dailygridexportenergy": {
+        "name": "本日の売電量"
+      },
+      "monthgridexportenergy": {
+        "name": "今月の売電量"
+      },
+      "yeargridexportenergy": {
+        "name": "今年の売電量"
+      },
+      "totalgridexportenergy": {
+        "name": "累計売電量"
+      },
+      "battery_health": {
+        "name": "蓄電池の健全性",
+        "state": {
+          "ok": "正常",
+          "warning": "警告",
+          "fault": "故障"
+        }
+      },
+      "gridcharge_plan": {
+        "name": "系統充電の計画",
+        "state": {
+          "off": "オフ",
+          "no_prices": "価格なし",
+          "no_data": "データなし",
+          "full": "目標達成",
+          "waiting": "安い価格を待機中",
+          "planned": "計画済み",
+          "charging": "系統から充電中"
+        }
+      },
+      "forecast_pv": {
+        "name": "太陽光予測 24 時間"
+      },
+      "forecast_dunkelflaute": {
+        "name": "暗い凪の確率"
+      },
+      "balance_model": {
+        "name": "1 日の電力収支",
+        "state": {
+          "surplus": "余剰",
+          "tight": "ぎりぎり",
+          "deficit": "不足",
+          "dark": "暗い凪",
+          "learning": "学習中"
+        }
+      },
+      "balance_night": {
+        "name": "夜間の必要量"
+      },
+      "balance_surplus": {
+        "name": "太陽光の余剰"
+      },
+      "shift_status": {
+        "name": "太陽光充電シフト",
+        "state": {
+          "off": "オフ",
+          "no_data": "データなし",
+          "waiting_pv": "太陽光を待機中",
+          "not_today": "本日はなし",
+          "braking": "抑制中",
+          "released": "解除済み",
+          "done": "本日は終了"
+        }
+      },
+      "inverter_clock_offset": {
+        "name": "インバーターの時計のずれ"
+      },
+      "backup_reserve": {
+        "name": "バックアップ残量"
+      }
+    },
+    "binary_sensor": {
+      "island_mode": {
+        "name": "自立運転"
+      },
+      "grid_mode": {
+        "name": "系統連系運転"
+      }
+    },
+    "switch": {
+      "gridcharge_active": {
+        "name": "系統充電の制御"
+      },
+      "shift_active": {
+        "name": "太陽光充電シフトの制御"
+      }
+    },
+    "select": {
+      "gridcharge_mode": {
+        "name": "系統充電モード",
+        "state": {
+          "off": "オフ",
+          "limit": "価格上限",
+          "auto": "自動"
+        }
+      },
+      "shift_mode": {
+        "name": "太陽光充電シフトのモード",
+        "state": {
+          "off": "オフ",
+          "auto": "自動"
+        }
+      },
+      "reg_charge_slot_enable": {
+        "name": "充電時間帯の有効化マスク"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放電時間帯の有効化マスク"
+      },
+      "reg_charge_slot_start": {
+        "name": "充電時間帯 {slot} 開始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充電時間帯 {slot} 終了"
+      },
+      "reg_charge_slot_days": {
+        "name": "充電時間帯 {slot} 曜日"
+      },
+      "reg_charge_slot_power": {
+        "name": "充電時間帯 {slot} 電力"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放電時間帯 {slot} 開始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放電時間帯 {slot} 終了"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放電時間帯 {slot} 曜日"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放電時間帯 {slot} 電力"
+      },
+      "reg_buzzer": {
+        "name": "ブザー"
+      },
+      "reg_passive_mode": {
+        "name": "パッシブ充放電"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "パッシブ系統受電電力"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "パッシブ売電電力"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "パッシブ蓄電池充電電力"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "パッシブ蓄電池放電電力"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "系統連系時の放電下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "自立運転時の放電下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充電上限"
+      },
+      "reg_app_mode": {
+        "name": "運転モード"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "蓄電池の充電電力上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "蓄電池の放電電力上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "系統の最大受電電力"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "バックアップ残量の設定"
+      },
+      "reg_tou_outside_mode": {
+        "name": "時間帯外の運転"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "時間帯モードの蓄電池売電"
+      },
+      "reg_led_mode": {
+        "name": "LED リング"
+      },
+      "reg_forced_charge_power": {
+        "name": "強制充電電力"
+      }
+    },
+    "number": {
+      "gridcharge_price_limit": {
+        "name": "系統充電の価格上限"
+      },
+      "gridcharge_target_soc": {
+        "name": "系統充電の目標充電率"
+      },
+      "gridcharge_charge_kw": {
+        "name": "系統充電の電力"
+      },
+      "gridcharge_min_spread": {
+        "name": "系統充電の最小価格差"
+      },
+      "gridcharge_efficiency": {
+        "name": "系統充電の効率"
+      },
+      "gridcharge_pv_credit": {
+        "name": "系統充電の太陽光見込み"
+      },
+      "gridcharge_price_offset": {
+        "name": "系統充電の価格加算"
+      },
+      "shift_brake_kw": {
+        "name": "太陽光充電シフトの抑制電力"
+      },
+      "shift_latest_release": {
+        "name": "太陽光充電シフトの最終解除時刻"
+      },
+      "shift_export_limit_pct": {
+        "name": "太陽光充電シフトの売電上限"
+      },
+      "dunkelflaute_threshold": {
+        "name": "暗い凪のしきい値"
+      },
+      "reg_charge_slot_enable": {
+        "name": "充電時間帯の有効化マスク"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放電時間帯の有効化マスク"
+      },
+      "reg_charge_slot_start": {
+        "name": "充電時間帯 {slot} 開始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充電時間帯 {slot} 終了"
+      },
+      "reg_charge_slot_days": {
+        "name": "充電時間帯 {slot} 曜日"
+      },
+      "reg_charge_slot_power": {
+        "name": "充電時間帯 {slot} 電力"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放電時間帯 {slot} 開始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放電時間帯 {slot} 終了"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放電時間帯 {slot} 曜日"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放電時間帯 {slot} 電力"
+      },
+      "reg_buzzer": {
+        "name": "ブザー"
+      },
+      "reg_passive_mode": {
+        "name": "パッシブ充放電"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "パッシブ系統受電電力"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "パッシブ売電電力"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "パッシブ蓄電池充電電力"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "パッシブ蓄電池放電電力"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "系統連系時の放電下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "自立運転時の放電下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充電上限"
+      },
+      "reg_app_mode": {
+        "name": "運転モード"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "蓄電池の充電電力上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "蓄電池の放電電力上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "系統の最大受電電力"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "バックアップ残量の設定"
+      },
+      "reg_tou_outside_mode": {
+        "name": "時間帯外の運転"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "時間帯モードの蓄電池売電"
+      },
+      "reg_led_mode": {
+        "name": "LED リング"
+      },
+      "reg_forced_charge_power": {
+        "name": "強制充電電力"
+      }
+    },
+    "button": {
+      "clear_current_fault": {
+        "name": "現在のエラーを解除"
+      },
+      "clear_fault_history": {
+        "name": "エラー履歴を消去"
+      },
+      "sync_time": {
+        "name": "時刻を同期"
+      },
+      "restart": {
+        "name": "インバーターを再起動"
+      },
+      "read_time": {
+        "name": "時刻を読み取る"
+      }
+    },
+    "time": {
+      "reg_charge_slot_enable": {
+        "name": "充電時間帯の有効化マスク"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "放電時間帯の有効化マスク"
+      },
+      "reg_charge_slot_start": {
+        "name": "充電時間帯 {slot} 開始"
+      },
+      "reg_charge_slot_end": {
+        "name": "充電時間帯 {slot} 終了"
+      },
+      "reg_charge_slot_days": {
+        "name": "充電時間帯 {slot} 曜日"
+      },
+      "reg_charge_slot_power": {
+        "name": "充電時間帯 {slot} 電力"
+      },
+      "reg_discharge_slot_start": {
+        "name": "放電時間帯 {slot} 開始"
+      },
+      "reg_discharge_slot_end": {
+        "name": "放電時間帯 {slot} 終了"
+      },
+      "reg_discharge_slot_days": {
+        "name": "放電時間帯 {slot} 曜日"
+      },
+      "reg_discharge_slot_power": {
+        "name": "放電時間帯 {slot} 電力"
+      },
+      "reg_buzzer": {
+        "name": "ブザー"
+      },
+      "reg_passive_mode": {
+        "name": "パッシブ充放電"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "パッシブ系統受電電力"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "パッシブ売電電力"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "パッシブ蓄電池充電電力"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "パッシブ蓄電池放電電力"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "系統連系時の放電下限"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "自立運転時の放電下限"
+      },
+      "reg_charge_upper_limit": {
+        "name": "充電上限"
+      },
+      "reg_app_mode": {
+        "name": "運転モード"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "蓄電池の充電電力上限"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "蓄電池の放電電力上限"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "系統の最大受電電力"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "バックアップ残量の設定"
+      },
+      "reg_tou_outside_mode": {
+        "name": "時間帯外の運転"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "時間帯モードの蓄電池売電"
+      },
+      "reg_led_mode": {
+        "name": "LED リング"
+      },
+      "reg_forced_charge_power": {
+        "name": "強制充電電力"
+      }
+    }
+  },
+  "services": {
+    "set_forecast": {
+      "name": "予測を設定",
+      "description": "外側の制御ループ：太陽光予測と暗い凪の確率を時系列で渡します（既定 15 分、最大 2 日）。",
+      "fields": {
+        "config_entry_id": {
+          "name": "システム",
+          "description": "任意。省略するとすべてのシステムに適用されます。"
+        },
+        "start": {
+          "name": "開始",
+          "description": "最初の区間の開始時刻（ISO 8601、タイムゾーン付き）。"
+        },
+        "step_minutes": {
+          "name": "区間",
+          "description": "区間の長さ（分、既定 15）。"
+        },
+        "pv_kw": {
+          "name": "太陽光出力",
+          "description": "区間ごとの平均太陽光出力のリスト（kW）。"
+        },
+        "dunkelflaute": {
+          "name": "暗い凪",
+          "description": "区間ごとの確率のリスト（0〜1）。"
+        },
+        "source": {
+          "name": "ソース",
+          "description": "予測モデルの名前。"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "write_disabled": {
+      "message": "統合のオプションで書き込みが無効になっています。"
+    },
+    "invalid_value": {
+      "message": "無効な値です：{error}"
+    },
+    "modbus_write_error": {
+      "message": "{name} の書き込み中に Modbus エラー：{error}"
+    },
+    "expert_only": {
+      "message": "{name}：エキスパートモードでのみ書き込めます。"
+    },
+    "register_locked": {
+      "message": "{name} はロックされています（{note}）。"
+    },
+    "comm_paused": {
+      "message": "エラーのため通信を一時停止中です。次のポーリングが成功した後に書き込みできます。"
+    },
+    "verify_failed": {
+      "message": "{name}：{written} を書き込み、{read} を読み戻しました。別のシステム（例：KiwiGrid HEMS）が値を上書きしている可能性があります。"
+    },
+    "soc_rule_upper": {
+      "message": "充電上限 {upper}% は系統連系時の放電下限 {ongrid}% + 5 より大きくする必要があります。"
+    },
+    "soc_rule_ongrid": {
+      "message": "系統連系時の放電下限 {ongrid}% は自立運転時の下限 {offgrid}% + 5 より大きくする必要があります。"
+    },
+    "clock_read_failed": {
+      "message": "インバーターの時刻を読み取れませんでした：{error}"
+    },
+    "fc_start_missing": {
+      "message": "start がないか、日時ではありません"
+    },
+    "fc_start_tz": {
+      "message": "start にはタイムゾーンが必要です（例：2026-12-28T00:00:00+01:00）"
+    },
+    "fc_start_future": {
+      "message": "start が 2 日以上先です"
+    },
+    "fc_step": {
+      "message": "step_minutes は 5、10、15、30、60 のいずれかにしてください"
+    },
+    "fc_list": {
+      "message": "{key} は空でないリストである必要があります"
+    },
+    "fc_too_many": {
+      "message": "{key}：値は最大 {max} 個までです"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] は数値ではありません"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} は {lo} … {hi} の範囲外です"
+    },
+    "fc_nothing": {
+      "message": "pv_kw または dunkelflaute を指定してください"
+    },
+    "fc_no_system": {
+      "message": "一致する Ampere システムが見つかりません。"
+    }
+  }
+}

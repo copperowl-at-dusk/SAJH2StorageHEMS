@@ -105,11 +105,12 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
     _attr_suggested_display_precision = 1
     _attr_icon = "mdi:battery-lock"
     _unrecorded_attributes = frozenset({"forecast_points", "daily_loads"})
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_reserve"
 
     def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
         super().__init__(coordinator=model.hub)
         self.model = model
-        self._attr_name = f"{platform_name} Backup-Reserve"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_reserve"
         self._attr_device_info = device_info
 
@@ -139,7 +140,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "offgrid_soc": s["offgrid"],
             "capacity_kwh": s["capacity"],
             "need_12h_kwh": s["need"],
-            "need_source": "Nachtverbrauch (Tagesbilanz)" if self.model.balance and self.model.balance.info.get("need_12h_kwh") else "Tagesverbrauch",
+            "need_source": "night" if self.model.balance and self.model.balance.info.get("need_12h_kwh") else "daily",
             "reserve_soc_needed": s["soc_needed"],
             "dunkelflaute_threshold": self.model.threshold,
             "learned_days": len(self.model.learner.days),
@@ -156,10 +157,11 @@ class DunkelflauteThresholdNumber(NumberEntity):
     _attr_native_step = 5
     _attr_mode = NumberMode.SLIDER
     _attr_icon = "mdi:weather-cloudy-alert"
+    _attr_has_entity_name = True
+    _attr_translation_key = "dunkelflaute_threshold"
 
     def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
         self.model = model
-        self._attr_name = f"{platform_name} Dunkelflaute-Schwelle"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_dunkelflaute_threshold"
         self._attr_device_info = device_info
 

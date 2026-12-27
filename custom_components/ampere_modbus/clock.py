@@ -1,4 +1,4 @@
-"""Uhrzeit des Wechselrichters: Abweichung als Sensor, Knopf „Uhrzeit abrufen“."""
+"""Inverter clock: offset as a sensor and a button "Read inverter time"."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
+from .control_entity import ha_error
+from .i18n import language_of, tagged
 from .modbus_tcp import ModbusError
 
 READ_UID = "button_read_time"
@@ -21,27 +23,31 @@ OFFSET_UID = "inverter_clock_offset"
 
 
 class InverterClockOffsetSensor(CoordinatorEntity, SensorEntity):
-    """Zustand: Wechselrichter-Uhr minus Home-Assistant-Uhr in Sekunden (zum Lesezeitpunkt)."""
+    """State: inverter clock minus Home Assistant clock in seconds (at the time of reading)."""
 
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:clock-alert-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_translation_key = "inverter_clock_offset"
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the hub, which measures the offset when it reads 0x4000."""
         super().__init__(coordinator=hub)
         self._entry_id = entry_id
-        self._attr_name = f"{platform_name} Inverter Clock Offset"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_{OFFSET_UID}"
         self._attr_device_info = device_info
 
     @property
     def native_value(self) -> Optional[int]:
+        """Offset in seconds, None until the clock was read once."""
         return (self.coordinator.data or {}).get("inverter_clock_offset")
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Inverter time, read time and the button entities for the clock card."""
         d = self.coordinator.data or {}
         ids = {}
         if self.hass is not None:
@@ -60,19 +66,22 @@ class InverterClockOffsetSensor(CoordinatorEntity, SensorEntity):
 
 
 class ReadClockButton(ButtonEntity):
-    """Liest die Uhrzeit des Wechselrichters sofort (nur lesen, keine Freigabe nötig)."""
+    """Reads the inverter clock at once (read only, no write permission needed)."""
 
     _attr_icon = "mdi:clock-check-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_translation_key = "read_time"
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the hub."""
         self.hub = hub
-        self._attr_name = f"{platform_name} Read Inverter Time"
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_{READ_UID}"
         self._attr_device_info = device_info
 
     async def async_press(self) -> None:
+        """Read 0x4000 now; the offset sensor updates with the result."""
         try:
             await self.hub.async_read_clock()
         except (ModbusError, asyncio.TimeoutError) as err:
-            raise HomeAssistantError(f"Uhrzeit konnte nicht gelesen werden: {err}") from err
+            raise ha_error(tagged(HomeAssistantError, language_of(self.hass), "clock_read_failed", error=err)) from err

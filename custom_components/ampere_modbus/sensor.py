@@ -23,6 +23,10 @@ from homeassistant.const import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from dataclasses import replace
+
+from homeassistant.helpers.typing import UNDEFINED
+
 from .const import ATTR_MANUFACTURER, DOMAIN
 from .hub import AmpereStorageProModbusHub
 from homeassistant.helpers import entity_registry as er
@@ -155,9 +159,10 @@ class AmpereSensor(CoordinatorEntity, SensorEntity):
         self._entry_id = entry_id
         self._platform_name = platform_name
         self._attr_device_info = device_info
-        self.entity_description = description
-
-        self._attr_name = f"{self._platform_name} {self.entity_description.name}"
+        # The name comes from the translation files (key = description key);
+        # the English name in the description is only kept as documentation.
+        self._attr_has_entity_name = True
+        self.entity_description = replace(description, name=UNDEFINED, translation_key=description.key)
         self._attr_unique_id = f"{DOMAIN}_{self._entry_id}_{self.entity_description.key}"
 
     @property

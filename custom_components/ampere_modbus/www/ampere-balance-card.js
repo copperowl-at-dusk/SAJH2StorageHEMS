@@ -9,11 +9,12 @@
  *   days: 21                            # gezeigte Tage (max. 28)
  */
 
-const BL_VERSION = "1.1.0";
+const BL_VERSION = "1.2.0";
 const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
 const BL_TEXT = {
   de: {
+    pick_desc: "Lernt Nachtbedarf und Solarüberschuss der letzten Tage",
     title: "Tagesbilanz",
     t_surplus: "Überschuss", t_tight: "Knapp", t_deficit: "Defizit", t_dark: "Dunkelflaute", t_learning: "Lernt",
     m_surplus: "Der Solarüberschuss reicht {r}× für Abend und Nacht – der Speicher könnte später am Tag laden.",
@@ -29,6 +30,7 @@ const BL_TEXT = {
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
   en: {
+    pick_desc: "Learn the night need and solar surplus of recent days",
     title: "Daily balance",
     t_surplus: "Surplus", t_tight: "Tight", t_deficit: "Deficit", t_dark: "Dark doldrums", t_learning: "Learning",
     m_surplus: "Solar surplus covers evening and night {r}× – the battery could charge later in the day.",
@@ -43,7 +45,49 @@ const BL_TEXT = {
     notFound: "No “daily balance” sensor found. Use integration 1.9.0b1 or newer.",
     night_info: "{h} h night, {kw} kW on average",
   },
+  zh: {
+    pick_desc: "学习最近几天的夜间需求和光伏余电",
+    title: "日能量平衡",
+    t_surplus: "盈余", t_tight: "紧张", t_deficit: "不足", t_dark: "无风无光", t_learning: "学习中",
+    m_surplus: "光伏余电足以覆盖傍晚和夜间用电的 {r} 倍——电池可以晚些再充。",
+    m_tight: "光伏余电刚好覆盖傍晚和夜间（{r} 倍）——不要推迟充电。",
+    m_deficit: "光伏余电只覆盖傍晚和夜间的 {p}%——电网充电在此有帮助。",
+    m_dark: "几乎没有光伏余电——无风无光。电网充电和储备很重要。",
+    m_learning: "模型仍在收集数据（至少 3 天）。",
+    night: "平均夜间需求", surplus: "平均光伏余电", ratio: "比率", full: "平均充满时间",
+    perDay: "每天", never: "从未", chartN: "夜间需求", chartS: "光伏余电",
+    fullRow: "充满时间", learned: "已学习 {n} 天", updated: "更新于",
+    away: "外出", awayKpi: "平均外出", awayDays: "{n} 天", awayNow: "当前外出",
+    notFound: "未找到“日能量平衡”传感器。请使用集成 1.9.0b1 或更新版本。",
+    night_info: "夜间 {h} 小时，平均 {kw} kW",
+  },
+  ja: {
+    pick_desc: "最近の夜間の必要量と太陽光の余剰を学習します",
+    title: "1 日の電力収支",
+    t_surplus: "余剰", t_tight: "ぎりぎり", t_deficit: "不足", t_dark: "暗い凪", t_learning: "学習中",
+    m_surplus: "太陽光の余剰で夕方と夜を {r} 倍まかなえます。蓄電池の充電は後回しにできます。",
+    m_tight: "太陽光の余剰で夕方と夜をちょうどまかなえます（{r} 倍）。充電を遅らせないでください。",
+    m_deficit: "太陽光の余剰では夕方と夜の {p}% しかまかなえません。系統充電が役立ちます。",
+    m_dark: "太陽光の余剰がほとんどありません（暗い凪）。系統充電と予備が重要です。",
+    m_learning: "モデルはまだデータを集めています（最低 3 日）。",
+    night: "夜間の必要量（平均）", surplus: "太陽光の余剰（平均）", ratio: "比率", full: "満充電時刻（平均）",
+    perDay: "1 日あたり", never: "なし", chartN: "夜間の必要量", chartS: "太陽光の余剰",
+    fullRow: "満充電の時刻", learned: "{n} 日分を学習", updated: "更新",
+    away: "不在", awayKpi: "不在時（平均）", awayDays: "{n} 日", awayNow: "現在不在",
+    notFound: "「1 日の電力収支」センサーが見つかりません。統合 1.9.0b1 以降を使用してください。",
+    night_info: "夜間 {h} 時間、平均 {kw} kW",
+  },
 };
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const BL_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function blLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
 const BL_TYPE_COLOR = {
   surplus: "var(--success-color, #43a047)", tight: "var(--warning-color, #ffa600)",
   deficit: "var(--error-color, #db4437)", dark: "var(--purple-color, #926bc7)", learning: "var(--disabled-text-color, #9e9e9e)",
@@ -76,15 +120,18 @@ class AmpereBalanceCard extends HTMLElement {
     if (st !== this._last) { this._last = st; this._render(); }
   }
 
-  _lang() { return (this._hass?.locale?.language || "de").startsWith("de") ? "de" : "en"; }
+  _lang() { return blLang(this._hass); }
+  _loc() { return BL_LOCALES[this._lang()]; }
+  // Backend texts come in every language; show the viewer's, else the system language.
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
   _t(k, vars) {
-    let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.de[k] ?? k;
+    let s = BL_TEXT[this._lang()][k] ?? BL_TEXT.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
     return s;
   }
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
-    const s = Number(v).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
     return unit ? `${s} ${unit}` : s;
   }
   _state() {
@@ -105,7 +152,7 @@ class AmpereBalanceCard extends HTMLElement {
     const max = Math.max(1, ...vals) * 1.1;
     const y = (v) => T + (H - T - B) * (1 - v / max);
     const slot = (W - L - R) / n, bw = Math.max(2, slot * 0.36);
-    const loc = this._lang() === "de" ? "de-DE" : "en-US";
+    const loc = this._loc();
     let bars = "", ticks = "";
     days.forEach((d, i) => {
       const x0 = L + i * slot + slot * 0.12;
@@ -152,7 +199,7 @@ class AmpereBalanceCard extends HTMLElement {
     const r = a.ratio == null ? NaN : Number(a.ratio);
     const msg = this._t(`m_${type}`, { r: this._num(r, 1), p: Number.isFinite(r) ? Math.round(r * 100) : "–" });
     const days = (a.days || []).slice(-Math.min(28, Number(this._config.days) || 21));
-    const updated = a.updated ? new Date(a.updated).toLocaleString(this._lang() === "de" ? "de-DE" : "en-US", { dateStyle: "short", timeStyle: "short" }) : "–";
+    const updated = a.updated ? new Date(a.updated).toLocaleString(this._loc(), { dateStyle: "short", timeStyle: "short" }) : "–";
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head"><div class="htop"><span class="title">${blEsc(this._config.title || this._t("title"))}</span>
@@ -169,8 +216,8 @@ class AmpereBalanceCard extends HTMLElement {
             <em>${a.window_days ? `${blEsc(a.full_days ?? 0)}/${blEsc(a.window_days)}` : ""}</em></div>
         </div>
         <div class="chart">${this._chart(days)}</div>
-        ${a.error ? `<div class="err">${blEsc(a.error)}</div>` : ""}
-        ${a.calendar_error ? `<div class="err">${blEsc(a.calendar_error)}</div>` : ""}
+        ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
+        ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
         <div class="foot"><span>${blEsc(this._t("learned", { n: a.learned_days ?? 0 }))} · ${blEsc(a.source || "")}</span>
           <span>${blEsc(this._t("updated"))}: ${blEsc(updated)}</span></div>
       </ha-card>${this._style()}`;
@@ -209,6 +256,34 @@ class AmpereBalanceCard extends HTMLElement {
               font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       @container (min-width: 700px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
       @container (max-width: 380px) { .head, .kpis, .chart, .foot, .err { padding-left: 14px; padding-right: 14px; } }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      :host {
+        --amp-fill: color-mix(in srgb, ${BL_ACCENT} 72%, #000);
+        --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+        --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+      }
+      .head, .banner, .seg.on, .b.primary { background: var(--amp-fill); border-color: var(--amp-fill); }
+      .toggle:checked { background: var(--amp-fill); }
+      .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+      .kpi, .tile { background: var(--amp-tile); }
+      .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
+      .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
+      .tick, .small { font-size: 11px; fill: var(--amp-label); }
+      .limit-t, .thr-t { font-size: 11px; }
+      .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
+      .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
+      .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
+      .never { fill: var(--amp-label); }
+      .seg, .b { min-height: 44px; }
+      .ctrl { min-height: 44px; box-sizing: border-box; }
+      input[type="range"] { height: 44px; margin: 0; }
+      .seg:focus-visible, .b:focus-visible, input:focus-visible, .ctrl:focus-within {
+        outline: 2px solid var(--amp-fill); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
+      }
     </style>`;
   }
 }
@@ -216,7 +291,7 @@ class AmpereBalanceCard extends HTMLElement {
 if (!customElements.get("ampere-balance-card")) customElements.define("ampere-balance-card", AmpereBalanceCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-balance-card")) {
-  window.customCards.push({ type: "ampere-balance-card", name: "Ampere Tagesbilanz",
-    description: "Lernmodell: Nachtbedarf und Solarüberschuss der letzten Tage", preview: false });
+  window.customCards.push({ type: "ampere-balance-card", name: `Ampere ${BL_TEXT[blLang({ locale: { language: navigator.language } })].title}`,
+    description: BL_TEXT[blLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
 console.info(`%c AMPERE-BALANCE-CARD %c ${BL_VERSION} `, "color:#fff;background:#03a9f4", "");

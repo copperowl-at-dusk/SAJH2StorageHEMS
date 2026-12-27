@@ -7,6 +7,7 @@ import unittest
 from datetime import datetime, time, timedelta, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ampere_modbus"
+sys.path.insert(0, str(ROOT))  # lets the module import i18n directly
 spec = importlib.util.spec_from_file_location("shift", ROOT / "shift.py")
 sh = importlib.util.module_from_spec(spec)
 sys.modules["shift"] = sh
@@ -20,12 +21,20 @@ def inp(hour, minute=0, **kw):
     d = dict(now=D.replace(hour=hour, minute=minute), mode="auto",
              balance={"type": "surplus", "surplus_kwh": 30.0, "night_kwh": 8.0},
              pv_start=time(6, 0), pv_end=time(20, 0), soc=40.0, capacity_kwh=20.0, max_charge_kw=6.0,
-             pv_w=1500, export_w=500, export_limit_w=6000, latest_release=14.0)
+             pv_w=1500, export_w=500, export_limit_w=6000, latest_release=14.0, lang="de")
     d.update(kw)
     return sh.ShiftInput(**d)
 
 
 class ShiftTests(unittest.TestCase):
+    def test_english_and_reason_codes(self):
+        r = sh.step(inp(12, lang="en"), None)
+        self.assertEqual(r.state.release_reason, "time")
+        self.assertIn("release time reached", r.message)
+        r = sh.step(inp(7, lang="fr", balance={"type": "deficit", "surplus_kwh": 3}), None)
+        self.assertIn("deficit", r.message)  # unsupported language falls back to English
+        self.assertIn("平衡", "".join(sh.t("zh-Hans", "learn_no_balance")))
+
     def test_decides_and_brakes(self):
         r = sh.step(inp(7), None)
         self.assertEqual(r.status, "braking")

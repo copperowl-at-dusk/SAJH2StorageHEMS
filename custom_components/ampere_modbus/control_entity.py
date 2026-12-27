@@ -1,9 +1,15 @@
-"""Gemeinsame Basis für Steuer-Entitäten (number, select, time, button)."""
+"""Common base of the register control entities (number, select, time, button).
+
+Operation-tier registers get translated names (see tools/build_translations.py);
+expert and locked registers keep the technical English SAJ name so they can be
+matched with the protocol document.
+"""
 
 from __future__ import annotations
 
 import logging
-from typing import Any
+import re
+from typing import Any, Optional
 
 from homeassistant.const import CONF_NAME, EntityCategory
 from homeassistant.exceptions import HomeAssistantError
@@ -11,13 +17,53 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
 from .hub import AmpereStorageProModbusHub, WriteNotAllowedError, WriteVerifyError
+from .i18n import language_of, t, tagged
 from .modbus_tcp import ModbusError
 from .registers import Reg, RegisterValueError
 
 _LOGGER = logging.getLogger(__name__)
 
+# Operation registers with their own translated name (translation key "reg_<key>").
+TRANSLATED_REGS = frozenset({
+    "charge_slot_enable", "discharge_slot_enable", "buzzer", "passive_mode", "passive_grid_charge_power",
+    "passive_grid_discharge_power", "passive_bat_charge_power", "passive_bat_discharge_power",
+    "ongrid_discharge_depth", "offgrid_discharge_depth", "charge_upper_limit", "app_mode",
+    "bat_charge_power_limit", "bat_discharge_power_limit", "grid_max_charge_power", "backup_reserve_soc",
+    "tou_outside_mode", "tou_allow_grid_discharge", "led_mode", "forced_charge_power",
+})
+# Slot registers share one text per field with the slot number as placeholder.
+_SLOT_RE = re.compile(r"^(charge|discharge)(\d)_(start|end|days|power)$")
+
+
+def translation_for(reg: Reg) -> Optional[tuple[str, dict[str, str]]]:
+    """Translation key and placeholders for a register, or None to keep its English name."""
+    # Only registers people operate get translated names.
+    if reg.tier != "op":
+        return None
+    match = _SLOT_RE.match(reg.key)
+    if match:
+        kind, slot, field = match.groups()
+        return f"reg_{kind}_slot_{field}", {"slot": slot}
+    if reg.key in TRANSLATED_REGS:
+        return f"reg_{reg.key}", {}
+    return None
+
+
+def ha_error(err: Exception) -> HomeAssistantError:
+    """Home Assistant error for ``err``; tagged errors keep their translation key.
+
+    With a translation key the frontend shows the message in the viewer's
+    language (section "exceptions" of the translation files).
+    """
+    key = getattr(err, "i18n_key", None)
+    if key:
+        return HomeAssistantError(str(err), translation_domain=DOMAIN, translation_key=key,
+                                  translation_placeholders=getattr(err, "i18n_params", {}))
+    return HomeAssistantError(str(err))
+
 
 def hub_and_device(hass, entry) -> tuple[AmpereStorageProModbusHub | None, str, dict[str, Any]]:
+    """Hub, device name and device info of a config entry (hub None if not set up)."""
     hub_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if not hub_data or "hub" not in hub_data:
         return None, "", {}
@@ -34,29 +80,40 @@ class AmpereControlEntity(CoordinatorEntity):
     """Entity bound to one register of the control area."""
 
     _platform_key = "control"
+    _attr_has_entity_name = True
 
     def __init__(self, hub: AmpereStorageProModbusHub, entry_id: str, platform_name: str,
                  device_info: dict[str, Any], reg: Reg) -> None:
+        """Bind to one register; name from translations or the register table."""
         super().__init__(coordinator=hub)
         self.hub = hub
         self.reg = reg
         self._attr_device_info = device_info
-        self._attr_name = f"{platform_name} {reg.name}"
+        # Translated name for operation registers, technical name otherwise.
+        tr = translation_for(reg)
+        if tr:
+            self._attr_translation_key, self._attr_translation_placeholders = tr
+        else:
+            self._attr_name = reg.name
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_{self._platform_key}_{reg.key}"
+        # Settings section; only operation registers are enabled by default.
         self._attr_entity_category = EntityCategory.CONFIG
         self._attr_entity_registry_enabled_default = reg.enabled and reg.tier == "op"
         self._attr_icon = "mdi:tune-variant" if reg.tier == "op" else "mdi:wrench-cog"
 
     @property
     def available(self) -> bool:
+        """Available while the hub delivers data."""
         return bool(self.coordinator.last_update_success and self.coordinator.data)
 
     @property
     def raw_value(self) -> Any:
+        """Decoded register value from the last poll."""
         return (self.coordinator.data or {}).get(self.reg.key)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Register address, tier and whether writing is possible right now."""
         return {
             "register": f"0x{self.reg.address:04X}",
             "tier": self.reg.tier,
@@ -65,9 +122,11 @@ class AmpereControlEntity(CoordinatorEntity):
         }
 
     async def _write(self, value: Any) -> None:
+        """Write through the hub (checks, write, read-back) and report errors to the user."""
         try:
             await self.hub.async_write_value(self.reg.key, value)
         except (WriteNotAllowedError, RegisterValueError, WriteVerifyError) as err:
-            raise HomeAssistantError(str(err)) from err
+            raise ha_error(err) from err
         except ModbusError as err:
-            raise HomeAssistantError(f"Modbus-Fehler beim Schreiben von {self.reg.name}: {err}") from err
+            raise ha_error(tagged(HomeAssistantError, language_of(self.hass), "modbus_write_error",
+                                  name=self.reg.name, error=err)) from err

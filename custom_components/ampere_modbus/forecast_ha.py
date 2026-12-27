@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any, Callable, Optional
 
 import voluptuous as vol
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
@@ -178,10 +178,14 @@ class PvForecastSensor(_ForecastSensor):
 
 
 class DunkelflauteSensor(_ForecastSensor):
-    """Zustand: höchste Dunkelflaute-Wahrscheinlichkeit der nächsten 48 Stunden in %."""
+    """Zustand: Dunkelflaute-Wahrscheinlichkeit des laufenden Intervalls in % (Echtzeitwert, aufgezeichnet).
+
+    Höchstwerte der nächsten 24/48 h und die Zeitreihe stehen in den Attributen.
+    """
 
     _key = "dunkelflaute"
     _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 0
 
     def __init__(self, fc, entry_id, platform_name, device_info) -> None:
@@ -193,9 +197,8 @@ class DunkelflauteSensor(_ForecastSensor):
         s = self.fc.get(self._key)
         if s is None:
             return None
-        now = dt_util.now()
-        m = s.max_between(now, now + timedelta(hours=48))
-        return None if m is None else round(m * 100, 1)
+        v = s.at(dt_util.now())
+        return None if v is None else round(v * 100, 1)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

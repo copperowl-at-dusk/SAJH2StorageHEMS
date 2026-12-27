@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity, NumberMode
 
+from .const import DOMAIN
 from .control_entity import AmpereControlEntity, hub_and_device
 from .gridcharge_entities import GridChargeNumber, NUMBERS, controller_for
 from .registers import CONTROL
@@ -26,6 +27,10 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     ctl = controller_for(hass, entry)
     if ctl is not None:
         async_add_entities([GridChargeNumber(ctl, entry.entry_id, name, device_info, spec) for spec in NUMBERS])
+    reserve = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("reserve")
+    if reserve is not None:
+        from .reserve_ha import DunkelflauteThresholdNumber
+        async_add_entities([DunkelflauteThresholdNumber(reserve, entry.entry_id, name, device_info)])
     return True
 
 

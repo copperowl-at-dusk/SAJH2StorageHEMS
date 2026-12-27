@@ -151,5 +151,12 @@ class GridChargePlanSensor(_Base, SensorEntity):
                 eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_gridcharge_{key}")
                 if eid:
                     ids[key] = eid
+            for key, domain, uid in (("backup", "sensor", "backup_reserve"),
+                                     ("dunkelflaute", "sensor", "forecast_dunkelflaute"),
+                                     ("pv_forecast", "sensor", "forecast_pv"),
+                                     ("df_threshold", "number", "dunkelflaute_threshold")):
+                eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_{uid}")
+                if eid:
+                    ids[key] = eid
             attrs["entities"] = ids
         return attrs

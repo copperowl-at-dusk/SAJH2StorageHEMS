@@ -29,6 +29,7 @@ from .const import (
 )
 from .forecast_ha import ForecastInput, async_register_services
 from .gridcharge import GridChargeController
+from .reserve_ha import ReserveModel
 from .hub import AmpereStorageProModbusHub
 
 _LOGGER = logging.getLogger(__name__)
@@ -149,6 +150,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][entry.entry_id]["forecast"] = forecast
     except Exception:  # Prognose-Eingang ist optional
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
+
+    reserve = ReserveModel(hass, entry, hub, forecast)
+    try:
+        await reserve.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["reserve"] = reserve
+    except Exception:  # Anzeige der Reserve ist optional
+        _LOGGER.warning("Backup reserve model could not be set up.", exc_info=True)
 
     gridcharge = GridChargeController(hass, entry, hub, forecast)
     try:

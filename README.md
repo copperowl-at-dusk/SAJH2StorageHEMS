@@ -74,6 +74,8 @@ data:
 
 From outside Home Assistant: `POST /api/services/ampere_modbus/set_forecast?return_response` with a long-lived access token. Sensors: "PV-Prognose 24 h" (kWh) and "Dunkelflaute-Wahrscheinlichkeit" (% maximum of the next 48 h); the full series are in the attributes `points` (not recorded). Grid charging prefers this PV forecast over the optional forecast sensor.
 
+Backup reserve and dark-doldrums history (from 1.8.0b1): the sensor "Backup-Reserve" records the real-time reserve in kWh ((on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity); the sensor "Dunkelflaute-Wahrscheinlichkeit" records the probability of the running interval. The grid charging card shows both: measured history (default 48 h) as solid lines and the forecast ahead as dashed lines. The reserve preview uses the 12-hour need (average daily consumption of the last days × 12/24 × 1.2) whenever the probability exceeds the threshold "Dunkelflaute-Schwelle" (default 50 %). This is a preview only; the reserve is not written yet.
+
 ⸻
 
 Overview

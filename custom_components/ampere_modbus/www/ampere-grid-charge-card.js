@@ -7,9 +7,10 @@
  *   entity: sensor.<name>_netzladen_plan   # sonst automatisch gefunden
  *   title: Netzladen
  *   hours: 36                               # sichtbarer Preiszeitraum
+ *   history_hours: 48                       # Verlauf Backup-Reserve / Dunkelflaute
  */
 
-const GC_VERSION = "1.0.0";
+const GC_VERSION = "1.1.0";
 
 const GC_TEXT = {
   de: {
@@ -33,6 +34,11 @@ const GC_TEXT = {
     hint_limit: "Lädt in den günstigsten Intervallen unter deiner Preisgrenze – nur so viel, wie bis zum Ziel fehlt.",
     hint_auto: "Lädt nur, wenn der Preis deutlich unter den teuren Stunden liegt; Wirkungsgradverlust ist eingerechnet.",
     hint_off: "Der Speicher lädt nur mit Solarstrom.",
+    r_title: "Backup-Reserve & Dunkelflaute",
+    r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
+    r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
+    r_none: "Noch keine Verlaufs- oder Prognosedaten.",
+    r_noForecast: "Keine aktuelle Prognose vom äußeren Regelkreis.",
   },
   en: {
     title: "Grid charging",
@@ -55,10 +61,16 @@ const GC_TEXT = {
     hint_limit: "Charges in the cheapest intervals below your price limit – only as much as is missing.",
     hint_auto: "Charges only when the price is clearly below the expensive hours; efficiency loss included.",
     hint_off: "The battery charges from solar only.",
+    r_title: "Backup reserve & dark doldrums",
+    r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
+    r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
+    r_none: "No history or forecast data yet.",
+    r_noForecast: "No current forecast from the outer control loop.",
   },
 };
 
 const GC_ACCENT = "var(--primary-color, #03a9f4)";
+const GC_DF = "var(--purple-color, #926bc7)";
 const GC_STATUS_COLOR = {
   charging: "var(--success-color, #43a047)", planned: GC_ACCENT, waiting: "var(--warning-color, #ffa600)",
   full: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
@@ -71,7 +83,9 @@ class AmpereGridChargeCard extends HTMLElement {
   static getStubConfig() { return {}; }
 
   setConfig(config) {
-    this._config = { hours: 36, ...(config || {}) };
+    this._config = { hours: 36, history_hours: 48, ...(config || {}) };
+    this._hist = null;
+    this._histAt = 0;
     this._dragging = false;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
@@ -199,6 +213,98 @@ class AmpereGridChargeCard extends HTMLElement {
       <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span><span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span></div>`;
   }
 
+  // ------------------------------------------------------------------ Reserve & Dunkelflaute
+  _maybeFetchHistory(a) {
+    const ids = [a.entities?.backup, a.entities?.dunkelflaute].filter(Boolean);
+    if (!ids.length || !this._hass?.callWS || this._histBusy) return;
+    if (Date.now() - this._histAt < 10 * 60e3 && this._histKey === ids.join()) return;
+    this._histBusy = true;
+    const end = new Date();
+    const start = new Date(end.getTime() - Number(this._config.history_hours) * 3600e3);
+    this._hass.callWS({
+      type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+    }).then((res) => {
+      const out = {};
+      for (const id of ids) {
+        out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
+          .filter((p) => p.t > 0);
+      }
+      this._hist = out; this._histAt = Date.now(); this._histKey = ids.join();
+    }).catch(() => { this._histAt = Date.now(); })
+      .finally(() => { this._histBusy = false; if (!this._dragging) this._render(); });
+  }
+
+  _reserveSection(a) {
+    const bId = a.entities?.backup, dId = a.entities?.dunkelflaute;
+    if (!bId && !dId) return "";
+    const bs = this._hass.states[bId], ds = this._hass.states[dId];
+    const ba = bs?.attributes || {}, da = ds?.attributes || {};
+    const now = Date.now();
+    const past = (id, f = 1) => (this._hist?.[id] || []).map((p) => ({ t: p.t, v: Number.isFinite(p.v) ? p.v * f : null }));
+    const bPast = past(bId).concat(bs && Number.isFinite(parseFloat(bs.state)) ? [{ t: now, v: parseFloat(bs.state) }] : []);
+    const dPast = past(dId).concat(ds && Number.isFinite(parseFloat(ds.state)) ? [{ t: now, v: parseFloat(ds.state) }] : []);
+    const fut = (pts, f = 1) => (pts || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: v == null ? null : Number(v) * f }));
+    const bFut = fut(ba.forecast_points), dFut = fut(da.points, 100);
+    const kpi = `<div class="rk">
+        <span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} <b>${gcEsc(this._num(bs?.state, 1, "kWh"))}</b></span>
+        <span>${gcEsc(this._t("r_need"))} <b>${gcEsc(this._num(ba.need_12h_kwh, 1, "kWh"))}</b></span>
+        <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} <b>${gcEsc(this._num(ds?.state, 0, "%"))}</b></span>
+        <span>${gcEsc(this._t("r_max"))} <b>${gcEsc(this._num(da.max_48h_pct, 0, "%"))}</b></span>
+      </div>`;
+    const any = bPast.length + dPast.length + bFut.length + dFut.length;
+    const note = !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
+    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}
+      ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
+      ${note}</div>`;
+  }
+
+  _reserveChart(bPast, bFut, dPast, dFut, thr, cap) {
+    const now = Date.now();
+    const host = this.clientWidth || 600;
+    const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 200 : 170, L = 34, R = 34, T = 10, B = 24;
+    const t0 = now - Number(this._config.history_hours) * 3600e3;
+    const lastF = Math.max(now + 3600e3, ...bFut.map((p) => p.t), ...dFut.map((p) => p.t));
+    const t1 = Math.min(lastF + 15 * 60e3, now + 48 * 3600e3);
+    const x = (t) => L + (W - L - R) * ((Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0));
+    const kv = [...bPast, ...bFut].map((p) => p.v).filter((v) => Number.isFinite(v));
+    const kMax = Math.max(1, ...kv) * 1.15;
+    const yk = (v) => T + (H - T - B) * (1 - v / kMax);
+    const yp = (v) => T + (H - T - B) * (1 - v / 100);
+    const step = (pts, y) => {
+      const p = pts.filter((q) => Number.isFinite(q.v) && q.t >= t0 - 864e5 && q.t <= t1).sort((m, n) => m.t - n.t);
+      if (!p.length) return "";
+      let d = `M${x(p[0].t).toFixed(1)},${y(p[0].v).toFixed(1)}`;
+      for (let i = 1; i < p.length; i++) d += `H${x(p[i].t).toFixed(1)}V${y(p[i].v).toFixed(1)}`;
+      return d;
+    };
+    const futStep = (pts, y) => step(pts.map((q) => ({ ...q, t: Math.max(q.t, now) })), y);
+    const ticks = [];
+    const first = new Date(t0); first.setMinutes(0, 0, 0);
+    for (let t = first.getTime(); t <= t1; t += 3600e3) {
+      const d = new Date(t);
+      if (t < t0 || d.getHours() % (W < 500 ? 12 : 6)) continue;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._lang() === "de" ? "de-DE" : "en-US", { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
+    }
+    const thrLine = Number.isFinite(thr) ? `<line class="thr" x1="${L}" x2="${W - R}" y1="${yp(thr)}" y2="${yp(thr)}"/><text class="thr-t" x="${W - R - 2}" y="${yp(thr) - 3}" text-anchor="end">${gcEsc(this._t("r_threshold"))} ${Math.round(thr)} %</text>` : "";
+    const capLine = Number.isFinite(cap) && cap < kMax ? `<line class="grid" x1="${L}" x2="${W - R}" y1="${yk(cap)}" y2="${yk(cap)}"/>` : "";
+    const yl = [0, kMax / 2, kMax].map((v) => `<text class="tick" x="${L - 5}" y="${yk(v) + 4}" text-anchor="end">${this._num(v, 0)}</text>`).join("");
+    const yr = [0, 50, 100].map((v) => `<text class="tick" x="${W - R + 5}" y="${yp(v) + 4}">${v}</text>`).join("");
+    const futBg = `<rect class="futbg" x="${x(now)}" y="${T}" width="${Math.max(0, x(t1) - x(now))}" height="${H - T - B}"/>`;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("r_title"))}">
+      ${futBg}${ticks.join("")}${capLine}${yl}${yr}
+      <text class="tick" x="${L - 5}" y="${T - 1}" text-anchor="end">kWh</text><text class="tick" x="${W - R + 5}" y="${T - 1}">%</text>
+      ${thrLine}
+      <path class="lb" d="${step(bPast, yk)}"/><path class="lb fut" d="${futStep(bFut, yk)}"/>
+      <path class="ld" d="${step(dPast, yp)}"/><path class="ld fut" d="${futStep(dFut, yp)}"/>
+      <line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T - 4}" y2="${H - B}"/>
+    </svg>
+    <div class="legend"><span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} (kWh)</span>
+      <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} (%)</span>
+      <span>— ${gcEsc(this._t("r_past"))} · - - ${gcEsc(this._t("r_future"))}</span></div>`;
+  }
+
   // ------------------------------------------------------------------ Regler
   _slider(key, label, value, min, max, step, unit, digits) {
     return `<div class="srow">
@@ -216,6 +322,7 @@ class AmpereGridChargeCard extends HTMLElement {
       return;
     }
     const a = (this._attrs = st.attributes || {});
+    this._maybeFetchHistory(a);
     const status = st.state;
     const mode = a.mode || "off";
     const rated = Number(this._hass.states[a.entities?.charge_kw]?.attributes?.max ?? 10);
@@ -274,6 +381,7 @@ class AmpereGridChargeCard extends HTMLElement {
             ${err ? `<div class="err">${gcEsc(err)}</div>` : ""}
           </div>
         </div>
+        ${this._reserveSection(a)}
         <div class="foot">
           <span>${gcEsc(socLine)}${pvLine ? " · " + gcEsc(pvLine) : ""}</span>
           <span>${a.interval_minutes ? gcEsc(this._t("source", { src: a.price_source || "–", step: a.interval_minutes })) : ""}</span>
@@ -355,6 +463,18 @@ class AmpereGridChargeCard extends HTMLElement {
       .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: .9em; }
       .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
               font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rsec { padding: 10px 18px 6px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .rsec svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+      .rtitle { font-weight: 600; margin-bottom: 6px; }
+      .rk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .9em; color: var(--secondary-text-color); }
+      .rk b { color: var(--primary-text-color); }
+      .ln { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+      .lb, .ld { fill: none; stroke-width: 2; stroke-linejoin: round; }
+      .lb { stroke: ${GC_ACCENT}; } .ld { stroke: ${GC_DF}; }
+      .fut { stroke-dasharray: 5 4; opacity: .85; }
+      .futbg { fill: var(--secondary-text-color); opacity: .06; }
+      .thr { stroke: ${GC_DF}; stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+      .thr-t { fill: ${GC_DF}; font-size: 10px; }
       .notfound, .empty { padding: 16px; color: var(--secondary-text-color); }
       @container (min-width: 700px) {
         .layout { display: grid; grid-template-columns: 3fr 2fr; }
@@ -363,7 +483,7 @@ class AmpereGridChargeCard extends HTMLElement {
         .segs { max-width: 460px; }
       }
       @container (max-width: 380px) {
-        .head, .segs, .col, .foot { padding-left: 14px; padding-right: 14px; }
+        .head, .segs, .col, .foot, .rsec { padding-left: 14px; padding-right: 14px; }
         .seg { padding: 8px 2px; font-size: .9em; }
       }
     </style>`;

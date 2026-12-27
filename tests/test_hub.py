@@ -171,6 +171,19 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         await self.hub.async_write_value("cmd_set_time", datetime(2026, 12, 27, 16, 45, 30))
         self.assertEqual([self.inv.registers[0x8020 + i] for i in range(4)], [2026, 0x0C1B, 0x102D, 0x1E00])
 
+    async def test_set_time_now_is_taken_inside_lock(self) -> None:
+        from datetime import datetime
+        self.hub.write_enabled = True
+        self.hub.data = {}
+        await self.hub._io_lock.acquire()          # laufende Abfrage simulieren
+        task = asyncio.ensure_future(self.hub.async_write_value("cmd_set_time", "now"))
+        await asyncio.sleep(2.0)
+        self.hub._io_lock.release()
+        await task
+        r = [self.inv.registers[0x8020 + i] for i in range(4)]
+        sent = datetime(r[0], r[1] >> 8, r[1] & 0xFF, r[2] >> 8, r[2] & 0xFF, r[3] >> 8)
+        self.assertLess(abs((sent - datetime.now()).total_seconds()), 1.5)
+
     async def test_extended_exception_keeps_socket_and_transport_error_aborts(self) -> None:
         R = importlib.import_module("ampere_modbus.registers")
         for b in R.BLOCKS:

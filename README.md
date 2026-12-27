@@ -10,6 +10,20 @@ https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus￼
 
 ⸻
 
+Release 1.7 – own Modbus stack and complete register map
+
+* No third-party libraries anymore: pymodbus was replaced by an own Modbus TCP client (`modbus_tcp.py`, Python standard library only). `manifest.json` has no requirements.
+* Complete SAJ H2 register map as data (`registers.py`): control area 0x3604–0x367C, commands 0x8015–0x8020, realtime 0x4000–0x4176, device info 0x8F00, BMS/pack info 0x8E00, BMS block 0xA000–0xA037 (all 4 battery modules), meters A/B.
+* New entities: number, select, time (charge/discharge slots) and button (clear fault, sync inverter time, restart).
+* Writing is OFF by default. Options: "Read all registers", "Allow writing" (operation registers), "Expert mode". Protection, grid-code, communication, wiring, firmware and factory-reset registers are locked and never written.
+* Every write is range checked, uses read-modify-write for shared registers (slot weekdays/power), and is verified by reading back. A mismatch is reported, e.g. when another EMS (KiwiGrid) overwrites the value.
+* KiwiGrid coexistence unchanged: the proven read blocks run exactly as in 1.6. New blocks are polled staggered (about 1 min / 5 min / on change of the settings counter 0x401B) with their own time budget; unsupported blocks are switched off automatically.
+* Tests: `python -m unittest discover -s tests` (simulated inverter, no Home Assistant needed).
+
+Disable the KiwiGrid/EKD HEMS before enabling writes, otherwise both systems overwrite each other.
+
+⸻
+
 Overview
 
 This version focuses on stability, robustness and extended functionality,

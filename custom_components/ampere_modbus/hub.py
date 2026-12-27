@@ -1,17 +1,12 @@
 """Ampere Modbus Hub."""
 
 import asyncio
-import inspect
 import logging
 from datetime import timedelta
 from typing import Any, Callable, List, Optional
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from pymodbus.client import AsyncModbusTcpClient
-from pymodbus.client.mixin import ModbusClientMixin
-from pymodbus.exceptions import ConnectionException, ModbusIOException
-from voluptuous.validators import Number
 
 from .const import (
     BATTERY_DIRECTION,
@@ -20,8 +15,39 @@ from .const import (
     GRID_DIRECTION,
     PV_DIRECTION,
 )
+from .modbus_tcp import (
+    ModbusConnectionError as ConnectionException,
+    ModbusError as ModbusIOException,
+    ModbusExceptionResponse,
+    ModbusTcpClient,
+    to_int16,
+    to_int32,
+    to_string,
+    to_uint16,
+    to_uint32,
+)
+
+from .registers import (
+    BLOCKS,
+    CONTROL_BY_KEY,
+    Block,
+    Reg,
+    RegisterValueError,
+    check_soc_rules,
+    decode_block,
+    decode_reg,
+    encode_reg,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class WriteNotAllowedError(Exception):
+    """Schreiben ist für dieses Register oder in dieser Konfiguration nicht erlaubt."""
+
+
+class WriteVerifyError(Exception):
+    """Rücklesen nach dem Schreiben ergab einen anderen Wert."""
 
 
 class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
@@ -66,13 +92,22 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         hass: HomeAssistant,
         name: str,
         host: str,
-        port: Number,
-        unit: Number,
-        scan_interval: Number,
+        port: int,
+        unit: int,
+        scan_interval: int,
+        write_enabled: bool = False,
+        expert_enabled: bool = False,
+        extended_read: bool = True,
+        config_entry: Any = None,
     ):
+        coordinator_kwargs: dict[str, Any] = {}
+        if config_entry is not None:
+            # HA erwartet den Config-Entry explizit (Pflicht ab HA 2026.8)
+            coordinator_kwargs["config_entry"] = config_entry
         super().__init__(
             hass,
             _LOGGER,
+            **coordinator_kwargs,
             name=name,
             update_interval=timedelta(seconds=scan_interval),
             update_method=self._async_update_data,
@@ -81,7 +116,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self._port = port
         self._unit = unit
 
-        self._client: Optional[AsyncModbusTcpClient] = None
+        self._client: Optional[ModbusTcpClient] = None
         self._closing = False
         self._stopping = False
 
@@ -96,35 +131,26 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self._failure_count: int = 0
         self._last_good_grid_ac_data: dict = {}
 
-    def _create_client(self) -> AsyncModbusTcpClient:
-        """Create a new Modbus TCP client instance.
+        # Erweiterung: vollständige Registertabelle (registers.py)
+        self.write_enabled = bool(write_enabled)
+        self.expert_enabled = bool(expert_enabled)
+        self.extended_read = bool(extended_read)
+        self._io_lock = asyncio.Lock()  # Update-Zyklus und Schreibvorgänge nie gleichzeitig
+        self._cycle: int = 0
+        self._block_exceptions: dict[str, int] = {}
+        self._unsupported_blocks: set[str] = set()
+        self._static_done: set[str] = set()
+        self._force_config_read = True
+        self._last_setting_sn: Optional[int] = None
+        self._raw_words: dict[int, int] = {}  # zuletzt gelesene Rohwerte des Steuerbereichs
 
-        Pymodbus signatures changed between versions. The optional reconnect
-        parameters are therefore set only when supported.
-        """
-        kwargs: dict[str, Any] = {
-            "host": self._host,
-            "port": self._port,
-            "timeout": self.CONNECT_TIMEOUT_SECONDS,
-        }
-
-        try:
-            sig = inspect.signature(AsyncModbusTcpClient.__init__)
-            if "reconnect_delay" in sig.parameters:
-                kwargs["reconnect_delay"] = 0
-            if "reconnect_delay_max" in sig.parameters:
-                kwargs["reconnect_delay_max"] = 0
-        except Exception as e:
-            _LOGGER.debug("Could not inspect AsyncModbusTcpClient signature: %s", e)
-
-        client = AsyncModbusTcpClient(**kwargs)
-        _LOGGER.debug(
-            "Created new Modbus client for %s:%s with kwargs=%s",
-            self._host,
-            self._port,
-            kwargs,
+    def _create_client(self) -> ModbusTcpClient:
+        """Create a new Modbus TCP client instance (own implementation)."""
+        return ModbusTcpClient(
+            host=self._host,
+            port=int(self._port),
+            timeout=self.CONNECT_TIMEOUT_SECONDS,
         )
-        return client
 
     async def _safe_close(self) -> bool:
         """Safely close and discard the current Modbus client."""
@@ -135,18 +161,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             return True
 
         try:
-            close = getattr(client, "close", None)
-            if close:
-                result = close()
-                if inspect.isawaitable(result):
-                    await result
-
-            transport = getattr(client, "transport", None)
-            if transport:
-                transport.close()
-
+            await client.close()
+            # Wie bisher: kurze Pause nach dem Schließen, damit der TCP-Stack
+            # des SAJ (parallel KiwiGrid) den Socket sicher freigibt.
             await asyncio.sleep(0.20)
-            return not getattr(client, "connected", False)
+            return not client.connected
 
         except Exception as e:
             _LOGGER.warning("Error during safe Modbus close: %s", e, exc_info=True)
@@ -234,6 +253,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         count: int,
         max_retries: int = 1,
         base_delay: float = 0.75,
+        reset_on_exception: bool = True,
     ) -> List[int]:
         """Read one Modbus holding-register block.
 
@@ -261,30 +281,20 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                         )
 
                     async with asyncio.timeout(self.READ_TIMEOUT_SECONDS):
-                        response = await self._client.read_holding_registers(
+                        registers = await self._client.read_holding_registers(
                             address=address,
                             count=count,
-                            device_id=unit,
+                            unit=unit,
                         )
 
-                if not response or response.isError():
-                    raise ModbusIOException(
-                        f"Invalid Modbus response from address {hex(address)}, count {count}"
-                    )
-
-                if not hasattr(response, "registers") or response.registers is None:
-                    raise ModbusIOException(
-                        f"No registers returned from address {hex(address)}, count {count}"
-                    )
-
-                if len(response.registers) != count:
+                if len(registers) != count:
                     raise ModbusIOException(
                         f"Register length mismatch at address {hex(address)}: "
-                        f"expected {count}, got {len(response.registers)}"
+                        f"expected {count}, got {len(registers)}"
                     )
 
                 await asyncio.sleep(self.READ_PACING_SECONDS)
-                return response.registers
+                return registers
 
             except asyncio.CancelledError:
                 await self._reset_connection_after_error()
@@ -297,7 +307,9 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 asyncio.TimeoutError,
             ) as e:
                 last_error = e
-                _LOGGER.warning(
+                # Erweiterte Blöcke (reset_on_exception=False) nur im Debug-Log,
+                # damit die Warnungszahl mit der Vorversion vergleichbar bleibt.
+                (_LOGGER.warning if reset_on_exception else _LOGGER.debug)(
                     "Modbus read attempt %s/%s failed at address %s (count %s): %s [%s]",
                     attempt,
                     attempts,
@@ -306,7 +318,10 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     e,
                     type(e).__name__,
                 )
-                await self._reset_connection_after_error()
+                # Eine Exception-Antwort des Geräts (z. B. Illegal Data Address) ist
+                # kein Transportfehler; für die erweiterten Blöcke bleibt der Socket offen.
+                if reset_on_exception or not isinstance(e, ModbusExceptionResponse):
+                    await self._reset_connection_after_error()
 
                 if attempt < attempts and not self._is_stopping():
                     await asyncio.sleep(base_delay * attempt)
@@ -325,6 +340,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         count: int,
         max_retries: int = 1,
         base_delay: float = 0.75,
+        reset_on_exception: bool = True,
     ) -> List[int]:
         """Read Modbus holding registers with conservative chunking."""
         if count <= 0:
@@ -343,6 +359,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 count=chunk_count,
                 max_retries=max_retries,
                 base_delay=base_delay,
+                reset_on_exception=reset_on_exception,
             )
 
             all_registers.extend(chunk)
@@ -379,7 +396,174 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             )
             return False
 
+    # ------------------------------------------------------------------
+    # Erweiterte Register (registers.py)
+    # ------------------------------------------------------------------
+    MEDIUM_EVERY = 4  # Zyklen (bei 15 s ca. 1 min)
+    SLOW_EVERY = 20  # Zyklen (bei 15 s ca. 5 min)
+    UNSUPPORTED_AFTER = 2  # Illegal-Address-Antworten in Folge -> Block abschalten
+    WRITE_SETTLE_SECONDS = 0.5
+    EXTENDED_BUDGET_SECONDS = 40.0  # eigenes Zeitbudget, gefährdet den Kernzyklus nicht
+
+    def _blocks_due(self) -> list[Block]:
+        """Return the extended blocks due in this cycle (staggered)."""
+        c = self._cycle
+        due: list[Block] = []
+        for block in BLOCKS:
+            if block.name in self._unsupported_blocks:
+                continue
+            g = block.group
+            if g == "static" and block.name not in self._static_done and c % self.SLOW_EVERY == 1 % self.SLOW_EVERY:
+                due.append(block)
+            elif g == "medium" and c % self.MEDIUM_EVERY == 2 % self.MEDIUM_EVERY:
+                due.append(block)
+            elif g == "slow" and c % self.SLOW_EVERY == 3 % self.SLOW_EVERY:
+                due.append(block)
+            elif g == "config" and (self._force_config_read or c % self.SLOW_EVERY == 13 % self.SLOW_EVERY):
+                due.append(block)
+        return due
+
+    async def _read_block(self, block: Block) -> dict:
+        words = await self.read_holding_registers(
+            self._unit, block.start, block.count, max_retries=0, reset_on_exception=False
+        )
+        if block.group == "config":
+            for i, w in enumerate(words):
+                self._raw_words[block.start + i] = w
+        return decode_block(block, words)
+
+    async def _read_extended_blocks(self, target: dict) -> None:
+        """Read the extended blocks that are due. Never fails the update cycle."""
+        self._cycle += 1
+        due = self._blocks_due()
+        config_ok = True
+        for block in due:
+            if self._is_stopping():
+                return
+            try:
+                values = await self._read_block(block)
+            except ConnectionException as err:
+                cause = err.__cause__
+                if isinstance(cause, ModbusExceptionResponse) and cause.exception_code == 0x02:
+                    n = self._block_exceptions.get(block.name, 0) + 1
+                    self._block_exceptions[block.name] = n
+                    if n >= self.UNSUPPORTED_AFTER:
+                        self._unsupported_blocks.add(block.name)
+                        _LOGGER.info(
+                            "Register block %s (0x%04X, %s) not supported by this device; "
+                            "disabled until reload.", block.name, block.start, block.count,
+                        )
+                    if block.group == "config":
+                        config_ok = False
+                    continue
+                # Transportfehler: Rest dieses Zyklus auslassen, nicht weiter neu verbinden
+                _LOGGER.debug("Extended block %s failed, skipping remaining blocks this cycle: %s", block.name, err)
+                if block.group == "config":
+                    config_ok = False
+                break
+            self._block_exceptions.pop(block.name, None)
+            target.update(values)
+            if block.group == "static":
+                self._static_done.add(block.name)
+
+        if any(b.group == "config" for b in due) and config_ok:
+            self._force_config_read = False
+
+        sn = target.get("setting_record_sn")
+        if isinstance(sn, int):
+            if self._last_setting_sn is not None and sn != self._last_setting_sn:
+                _LOGGER.debug("Inverter settings changed (counter %s -> %s); re-reading control block.",
+                              self._last_setting_sn, sn)
+                self._force_config_read = True
+            self._last_setting_sn = sn
+
+    # ------------------------------------------------------------------
+    # Schreiben
+    # ------------------------------------------------------------------
+    def can_write(self, reg: Reg) -> bool:
+        if not self.write_enabled or not reg.writable:
+            return False
+        return reg.tier == "op" or (reg.tier == "expert" and self.expert_enabled)
+
+    async def _write_words(self, address: int, words: list[int]) -> None:
+        await self.ensure_modbus_connection()
+        async with self._read_lock:
+            if not self._client or not self._client.connected:
+                raise ConnectionException("Modbus client is not connected before write.")
+            async with asyncio.timeout(self.READ_TIMEOUT_SECONDS):
+                if len(words) == 1:
+                    await self._client.write_register(address, words[0], unit=self._unit)
+                else:
+                    await self._client.write_registers(address, words, unit=self._unit)
+        await asyncio.sleep(self.READ_PACING_SECONDS)
+
+    async def async_write_value(self, key: str, value: Any) -> Any:
+        """Write one register value with range check, read-modify-write and read-back.
+
+        Returns the value read back from the inverter.
+        """
+        reg = CONTROL_BY_KEY.get(key)
+        if reg is None:
+            raise WriteNotAllowedError(f"Unknown register key {key}")
+        if not self.can_write(reg):
+            if not self.write_enabled:
+                raise WriteNotAllowedError("Schreiben ist in den Optionen der Integration deaktiviert.")
+            if reg.tier == "expert":
+                raise WriteNotAllowedError(f"{reg.name}: nur im Expertenmodus schreibbar.")
+            raise WriteNotAllowedError(f"{reg.name} ist gesperrt ({reg.note or 'nicht freigegeben'}).")
+
+        if asyncio.get_running_loop().time() < self._suspend_until:
+            raise WriteNotAllowedError(
+                "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage."
+            )
+
+        rule_error = check_soc_rules(key, float(value), self.data or {}) if reg.unit == "%" else None
+        if rule_error:
+            raise RegisterValueError(rule_error)
+
+        async with self._io_lock:
+            try:
+                current = None
+                if reg.dtype in ("hi", "lo"):
+                    # Read-modify-write: das andere Byte (Tage bzw. Leistung) erhalten
+                    current = (await self.read_holding_registers(self._unit, reg.address, 1, max_retries=1))[0]
+                words = encode_reg(reg, value, current)
+                _LOGGER.info("Writing %s (0x%04X) = %r -> %s", key, reg.address, value, words)
+                await self._write_words(reg.address, words)
+
+                if reg.access == "W":
+                    return value
+
+                await asyncio.sleep(self.WRITE_SETTLE_SECONDS)
+                back = await self.read_holding_registers(self._unit, reg.address, reg.length, max_retries=1)
+                if back != words:
+                    raise WriteVerifyError(
+                        f"{reg.name}: geschrieben {words}, zurückgelesen {back}. "
+                        "Ein anderes System (z. B. KiwiGrid-HEMS) könnte den Wert überschreiben."
+                    )
+                for i, w in enumerate(back):
+                    self._raw_words[reg.address + i] = w
+                new_value = decode_reg(reg, back)
+                data = dict(self.data or {})
+                data[key] = new_value
+                # Partner-Feld im selben Register (Tage/Leistung) aktualisieren
+                for other in CONTROL_BY_KEY.values():
+                    if other.address == reg.address and other.key != key and other.dtype in ("hi", "lo"):
+                        data[other.key] = decode_reg(other, back)
+                self.data = data
+                self._force_config_read = True
+            finally:
+                await self.close()
+
+        self.async_set_updated_data(dict(self.data))
+        return new_value
+
     async def _async_update_data(self) -> dict:
+        """Fetch data; serialised against write operations."""
+        async with self._io_lock:
+            return await self._async_update_data_locked()
+
+    async def _async_update_data_locked(self) -> dict:
         """Fetch data for Home Assistant's DataUpdateCoordinator."""
         if self._is_stopping():
             if self.data:
@@ -458,6 +642,20 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     )
                 )
 
+                if ok_count > 0 and self.extended_read:
+                    extended: dict = {}
+                    try:
+                        async with asyncio.timeout(self.EXTENDED_BUDGET_SECONDS):
+                            await self._read_extended_blocks(extended)
+                    except asyncio.TimeoutError:
+                        _LOGGER.warning(
+                            "Extended register reads exceeded %.0f s; core data kept, "
+                            "remaining blocks skipped this cycle.", self.EXTENDED_BUDGET_SECONDS,
+                        )
+                        await self._reset_connection_after_error()
+                    finally:
+                        all_read_data.update(extended)
+
                 if ok_count == 0 and not all_read_data:
                     raise ConnectionException(
                         "All Modbus read blocks failed and no cached data exists."
@@ -535,17 +733,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             # one reconnect per coordinator update.
             await self.close()
 
-    def _convert_from_registers(self, registers: List[int], datatype: Any) -> Any:
-        """Convert registers without relying on an active TCP connection."""
-        client = self._client or self._create_client()
-        return client.convert_from_registers(registers, datatype)
 
     def decode_16bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
         value: Any = 0
         try:
-            value = self._convert_from_registers(
-                [register[position]], ModbusClientMixin.DATATYPE.UINT16
-            )
+            value = to_uint16([register[position]])
         except Exception as e:
             _LOGGER.error("Error decode_16bit_uint at position %s: %s", position, e)
 
@@ -555,9 +747,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     def decode_16bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
         value: Any = 0
         try:
-            value = self._convert_from_registers(
-                [register[position]], ModbusClientMixin.DATATYPE.INT16
-            )
+            value = to_int16([register[position]])
         except Exception as e:
             _LOGGER.error("Error decode_16bit_int at position %s: %s", position, e)
 
@@ -567,10 +757,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     def decode_32bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
         value: Any = 0
         try:
-            value = self._convert_from_registers(
-                [register[position], register[position + 1]],
-                ModbusClientMixin.DATATYPE.UINT32,
-            )
+            value = to_uint32(register[position : position + 2])
         except Exception as e:
             _LOGGER.error("Error decode_32bit_uint at position %s: %s", position, e)
 
@@ -580,10 +767,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     def decode_32bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
         value: Any = 0
         try:
-            value = self._convert_from_registers(
-                [register[position], register[position + 1]],
-                ModbusClientMixin.DATATYPE.INT32,
-            )
+            value = to_int32(register[position : position + 2])
         except Exception as e:
             _LOGGER.error("Error decode_32bit_int at position %s: %s", position, e)
 
@@ -598,9 +782,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             register_of_string.append(register[position + i])
 
         try:
-            value = self._convert_from_registers(
-                register_of_string, ModbusClientMixin.DATATYPE.STRING
-            )
+            value = to_string(register_of_string)
         except Exception as e:
             _LOGGER.error("Error decode_string at position %s: %s", position, e)
             value = ""
@@ -651,9 +833,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             return None
 
         try:
-            value = self._convert_from_registers(
-                [raw], ModbusClientMixin.DATATYPE.UINT16
-            )
+            value = to_uint16([raw])
             return int(value)
         except Exception as e:
             _LOGGER.error("Error decoding UInt16 at address %s: %s", hex(address), e)
@@ -672,9 +852,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             return None
 
         try:
-            value = self._convert_from_registers(
-                [raw], ModbusClientMixin.DATATYPE.INT16
-            )
+            value = to_int16([raw])
             return int(value)
         except Exception as e:
             _LOGGER.error("Error decoding Int16 at address %s: %s", hex(address), e)

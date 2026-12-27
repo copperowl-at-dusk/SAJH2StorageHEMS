@@ -13,6 +13,14 @@ CONF_FLEXIBLE_LOAD_AVAILABLE_W = "flexible_load_available_w"
 CONF_MAX_STORAGE_CHARGE_POWER_W = "max_storage_charge_power_w"
 CONF_CLIPPING_SAFETY_RESERVE_W = "clipping_safety_reserve_w"
 
+# Lesen/Schreiben der vollständigen Registertabelle
+CONF_WRITE_ENABLED = "write_enabled"
+CONF_EXPERT_WRITE = "expert_write"
+CONF_EXTENDED_READ = "extended_read"
+DEFAULT_WRITE_ENABLED = False
+DEFAULT_EXPERT_WRITE = False
+DEFAULT_EXTENDED_READ = True
+
 DEFAULT_NAME = "Ampere.StoragePro"
 DEFAULT_SCAN_INTERVAL = 15
 DEFAULT_PORT = 502

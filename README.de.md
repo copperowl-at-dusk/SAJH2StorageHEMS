@@ -40,11 +40,11 @@ Ein vollständiges Dashboard mit drei Reitern (Parametrierung, Solarverschiebung
 
 | Karte | PC | Handy |
 |---|---|---|
-| Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
-| Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
-| Tagesbilanz `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
-| Batteriezustand `ampere-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
-| Uhrzeit Wechselrichter `ampere-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
+| Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.de.png) | ![](docs/images/grid-charge-card-phone.de.png) |
+| Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.de.png) | ![](docs/images/shift-card-phone.de.png) |
+| Tagesbilanz `ampere-balance-card` | ![](docs/images/balance-card-desktop.de.png) | ![](docs/images/balance-card-phone.de.png) |
+| Batteriezustand `ampere-battery-card` | ![](docs/images/battery-card-desktop.de.png) | ![](docs/images/battery-card-phone.de.png) |
+| Uhrzeit Wechselrichter `ampere-clock-card` | ![](docs/images/clock-card-desktop.de.png) | ![](docs/images/clock-card-phone.de.png) |
 
 Die Karten gehören zur Integration und werden beim Start automatisch als Dashboard-Ressourcen eingetragen (Einstellungen → Dashboards → Ressourcen). Jede Karte findet ihren Sensor selbst; alle Optionen sind optional:
 

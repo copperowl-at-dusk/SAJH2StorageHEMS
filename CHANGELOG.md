@@ -20,6 +20,7 @@ Result of two independent hardening tests (operating logic under timing, restart
 - Help pages: the generator escapes link and image attributes, allows only safe targets and checks the result.
 - **Restores are never blocked**: writes that hand the inverter back (charge window off, original app mode, original charge power limit on stop, unload or switch-off) are counted but never stopped by the write budget. Switching grid charging to *off* or switching the solar shift off is tried at once, also during an error pause; later attempts follow the backoff. A brake change whose Modbus answer was lost is no longer mistaken for a change by another system.
 - Forecast downloads are read in pieces up to the 2 MB limit (large answers from the network were cut before). The Solcast site list in the options is limited the same way.
+- The Tibber price call has its own 30 s time limit. Stored unit ID and polling interval (also from YAML) are checked against 0–247 and 5–300 s on start. The write budget also counts failed attempts.
 - A failed platform setup also releases the solar forecast, the reserve model and the activity log.
 - Cards: an old error no longer hides the live status; a value can be sent again right after an error; the solar shift slider no longer blocks updates when dragged back to its start value.
 

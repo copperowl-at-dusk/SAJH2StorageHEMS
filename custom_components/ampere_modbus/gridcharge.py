@@ -55,6 +55,7 @@ TICK = timedelta(seconds=60)  # planning interval
 PRICE_REFRESH = timedelta(minutes=15)  # fetch prices this often
 ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error (doubles with each further error)
 ERROR_PAUSE_MAX = timedelta(hours=2)   # longest wait between attempts after errors
+PRICE_TIMEOUT = 30          # s for tibber.get_prices
 CLOCK_TOLERANCE = timedelta(minutes=3)  # max. inverter clock deviation
 PRICE_RETRY = timedelta(minutes=1)     # retry after a price error
 PROBLEM_DELAY = timedelta(minutes=3)   # a problem is logged once it lasts this long
@@ -360,12 +361,18 @@ class GridChargeController:
         # Ask for today and tomorrow.
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         try:
-            resp = await self.hass.services.async_call(
-                "tibber", "get_prices",
-                {"start": start.strftime("%Y-%m-%d %H:%M:%S"),
-                 "end": (start + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")},
-                blocking=True, return_response=True,
-            )
+            # Own time limit: a hanging price call must not hold the controller lock (stop waits for it).
+            async with asyncio.timeout(PRICE_TIMEOUT):
+                resp = await self.hass.services.async_call(
+                    "tibber", "get_prices",
+                    {"start": start.strftime("%Y-%m-%d %H:%M:%S"),
+                     "end": (start + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")},
+                    blocking=True, return_response=True,
+                )
+        except TimeoutError:
+            self._price_error = msg("gc_tibber_failed", error=f"timeout {PRICE_TIMEOUT} s")
+            _LOGGER.debug("tibber.get_prices timed out")
+            return
         except Exception as err:  # the price source must never break the integration
             self._price_error = msg("gc_tibber_failed", error=str(err))
             _LOGGER.debug("tibber.get_prices failed", exc_info=True)

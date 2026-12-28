@@ -778,8 +778,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 words = encode_reg(reg, value, current)
                 _LOGGER.info("Writing %s (0x%04X) = %r -> %s%s", key, reg.address, value, words,
                              f" (user {user_id})" if user_id else "")
+                # Count the attempt before sending: failing writes also count, so a
+                # failure loop is capped as well (restores are counted but never blocked).
+                if reg.access != "W":
+                    self._note_write(key)
                 await self._write_words(reg.address, words)
-                self._note_write(key)
 
                 if reg.access == "W":
                     return value

@@ -96,8 +96,8 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 | Tibber home | nickname of the Tibber home (empty = first home) | – |
 | PV forecast sensor | optional sensor in kWh (e.g. remaining today) | – |
 | Absence calendar | calendar whose events mark absences | – |
-| Own solar forecast · module tilt · module azimuth | own 48 h PV forecast; module plane (azimuth 0 = south, −90 = east, 90 = west) | off · 35° · 0° |
-| Solcast API key · rooftop site ID | optional third source (free hobbyist account) | – |
+
+The solar forecast has its own steps in the options menu (see below).
 
 The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max storage charge power* and *Clipping safety reserve* are stored but not used yet (reserved for later control features). The solar shift uses its own number entity *Solar shift feed-in limit* (default 60 %, 30–100 %).
 
@@ -172,14 +172,21 @@ With several inverters, `config_entry_id` selects one (default: all). The respon
 Sensors *PV forecast 24 h* (kWh) and *Dark-doldrums probability* (% of the running interval; maxima of 24/48 h and the series in the attributes). Grid charging prefers this PV forecast over the optional forecast sensor.
 
 ### Own solar forecast (optional)
-Switch on *Own solar forecast* in the options and enter the module tilt and azimuth (0 = south). The integration then builds its own 48-hour PV forecast, 15-minute steps, and learns how good each source is:
+The options open as a menu: *Connection, plant and grid charging*, *Solar forecast* and *Add Solcast*. Each part is saved on its own, so the forecast starts with the first source and further sources follow step by step:
+
+1. **Solar forecast**: switch on, enter module tilt and azimuth (0 = south, −90 = east, 90 = west), choose Open-Meteo and/or Forecast.Solar (no account). One source is enough – the forecast works after saving. A last switch enters this forecast in the field *PV forecast sensor* (only a fallback for the 24 h sum; grid charging uses the series directly).
+2. **Add Solcast** (optional, later): the assistant names the steps for the free hobbyist account, checks the API key right away and lists the account's rooftops to choose from. An empty key removes Solcast.
+
+Each source shows a **status light**: green = up to date, yellow = not up to date (forecast still reaches ≥ 6 h ahead, last success < 24 h – still used), red = not reachable (not used), grey = off. Only green and yellow sources enter the meta forecast and the weights.
+
+The integration builds its own 48-hour PV forecast, 15-minute steps, and learns how good each source is:
 
 - **Sources** (own requests, no other integration needed): **Open-Meteo** with the DWD ICON models (irradiance on the module plane, no account), **Forecast.Solar** public (no account, today and tomorrow), **Solcast** hobbyist (optional, free account: API key and rooftop site ID, at most 8 requests per day). **Open-Meteo satellite** irradiance serves as the measured reference.
 - **Weather error per source**: every forecast is archived with its lead time (0–6 h, 6–24 h, 24–48 h) and compared with the PV energy measured by the integration itself. Errors are taken relative to the clear-sky energy, so winter and summer count alike; memory half-life 21 days.
 - **Meta forecast**: each source is corrected by its learned factor, then weighted with 1 / error variance – the most accurate source gets the largest weight. The result has a band P10 … P90.
 - **Plant model**: a Kalman filter compares the measured PV with the satellite irradiance (no forecast error involved) and estimates the **effective peak power** – module power × system losses (inverter, cables, angle of incidence) × satellite bias, not the module rating itself – and, after one year of data, its drift; a shading map by sun position collects the rest. Snow or outages (far too little PV in good sun) are rejected.
 - **Hand-over**: the P50 series feeds the forecast interface (`pv_kw`, used by grid charging); predictive grid charging uses the cautious P25. An external `set_forecast` sent within the last 6 hours takes precedence; without source data nothing is handed over.
-- Card `ampere-solar-card`: meta forecast with band, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
+- Card `ampere-solar-card`: status light per source, meta forecast with band, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
 - Privacy: the Home Assistant location goes to the three providers only; the Solcast key stays in the options.
 
 ### Inverter clock

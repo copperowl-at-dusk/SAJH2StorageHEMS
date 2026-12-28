@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
@@ -36,7 +36,11 @@ from .const import (
     CONF_PV_NOMINAL_POWER_KW,
     CONF_PV_TILT,
     CONF_SOLCAST_API_KEY,
+    CONF_PV_FORECAST_ENTITY,
+    CONF_PV_LINK_PENDING,
     CONF_SOLCAST_SITE,
+    CONF_USE_FORECAST_SOLAR,
+    CONF_USE_OPEN_METEO,
     DEFAULT_PV_AZIMUTH,
     DEFAULT_PV_NOMINAL_POWER_KW,
     DEFAULT_PV_TILT,
@@ -68,6 +72,12 @@ TIMEOUT = 25                         # seconds per request
 EVERY = {"open_meteo": timedelta(minutes=30), "forecast_solar": timedelta(minutes=60),
          "solcast": timedelta(minutes=105), "satellite": timedelta(minutes=30)}
 SOLCAST_PER_DAY = 8
+# Status per source: green = up to date, yellow = not up to date (still used), red = not reachable
+# (not used). "Up to date" = last success within this age (Solcast pauses at night).
+GREEN_AGE = {"open_meteo": timedelta(minutes=90), "forecast_solar": timedelta(hours=2, minutes=30),
+             "solcast": timedelta(hours=4), "satellite": timedelta(hours=2)}
+YELLOW_AGE = timedelta(hours=24)
+NIGHT_GREEN_AGE = timedelta(hours=16)        # Solcast and satellite at night
 STORE_VERSION = 1
 PLANT_DELAY = timedelta(hours=3)     # the satellite value of a quarter arrives 20 min … 2 h late
 SAVE_DELAY = 900                     # seconds; the store is about 1 MB, written at most every 15 min
@@ -88,6 +98,11 @@ class SolarForecast:
         )
         self.solcast_key = (data.get(CONF_SOLCAST_API_KEY) or "").strip() or None
         self.solcast_site = (data.get(CONF_SOLCAST_SITE) or "").strip() or None
+        self.use = {"open_meteo": bool(data.get(CONF_USE_OPEN_METEO, True)),
+                    "forecast_solar": bool(data.get(CONF_USE_FORECAST_SOLAR, True)),
+                    "solcast": bool(self.solcast_key and self.solcast_site),
+                    "satellite": True}
+        self.ok_at: dict[str, Optional[datetime]] = {s: None for s in (*src.SOURCES, "satellite")}
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}")
         # Archive: source → lead class → key → value (open_meteo: [poa, temp, wind]; others: kWh).
         # Each entry is [value, lead hours]; per class the forecast nearest to the class middle is kept.
@@ -215,13 +230,13 @@ class SolarForecast:
         got = False
         p = self.plant
         jobs = []
-        if self._due("open_meteo", now):
+        if self.use["open_meteo"] and self._due("open_meteo", now):
             jobs.append(("open_meteo", src.open_meteo_url(p.lat, p.lon, p.tilt, p.azimuth, HORIZON_H), None))
-        if self._due("forecast_solar", now):
+        if self.use["forecast_solar"] and self._due("forecast_solar", now):
             jobs.append(("forecast_solar", src.forecast_solar_url(p.lat, p.lon, round(p.tilt), round(p.azimuth), p.kwp_nominal), None))
         if self._due("satellite", now):
             jobs.append(("satellite", src.open_meteo_satellite_url(p.lat, p.lon, p.tilt, p.azimuth, now), None))
-        if self.solcast_key and self.solcast_site and self._due("solcast", now) and self._solcast_allowed(now):
+        if self.use["solcast"] and self._due("solcast", now) and self._solcast_allowed(now):
             jobs.append(("solcast", src.solcast_url(self.solcast_site, HORIZON_H),
                          {"Authorization": f"Bearer {self.solcast_key}"}))
         for name, url, headers in jobs:
@@ -230,6 +245,7 @@ class SolarForecast:
                 data = await self._get_json(url, headers)
                 self._ingest(name, data, now)
                 self.errors[name] = None
+                self.ok_at[name] = now
                 got = True
             except (src.SourceError, asyncio.TimeoutError, OSError, ValueError) as err:
                 self.errors[name] = str(err) or type(err).__name__
@@ -364,6 +380,8 @@ class SolarForecast:
         p = self.plant
         start = geo.floor_quarter(now)
         meta: dict[int, dict[str, float]] = {}
+        # Only green and yellow sources are used; red (not reachable) and switched-off ones are not.
+        usable = [name for name in src.SOURCES if self.status(name, now) in ("green", "yellow")]
         for i in range(HORIZON_H * 4):
             t = start + i * QUARTER
             k = key(t)
@@ -372,7 +390,7 @@ class SolarForecast:
                 meta[k] = {n: 0.0 for n in ("p10", "p25", "p50", "p75", "p90")}
                 continue
             c = lead_class(max(0.0, (t - now).total_seconds() / 3600.0)) or 0
-            fc = {name: self._energy(name, self.latest[name].get(k), t) for name in src.SOURCES}
+            fc = {name: self._energy(name, self.latest[name].get(k), t) for name in usable}
             stats = {name: self.stats[name][c] for name in src.SOURCES}
             out = combine(fc, stats, cs, self.stats["meta"][c])
             if out is not None:
@@ -380,10 +398,40 @@ class SolarForecast:
                 self._file("meta", t, now, out["p50"])
         self.meta = meta
 
+    def status(self, name: str, now: Optional[datetime] = None) -> str:
+        """Traffic light of a source: off, green (up to date), yellow (not up to date), red (not reachable).
+
+        Yellow still delivers usable values (its forecast reaches into the future,
+        last success within 24 h); red is not used for the meta forecast.
+        """
+        if not self.use.get(name):
+            return "off"
+        now = now or dt_util.utcnow()
+        ok = self.ok_at.get(name)
+        if ok is None:
+            return "red"
+        age = now - ok
+        green = GREEN_AGE[name]
+        if name in ("solcast", "satellite"):
+            elev, _ = geo.sun_position(now, self.plant.lat, self.plant.lon)
+            if elev < -3:
+                green = NIGHT_GREEN_AGE
+        if age <= green:
+            return "green"
+        if name == "satellite":
+            return "yellow" if age <= YELLOW_AGE else "red"
+        # Usable only while the forecast still reaches at least 6 h ahead.
+        ahead = key(now + timedelta(hours=6))
+        if age <= YELLOW_AGE and any(k >= ahead for k in self.latest.get(name, {})):
+            return "yellow"
+        return "red"
+
     def has_data(self) -> bool:
-        """True while at least one source delivered a forecast for the coming daylight hours."""
-        now_k = key(dt_util.utcnow())
-        return any(k >= now_k for name in src.SOURCES for k in self.latest[name])
+        """True while at least one usable (green or yellow) source covers the coming hours."""
+        now = dt_util.utcnow()
+        now_k = key(now)
+        return any(k >= now_k for name in src.SOURCES if self.status(name, now) in ("green", "yellow")
+                   for k in self.latest[name])
 
     def _publish(self, now: datetime) -> None:
         """Hand the P50 power series to the forecast interface (used by grid charging).
@@ -436,6 +484,7 @@ class SolarForecast:
             "last_eval": self.last_eval, "last_plant_eval": self.last_plant_eval,
             "solcast_calls": self.solcast_calls, "geometry": self._geometry(),
             "fetched": {n: t.isoformat() if t else None for n, t in self.fetched.items()},
+            "ok_at": {n: t.isoformat() if t else None for n, t in self.ok_at.items()},
             "latest": {n: enc(v) for n, v in self.latest.items()},
         }
 
@@ -468,6 +517,8 @@ class SolarForecast:
             self.solcast_calls = dict(d.get("solcast_calls") or {})
             for n, t in (d.get("fetched") or {}).items():
                 self.fetched[n] = dt_util.parse_datetime(t) if t else None
+            for n, t in (d.get("ok_at") or {}).items():
+                self.ok_at[n] = dt_util.parse_datetime(t) if t else None
         except Exception:  # noqa: BLE001 - a broken store means: learn again
             _LOGGER.warning("Solar forecast store broken, starting empty", exc_info=True)
 
@@ -479,8 +530,11 @@ class SolarForecast:
     def quality(self) -> dict[str, Any]:
         """Per source and lead class: error (% of clear sky), bias factor, weight share, samples."""
         out: dict[str, Any] = {}
+        now = dt_util.utcnow()
         for c, (a, b) in enumerate(LEADS):
-            ws = {n: 1.0 / max(1e-4, self.stats[n][c].var) for n in src.SOURCES if self._active(n)}
+            # Weight shares among the sources used right now (green or yellow).
+            ws = {n: 1.0 / max(1e-4, self.stats[n][c].var) for n in src.SOURCES
+                  if self.status(n, now) in ("green", "yellow")}
             total = sum(ws.values()) or 1.0
             out[f"{a}-{b}h"] = {
                 n: {"error_pct": round(self.stats[n][c].var ** 0.5 * 100, 1), "factor": round(self.stats[n][c].a, 3),
@@ -490,8 +544,8 @@ class SolarForecast:
         return out
 
     def _active(self, name: str) -> bool:
-        """Source configured (Solcast needs key and site)."""
-        return name != "solcast" or bool(self.solcast_key and self.solcast_site)
+        """Source switched on (Solcast: key and site entered)."""
+        return bool(self.use.get(name))
 
     def energy_between(self, a: datetime, b: datetime, q: str = "p50") -> float:
         """Meta forecast energy (kWh) between two moments."""
@@ -507,7 +561,7 @@ class SolarForecastSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
     _attr_icon = "mdi:solar-power-variant-outline"
-    _unrecorded_attributes = frozenset({"series", "sources", "measured", "quality", "errors"})
+    _unrecorded_attributes = frozenset({"series", "sources", "measured", "quality", "errors", "status"})
 
     def __init__(self, ctl: SolarForecast, entry_id: str, device_info) -> None:
         """Set up the entity: controller, unique id and device."""
@@ -516,8 +570,14 @@ class SolarForecastSensor(SensorEntity):
         self._attr_device_info = device_info
 
     async def async_added_to_hass(self) -> None:
-        """Write the state after every cycle."""
+        """Write the state after every cycle; enter itself as PV forecast sensor if the assistant asked for it."""
         self.async_on_remove(self.ctl.async_add_listener(self.async_write_ha_state))
+        entry = self.ctl.entry
+        if entry.data.get(CONF_PV_LINK_PENDING) and self.entity_id:
+            data = {k: v for k, v in entry.data.items() if k != CONF_PV_LINK_PENDING}
+            data[CONF_PV_FORECAST_ENTITY] = self.entity_id
+            # Changes the entry once, which reloads it with the field filled in.
+            self.hass.config_entries.async_update_entry(entry, data=data)
 
     @property
     def native_value(self) -> Optional[float]:
@@ -563,6 +623,8 @@ class SolarForecastSensor(SensorEntity):
             "plant_samples": c.filter.n, "plant_rejected": c.filter.rejected,
             "tilt": c.plant.tilt, "azimuth": c.plant.azimuth,
             "errors": {n: e for n, e in c.errors.items() if e},
+            "status": {n: {"state": c.status(n, now), "updated": c.ok_at[n].isoformat() if c.ok_at.get(n) else None,
+                           "error": c.errors.get(n)} for n in (*src.SOURCES, "satellite")},
             "fetched": {n: t.isoformat() if t else None for n, t in c.fetched.items()},
         }
 

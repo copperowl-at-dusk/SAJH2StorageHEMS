@@ -22,12 +22,7 @@
           "expert_write": "Expert mode (expert registers writable)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)",
-          "solar_forecast_enabled": "Own solar forecast (Open-Meteo, Forecast.Solar, Solcast)",
-          "pv_tilt": "Module tilt in degrees (0 = flat)",
-          "pv_azimuth": "Module azimuth in degrees (0 = south, −90 = east, 90 = west)",
-          "solcast_api_key": "Solcast API key (optional, free hobbyist account)",
-          "solcast_site_id": "Solcast rooftop site ID (optional)"
+          "absence_calendar": "Absence calendar (optional)"
         }
       }
     },
@@ -43,6 +38,15 @@
     "step": {
       "init": {
         "title": "AmpereStorage.Pro setup",
+        "description": "Choose what to set up. Each part is saved on its own, so you can add the forecast sources one at a time.",
+        "menu_options": {
+          "general": "Connection, plant and grid charging",
+          "solar": "Solar forecast: switch and sources without account",
+          "solcast": "Solar forecast: add Solcast (free account)"
+        }
+      },
+      "general": {
+        "title": "Connection, plant and grid charging",
         "description": "Writing stays off until you enable it. Disable the KiwiGrid/EKD HEMS before writing, otherwise both systems overwrite each other.",
         "data": {
           "host": "IP address",
@@ -63,17 +67,42 @@
           "expert_write": "Expert mode (expert registers writable)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)",
-          "solar_forecast_enabled": "Own solar forecast (Open-Meteo, Forecast.Solar, Solcast)",
+          "absence_calendar": "Absence calendar (optional)"
+        }
+      },
+      "solar": {
+        "title": "Own solar forecast",
+        "description": "Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – the last switch fills it with this forecast.",
+        "data": {
+          "solar_forecast_enabled": "Own solar forecast on",
           "pv_tilt": "Module tilt in degrees (0 = flat)",
           "pv_azimuth": "Module azimuth in degrees (0 = south, −90 = east, 90 = west)",
-          "solcast_api_key": "Solcast API key (optional, free hobbyist account)",
-          "solcast_site_id": "Solcast rooftop site ID (optional)"
+          "solar_use_open_meteo": "Open-Meteo DWD ICON (no account)",
+          "pv_forecast_link": "Enter this forecast in the field “PV forecast sensor”",
+          "solar_use_forecast_solar": "Forecast.Solar public (no account)"
+        }
+      },
+      "solcast": {
+        "title": "Add Solcast",
+        "description": "1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. Leave the field empty to remove Solcast.",
+        "data": {
+          "solcast_api_key": "API key"
+        }
+      },
+      "solcast_site": {
+        "title": "Choose the Solcast rooftop",
+        "description": "The key works. Choose the rooftop to use; the forecast includes Solcast from the next request on.",
+        "data": {
+          "solcast_site_id": "Rooftop"
         }
       }
     },
     "error": {
-      "invalid_host": "Invalid host"
+      "invalid_host": "Invalid host",
+      "no_source": "Switch on at least one source (or add Solcast first).",
+      "solcast_auth": "Solcast rejected the API key.",
+      "solcast_connect": "Solcast could not be reached – try again later.",
+      "solcast_no_sites": "The account has no rooftop yet – add it in the Solcast toolkit first."
     }
   },
   "entity": {

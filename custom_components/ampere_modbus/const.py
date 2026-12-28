@@ -186,3 +186,6 @@ CONF_SOLCAST_SITE = "solcast_site_id"
 DEFAULT_SOLAR_ENABLED = False
 DEFAULT_PV_TILT = 35.0
 DEFAULT_PV_AZIMUTH = 0.0    # 0 = south, −90 = east, +90 = west
+CONF_USE_OPEN_METEO = "solar_use_open_meteo"
+CONF_USE_FORECAST_SOLAR = "solar_use_forecast_solar"
+CONF_PV_LINK_PENDING = "pv_forecast_link_pending"     # enter the own solar sensor as PV forecast sensor at its first start

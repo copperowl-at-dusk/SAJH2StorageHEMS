@@ -3,7 +3,8 @@
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
 ## 2.2.0b1
-- **Own solar forecast (optional)**, 48 h in 15-minute steps: own requests to Open-Meteo (DWD ICON, irradiance on the module plane), Forecast.Solar public and Solcast hobbyist (optional key), plus Open-Meteo satellite irradiance as measured reference. New options: own solar forecast, module tilt, module azimuth, Solcast API key and rooftop site ID.
+- **Own solar forecast (optional)**, 48 h in 15-minute steps: own requests to Open-Meteo (DWD ICON, irradiance on the module plane), Forecast.Solar public and Solcast hobbyist (optional key), plus Open-Meteo satellite irradiance as measured reference. Guided setup in the options menu (*Connection, plant and grid charging* · *Solar forecast* · *Add Solcast*): the forecast works after the first source; Solcast can be added later – the API key is checked right away and the rooftop is chosen from the account's list. Optionally enters the forecast in the field *PV forecast sensor*.
+- **Status light per source**: green up to date, yellow not up to date (still used), red not reachable (not used), grey off; only green and yellow sources enter the meta forecast and the weights.
 - Archive by lead time (0–6, 6–24, 24–48 h); error statistics per source relative to the clear-sky energy (half-life 21 days); meta forecast with learned correction factors and inverse-variance weights, band P10 … P90.
 - Plant model: Kalman filter for the effective peak power and its drift (measured PV against satellite irradiance), shading map by sun position, snow/outage rejection; own sun position, clear-sky and PV model (no libraries).
 - Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.

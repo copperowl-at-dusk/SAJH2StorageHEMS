@@ -96,8 +96,8 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
-| Eigene Solarprognose · Modulneigung · Modulausrichtung | eigene PV-Prognose für 48 h; Modulebene (Ausrichtung 0 = Süd, −90 = Ost, 90 = West) | aus · 35° · 0° |
-| Solcast-API-Schlüssel · Dachflächen-ID | optionale dritte Quelle (kostenloses Hobbyist-Konto) | – |
+
+Die Solarprognose hat eigene Schritte im Optionsmenü (siehe unten).
 
 Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max. Speicher-Ladeleistung* und *Sicherheitsreserve Abregelung* werden gespeichert, aber noch nicht genutzt (vorgesehen für spätere Steuerfunktionen). Die Solarverschiebung nutzt ihre eigene Zahl-Entität *Solarverschiebung Einspeisegrenze* (Standard 60 %, 30–100 %).
 
@@ -172,14 +172,21 @@ Bei mehreren Wechselrichtern wählt `config_entry_id` einen aus (Standard: alle)
 Sensoren *PV-Prognose 24 h* (kWh) und *Dunkelflaute-Wahrscheinlichkeit* (% des laufenden Intervalls; Höchstwerte 24/48 h und die Zeitreihe in den Attributen). Netzladen nutzt diese PV-Prognose vorrangig vor dem optionalen Prognose-Sensor.
 
 ### Eigene Solarprognose (optional)
-In den Optionen *Eigene Solarprognose* einschalten und Modulneigung und Ausrichtung eintragen (0 = Süd). Die Integration erstellt dann eine eigene PV-Prognose für 48 Stunden in 15-Minuten-Schritten und lernt, wie gut jede Quelle ist:
+Die Optionen öffnen sich als Menü: *Verbindung, Anlage und Netzladen*, *Solarprognose* und *Solcast hinzufügen*. Jeder Teil wird für sich gespeichert – die Prognose arbeitet ab der ersten Quelle, weitere Quellen folgen Schritt für Schritt:
+
+1. **Solarprognose**: einschalten, Modulneigung und -ausrichtung eintragen (0 = Süd, −90 = Ost, 90 = West), Open-Meteo und/oder Forecast.Solar wählen (ohne Konto). Eine Quelle genügt – nach dem Speichern arbeitet die Prognose. Ein letzter Schalter trägt diese Prognose im Feld *PV-Prognose-Sensor* ein (nur Ersatz für die 24-h-Summe; das Netzladen nutzt die Zeitreihe direkt).
+2. **Solcast hinzufügen** (optional, später): Der Assistent nennt die Schritte zum kostenlosen Hobbyist-Konto, prüft den API-Schlüssel sofort und listet die Dachflächen des Kontos zur Auswahl. Ein leerer Schlüssel entfernt Solcast.
+
+Jede Quelle zeigt eine **Statusampel**: grün = aktuell, gelb = nicht aktuell (Prognose reicht noch ≥ 6 h voraus, letzter Erfolg < 24 h – wird weiter genutzt), rot = nicht abrufbar (wird nicht genutzt), grau = aus. Nur grüne und gelbe Quellen gehen in die Metaprognose und die Gewichte ein.
+
+Die Integration erstellt eine eigene PV-Prognose für 48 Stunden in 15-Minuten-Schritten und lernt, wie gut jede Quelle ist:
 
 - **Quellen** (eigene Abrufe, keine weitere Integration nötig): **Open-Meteo** mit den DWD-ICON-Modellen (Einstrahlung auf die Modulfläche, ohne Konto), **Forecast.Solar** Public (ohne Konto, heute und morgen), **Solcast** Hobbyist (optional, kostenloses Konto: API-Schlüssel und Dachflächen-ID, höchstens 8 Abrufe am Tag). Die **Satelliten-Einstrahlung** von Open-Meteo dient als gemessene Referenz.
 - **Wetterfehler je Quelle**: Jede Prognose wird mit ihrer Vorlaufzeit archiviert (0–6 h, 6–24 h, 24–48 h) und mit der von der Integration selbst gemessenen PV-Energie verglichen. Fehler zählen relativ zur Klarhimmel-Energie, damit Winter und Sommer gleich wiegen; Halbwertszeit des Gedächtnisses 21 Tage.
 - **Metaprognose**: Jede Quelle wird mit ihrem gelernten Faktor korrigiert und dann mit 1 / Fehlervarianz gewichtet – die genaueste Quelle bekommt das größte Gewicht. Ergebnis mit Bandbreite P10 … P90.
 - **Anlagenmodell**: Ein Kalman-Filter vergleicht die gemessene PV mit der Satelliten-Einstrahlung (ohne Prognosefehler) und schätzt die **wirksame Spitzenleistung** – Modulleistung × Systemverluste (Wechselrichter, Leitungen, Einfallswinkel) × Satelliten-Abweichung, also nicht die Nennleistung der Module selbst – und nach einem Jahr Daten ihren Trend; eine Verschattungskarte nach Sonnenstand sammelt den Rest. Schnee oder Ausfall (viel zu wenig PV bei guter Sonne) wird verworfen.
 - **Übergabe**: Die P50-Reihe geht an die Prognose-Schnittstelle (`pv_kw`, genutzt vom Netzladen); vorausschauendes Laden nutzt das vorsichtige P25. Ein externes `set_forecast` der letzten 6 Stunden hat Vorrang; ohne Quelldaten wird nichts übergeben.
-- Karte `ampere-solar-card`: Metaprognose mit Bandbreite, Quellen, Messung, Genauigkeit je Quelle und Vorlauf, gelernte Spitzenleistung. Sensoren *Solarprognose 24 h* und *Wirksame Spitzenleistung* (aufgezeichnet, für den Langzeittrend).
+- Karte `ampere-solar-card`: Statusampel je Quelle, Metaprognose mit Bandbreite, Quellen, Messung, Genauigkeit je Quelle und Vorlauf, gelernte Spitzenleistung. Sensoren *Solarprognose 24 h* und *Wirksame Spitzenleistung* (aufgezeichnet, für den Langzeittrend).
 - Datenschutz: Der Standort von Home Assistant geht nur an die drei Anbieter; der Solcast-Schlüssel bleibt in den Optionen.
 
 ### Uhrzeit des Wechselrichters

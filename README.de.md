@@ -117,6 +117,14 @@ Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Preise aus der Tibber-
 - **Standardmäßig nur Planung.** Mit dem Schalter *Netzladen Steuerung* (und *Schreiben erlauben*) wird der laufende Block in **Ladefenster 7** geschrieben, nur für den heutigen Wochentag; Fenster 1–6 bleiben unberührt. Maske (0x3604), Betriebsart (0x3647) und Betrieb außerhalb der Fenster (0x365F) werden vor jeder Änderung frisch gelesen und danach sowie beim Beenden von Home Assistant zurückgesetzt.
 - Überschreibt ein anderes System diese Werte, schaltet sich die Steuerung selbst ab. Weicht die Uhr des Wechselrichters mehr als 3 Minuten ab, wird kein Fenster gesetzt.
 
+**Vorausschauend laden (optional, Schalter *Netzladen vorausschauend*)** – statt nur die Lücke zum Ziel-Ladezustand von *jetzt* zu füllen, rechnet die Planung den Ladezustand in 15-Minuten-Schritten bis zum Ende der bekannten Preise voraus:
+- Verbrauch je Tagesstunde aus der Langzeitstatistik (Mittel der letzten 14 Tage zu Hause, Abwesenheitstage getrennt) plus *Verbrauchszuschlag* (Standard 10 %); PV aus der Prognose-Schnittstelle, sonst Mittel der letzten 7 Tage; der Speicher entlädt bis zur Entladegrenze netzparallel (0x3644);
+- sie sieht, wann der Speicher leer würde und wie viel dann aus dem Netz käme;
+- benachbarte günstige Intervalle werden als Block bewertet: Geladen wird nur, wenn der später vermiedene Netzbezug zu den späteren Preisen mehr wert ist als die Ladekosten plus Mindestabstand je gekaufter kWh (im Modus *Preisgrenze* ohne Mindestabstand). Energie, die am Ende der bekannten Preise im Speicher bleibt, zählt zum günstigsten bekannten Preis. Der Ziel-Ladezustand bleibt die Obergrenze; ein laufendes Fenster, dessen Ende sich um bis zu 15 Minuten verschiebt, wird nicht neu geschrieben.
+- Ohne gelerntes Profil (weniger als 3 vollständige Tage) gilt das Ziel-Laden, die Karte sagt das. Die Karte zeigt den vorhergesagten Ladezustand mit und ohne Plan und den Zeitpunkt, an dem der Speicher leer wäre.
+
+**Nachvollziehbare Schwellen**: Jedes Intervall hat seine eigene „lohnt bis“-Grenze (75-%-Quantil der Preise *danach* × Wirkungsgrad − Mindestabstand). Die Karte zeichnet sie als Stufenlinie, markiert Intervalle unter ihrer eigenen Schwelle und nennt das Kriterium am günstigsten kommenden Intervall, z. B. „Intervall 03:30: 18,5 ct – lohnt bis 23,4 ct, also 4,9 ct Vorteil“ (das nächste geplante Intervall, sonst das, dem am wenigsten fehlt).
+
 ### Solarverschiebung
 An Tagen mit viel Solarüberschuss lädt der Speicher morgens gebremst und nimmt die Mittagsspitze auf – die Einspeisespitze sinkt, der Speicher wird trotzdem voll. Eine Stundenprognose ist nicht nötig.
 
@@ -227,6 +235,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `registers.py` | Registertabelle, Leseblöcke, Kodieren/Dekodieren, SOC-Regeln |
 | `hub.py` | DataUpdateCoordinator: Abfrage, gestaffelte Erweiterungsblöcke, alle Schreibvorgänge |
 | `gridcharge_plan.py` · `gridcharge.py` | Netzlade-Planer (reine Logik) · Steuerung in HA |
+| `soc_forecast.py` | Ladezustandsprognose und Blockauswahl für vorausschauendes Laden (reine Logik) |
 | `shift.py` · `shift_ha.py` | Solarverschiebung (reine Logik) · Steuerung in HA |
 | `balance.py` · `balance_ha.py` | Tagesbilanz-Modell (reine Logik) · Statistik und Kalender in HA |
 | `reserve.py` · `reserve_ha.py` | Backup-Reserve und Vorschau |
@@ -239,7 +248,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
-- `python -m unittest discover -s tests` – 90 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
+- `python -m unittest discover -s tests` – 105 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
 - `tests/ha_migration_check.py` – alte gegen neue Version auf derselben Konfiguration mit Recorder (braucht eine Home-Assistant-Installation); schlägt bei unerwarteten Änderungen fehl.
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.

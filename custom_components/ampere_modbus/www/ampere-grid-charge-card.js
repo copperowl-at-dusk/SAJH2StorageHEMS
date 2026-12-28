@@ -20,6 +20,8 @@ const GC_TEXT = {
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
+     st_enough: "Reicht",
+    slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
     settings: "Einstellungen",
@@ -48,6 +50,8 @@ const GC_TEXT = {
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
+     st_enough: "Lasts",
+    slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
     settings: "Settings",
@@ -76,6 +80,8 @@ const GC_TEXT = {
     off: "关闭", limit: "价格上限", auto: "自动",
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
+     st_enough: "充足",
+    slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
     settings: "设置",
@@ -104,6 +110,8 @@ const GC_TEXT = {
     off: "オフ", limit: "価格上限", auto: "自動",
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
+     st_enough: "十分",
+    slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
     settings: "設定",
@@ -144,7 +152,7 @@ const GC_DF = "var(--purple-color, #926bc7)";
 // Colour of the status pill per plan state (always shown with its text).
 const GC_STATUS_COLOR = {
   charging: "var(--success-color, #43a047)", planned: GC_ACCENT, waiting: "var(--warning-color, #ffa600)",
-  full: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
+  full: "var(--success-color, #43a047)", enough: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
   no_prices: "var(--error-color, #db4437)", no_data: "var(--error-color, #db4437)",
 };
 
@@ -250,6 +258,12 @@ class AmpereGridChargeCard extends HTMLElement {
     if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
   }
 
+  /** Switch predictive charging on or off. */
+  _setPredictive(on) {
+    const id = this._attrs?.entities?.predictive;
+    if (id) { this._error = null; this._call("switch", on ? "turn_on" : "turn_off", { entity_id: id }); }
+  }
+
   /** Turn the control switch on or off. */
   _setActive(on) {
     const id = this._attrs?.entities?.active;
@@ -258,7 +272,8 @@ class AmpereGridChargeCard extends HTMLElement {
 
   // ------------------------------------------------------------------ chart
   _chart(a) {
-    const rows = (a.prices || []).map(([t, p, sel]) => ({ t: new Date(t), p: Number(p), sel: !!sel }));
+    const rows = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: !!sel,
+      thr: thr === null || thr === undefined ? null : Number(thr) }));
     const now = new Date();
     const until = new Date(now.getTime() + this._config.hours * 3600e3);
     const data = rows.filter((r) => r.t <= until);
@@ -267,8 +282,10 @@ class AmpereGridChargeCard extends HTMLElement {
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
     const H = host >= 700 ? 220 : 190, L = 30, R = 6, T = 10, B = 24;
-    const line = a.mode === "limit" ? Number(a.price_limit) : a.mode === "auto" ? Number(a.threshold) : null;
-    const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : []);
+    // Limit mode: one line; automatic mode: each interval's own "pays off up to" price as steps.
+    const line = a.mode === "limit" ? Number(a.price_limit) : null;
+    const steps = a.mode === "auto" ? data.filter((r) => r.thr != null && Number.isFinite(r.thr)) : [];
+    const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : [], steps.map((r) => r.thr));
     let lo = Math.min(0, ...vals), hi = Math.max(...vals);
     if (hi - lo < 1) hi = lo + 1;
     hi += (hi - lo) * 0.08;
@@ -281,8 +298,12 @@ class AmpereGridChargeCard extends HTMLElement {
     const bars = data.map((r) => {
       const x0 = x(r.t.getTime()), yv = y(r.p), y0 = y(Math.max(lo, 0));
       const top = Math.min(yv, y0), h = Math.max(1, Math.abs(y0 - yv));
-      const cls = r.sel ? "bar sel" : r.t.getTime() + step < now.getTime() ? "bar past" : "bar";
-      return `<rect class="${cls}" x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"><title>${gcEsc(this._time(r.t))} · ${gcEsc(this._num(r.p, 1, "ct/kWh"))}</title></rect>`;
+      // Unselected intervals below their own threshold are marked as "would pay off".
+      const lim = a.mode === "limit" ? line : r.thr;
+      const below = !r.sel && lim != null && Number.isFinite(lim) && r.p <= lim;
+      const cls = r.sel ? "bar sel" : r.t.getTime() + step < now.getTime() ? "bar past" : below ? "bar ok" : "bar";
+      const tip = `${this._time(r.t)} · ${this._num(r.p, 1, "ct/kWh")}${r.thr != null && a.mode === "auto" ? ` · ${this._t("slot")} ${this._num(r.thr, 1)}` : ""}`;
+      return `<rect class="${cls}" x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"><title>${gcEsc(tip)}</title></rect>`;
     }).join("");
     const ticks = [];
     const first = new Date(t0); first.setMinutes(0, 0, 0);
@@ -293,14 +314,47 @@ class AmpereGridChargeCard extends HTMLElement {
       ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
     }
     const nowX = now.getTime() >= t0 && now.getTime() <= t1 ? `<line class="now" x1="${x(now.getTime())}" x2="${x(now.getTime())}" y1="${T - 4}" y2="${H - B}"/>` : "";
-    const lineSvg = line != null && !Number.isNaN(line)
-      ? `<line class="limit" x1="${L}" x2="${W - R}" y1="${y(line)}" y2="${y(line)}"/><text class="limit-t" x="${W - R}" y="${y(line) - 4}" text-anchor="end">${gcEsc(this._t(a.mode === "limit" ? "line_limit" : "line_auto"))} ${gcEsc(this._num(line, 1))}</text>`
+    let lineSvg = line != null && !Number.isNaN(line)
+      ? `<line class="limit" x1="${L}" x2="${W - R}" y1="${y(line)}" y2="${y(line)}"/><text class="limit-t" x="${W - R}" y="${y(line) - 4}" text-anchor="end">${gcEsc(this._t("line_limit"))} ${gcEsc(this._num(line, 1))}</text>`
       : "";
+    if (steps.length) {
+      // Stepped line: horizontal over each interval, vertical between them.
+      let d = "";
+      steps.forEach((r, i) => {
+        const xa = x(r.t.getTime()), xb = x(r.t.getTime() + step), yy = y(r.thr).toFixed(1);
+        d += `${i === 0 || r.t.getTime() - steps[i - 1].t.getTime() > step ? "M" : "L"}${xa.toFixed(1)},${yy}L${xb.toFixed(1)},${yy}`;
+      });
+      lineSvg = `<path class="limit steps" d="${d}"/>`;
+    }
     const yt = [lo, (lo + hi) / 2, hi].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("chart"))}">
       ${ticks.join("")}${yt}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(Math.max(lo, 0))}" y2="${y(Math.max(lo, 0))}"/>
       ${bars}${lineSvg}${nowX}</svg>
-      <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span><span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span></div>`;
+      <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span>
+        ${line != null || steps.length ? `<span><i class="sw ok"></i>${gcEsc(this._t("below"))}</span>` : ""}
+        <span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span>
+        ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("slot"))}</span>` : ""}</div>
+      ${this._socChart(a, x, t0, t1, W, L, R)}`;
+  }
+
+  /** Forecast state of charge (predictive charging): with the plan and without grid charging. */
+  _socChart(a, x, t0, t1, W, L, R) {
+    const conv = (rows) => (rows || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: Number(v) }))
+      .filter((p) => p.t >= t0 && p.t <= t1 && Number.isFinite(p.v));
+    const withPlan = conv(a.soc_forecast), base = conv(a.soc_forecast_base);
+    if (!a.predictive_used || withPlan.length < 2) return "";
+    const H = 70, T = 14, B = 4;
+    const y = (v) => T + (H - T - B) * (1 - v / 100);
+    const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+    const empty = a.empty_at ? new Date(a.empty_at).getTime() : null;
+    const mark = empty && empty >= t0 && empty <= t1
+      ? `<line class="empty" x1="${x(empty)}" x2="${x(empty)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(empty) + 3}" y="${T + 9}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
+    return `<svg class="socfc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("soc_fc"))}">
+      <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>
+      <text class="tick" x="${L - 5}" y="${y(100) + 4}" text-anchor="end">100</text><text class="tick" x="${L - 5}" y="${y(0)}" text-anchor="end">0</text>
+      <text class="tick" x="${L + 3}" y="${T - 4}">${gcEsc(this._t("soc_fc"))} %</text>
+      <path class="soc base" d="${path(base)}"/><path class="soc plan" d="${path(withPlan)}"/>${mark}</svg>
+      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span></div>`;
   }
 
   // ------------------------------------------------------------------ reserve & dark doldrums
@@ -431,6 +485,10 @@ class AmpereGridChargeCard extends HTMLElement {
       Math.min(-10, Math.floor(Number(a.price_limit))), Math.max(60, Math.ceil(Number(a.price_limit))), 0.5, "ct/kWh", 1));
     if (mode === "auto") sliders.push(this._slider("min_spread", this._t("s_spread"), a.min_spread, 0, 20, 0.5, "ct/kWh", 1));
     if (mode !== "off") {
+      if (a.predictive) {
+        const m = this._hass.states[a.entities?.pred_margin];
+        sliders.push(this._slider("pred_margin", this._t("s_margin"), m ? Number(m.state) : Number(a.pred_margin ?? 10), 0, 50, 5, "%", 0));
+      }
       sliders.push(this._slider("target_soc", this._t("s_target"), a.target_soc, 10, 100, 5, "%", 0));
       sliders.push(this._slider("charge_kw", this._t("s_power"), a.charge_kw, 0.5, rated, 0.1, "kW", 1));
       if (a.pv_entity) {
@@ -446,6 +504,31 @@ class AmpereGridChargeCard extends HTMLElement {
         <small>${gcEsc(locked ? this._t("controlLocked") : a.active ? this._t("controlOn") : this._t("controlOff"))}</small></span>
         <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}>
       </label>`;
+
+    // Predictive charging switch (own row like the control switch).
+    const pctrl = `<label class="ctrl">
+        <span class="ctext"><b>${gcEsc(this._t("pred"))}</b>
+        <small>${gcEsc(!a.predictive ? this._t("predOff") : a.predictive_used ? this._t("predOn") : this._t("predNoProfile"))}</small></span>
+        <input type="checkbox" class="toggle ptoggle" ${a.predictive ? "checked" : ""}>
+      </label>`;
+    // Criterion: the next planned interval, else the coming interval closest to paying off
+    // (largest "pays off up to" minus price) – its price against its own threshold.
+    let crit = "";
+    if (mode !== "off") {
+      const nowMs = Date.now(), len = (Number(a.interval_minutes) || 60) * 60e3;
+      const fut = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: !!sel,
+        thr: mode === "limit" ? Number(a.price_limit) : thr }))
+        .filter((r) => r.t.getTime() + len > nowMs && r.thr != null && Number.isFinite(Number(r.thr)));
+      if (fut.length) {
+        const planned = fut.filter((r) => r.sel);
+        const best = planned.length ? planned[0]
+          : fut.reduce((m, r) => (Number(r.thr) - r.p > Number(m.thr) - m.p ? r : m), fut[0]);
+        const diff = Number(best.thr) - best.p;
+        const day = best.t.toDateString() === new Date().toDateString() ? "" : best.t.toLocaleDateString(this._loc(), { weekday: "short" }) + " ";
+        crit = this._t(diff >= 0 ? "crit_ok" : "crit_no", { t: day + this._time(best.t), p: this._num(best.p, 1),
+          thr: this._num(best.thr, 1), d: this._num(Math.abs(diff), 1) });
+      }
+    }
 
     // Footer lines and the error text (local action error first, else backend problem).
     const socLine = a.soc != null ? this._t("socLine", { soc: this._num(a.soc, 0), target: this._num(a.target_soc, 0) }) : "";
@@ -475,7 +558,9 @@ class AmpereGridChargeCard extends HTMLElement {
             <div class="chart">${this._chart(a)}</div>
           </div>
           <div class="col side">
-            <div class="hint">${gcEsc(this._t("hint_" + mode))}</div>
+            <div class="hint">${gcEsc(this._t(mode !== "off" && a.predictive ? "hint_pred" : "hint_" + mode))}</div>
+            ${crit ? `<div class="crit">${gcEsc(crit)}</div>` : ""}
+            ${mode !== "off" ? pctrl : ""}
             ${sliders.join("")}
             ${mode !== "off" ? ctrl : ""}
             ${err ? `<div class="err">${gcEsc(err)}</div>` : ""}
@@ -510,8 +595,10 @@ class AmpereGridChargeCard extends HTMLElement {
       el.addEventListener("pointerup", () => setTimeout(done, 300));
       el.addEventListener("blur", done);
     });
-    const tg = root.querySelector(".toggle");
+    const tg = root.querySelector(".toggle:not(.ptoggle)");
     if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
+    const pt = root.querySelector(".ptoggle");
+    if (pt) pt.addEventListener("change", () => this._setPredictive(pt.checked));
   }
 
   /** CSS of the card (theme variables, container queries, accessibility layer). */
@@ -576,6 +663,18 @@ class AmpereGridChargeCard extends HTMLElement {
       .fut { stroke-dasharray: 5 4; opacity: .85; }
       .futbg { fill: var(--secondary-text-color); opacity: .06; }
       .thr { stroke: ${GC_DF}; stroke-width: 1; stroke-dasharray: 2 3; opacity: .7; }
+      .limit.steps { fill: none; stroke-dasharray: none; stroke-width: 1.6; }
+      .bar.ok { fill: color-mix(in srgb, ${GC_ACCENT} 45%, var(--disabled-text-color, #bdbdbd)); opacity: .85; }
+      .sw.ok { background: color-mix(in srgb, ${GC_ACCENT} 35%, var(--disabled-text-color, #bdbdbd)); }
+      .sw.line { height: 2px; vertical-align: 3px; background: var(--warning-color, #ffa600); }
+      .crit { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .9em; line-height: 1.35;
+              background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+      .socfc { display: block; margin-top: 6px; }
+      .socbg { fill: var(--secondary-text-color); opacity: .06; }
+      .soc { fill: none; stroke-width: 2; } .soc.plan { stroke: var(--success-color, #43a047); }
+      .soc.base { stroke: var(--secondary-text-color); stroke-dasharray: 4 3; stroke-width: 1.4; }
+      .empty { stroke: var(--error-color, #db4437); stroke-width: 1; stroke-dasharray: 2 2; }
+      .sw.socp { background: var(--success-color, #43a047); } .sw.socb { background: var(--secondary-text-color); opacity: .6; }
       .thr-t { fill: ${GC_DF}; font-size: 10px; }
       .notfound, .empty { padding: 16px; color: var(--secondary-text-color); }
       @container (min-width: 700px) {

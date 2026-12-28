@@ -201,6 +201,7 @@ SENSOR_STATES = {
         "no_data": ("No data", "Keine Daten", "无数据", "データなし"),
         "full": ("Target reached", "Ziel erreicht", "已达目标", "目標達成"),
         "waiting": ("Waiting for cheap prices", "Wartet auf günstige Preise", "等待低价", "安い価格を待機中"),
+        "enough": ("Battery lasts", "Speicher reicht", "电量充足", "蓄電池で足りる"),
         "planned": ("Planned", "Geplant", "已计划", "計画済み"),
         "charging": ("Charging from grid", "Lädt aus dem Netz", "正在电网充电", "系統から充電中"),
     },
@@ -228,6 +229,7 @@ BINARY_SENSORS = {
 SWITCHES = {
     "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),
     "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏充电延后控制", "太陽光充電シフトの制御"),
+    "gridcharge_predictive": ("Grid charging predictive", "Netzladen vorausschauend", "电网充电预测模式", "系統充電の予測モード"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
 AUTO = ("Automatic", "Automatisch", "自动", "自動")
@@ -245,6 +247,7 @@ NUMBERS = {
     "gridcharge_efficiency": ("Grid charging efficiency", "Netzladen Wirkungsgrad", "电网充电效率", "系統充電の効率"),
     "gridcharge_pv_credit": ("Grid charging PV credit", "Netzladen PV-Anrechnung", "电网充电光伏抵扣", "系統充電の太陽光見込み"),
     "gridcharge_price_offset": ("Grid charging price surcharge", "Netzladen Preiszuschlag", "电网充电价格附加", "系統充電の価格加算"),
+    "gridcharge_pred_margin": ("Grid charging consumption margin", "Netzladen Verbrauchszuschlag", "电网充电用电余量", "系統充電の消費マージン"),
     "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏充电延后限制功率", "太陽光充電シフトの抑制電力"),
     "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),

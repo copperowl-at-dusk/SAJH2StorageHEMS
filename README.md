@@ -117,6 +117,14 @@ Charges the battery from the grid when electricity is cheap (prices from the Tib
 - **Planning only by default.** With the switch *Grid charging control* (and *Allow writing*) the running block is written to **charge slot 7** for today's weekday only; slots 1–6 stay untouched. Mask (0x3604), app mode (0x3647) and outside-slot mode (0x365F) are read fresh before every change and restored afterwards and on Home Assistant stop.
 - If another system overwrites these values, control switches itself off. No window is set while the inverter clock is off by more than 3 minutes.
 
+**Predictive charging (optional, switch *Grid charging predictive*)** – instead of filling the gap to the target state of charge *now*, the planner forecasts the state of charge in 15-minute steps up to the end of the known prices:
+- consumption per hour of day learned from the long-term statistics (mean of the last 14 days at home, absence days separately) plus the *consumption margin* (default 10 %); PV from the forecast interface, else the mean of the last 7 days; the battery stops at its on-grid discharge limit (0x3644);
+- it sees when the battery would run empty and how much would then be bought from the grid;
+- neighbouring cheap intervals are valued as a block: a block is charged only if the grid energy it avoids later, at the later prices, is worth more than its cost plus the minimum spread per kWh bought (in *Price limit* mode without spread). Energy left at the end of the known prices counts at the cheapest known price. The target state of charge stays the upper limit; a running window whose end moves by up to 15 minutes is not rewritten.
+- Without a learned profile (fewer than 3 complete days) target charging applies and the card says so. The card shows the forecast state of charge with and without the plan and the time the battery would be empty.
+
+**Traceable thresholds**: each interval has its own "pays off up to" price (75th percentile of the prices *after* it × efficiency − spread). The card draws it as a stepped line, marks intervals below their own threshold and states the criterion at the cheapest coming interval, e.g. "Interval 03:30: 18.5 ct – pays off up to 23.4 ct, 4.9 ct to spare" (the next planned interval, else the one closest to paying off).
+
 ### Solar charge shifting
 On days with plenty of solar surplus the battery charges slowly in the morning and takes the midday peak – the feed-in peak drops while the battery still gets full. No hourly forecast is needed.
 
@@ -227,6 +235,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `registers.py` | register table, read blocks, encode/decode, SOC rules |
 | `hub.py` | DataUpdateCoordinator: polling, staggered extended blocks, all writes |
 | `gridcharge_plan.py` · `gridcharge.py` | grid charging planner (pure) · controller in HA |
+| `soc_forecast.py` | state-of-charge forecast and block selection for predictive charging (pure) |
 | `shift.py` · `shift_ha.py` | solar shift logic (pure) · controller in HA |
 | `balance.py` · `balance_ha.py` | daily balance model (pure) · statistics and calendar in HA |
 | `reserve.py` · `reserve_ha.py` | backup reserve and preview |
@@ -239,7 +248,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
-- `python -m unittest discover -s tests` – 90 unit tests with a simulated inverter, no Home Assistant needed.
+- `python -m unittest discover -s tests` – 105 unit tests with a simulated inverter, no Home Assistant needed.
 - `tests/ha_migration_check.py` – old vs. new version on the same configuration with recorder (needs a Home Assistant installation); exits non-zero on unexpected changes.
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.

@@ -26,8 +26,10 @@ from typing import Any, Iterable, Optional
 # directly when the tests load this file on its own.
 try:
     from .i18n import fnum, msg, render
+    from .soc_forecast import Profile, SimInput, select_predictive
 except ImportError:  # pragma: no cover - standalone use in tests
     from i18n import fnum, msg, render
+    from soc_forecast import Profile, SimInput, select_predictive
 
 # Valid planner modes.
 MODES = ("off", "limit", "auto")
@@ -68,13 +70,20 @@ class PlanInput:
     pv_credit: float = 50.0              # share of the forecast credited, %
     floor_soc: float = 0.0               # the target never goes below this
     lang: str = "en"                     # language of the messages
+    # Predictive charging (optional): forecast the state of charge from the learned consumption.
+    predictive: bool = False
+    profile: Optional[Profile] = None    # consumption and PV per hour of day
+    discharge_floor: float = 10.0        # the battery does not discharge below this, %
+    margin: float = 0.10                 # safety margin on the learned consumption
+    absent: bool = False                 # absence: use the absence profile
+    pv_at: Optional[Any] = None          # PV forecast in kW at a moment (callable) or None
 
 
 @dataclass
 class PlanResult:
     """Outcome of one planning run."""
 
-    status: str                      # off | no_prices | no_data | full | waiting | planned | charging
+    status: str                      # off | no_prices | no_data | full | enough | waiting | planned | charging
     message: str                     # explanation in the language of PlanInput.lang
     parts: list = field(default_factory=list)  # the same, language-neutral (i18n.msg parts)
     selected: list[PriceSlot] = field(default_factory=list)
@@ -88,6 +97,12 @@ class PlanResult:
     current_price: Optional[float] = None
     current_block: Optional[tuple[datetime, datetime]] = None
     next_block: Optional[tuple[datetime, datetime]] = None
+    slot_thresholds: dict = field(default_factory=dict)   # start → "pays off up to" price, ct/kWh
+    predictive: bool = False             # the forecast decided (not the gap to the target)
+    soc_forecast: list = field(default_factory=list)       # [(time, soc %)] with the plan
+    soc_forecast_base: list = field(default_factory=list)  # [(time, soc %)] without grid charging
+    empty_at: Optional[datetime] = None  # without grid charging the battery would be empty here
+    shortfall_kwh: float = 0.0           # house energy the battery could not cover (forecast)
 
     @property
     def charging_now(self) -> bool:
@@ -164,8 +179,11 @@ def plan(inp: PlanInput) -> PlanResult:
     current = next((s for s in inp.slots if s.contains(now)), None)
     res = PlanResult(status="off", message="", current_price=current.price if current else None)
 
+    extra: list = []   # notes appended to every message (e.g. predictive mode without profile)
+
     def say(*parts) -> PlanResult:
         """Set the message parts and their text, return the result."""
+        parts = (*parts, *extra)
         res.parts = list(parts)
         res.message = render(lang, *parts)
         return res
@@ -183,7 +201,8 @@ def plan(inp: PlanInput) -> PlanResult:
 
     # Target state of charge, lowered by the credited PV forecast.
     target = float(inp.target_soc)
-    if inp.pv_forecast_kwh and inp.pv_credit > 0:
+    # The PV credit lowers the target in target charging only; the forecast contains PV itself.
+    if inp.pv_forecast_kwh and inp.pv_credit > 0 and not (inp.predictive and inp.profile is not None):
         target -= inp.pv_forecast_kwh * inp.pv_credit / 100.0 / inp.capacity_kwh * 100.0
     target = round(max(inp.floor_soc, min(100.0, target)), 1)
     res.target_eff = target
@@ -211,13 +230,14 @@ def plan(inp: PlanInput) -> PlanResult:
     res.threshold = round(threshold, 2)
 
     # Candidate intervals.
+    per_slot: dict[datetime, float] = {}
     if inp.mode == "limit":
         ok = [s for s in future if s.price <= threshold]
+        per_slot = {s.start: threshold for s in future}
     else:
         # Charging only pays off against the hours that come *after* the
         # interval (those are the hours the stored energy replaces).
         ok = []
-        per_slot: dict[datetime, float] = {}
         for slot in future:
             later = [x.price for x in future if x.start > slot.start]
             if len(later) < 4:
@@ -226,8 +246,16 @@ def plan(inp: PlanInput) -> PlanResult:
             per_slot[slot.start] = thr
             if slot.price <= thr:
                 ok.append(slot)
+    res.slot_thresholds = {k: round(v, 2) for k, v in per_slot.items()}
     # Cheapest first; ties go to the earlier interval.
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
+
+    # Predictive charging: the forecast decides how much and where.
+    if inp.predictive and inp.profile is not None:
+        return _plan_predictive(inp, res, future, candidates, why, eta_charge, say)
+    if inp.predictive:
+        extra += [" ", msg("gc_pred_no_profile")]
+
     if not candidates:
         res.status = "waiting"
         return say(msg("gc_waiting", why=why))
@@ -253,11 +281,7 @@ def plan(inp: PlanInput) -> PlanResult:
     res.avg_price = round(cost / energy * 100.0, 2) if energy > 0 else None
 
     # Find the running block and the next one.
-    for a, b in merge_blocks(res.selected):
-        if a <= now < b and res.current_block is None:
-            res.current_block = (a, b)
-        elif a > now and res.next_block is None:
-            res.next_block = (a, b)
+    _blocks(res, now)
 
     # Status and message; add a note if the cheap intervals are not enough.
     short = energy < grid_needed - 0.05
@@ -270,6 +294,83 @@ def plan(inp: PlanInput) -> PlanResult:
         head = msg("gc_planned", start=f"{a:%H:%M}", end=f"{b:%H:%M}", why=why)
     tail = msg("gc_short", energy=fnum(energy, 1), needed=fnum(grid_needed, 1)) if short else None
     return say(head, tail)
+
+
+def _blocks(res: PlanResult, now: datetime) -> None:
+    """Set the running and the next charging block from the selected intervals."""
+    for a, b in merge_blocks(res.selected):
+        if a <= now < b and res.current_block is None:
+            res.current_block = (a, b)
+        elif a > now and res.next_block is None:
+            res.next_block = (a, b)
+
+
+def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], candidates: list[PriceSlot],
+                     why: Any, eta_charge: float, say: Any) -> PlanResult:
+    """Predictive branch of ``plan``: forecast the state of charge and charge where it pays off.
+
+    The target state of charge stays the upper limit; the PV credit is not
+    needed because the forecast contains PV.
+    """
+    now = inp.now
+    res.predictive = True
+    prices = sorted(future, key=lambda s: s.start)
+    sim = SimInput(now=now, end=prices[-1].end, soc=float(inp.soc), capacity_kwh=float(inp.capacity_kwh),
+                   floor_soc=float(inp.discharge_floor), target_soc=float(inp.target_soc), profile=inp.profile,
+                   efficiency=inp.efficiency, margin=inp.margin, absent=inp.absent, pv_at=inp.pv_at)
+
+    def price_at(t: datetime) -> Optional[float]:
+        """Grid price at a moment (None outside the known prices)."""
+        for slot in prices:
+            if slot.start <= t < slot.end:
+                return slot.price
+        return None
+
+    # In mode "limit" the user's limit decides; the later price only has to cover the losses.
+    spread = inp.min_spread if inp.mode == "auto" else 0.0
+    charges, base, after = select_predictive(sim, candidates, price_at, inp.charge_kw, spread,
+                                             lambda slot: _slot_hours(slot, now))
+    res.soc_forecast_base = list(zip(base.times, base.soc))
+    res.soc_forecast = list(zip(after.times, after.soc))
+    res.empty_at = base.first_empty
+    res.shortfall_kwh = round(sum(base.unserved), 2)
+    res.target_eff = float(inp.target_soc)
+    # Battery-side energy per interval → grid energy and cost.
+    chosen, energy, cost = [], 0.0, 0.0
+    for slot in prices:
+        kwh = sum(v for t, v in charges.items() if slot.start <= t < slot.end)
+        if kwh > 1e-6:
+            chosen.append(slot)
+            grid = kwh / eta_charge
+            energy += grid
+            cost += grid * slot.price / 100.0
+    res.need_kwh = round(sum(charges.values()), 2)
+    res.selected = chosen
+    res.grid_kwh = round(energy, 2)
+    res.est_cost_eur = round(cost, 2)
+    res.avg_price = round(cost / energy * 100.0, 2) if energy > 0 else None
+    if chosen and inp.mode == "auto":
+        res.threshold = round(max(res.slot_thresholds.get(s.start, 0.0) for s in chosen), 2)
+    _blocks(res, now)
+    empty = f"{base.first_empty:%H:%M}" if base.first_empty else None
+    if not chosen:
+        if base.first_empty is None:
+            # The battery lasts until the end of the known prices.
+            res.status = "enough"
+            low_at = f"{base.min_at:%H:%M}" if base.min_at else "–"
+            return say(msg("gc_pred_enough", soc=fnum(base.min_soc or 0, 0), at=low_at))
+        res.status = "waiting"
+        return say(msg("gc_waiting", why=why), " ",
+                   msg("gc_pred_empty", at=empty, kwh=fnum(res.shortfall_kwh, 1)))
+    if res.current_block:
+        res.status = "charging"
+        head = msg("gc_charging", end=f"{res.current_block[1]:%H:%M}", why=why)
+    else:
+        res.status = "planned"
+        a, b = res.next_block
+        head = msg("gc_planned", start=f"{a:%H:%M}", end=f"{b:%H:%M}", why=why)
+    note = msg("gc_pred_note", at=empty, kwh=fnum(res.shortfall_kwh, 1)) if empty else msg("gc_pred_keep")
+    return say(head, " ", note)
 
 
 def write_window(block: tuple[datetime, datetime], now: datetime) -> tuple[str, str]:

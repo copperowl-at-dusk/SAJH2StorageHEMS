@@ -81,6 +81,14 @@ def compare():
         print(f"{field} changed: {len(diff)}", [(old[u][field], new[u][field]) for u in diff[:3]])
         if field in ("entity_id", "uom", "state_class", "disabled") and diff:
             failed = True
+        # Timestamps (e.g. the activity log's latest event) differ between runs by nature.
+        def _is_time(v):
+            try:
+                __import__("datetime").datetime.fromisoformat(str(v))
+                return True
+            except ValueError:
+                return False
+        diff = [u for u in diff if not (_is_time(old[u]["state"]) and _is_time(new[u]["state"]))] if field == "state" else diff
         if field == "state" and any((old[u]["state"], new[u]["state"]) not in allowed_state for u in diff):
             failed = True
     print("FAILED" if failed else "PASSED")

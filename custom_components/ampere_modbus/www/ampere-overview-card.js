@@ -35,6 +35,8 @@ const OV_TEXT = {
     ev_shift_brake: "Laden gebremst (Solarverschiebung)", ev_shift_change: "Bremse angepasst",
     ev_shift_release: "Volle Ladeleistung freigegeben", ev_shift_learn: "Solarverschiebung gelernt",
     ev_shift_reset: "Lernstand zurückgesetzt", ev_shift_problem: "Solarverschiebung: Problem",
+    ev_system_island_start: "Stromausfall – Inselbetrieb", ev_system_island_end: "Netz wieder da", ev_system_reserve_set: "Backup-Reserve geschrieben – bestätigt", ev_system_reserve_mismatch: "Backup-Reserve abweichend",
+    d_island_end: "Dauer {m} min", d_reserve: "Soll {t} % · Ist {a} %", d_reserve_set: "Entladegrenze netzparallel {t} %", band_island: "Inselbetrieb",
     ev_system_start: "Home Assistant gestartet", ev_system_relearn: "Tagesbilanz neu angelernt",
     d_window: "{start}–{end} · {kw} kW", d_price: "Preis {p} ct · Schwelle {thr} ct", d_limit: "Preis {p} ct · Preisgrenze {thr} ct", d_need: "fehlen {need} kWh",
     d_brake: "{kw} kW bis {at}", d_offset: "Versatz {n} min", d_soc: "Ladezustand {soc} %",
@@ -64,6 +66,8 @@ const OV_TEXT = {
     ev_shift_brake: "Charging slowed (solar shift)", ev_shift_change: "Brake adjusted",
     ev_shift_release: "Full charge power released", ev_shift_learn: "Solar shift learned",
     ev_shift_reset: "Learning reset", ev_shift_problem: "Solar shift: problem",
+    ev_system_island_start: "Power cut – off-grid operation", ev_system_island_end: "Grid back", ev_system_reserve_set: "Backup reserve written – confirmed", ev_system_reserve_mismatch: "Backup reserve differs",
+    d_island_end: "duration {m} min", d_reserve: "target {t} % · actual {a} %", d_reserve_set: "on-grid discharge limit {t} %", band_island: "Off-grid",
     ev_system_start: "Home Assistant started", ev_system_relearn: "Daily balance re-learned",
     d_window: "{start}–{end} · {kw} kW", d_price: "Price {p} ct · threshold {thr} ct", d_limit: "Price {p} ct · price limit {thr} ct", d_need: "{need} kWh missing",
     d_brake: "{kw} kW until {at}", d_offset: "Offset {n} min", d_soc: "State of charge {soc} %",
@@ -93,6 +97,8 @@ const OV_TEXT = {
     ev_shift_brake: "充电已限功率（光伏充电延后）", ev_shift_change: "限功率已调整",
     ev_shift_release: "已放开全部充电功率", ev_shift_learn: "光伏充电延后已学习",
     ev_shift_reset: "学习状态已重置", ev_shift_problem: "光伏充电延后：问题",
+    ev_system_island_start: "停电——离网运行", ev_system_island_end: "电网恢复", ev_system_reserve_set: "备用电量已写入——已确认", ev_system_reserve_mismatch: "备用电量不一致",
+    d_island_end: "持续 {m} 分钟", d_reserve: "目标 {t} % · 实际 {a} %", d_reserve_set: "并网放电下限 {t} %", band_island: "离网运行",
     ev_system_start: "Home Assistant 已启动", ev_system_relearn: "日能量平衡已重新学习",
     d_window: "{start}–{end} · {kw} kW", d_price: "电价 {p} 欧分 · 阈值 {thr} 欧分", d_limit: "电价 {p} 欧分 · 价格上限 {thr} 欧分", d_need: "缺少 {need} kWh",
     d_brake: "{kw} kW 至 {at}", d_offset: "偏移 {n} 分钟", d_soc: "荷电状态 {soc} %",
@@ -122,6 +128,8 @@ const OV_TEXT = {
     ev_shift_brake: "充電を抑制（太陽光充電シフト）", ev_shift_change: "抑制を調整",
     ev_shift_release: "充電電力の制限を解除", ev_shift_learn: "太陽光充電シフトを学習",
     ev_shift_reset: "学習状態をリセット", ev_shift_problem: "太陽光充電シフト：問題",
+    ev_system_island_start: "停電 – 自立運転", ev_system_island_end: "系統が復旧", ev_system_reserve_set: "バックアップ残量を書き込み – 確認済み", ev_system_reserve_mismatch: "バックアップ残量が不一致",
+    d_island_end: "継続 {m} 分", d_reserve: "目標 {t} % · 実際 {a} %", d_reserve_set: "系統連系時の放電下限 {t} %", band_island: "自立運転",
     ev_system_start: "Home Assistant を起動", ev_system_relearn: "1 日の電力収支を再学習",
     d_window: "{start}–{end} · {kw} kW", d_price: "価格 {p} ct · しきい値 {thr} ct", d_limit: "価格 {p} ct · 価格上限 {thr} ct", d_need: "不足 {need} kWh",
     d_brake: "{at} まで {kw} kW", d_offset: "オフセット {n} 分", d_soc: "充電率 {soc} %",
@@ -377,19 +385,24 @@ class AmpereOverviewCard extends HTMLElement {
   /** Time bands of grid charge windows and solar brake phases from the events. */
   _bands(events, now) {
     const bands = [];
-    let grid = null, brake = null;
+    let grid = null, brake = null, island = null;
     for (const e of events) {
       if (e.src === "grid" && (e.kind === "start" || e.kind === "change")) { if (!grid) grid = { kind: "grid", from: e.ts, ev: e }; }
       else if (e.src === "grid" && (e.kind === "stop" || e.kind === "override")) { if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; } }
       else if (e.src === "shift" && (e.kind === "brake" || e.kind === "change")) { if (!brake) brake = { kind: "brake", from: e.ts, ev: e }; }
       else if (e.src === "shift" && (e.kind === "release" || e.kind === "reset")) { if (brake) { bands.push({ ...brake, to: e.ts }); brake = null; } }
+      else if (e.src === "system" && e.kind === "island_start") { if (!island) island = { kind: "island", from: e.ts, ev: e }; }
+      else if (e.src === "system" && e.kind === "island_end") { if (island) { bands.push({ ...island, to: e.ts }); island = null; } }
       else if (e.src === "system" && e.kind === "start") {
         // A restart restores the inverter settings first: open bands end there.
         if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; }
+        // The grid state after a restart is logged again (off-grid on the first poll), so an open off-grid band ends here.
+        if (island) { bands.push({ ...island, to: e.ts }); island = null; }
       }
     }
     if (grid) bands.push({ ...grid, to: now, open: true });
     if (brake) bands.push({ ...brake, to: now, open: true });
+    if (island) bands.push({ ...island, to: now, open: true });
     return bands;
   }
 
@@ -413,6 +426,12 @@ class AmpereOverviewCard extends HTMLElement {
       bits.push(this._t("d_brake", { kw: this._num(d.kw, 1), at: d.release_at ? this._time(d.release_at) : "–" }));
     } else if (e.src === "shift" && e.kind === "learn" && d.offset_min != null) {
       bits.push(this._t("d_offset", { n: (d.offset_min > 0 ? "+" : "") + d.offset_min }));
+    } else if (e.src === "system" && e.kind === "island_end" && d.minutes != null) {
+      bits.push(this._t("d_island_end", { m: d.minutes }));
+    } else if (e.src === "system" && e.kind === "reserve_mismatch") {
+      bits.push(this._t("d_reserve", { t: this._num(d.target, 0), a: this._num(d.actual, 0) }));
+    } else if (e.src === "system" && e.kind === "reserve_set") {
+      bits.push(this._t("d_reserve_set", { t: this._num(d.target, 0) }));
     } else if (d.how) {
       bits.push(this._t(`how_${d.how}`));
     }
@@ -449,7 +468,7 @@ class AmpereOverviewCard extends HTMLElement {
     const bandSvg = bands.map((b) => {
       const x0 = x(Math.max(s.t0, b.from)), x1 = x(Math.min(s.t1, b.to));
       if (x1 <= L || x0 >= W - R || x1 - x0 < 0.5) return "";
-      return `<rect class="band ${b.kind}" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${(H - T).toFixed(1)}"><title>${ovEsc(this._t(b.kind === "grid" ? "band_grid" : "band_brake"))} ${ovEsc(this._time(b.from))}–${ovEsc(b.open ? "…" : this._time(b.to))}</title></rect>`;
+      return `<rect class="band ${b.kind}" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${(H - T).toFixed(1)}"><title>${ovEsc(this._t("band_" + b.kind))} ${ovEsc(this._time(b.from))}–${ovEsc(b.open ? "…" : this._time(b.to))}</title></rect>`;
     }).join("");
     // Time ticks every 2 h (12 h), 3 h (24 h) or 6 h (48 h).
     const every = this._hours > 24 ? 6 : this._hours > 12 ? 3 : 2;
@@ -511,6 +530,7 @@ class AmpereOverviewCard extends HTMLElement {
         <span><i class="sw grid"></i>${ovEsc(this._t("grid"))} (+/−)</span>
         <span><i class="sw band grid"></i>${ovEsc(this._t("band_grid"))}</span>
         <span><i class="sw band brake"></i>${ovEsc(this._t("band_brake"))}</span>
+        ${bands.some((b) => b.kind === "island") ? `<span><i class="sw band island"></i>${ovEsc(this._t("band_island"))}</span>` : ""}
       </div>`;
   }
 
@@ -519,7 +539,7 @@ class AmpereOverviewCard extends HTMLElement {
     const i = Math.min(s.pv.length - 1, Math.max(0, Math.floor((t - s.t0) / s.step)));
     const kw = (k) => s[k][i]?.v == null ? "–" : this._num(s[k][i].v / 1000, 2, "kW");
     const band = bands.find((b) => t >= b.from && t <= b.to);
-    const why = band ? `<div class="tb">${ovEsc(this._t(band.kind === "grid" ? "band_grid" : "band_brake"))}${band.ev?.texts ? ": " + ovEsc(this._msg(band.ev.texts)) : ""}</div>` : "";
+    const why = band ? `<div class="tb">${ovEsc(this._t("band_" + band.kind))}${band.ev?.texts ? ": " + ovEsc(this._msg(band.ev.texts)) : ""}</div>` : "";
     return `<b>${ovEsc(this._time(t))}</b>
       <div><i class="sw pv"></i>${ovEsc(this._t("pv"))} ${ovEsc(kw("pv"))}</div>
       <div><i class="sw house"></i>${ovEsc(this._t("house"))} ${ovEsc(kw("house"))}</div>
@@ -687,6 +707,7 @@ class AmpereOverviewCard extends HTMLElement {
       .pvarea { fill: ${OV_COLOR.pv}; opacity: .16; }
       .socbg { fill: var(--secondary-text-color); opacity: .06; }
       .band.grid { fill: ${OV_ACCENT}; opacity: .16; } .band.brake { fill: var(--warning-color, #ffa600); opacity: .16; }
+      .band.island { fill: var(--error-color, #db4437); opacity: .14; }
       .mark line { stroke-width: 1; stroke-dasharray: 2 2; opacity: .6; }
       .mark circle { stroke: var(--card-background-color, #fff); stroke-width: 1.5; }
       .mark.grid line, .mark.grid circle { stroke: ${OV_SRC_COLOR.grid}; } .mark.grid circle { fill: ${OV_SRC_COLOR.grid}; }
@@ -704,6 +725,7 @@ class AmpereOverviewCard extends HTMLElement {
       .sw.pv { background: ${OV_COLOR.pv}; } .sw.house { background: ${OV_COLOR.house}; opacity: .8; }
       .sw.battery { background: ${OV_COLOR.battery}; } .sw.grid { background: ${OV_COLOR.grid}; }
       .sw.band.grid { background: ${OV_ACCENT}; opacity: .35; } .sw.band.brake { background: var(--warning-color, #ffa600); opacity: .35; }
+      .sw.band.island { background: var(--error-color, #db4437); opacity: .35; }
       .sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 18px 4px; }
       .evsec { padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 8px; }
       .rtitle { font-weight: 600; margin-bottom: 4px; }

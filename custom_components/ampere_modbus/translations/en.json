@@ -389,6 +389,9 @@
       },
       "backup_reserve": {
         "name": "Backup reserve"
+      },
+      "backup_energy": {
+        "name": "Backup energy available"
       }
     },
     "binary_sensor": {
@@ -397,6 +400,9 @@
       },
       "grid_mode": {
         "name": "Grid mode"
+      },
+      "backup_reserve_mismatch": {
+        "name": "Backup reserve not confirmed"
       }
     },
     "switch": {

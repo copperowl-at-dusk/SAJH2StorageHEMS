@@ -389,6 +389,9 @@
       },
       "backup_reserve": {
         "name": "Backup-Reserve"
+      },
+      "backup_energy": {
+        "name": "Verfügbare Notstromenergie"
       }
     },
     "binary_sensor": {
@@ -397,6 +400,9 @@
       },
       "grid_mode": {
         "name": "Netzbetrieb"
+      },
+      "backup_reserve_mismatch": {
+        "name": "Backup-Reserve nicht bestätigt"
       }
     },
     "switch": {

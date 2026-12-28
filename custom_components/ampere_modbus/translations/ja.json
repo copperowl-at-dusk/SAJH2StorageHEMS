@@ -389,6 +389,9 @@
       },
       "backup_reserve": {
         "name": "バックアップ残量"
+      },
+      "backup_energy": {
+        "name": "利用可能な非常用電力量"
       }
     },
     "binary_sensor": {
@@ -397,6 +400,9 @@
       },
       "grid_mode": {
         "name": "系統連系運転"
+      },
+      "backup_reserve_mismatch": {
+        "name": "バックアップ残量が未確認"
       }
     },
     "switch": {

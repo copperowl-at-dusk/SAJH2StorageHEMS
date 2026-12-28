@@ -10,7 +10,7 @@ checked, uses read-modify-write for shared registers and is read back.
 import asyncio
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from datetime import timedelta
 from typing import Any, Callable, List, Optional
 
@@ -169,6 +169,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         # interval (pauses for KiwiGrid coexistence), blocks are still read at
         # the latest after interval × 1.2.
         _t0 = time.monotonic()
+        self.config_read_at = None   # last complete read of the settings blocks (UTC)
         self._group_read_at: dict[str, float] = {g: _t0 for g in ("static", "medium", "slow", "config")}
 
     def _create_client(self) -> ModbusTcpClient:
@@ -541,6 +542,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
 
         if any(b.group == "config" for b in due) and config_ok:
             self._force_config_read = False
+            # Wall-clock time of the last complete read of the settings (shown in the reserve feedback).
+            self.config_read_at = datetime.now(timezone.utc)
 
         sn = target.get("setting_record_sn")
         if isinstance(sn, int):

@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch MAG-Ampere-Storage-Pro-Connect
 
-Stand: Version 2.2.0b2. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 2.2.0b3. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -154,6 +154,8 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 **Erwartetes Verhalten:** Zurück auf *automatisch* bleibt der zuletzt geschriebene Wert im Wechselrichter stehen. Ohne *Schreiben erlauben* zeigt die Karte „Schreiben ist ausgeschaltet“.
 
+**Rückmeldung des Wechselrichters** (Netzladen-Karte, unter der Reserve): Netzbetrieb oder Inselbetrieb (Stromausfall, aus dem Betriebszustand 0x4004, alle 15 s), die aktive Betriebsart (0x4022, mit Hinweis, wenn sie von der eingestellten 0x3647 abweicht), ein Balken mit Ladezustand, Inselgrenze und Reserve sowie die bei Stromausfall verfügbare Energie ((Ladezustand − Inselgrenze) × Kapazität). Darunter Soll und Ist von 0x3644, 0x3645, 0x3646 und 0x3651 (alle 5 min gelesen, nach jedem Schreiben sofort zurückgelesen): ✓ mit Uhrzeit = geschrieben und bestätigt, ✗ = der Wechselrichter meldet einen anderen Wert (mit Grund), „gelesen“ = ohne Sollvorgabe. Dazu der Binärsensor *Backup-Reserve nicht bestätigt* (Problem, solange Soll ≠ Ist), der Sensor *Verfügbare Notstromenergie* und Ereignisse im Aktivitätsprotokoll (Inselbetrieb begonnen und beendet mit Dauer, Reserve geschrieben, Reserve abweichend); die Übersichtskarte hinterlegt den Inselbetrieb im Diagramm.
+
 ### 4.5 Solarprognose
 
 **Ziel:** Die bestmögliche PV-Prognose für 48 h in 15-Minuten-Schritten, die sich selbst an Winter, Sommer und deine Anlage anpasst.
@@ -273,7 +275,7 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Tagesbilanz neu anlernen | alle gelernten Tage verwerfen und neu auswerten | Knopf |
 | Uhrzeit synchronisieren · Uhrzeit abrufen | Uhr des Wechselrichters stellen bzw. lesen | Knöpfe |
 
-**Wichtige Sensoren:** Netzladen Plan · Solarverschiebung · Tagesbilanz · Nachtbedarf · Backup-Reserve · PV-Prognose 24 h · Dunkelflaute-Wahrscheinlichkeit · Solarprognose 24 h · Wirksame Spitzenleistung · Aktivitätsprotokoll · Batteriezustand · Uhrzeitabweichung Wechselrichter · vier Fluss-Sensoren (PV, Batterie, Netz, Haus).
+**Wichtige Sensoren:** Netzladen Plan · Solarverschiebung · Tagesbilanz · Nachtbedarf · Backup-Reserve · Verfügbare Notstromenergie · Backup-Reserve nicht bestätigt · PV-Prognose 24 h · Dunkelflaute-Wahrscheinlichkeit · Solarprognose 24 h · Wirksame Spitzenleistung · Aktivitätsprotokoll · Batteriezustand · Uhrzeitabweichung Wechselrichter · vier Fluss-Sensoren (PV, Batterie, Netz, Haus).
 
 ### 5.3 Register und Schutzregeln
 

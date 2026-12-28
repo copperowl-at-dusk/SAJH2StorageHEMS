@@ -18,6 +18,8 @@ CONF_CLIPPING_SAFETY_RESERVE_W = "clipping_safety_reserve_w"
 # Reading/writing of the complete register table
 CONF_WRITE_ENABLED = "write_enabled"
 CONF_EXPERT_WRITE = "expert_write"
+CONF_WRITE_ADMIN_ONLY = "write_admin_only"   # changes that write to the inverter only by administrators
+DEFAULT_WRITE_ADMIN_ONLY = True
 CONF_EXTENDED_READ = "extended_read"
 DEFAULT_WRITE_ENABLED = False
 DEFAULT_EXPERT_WRITE = False

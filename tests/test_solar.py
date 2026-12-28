@@ -211,3 +211,30 @@ class LearningTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SourceHardeningTest(unittest.TestCase):
+    """Broken or hostile answers of the providers must not poison learning or block the loop."""
+
+    def test_open_meteo_rejects_odd_step_and_nan(self):
+        now = int(datetime.now(timezone.utc).timestamp()) // 900 * 900
+        with self.assertRaises(ss.SourceError):
+            ss.parse_open_meteo({"minutely_15": {"time": [now, now + 10 * 365 * 86400], "global_tilted_irradiance": [1, 1]}})
+        out = ss.parse_open_meteo({"minutely_15": {"time": [now + 900 * i for i in range(1, 5)],
+                                                   "global_tilted_irradiance": [float("nan"), 1e9, 200.0, -5.0]}})
+        self.assertTrue(all(v["poa"] == 200.0 for v in out.values()))
+
+    def test_solcast_rejects_long_periods_and_nan(self):
+        end = (datetime.now(timezone.utc) + timedelta(hours=2)).replace(minute=0, second=0, microsecond=0)
+        rows = [{"period_end": end.isoformat(), "period": "PT8760H", "pv_estimate": 1.0},
+                {"period_end": end.isoformat(), "period": "PT30M", "pv_estimate": float("nan")},
+                {"period_end": (end + timedelta(minutes=30)).isoformat(), "period": "PT30M", "pv_estimate": 2.0},
+                "not a row"]
+        energy, _ = ss.parse_solcast({"forecasts": rows})
+        self.assertAlmostEqual(sum(energy.values()), 1.0, places=6)   # only the valid 2 kW × 0.5 h
+
+    def test_stat_ignores_non_finite(self):
+        st = sl.Stat()
+        st.update(float("nan"), 0.5, 1.0, 0)
+        st.update(0.5, 0.5, 1.0, 15)
+        self.assertTrue(math.isfinite(st.var))

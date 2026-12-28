@@ -86,6 +86,30 @@ TEXTS: dict[str, dict[str, str]] = {
     "not_released": {
         "de": "nicht freigegeben", "en": "not released", "zh-Hans": "未开放", "ja": "未開放",
     },
+    "sh_override": {
+        "de": "Ladeleistungsgrenze wurde von außen auf {pct} % geändert – dieser Wert bleibt, die Bremse ist beendet.",
+        "en": "The charge power limit was changed elsewhere to {pct} % – that value stays, the brake has ended.",
+        "zh-Hans": "充电功率上限已被外部修改为 {pct} %——保留该值，限制已结束。",
+        "ja": "充電電力の上限が外部で {pct} % に変更されました。この値を維持し、抑制を終了しました。",
+    },
+    "admin_only": {
+        "de": "Nur Administratoren dürfen Einstellungen ändern, die in den Wechselrichter schreiben (Option „Schreiben nur durch Administratoren“).",
+        "en": "Only administrators may change settings that write to the inverter (option \"Writes only by administrators\").",
+        "zh-Hans": "只有管理员才能修改会写入逆变器的设置（选项“仅管理员可写入”）。",
+        "ja": "インバーターに書き込む設定を変更できるのは管理者だけです（オプション「管理者のみ書き込み可」）。",
+    },
+    "value_not_finite": {
+        "de": "{name}: kein gültiger Zahlenwert.",
+        "en": "{name}: not a valid number.",
+        "zh-Hans": "{name}：不是有效的数值。",
+        "ja": "{name}：有効な数値ではありません。",
+    },
+    "write_budget": {
+        "de": "{name}: zu viele Schreibvorgänge (höchstens {hour} pro Stunde und {day} pro Tag) – Schreiben pausiert, um den Speicher des Wechselrichters zu schonen.",
+        "en": "{name}: too many writes (at most {hour} per hour and {day} per day) – writing paused to protect the inverter's memory.",
+        "zh-Hans": "{name}：写入次数过多（每小时最多 {hour} 次，每天最多 {day} 次）——已暂停写入以保护逆变器存储器。",
+        "ja": "{name}：書き込みが多すぎます（1 時間に最大 {hour} 回、1 日に最大 {day} 回）。インバーターのメモリ保護のため書き込みを一時停止しました。",
+    },
     "comm_paused": {
         "de": "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage.",
         "en": "Communication paused after errors; writing resumes after the next successful poll.",
@@ -475,7 +499,7 @@ def t(language: str, key: str, /, **params: Any) -> str:
 # into the "exceptions" section so the frontend shows them in the viewer's language.
 EXCEPTION_KEYS = (
     "write_disabled", "invalid_value", "modbus_write_error", "expert_only", "register_locked",
-    "comm_paused", "verify_failed", "soc_rule_upper", "soc_rule_ongrid", "clock_read_failed",
+    "comm_paused", "admin_only", "value_not_finite", "write_budget", "verify_failed", "soc_rule_upper", "soc_rule_ongrid", "clock_read_failed",
     "fc_start_missing", "fc_start_tz", "fc_start_future", "fc_step", "fc_list", "fc_too_many",
     "fc_not_number", "fc_range", "fc_nothing", "fc_no_system",
 )

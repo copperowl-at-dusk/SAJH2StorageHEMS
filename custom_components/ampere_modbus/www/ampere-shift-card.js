@@ -216,7 +216,7 @@ class AmpereShiftCard extends HTMLElement {
   _call(domain, service, data) {
     return this._hass.callService(domain, service, data)
       .then(() => { if (this._err) { this._err = null; this._render(); } })
-      .catch((e) => { this._err = e?.message || String(e); this._render(); });
+      .catch((e) => { this._err = e?.message || String(e); this._sent = {}; this._render(); });
   }
 
   /** Day timeline: learned PV window, brake phase, planned/actual/latest release. */
@@ -250,7 +250,7 @@ class AmpereShiftCard extends HTMLElement {
   /** One labelled range slider for a number entity. */
   _slider(key, label, value, min, max, step, unit, d) {
     return `<div class="srow"><div class="slabel"><span>${shEsc(label)}</span><b id="v-${key}">${shEsc(this._num(value, d, unit))}</b></div>
-      <input type="range" aria-label="${shEsc(label)}" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`;
+      <input type="range" aria-label="${shEsc(label)}" data-key="${key}" data-unit="${shEsc(unit)}" data-d="${d}" min="${Number(min)}" max="${Number(max)}" step="${Number(step)}" value="${Number(value)}"></div>`;
   }
 
   /** Build the whole card from the current state. */
@@ -357,6 +357,8 @@ class AmpereShiftCard extends HTMLElement {
       el.addEventListener("input", () => { this._dragging = true; const v = r.getElementById(`v-${key}`); if (v) v.textContent = this._num(el.value, Number(el.dataset.d), el.dataset.unit); });
       el.addEventListener("change", send);
       el.addEventListener("blur", () => { if (this._dragging) send(); });
+      // Dragged back to the start value: no change event – end the drag anyway so updates show again.
+      el.addEventListener("pointerup", () => setTimeout(() => { if (this._dragging) { this._dragging = false; this._render(); } }, 300));
     });
     const tg = r.querySelector(".toggle");
     if (tg) tg.addEventListener("change", () => { if (ids.active) this._call("switch", tg.checked ? "turn_on" : "turn_off", { entity_id: ids.active }); });

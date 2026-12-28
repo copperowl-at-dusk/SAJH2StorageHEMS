@@ -19,7 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
-from .control_entity import ha_error
+from .control_entity import async_check_user, ha_error
 from .i18n import language_of, tagged
 
 # Mode options; Home Assistant shows them translated.
@@ -64,6 +64,7 @@ class _Base(Entity):
 
     async def _set(self, key: str, value: Any) -> None:
         """Forward a change to the controller; report problems to the user."""
+        await async_check_user(self)
         try:
             await self.ctl.async_set(key, value)
         except PermissionError as err:

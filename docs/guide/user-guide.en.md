@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.2.0b4. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.3.0b1. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -150,7 +150,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 **Automatic (preview):** when the dark-doldrums probability reaches the *dark-doldrums threshold*, the card shows the reserve for 12 h of the learned night load × 1.2. Nothing is written yet.
 
-**By hand:** switch *Backup reserve automatic* off, set *Backup reserve manual* (5–95 %, the card shows the kWh). The integration writes 0x3644 and checks the protective rules (value > off-grid limit + 5 and < charge limit − 5). If another system changes the value, it writes again at most every 10 min.
+**By hand:** switch *Backup reserve automatic* off, set *Backup reserve manual* (5–95 %, the card shows the kWh). The integration writes 0x3644 and checks the protective rules (value > off-grid limit + 5 and < charge limit − 5). If another system changes the value, it writes again after 10 min, with doubling intervals up to 6 h if it keeps changing.
 
 **Expected behaviour:** back on *automatic*, the last written value stays in the inverter. Without *Allow writing* the card says "Writing is off".
 
@@ -217,6 +217,7 @@ The options open as a menu with three parts; each is saved on its own.
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
 | Expert mode | expert registers writable as well | off |
+| **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
 | Absence calendar | events mark absence | – |
@@ -327,6 +328,10 @@ Every card finds its sensor itself and follows the language of your profile. The
 ## 8. Safety and running alongside other systems
 
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
+- **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
+- **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
+- **Restart and reload**: stop, unload and reload wait for a running step and then restore (brake, charge window).
+- **Answers of the forecast providers** are checked for size and plausibility; a late Modbus answer is never taken as the answer to the next request.
 - The integration detects changes by others for grid charging and switches that control off; the manual reserve writes again at most every 10 min. The solar shift only checks 0x364D before braking (if it is already lower, it does not brake that day).
 - When Home Assistant stops, grid charging and the solar shift restore what they changed; the manual reserve keeps its value on purpose.
 - **Network:** Modbus TCP has no login. Put the inverter in its own network segment and never expose port 502 to the internet.

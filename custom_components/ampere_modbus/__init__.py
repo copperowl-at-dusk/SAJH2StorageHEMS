@@ -51,8 +51,8 @@ AMPERE_MODBUS_SCHEMA = vol.Schema(
         vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
         vol.Required(CONF_HOST): cv.string,
         vol.Required(CONF_PORT): cv.port,
-        vol.Required(CONF_UNIT, default=DEFAULT_UNIT): cv.positive_int,
-        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): cv.positive_int,
+        vol.Required(CONF_UNIT, default=DEFAULT_UNIT): vol.All(vol.Coerce(int), vol.Range(min=0, max=247)),
+        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=5, max=300)),
     }
 )
 
@@ -155,6 +155,14 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
+def _clamp_int(value, default: int, lo: int, hi: int) -> int:
+    """Whole number within lo … hi; the default for missing or broken values."""
+    try:
+        return max(lo, min(hi, int(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up an Ampere Storage Pro Modbus config entry."""
     hass.data.setdefault(DOMAIN, {})
@@ -163,8 +171,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     host = entry.data[CONF_HOST]
     name = entry.data.get(CONF_NAME, DEFAULT_NAME)
     port = entry.data[CONF_PORT]
-    unit = entry.data.get(CONF_UNIT, DEFAULT_UNIT)
-    scan_interval = entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    # Stored values are checked again (old entries, YAML import or an edited store).
+    unit = _clamp_int(entry.data.get(CONF_UNIT), DEFAULT_UNIT, 0, 247)
+    scan_interval = _clamp_int(entry.data.get(CONF_SCAN_INTERVAL), DEFAULT_SCAN_INTERVAL, 5, 300)
 
     _LOGGER.debug(
         "Setting up %s entry '%s' (%s:%s, unit=%s, scan_interval=%ss) with platforms: %s",
@@ -280,6 +289,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Undo everything; the controllers restore inverter settings they changed.
         await shift.async_unload()
         await gridcharge.async_unload()
+        # Solar, reserve and activity log hold timers, a hub listener and pending saves: release them too.
+        for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
+                      hass.data[DOMAIN][entry.entry_id].get("activity")):
+            if model is not None:
+                try:
+                    await model.async_unload()
+                except Exception:  # noqa: BLE001 - cleanup must go on
+                    _LOGGER.debug("Cleanup after failed setup", exc_info=True)
         forecast.async_unload()
         balance.async_unload()
         await _async_shutdown_hub(hub)
@@ -327,6 +344,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     solar = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("solar")
     if solar is not None:
         await solar.async_unload()
+    reserve = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("reserve")
+    if reserve is not None:
+        await reserve.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

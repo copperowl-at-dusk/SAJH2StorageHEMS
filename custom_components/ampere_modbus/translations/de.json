@@ -20,6 +20,7 @@
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)"
@@ -65,6 +66,7 @@
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)"
@@ -84,9 +86,10 @@
       },
       "solcast": {
         "title": "Solcast hinzufügen",
-        "description": "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Feld leer lassen, um Solcast zu entfernen.",
+        "description": "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Ein gespeicherter Schlüssel wird nicht mehr angezeigt: Feld leer lassen, um ihn zu behalten, oder „Solcast entfernen“ ankreuzen.",
         "data": {
-          "solcast_api_key": "API-Schlüssel"
+          "solcast_api_key": "API-Schlüssel",
+          "solcast_remove": "Solcast entfernen"
         }
       },
       "solcast_site": {
@@ -811,6 +814,15 @@
     },
     "comm_paused": {
       "message": "Kommunikation pausiert nach Fehlern; Schreiben erst nach der nächsten erfolgreichen Abfrage."
+    },
+    "admin_only": {
+      "message": "Nur Administratoren dürfen Einstellungen ändern, die in den Wechselrichter schreiben (Option „Schreiben nur durch Administratoren“)."
+    },
+    "value_not_finite": {
+      "message": "{name}: kein gültiger Zahlenwert."
+    },
+    "write_budget": {
+      "message": "{name}: zu viele Schreibvorgänge (höchstens {hour} pro Stunde und {day} pro Tag) – Schreiben pausiert, um den Speicher des Wechselrichters zu schonen."
     },
     "verify_failed": {
       "message": "{name}: geschrieben {written}, zurückgelesen {read}. Ein anderes System (z. B. KiwiGrid-HEMS) könnte den Wert überschreiben."

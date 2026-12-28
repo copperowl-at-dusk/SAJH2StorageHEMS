@@ -33,7 +33,7 @@ const OV_TEXT = {
     ev_grid_override: "Anderes System hat übernommen", ev_grid_problem: "Netzladen: Problem",
     ev_shift_decision_on: "Solarverschiebung geplant", ev_shift_decision_off: "Heute keine Solarverschiebung",
     ev_shift_brake: "Laden gebremst (Solarverschiebung)", ev_shift_change: "Bremse angepasst",
-    ev_shift_release: "Volle Ladeleistung freigegeben", ev_shift_learn: "Solarverschiebung gelernt",
+    ev_shift_release: "Volle Ladeleistung freigegeben", ev_shift_override: "Ladeleistungsgrenze von außen geändert", ev_shift_learn: "Solarverschiebung gelernt",
     ev_shift_reset: "Lernstand zurückgesetzt", ev_shift_problem: "Solarverschiebung: Problem",
     ev_system_island_start: "Stromausfall – Inselbetrieb", ev_system_island_end: "Netz wieder da", ev_system_reserve_set: "Backup-Reserve geschrieben – bestätigt", ev_system_reserve_mismatch: "Backup-Reserve abweichend",
     d_island_end: "Dauer {m} min", d_reserve: "Soll {t} % · Ist {a} %", d_reserve_set: "Entladegrenze netzparallel {t} %", band_island: "Inselbetrieb",
@@ -64,7 +64,7 @@ const OV_TEXT = {
     ev_grid_override: "Another system took over", ev_grid_problem: "Grid charging: problem",
     ev_shift_decision_on: "Solar shift planned", ev_shift_decision_off: "No solar shift today",
     ev_shift_brake: "Charging slowed (solar shift)", ev_shift_change: "Brake adjusted",
-    ev_shift_release: "Full charge power released", ev_shift_learn: "Solar shift learned",
+    ev_shift_release: "Full charge power released", ev_shift_override: "Charge power limit changed elsewhere", ev_shift_learn: "Solar shift learned",
     ev_shift_reset: "Learning reset", ev_shift_problem: "Solar shift: problem",
     ev_system_island_start: "Power cut – off-grid operation", ev_system_island_end: "Grid back", ev_system_reserve_set: "Backup reserve written – confirmed", ev_system_reserve_mismatch: "Backup reserve differs",
     d_island_end: "duration {m} min", d_reserve: "target {t} % · actual {a} %", d_reserve_set: "on-grid discharge limit {t} %", band_island: "Off-grid",
@@ -95,7 +95,7 @@ const OV_TEXT = {
     ev_grid_override: "其他系统已接管", ev_grid_problem: "电网充电：问题",
     ev_shift_decision_on: "已计划光伏充电延后", ev_shift_decision_off: "今天不延后光伏充电",
     ev_shift_brake: "充电已限功率（光伏充电延后）", ev_shift_change: "限功率已调整",
-    ev_shift_release: "已放开全部充电功率", ev_shift_learn: "光伏充电延后已学习",
+    ev_shift_release: "已放开全部充电功率", ev_shift_override: "充电功率上限已被外部修改", ev_shift_learn: "光伏充电延后已学习",
     ev_shift_reset: "学习状态已重置", ev_shift_problem: "光伏充电延后：问题",
     ev_system_island_start: "停电——离网运行", ev_system_island_end: "电网恢复", ev_system_reserve_set: "备用电量已写入——已确认", ev_system_reserve_mismatch: "备用电量不一致",
     d_island_end: "持续 {m} 分钟", d_reserve: "目标 {t} % · 实际 {a} %", d_reserve_set: "并网放电下限 {t} %", band_island: "离网运行",
@@ -126,7 +126,7 @@ const OV_TEXT = {
     ev_grid_override: "別のシステムが制御を引き継ぎました", ev_grid_problem: "系統充電：問題",
     ev_shift_decision_on: "太陽光充電シフトを予定", ev_shift_decision_off: "今日は太陽光充電シフトなし",
     ev_shift_brake: "充電を抑制（太陽光充電シフト）", ev_shift_change: "抑制を調整",
-    ev_shift_release: "充電電力の制限を解除", ev_shift_learn: "太陽光充電シフトを学習",
+    ev_shift_release: "充電電力の制限を解除", ev_shift_override: "充電電力の上限が外部で変更", ev_shift_learn: "太陽光充電シフトを学習",
     ev_shift_reset: "学習状態をリセット", ev_shift_problem: "太陽光充電シフト：問題",
     ev_system_island_start: "停電 – 自立運転", ev_system_island_end: "系統が復旧", ev_system_reserve_set: "バックアップ残量を書き込み – 確認済み", ev_system_reserve_mismatch: "バックアップ残量が不一致",
     d_island_end: "継続 {m} 分", d_reserve: "目標 {t} % · 実際 {a} %", d_reserve_set: "系統連系時の放電下限 {t} %", band_island: "自立運転",
@@ -390,7 +390,7 @@ class AmpereOverviewCard extends HTMLElement {
       if (e.src === "grid" && (e.kind === "start" || e.kind === "change")) { if (!grid) grid = { kind: "grid", from: e.ts, ev: e }; }
       else if (e.src === "grid" && (e.kind === "stop" || e.kind === "override")) { if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; } }
       else if (e.src === "shift" && (e.kind === "brake" || e.kind === "change")) { if (!brake) brake = { kind: "brake", from: e.ts, ev: e }; }
-      else if (e.src === "shift" && (e.kind === "release" || e.kind === "reset")) { if (brake) { bands.push({ ...brake, to: e.ts }); brake = null; } }
+      else if (e.src === "shift" && (e.kind === "release" || e.kind === "reset" || e.kind === "override")) { if (brake) { bands.push({ ...brake, to: e.ts }); brake = null; } }
       else if (e.src === "system" && e.kind === "island_start") { if (!island) island = { kind: "island", from: e.ts, ev: e }; }
       else if (e.src === "system" && e.kind === "island_end") { if (island) { bands.push({ ...island, to: e.ts }); island = null; } }
       else if (e.src === "system" && e.kind === "start") {

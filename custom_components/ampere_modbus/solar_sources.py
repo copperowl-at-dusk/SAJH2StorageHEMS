@@ -15,6 +15,8 @@ its ``message.info.timezone``.
 
 from __future__ import annotations
 
+import math
+
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from urllib.parse import urlencode
@@ -24,6 +26,23 @@ QUARTER = timedelta(minutes=15)
 OPEN_METEO_FORECAST = "https://api.open-meteo.com/v1/dwd-icon"
 OPEN_METEO_SATELLITE = "https://satellite-api.open-meteo.com/v1/archive"
 FORECAST_SOLAR = "https://api.forecast.solar/estimate"
+# Plausibility limits for answers of the providers (a broken or hostile answer must not poison learning).
+MAX_ROWS = 2000                 # rows per answer (48 h in 5-minute steps is 576)
+MAX_POA = 1500.0                # W/m² on the module plane
+MAX_KW = 1000.0                 # kW of a rooftop (far above any home plant)
+MAX_WH_PER_HOUR = 1_000_000.0   # Wh per period
+WINDOW_PAST = timedelta(days=3)
+WINDOW_FUTURE = timedelta(days=4)
+
+
+def _in_window(t: datetime) -> bool:
+    """True for times from 3 days ago to 4 days ahead."""
+    now = datetime.now(timezone.utc)
+    try:
+        return now - WINDOW_PAST <= t <= now + WINDOW_FUTURE
+    except TypeError:
+        return False
+
 SOLCAST = "https://api.solcast.com.au/rooftop_sites/{site}/forecasts"
 
 # Sources: key → (label, kind) – kind "poa" (irradiance) or "energy" (kWh per interval).
@@ -93,19 +112,27 @@ def parse_open_meteo(data: Any) -> dict[datetime, dict[str, Optional[float]]]:
     block = data.get("minutely_15") or data.get("hourly")
     if not isinstance(block, dict) or not isinstance(block.get("time"), list):
         raise SourceError(str(data.get("reason") or "no time series"))
-    times = block["time"]
+    times = block["time"][:MAX_ROWS]
     poa = block.get("global_tilted_irradiance") or []
     temp = block.get("temperature_2m") or []
     wind = block.get("wind_speed_10m") or []
     # Step from the first two stamps (15 min forecast; 10 min satellite native).
     step = timedelta(seconds=int(times[1]) - int(times[0])) if len(times) > 1 else QUARTER
+    # Only the steps the APIs really use (5 … 60 min); anything else is a broken or hostile answer.
+    if not timedelta(minutes=5) <= step <= timedelta(hours=1):
+        raise SourceError(f"unexpected time step {step}")
     acc: dict[datetime, list[float]] = {}
     extra: dict[datetime, dict[str, Optional[float]]] = {}
     for i, ts in enumerate(times):
-        end = datetime.fromtimestamp(int(ts), timezone.utc)
+        try:
+            end = datetime.fromtimestamp(int(ts), timezone.utc)
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        if not _in_window(end):
+            continue
         start = end - step
-        v = poa[i] if i < len(poa) else None
-        if not isinstance(v, (int, float)):
+        v = _finite(poa[i] if i < len(poa) else None, 0.0, MAX_POA)
+        if v is None:
             continue
         # Assign the interval to the quarter hours it overlaps (10-minute data spans two quarters).
         q = _quarter(start)
@@ -116,10 +143,12 @@ def parse_open_meteo(data: Any) -> dict[datetime, dict[str, Optional[float]]]:
                 a[0] += float(v) * overlap
                 a[1] += overlap
                 ex = extra.setdefault(q, {})
-                if i < len(temp) and isinstance(temp[i], (int, float)):
-                    ex["temp"] = float(temp[i])
-                if i < len(wind) and isinstance(wind[i], (int, float)):
-                    ex["wind"] = float(wind[i])
+                tv = _finite(temp[i], -60.0, 70.0) if i < len(temp) else None
+                if tv is not None:
+                    ex["temp"] = tv
+                wv = _finite(wind[i], 0.0, 80.0) if i < len(wind) else None
+                if wv is not None:
+                    ex["wind"] = wv
             q += QUARTER
     out = {}
     for q, (s, w) in acc.items():
@@ -151,13 +180,18 @@ def parse_forecast_solar(data: Any) -> dict[datetime, float]:
     tz_name = ((data.get("message") or {}).get("info") or {}).get("timezone")
     offset = _offset_for(tz_name)
     stamps = []
-    for key, wh in periods.items():
+    if not isinstance(periods, dict):
+        raise SourceError("no periods")
+    for key, wh in list(periods.items())[:MAX_ROWS]:
         try:
             local = datetime.fromisoformat(str(key).replace(" ", "T"))
         except ValueError:
             continue
         end = local.replace(tzinfo=offset) if local.tzinfo is None else local
-        stamps.append((end, float(wh)))
+        value = _finite(wh, 0.0, MAX_WH_PER_HOUR)
+        if value is None or not _in_window(end):
+            continue
+        stamps.append((end, value))
     stamps.sort()
     out: dict[datetime, float] = {}
     prev_end = None
@@ -202,22 +236,35 @@ def parse_solcast(data: Any) -> tuple[dict[datetime, float], dict[datetime, tupl
         raise SourceError(str(status.get("message") if isinstance(status, dict) else status) or "no forecasts")
     out: dict[datetime, float] = {}
     band: dict[datetime, tuple[float, float]] = {}
-    for row in data["forecasts"]:
+    for row in data["forecasts"][:MAX_ROWS]:
+        if not isinstance(row, dict):
+            continue
         try:
             end = datetime.fromisoformat(str(row["period_end"]).replace("Z", "+00:00"))
             length = _iso_duration(row.get("period", "PT30M"))
-            kw = float(row["pv_estimate"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        kw = _finite(row.get("pv_estimate"), 0.0, MAX_KW)
+        # Only the period lengths Solcast uses (5 … 60 min) and times near now.
+        if kw is None or not timedelta(minutes=5) <= length <= timedelta(hours=1) or not _in_window(end):
             continue
         start = end - length
         hours = length.total_seconds() / 3600.0
         _spread(out, start, length, kw * hours, energy=True)
-        lo, hi = row.get("pv_estimate10"), row.get("pv_estimate90")
-        if isinstance(lo, (int, float)) and isinstance(hi, (int, float)):
+        lo, hi = _finite(row.get("pv_estimate10"), 0.0, MAX_KW), _finite(row.get("pv_estimate90"), 0.0, MAX_KW)
+        if lo is not None and hi is not None:
             n = max(1, int(length / QUARTER))
             for i in range(n):
                 band[_quarter(start) + i * QUARTER] = (float(lo) * hours / n, float(hi) * hours / n)
     return out, band
+
+
+def _finite(v: Any, lo: float, hi: float) -> Optional[float]:
+    """Float within [lo, hi], else None (rejects NaN, inf, strings and absurd values)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    f = float(v)
+    return f if math.isfinite(f) and lo <= f <= hi else None
 
 
 def _iso_duration(text: str) -> timedelta:

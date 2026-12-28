@@ -20,6 +20,7 @@
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
+          "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）"
@@ -65,6 +66,7 @@
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
+          "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）"
@@ -84,9 +86,10 @@
       },
       "solcast": {
         "title": "添加 Solcast",
-        "description": "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。留空则移除 Solcast。",
+        "description": "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。已保存的密钥不会再次显示：留空即保留，或勾选“移除 Solcast”。",
         "data": {
-          "solcast_api_key": "API 密钥"
+          "solcast_api_key": "API 密钥",
+          "solcast_remove": "移除 Solcast"
         }
       },
       "solcast_site": {
@@ -811,6 +814,15 @@
     },
     "comm_paused": {
       "message": "通信因错误暂停；下一次成功轮询后才能写入。"
+    },
+    "admin_only": {
+      "message": "只有管理员才能修改会写入逆变器的设置（选项“仅管理员可写入”）。"
+    },
+    "value_not_finite": {
+      "message": "{name}：不是有效的数值。"
+    },
+    "write_budget": {
+      "message": "{name}：写入次数过多（每小时最多 {hour} 次，每天最多 {day} 次）——已暂停写入以保护逆变器存储器。"
     },
     "verify_failed": {
       "message": "{name}：写入 {written}，回读 {read}。可能有其他系统（如 KiwiGrid HEMS）覆盖了该值。"

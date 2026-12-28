@@ -95,6 +95,7 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 | Read all registers | extended register table (staggered, KiwiGrid-safe) | on |
 | **Allow writing** | operation registers may be written | **off** |
 | Expert mode | expert registers may be written as well | off |
+| **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the Tibber home (empty = first home) | – |
 | PV forecast sensor | optional sensor in kWh (e.g. remaining today) | – |
 | Absence calendar | calendar whose events mark absences | – |
@@ -157,7 +158,7 @@ Both learning modules can start over:
 
 ### Backup reserve and forecast input
 - Sensor *Backup reserve* (kWh) = (on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity, recorded in real time. Preview: when the dark-doldrums probability reaches the threshold (number *Dark-doldrums threshold*, default 50 %), the reserve for 12 hours of the learned night load × 1.2 is shown (preview only, not written yet).
-- **Manual reserve** (until the automatic one writes): switch *Backup reserve automatic* off and set *Backup reserve manual* (on-grid discharge limit in %, the card shows the kWh). The integration writes 0x3644 (needs *Allow writing*), checks the SOC rules (> off-grid limit + 5, < charge limit − 5) and writes again at most every 10 minutes if something else changes the value (switch off the KiwiGrid/EKD HEMS). Switching back to automatic leaves the inverter value as it is.
+- **Manual reserve** (until the automatic one writes): switch *Backup reserve automatic* off and set *Backup reserve manual* (on-grid discharge limit in %, the card shows the kWh). The integration writes 0x3644 (needs *Allow writing*), checks the SOC rules (> off-grid limit + 5, < charge limit − 5) and writes again after 10 minutes if something else changes the value (doubling intervals up to 6 h if it keeps changing) (switch off the KiwiGrid/EKD HEMS). Switching back to automatic leaves the inverter value as it is.
 - An outer control loop can deliver a PV forecast and a dark-doldrums probability (15-minute series, up to two days, valid 36 h):
 
 ```yaml
@@ -210,6 +211,10 @@ Every write is range-checked, uses read-modify-write for shared registers and is
 ## Safety and KiwiGrid/EKD coexistence
 
 - **Writing is off by default.** Disable the KiwiGrid/EKD HEMS before you enable control, otherwise both systems overwrite each other. The integration detects foreign changes and steps back.
+- **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
+- **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
+- **Restart and reload**: stop, unload and reload wait for a running step and then restore (brake, charge window).
+- **Answers of the forecast providers** are checked for size and plausibility; a late Modbus answer is never taken as the answer to the next request.
 - The proven read blocks run exactly as in version 1.6; extended blocks are staggered by cycle and bounded by time, so a parallel HEMS keeps its Modbus slot.
 - Controllers restore what they changed when Home Assistant stops or the integration unloads; values that another system changed in the meantime are left alone.
 - The SOC limits keep two protective rules: charge upper limit > on-grid discharge limit + 5, and on-grid discharge limit > off-grid limit + 5.

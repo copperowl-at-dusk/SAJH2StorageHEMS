@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .clock import ReadClockButton
 from .const import DOMAIN
-from .control_entity import AmpereControlEntity, hub_and_device
+from .control_entity import async_check_user, AmpereControlEntity, hub_and_device
 from .registers import CONTROL_BY_KEY
 
 # (register key, value written, translation key)
@@ -61,6 +61,7 @@ class RelearnButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Run the reset (manual)."""
+        await async_check_user(self)
         await self._action("manual")
 
 
@@ -79,7 +80,8 @@ class AmpereButton(AmpereControlEntity, ButtonEntity):
         self.__dict__.pop("_attr_name", None)
         suffix = "" if value is None else f"_{value}"
         self._attr_unique_id = f"{self._attr_unique_id}{suffix}"
-        self._attr_entity_registry_enabled_default = reg.tier == "op"
+        # "Clear fault history" needs expert mode, so its button starts disabled.
+        self._attr_entity_registry_enabled_default = reg.tier == "op" and not (reg.key == "cmd_clear_faults" and value == 1)
 
     async def async_press(self) -> None:
         """Send the command; after setting the time, read it back."""

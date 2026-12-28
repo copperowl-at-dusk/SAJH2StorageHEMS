@@ -9,6 +9,7 @@ writes it again when something else (for example another HEMS) changes it.
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
@@ -23,14 +24,19 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH, DOMAIN
-from .control_entity import ha_error
+from .control_entity import async_check_user, ha_error
+from .i18n import language_of, tagged
+from .registers import RegisterValueError
 from .learning import DAILY_LOAD_DAYS
 from .learning import item as learning_item
 from .reserve import DailyLoadLearner, backup_kwh, forecast_points, need_kwh, reserve_soc_for
 
 DEFAULT_THRESHOLD = 50.0   # % dark-doldrums probability
 MANUAL_MIN, MANUAL_MAX = 5.0, 95.0      # % range of the manual reserve (0x3644)
-REWRITE_EVERY = timedelta(minutes=10)   # at most this often when the inverter value differs (poll path)
+REWRITE_EVERY = timedelta(minutes=10)   # first rewrite after another system changed a confirmed value
+REWRITE_MAX = timedelta(hours=6)        # the interval doubles with every further change, up to this
+RETRY_FIRST = timedelta(minutes=5)      # first retry after a failed write; doubles up to RETRY_MAX
+RETRY_MAX = timedelta(hours=2)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +69,11 @@ class ReserveModel:
         self._writing = False
         self._dirty = False                       # a newer value arrived while writing
         self._confirmed_soc: Optional[float] = None   # last value the inverter confirmed by read-back
+        self._fail_count = 0                          # failed writes in a row (backoff)
+        self._retry_at: Optional[datetime] = None     # no new attempt before this time
+        self._rule_block: Optional[tuple] = None      # (target, off-grid, upper) that broke a SOC rule
+        self._fights = 0                              # rewrites after changes by another system
+        self._unsub_hub = None
         # Feedback of the inverter: grid state transitions and last seen limits.
         self._island_since: Optional[datetime] = None
         self._last_status: Optional[int] = None
@@ -72,14 +83,41 @@ class ReserveModel:
         """Load learned daily loads and the threshold."""
         stored = await self._store.async_load() or {}
         self.learner = DailyLoadLearner(stored.get("learner"))
-        self.threshold = float(stored.get("threshold", DEFAULT_THRESHOLD))
         self.manual = bool(stored.get("manual", False))
-        self.manual_soc = _num(stored.get("manual_soc"))
+        soc = _num(stored.get("manual_soc"))
+        # Stored values are checked again (a damaged or edited store must not bypass the limits).
+        self.manual_soc = soc if soc is not None and MANUAL_MIN <= soc <= MANUAL_MAX else None
+        thr = _num(stored.get("threshold"))
+        self.threshold = thr if thr is not None and 0 <= thr <= 100 else DEFAULT_THRESHOLD
+        # Watch every poll here (not through a sensor, which might be disabled).
+        add = getattr(self.hub, "async_add_listener", None)
+        self._unsub_hub = add(self.feed) if callable(add) else None
+
+    def _data(self) -> dict[str, Any]:
+        """Stored state."""
+        return {"learner": self.learner.to_store(), "threshold": self.threshold,
+                "manual": self.manual, "manual_soc": self.manual_soc}
+
+    async def async_unload(self) -> None:
+        """Stop watching and save at once (a reload reads the store right away)."""
+        if self._unsub_hub:
+            self._unsub_hub()
+            self._unsub_hub = None
+        try:
+            await self._store.async_save(self._data())
+        except Exception:  # noqa: BLE001 - best effort
+            _LOGGER.debug("Reserve store not saved on unload", exc_info=True)
+
+    async def _async_save_now(self) -> None:
+        """Save a change by the user immediately."""
+        try:
+            await self._store.async_save(self._data())
+        except Exception:  # noqa: BLE001 - the delayed save follows anyway
+            self._save()
 
     def _save(self) -> None:
         """Save delayed by 30 s (the learner changes with every poll)."""
-        self._store.async_delay_save(lambda: {"learner": self.learner.to_store(), "threshold": self.threshold,
-                                              "manual": self.manual, "manual_soc": self.manual_soc}, 30)
+        self._store.async_delay_save(self._data, 30)
 
     def _notify(self) -> None:
         """Tell the entities to write their state."""
@@ -93,16 +131,25 @@ class ReserveModel:
             # Start from the value the inverter has now.
             self.manual_soc = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
         self.manual_error = None
-        self._save()
+        self._reset_backoff()
+        await self._async_save_now()
         self._notify()
         if self.manual:
             await self.async_apply(raise_errors=True)
 
+    def _reset_backoff(self) -> None:
+        """A new choice by the user: forget failures and fights of the old target."""
+        self._fail_count, self._retry_at, self._rule_block, self._fights = 0, None, None, 0
+
     async def async_set_manual_soc(self, value: float) -> None:
         """Set the manual reserve (on-grid discharge limit in %) and write it if manual is on."""
-        self.manual_soc = float(round(max(MANUAL_MIN, min(MANUAL_MAX, float(value)))))
+        fv = float(value)
+        if not math.isfinite(fv):
+            raise ha_error(tagged(ValueError, language_of(self.hass), "value_not_finite", name="manual_soc"))
+        self.manual_soc = float(round(max(MANUAL_MIN, min(MANUAL_MAX, fv))))
         self.manual_error = None
-        self._save()
+        self._reset_backoff()
+        await self._async_save_now()
         self._notify()
         if self.manual:
             await self.async_apply(raise_errors=True)
@@ -144,10 +191,19 @@ class ReserveModel:
                     self.manual_error = None
                     self.manual_written = dt_util.utcnow()
                     self._confirmed_soc = target
+                    self._fail_count, self._retry_at, self._rule_block = 0, None, None
                     self._log("reserve_set", target=target)
                     _LOGGER.info("Backup reserve set by hand: on-grid discharge limit %s %%", target)
                 except Exception as err:  # noqa: BLE001 - range rule, verify or transport error
                     self.manual_error = str(err) or type(err).__name__
+                    if isinstance(err, RegisterValueError):
+                        # A rule violation does not heal by retrying: wait until a limit or the target changes.
+                        d = self.hub.data or {}
+                        self._rule_block = (target, _num(d.get("offgrid_discharge_depth")), _num(d.get("charge_upper_limit")))
+                    else:
+                        self._fail_count += 1
+                        wait = min(RETRY_FIRST * (2 ** (self._fail_count - 1)), RETRY_MAX)
+                        self._retry_at = dt_util.utcnow() + wait
                     if self._dirty:
                         continue   # the user already chose another value: try that one
                     if raise_errors:
@@ -164,7 +220,10 @@ class ReserveModel:
 
     async def async_set_threshold(self, value: float) -> None:
         """Set the dark-doldrums threshold (0–100 %) and update the entities."""
-        self.threshold = max(0.0, min(100.0, float(value)))
+        fv = float(value)
+        if not math.isfinite(fv):
+            raise ha_error(tagged(ValueError, language_of(self.hass), "value_not_finite", name="threshold"))
+        self.threshold = max(0.0, min(100.0, fv))
         self._save()
         self._notify()
 
@@ -192,10 +251,19 @@ class ReserveModel:
         # Manual reserve: write again if the inverter value was changed elsewhere (at most every 10 min).
         if self.manual and self.manual_soc is not None and not self._writing:
             cur = _num(d.get("ongrid_discharge_depth"))
-            # A new target is written at once; a value changed elsewhere again at most every 10 min.
-            due = (self._last_try is None or self._confirmed_soc != self.manual_soc
-                   or dt_util.utcnow() - self._last_try >= REWRITE_EVERY)
-            if cur is not None and abs(cur - self.manual_soc) >= 0.5 and due:
+            now = dt_util.utcnow()
+            if cur is not None and abs(cur - self.manual_soc) >= 0.5:
+                block = (self.manual_soc, _num(d.get("offgrid_discharge_depth")), _num(d.get("charge_upper_limit")))
+                if self._rule_block is not None and self._rule_block == block:
+                    return                                   # breaks a SOC rule: no retry until something changes
+                if self._retry_at is not None and now < self._retry_at:
+                    return                                   # backoff after failed writes
+                if self._confirmed_soc == self.manual_soc:
+                    # Another system changed a confirmed value: rewrite after 10 min, doubling up to 6 h.
+                    interval = min(REWRITE_EVERY * (2 ** self._fights), REWRITE_MAX)
+                    if self._last_try is not None and now - self._last_try < interval:
+                        return
+                    self._fights += 1
                 self.hass.async_create_task(self.async_apply())
 
     def _log(self, kind: str, *parts: Any, **data: Any) -> None:
@@ -366,8 +434,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        """Every poll feeds the daily load learner."""
-        self.model.feed()
+        """Write the state after every poll (the model itself watches the hub)."""
         super()._handle_coordinator_update()
 
     @property
@@ -432,6 +499,7 @@ class DunkelflauteThresholdNumber(NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Pass the new value to the controller (clamped there)."""
+        await async_check_user(self)
         await self.model.async_set_threshold(value)
 
 
@@ -460,10 +528,12 @@ class BackupReserveAutoSwitch(SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Back to automatic: the inverter keeps its current value."""
+        await async_check_user(self)
         await self.model.async_set_manual(False)
 
     async def async_turn_off(self, **kwargs) -> None:
         """Manual reserve: write the chosen value."""
+        await async_check_user(self)
         await self.model.async_set_manual(True)
 
 
@@ -499,6 +569,7 @@ class BackupReserveManualNumber(NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Pass the new value to the model (clamped and written there)."""
+        await async_check_user(self)
         await self.model.async_set_manual_soc(value)
 
 

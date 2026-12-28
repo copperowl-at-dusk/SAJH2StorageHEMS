@@ -43,6 +43,7 @@ FIELDS = {
     "extended_read": ("Read all registers (extended)", "Alle Register lesen (erweitert)", "读取全部寄存器（扩展）", "すべてのレジスタを読む（拡張）"),
     "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
     "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（専門レジスタ書き込み可）"),
+    "write_admin_only": ("Writes only by administrators (users without admin rights can only read)", "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)", "仅管理员可写入（非管理员用户只能读取）", "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）"),
     "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
@@ -80,10 +81,10 @@ SOLAR_FIELDS = {
     "solar_use_forecast_solar": ("Forecast.Solar public (no account)", "Forecast.Solar Public (ohne Konto)", "Forecast.Solar 公共接口（无需账户）", "Forecast.Solar 公開版（アカウント不要）"),
 }
 SOLCAST_TITLE = ("Add Solcast", "Solcast hinzufügen", "添加 Solcast", "Solcast を追加")
-SOLCAST_DESC = ("1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. Leave the field empty to remove Solcast.",
-                "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Feld leer lassen, um Solcast zu entfernen.",
-                "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。留空则移除 Solcast。",
-                "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。空欄にすると Solcast を削除します。")
+SOLCAST_DESC = ("1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. A stored key is not shown again: leave the field empty to keep it, or tick “Remove Solcast”.",
+                "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Ein gespeicherter Schlüssel wird nicht mehr angezeigt: Feld leer lassen, um ihn zu behalten, oder „Solcast entfernen“ ankreuzen.",
+                "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。已保存的密钥不会再次显示：留空即保留，或勾选“移除 Solcast”。",
+                "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。保存済みのキーは再表示されません。空欄のままにすると保持し、「Solcast を削除」にチェックすると削除します。")
 SOLCAST_SITE_TITLE = ("Choose the Solcast rooftop", "Solcast-Dachfläche wählen", "选择 Solcast 屋顶", "Solcast の屋根を選択")
 SOLCAST_SITE_DESC = ("The key works. Choose the rooftop to use; the forecast includes Solcast from the next request on.",
                      "Der Schlüssel funktioniert. Wähle die Dachfläche; ab dem nächsten Abruf fließt Solcast in die Prognose ein.",
@@ -360,7 +361,8 @@ def build(lang_index: int) -> dict:
                 "solar": {"title": pick(SOLAR_TITLE), "description": pick(SOLAR_DESC),
                           "data": {k: pick(v) for k, v in SOLAR_FIELDS.items()}},
                 "solcast": {"title": pick(SOLCAST_TITLE), "description": pick(SOLCAST_DESC),
-                            "data": {"solcast_api_key": pick(("API key", "API-Schlüssel", "API 密钥", "API キー"))}},
+                            "data": {"solcast_api_key": pick(("API key", "API-Schlüssel", "API 密钥", "API キー")),
+                                     "solcast_remove": pick(("Remove Solcast", "Solcast entfernen", "移除 Solcast", "Solcast を削除"))}},
                 "solcast_site": {"title": pick(SOLCAST_SITE_TITLE), "description": pick(SOLCAST_SITE_DESC),
                                  "data": {"solcast_site_id": pick(("Rooftop", "Dachfläche", "屋顶", "屋根"))}},
             },

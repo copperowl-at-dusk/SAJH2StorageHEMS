@@ -18,6 +18,7 @@ three providers.  Nothing here writes to the inverter.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
@@ -71,6 +72,7 @@ TIMEOUT = 25                         # seconds per request
 # Minimum time between requests per source (Solcast: 10 per UTC day, 8 used in daylight).
 EVERY = {"open_meteo": timedelta(minutes=30), "forecast_solar": timedelta(minutes=60),
          "solcast": timedelta(minutes=105), "satellite": timedelta(minutes=30)}
+MAX_BODY = 2_000_000          # bytes per answer of a forecast provider
 SOLCAST_PER_DAY = 8
 # Status per source: green = up to date, yellow = not up to date (still used), red = not reachable
 # (not used). "Up to date" = last success within this age (Solcast pauses at night).
@@ -226,12 +228,27 @@ class SolarForecast:
         """GET a JSON document; raises on HTTP or network errors."""
         session = async_get_clientsession(self.hass)
         async with asyncio.timeout(TIMEOUT):
-            async with session.get(url, headers=headers or {}) as resp:
+            # No redirects (the APIs need none), at most MAX_BODY bytes, parsed off the event loop.
+            async with session.get(url, headers=headers or {}, allow_redirects=False) as resp:
                 if resp.status == 429:
                     raise src.SourceError("rate limit (HTTP 429)")
-                if resp.status >= 400:
+                if resp.status >= 300:
                     raise src.SourceError(f"HTTP {resp.status}")
-                return await resp.json(content_type=None)
+                if (resp.content_length or 0) > MAX_BODY:
+                    raise src.SourceError("answer too large")
+                # Read the whole body in pieces; one read() only returns what is buffered.
+                parts: list[bytes] = []
+                size = 0
+                async for chunk in resp.content.iter_chunked(65536):
+                    size += len(chunk)
+                    if size > MAX_BODY:
+                        raise src.SourceError("answer too large")
+                    parts.append(chunk)
+                body = b"".join(parts)
+        try:
+            return await self.hass.async_add_executor_job(json.loads, body)
+        except ValueError as err:
+            raise src.SourceError("invalid JSON") from err
 
     def _due(self, name: str, now: datetime) -> bool:
         """True if the source has not been asked for its interval."""
@@ -265,7 +282,7 @@ class SolarForecast:
                 self.ok_at[name] = now
                 got = True
             except (src.SourceError, asyncio.TimeoutError, OSError, ValueError) as err:
-                self.errors[name] = str(err) or type(err).__name__
+                self.errors[name] = (str(err) or type(err).__name__)[:200]
                 _LOGGER.debug("Solar source %s failed: %s", name, err)
             except Exception as err:  # aiohttp errors and anything unexpected
                 self.errors[name] = type(err).__name__

@@ -8,6 +8,7 @@ checked, uses read-modify-write for shared registers and is read back.
 """
 
 import asyncio
+import math
 import logging
 import time
 from datetime import datetime, timezone
@@ -44,6 +45,8 @@ from .registers import (
     Block,
     Reg,
     RegisterValueError,
+    SOC_RULE_KEYS,
+    SOC_RULE_START,
     STATUS,
     check_soc_rules,
     decode_block,
@@ -52,6 +55,14 @@ from .registers import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _is_one(value: Any) -> bool:
+    """True for every spelling of 1 (1, 1.0, True, "01"); used for the fault-history command."""
+    try:
+        return float(value) == 1.0
+    except (TypeError, ValueError):
+        return False
 
 
 class WriteNotAllowedError(Exception):
@@ -169,8 +180,12 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         # interval (pauses for KiwiGrid coexistence), blocks are still read at
         # the latest after interval × 1.2.
         _t0 = time.monotonic()
+        # Recent write times per register (write budget) and the registers already warned about.
+        self._write_times: dict[str, list[float]] = {}
+        self._budget_warned: set[str] = set()
         # Writes in progress per register key (coalescing, see async_write_value).
         self._write_active: set[str] = set()
+        self._write_restore: set[str] = set()  # keys whose running write is a restore (no budget)
         self._write_next: dict[str, Any] = {}
         self._write_waiters: dict[str, asyncio.Future] = {}
         self.config_read_at = None   # last complete read of the settings blocks (UTC)
@@ -227,12 +242,18 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         await self.close()
 
     def _is_stopping(self) -> bool:
-        """Return whether Home Assistant or this hub is stopping."""
+        """Return whether Home Assistant or this hub is stopping (polling stops then).
+
+        Reads and writes themselves are only blocked by the hub's own flag
+        (set in async_shutdown): Home Assistant enters its stopping state
+        before it fires EVENT_HOMEASSISTANT_STOP, and the controllers must
+        still restore the inverter settings in their stop handlers.
+        """
         return self._stopping or getattr(self.hass, "is_stopping", False)
 
     async def ensure_modbus_connection(self) -> None:
         """Ensure that the Modbus TCP connection is established."""
-        if self._is_stopping():
+        if self._stopping:
             raise ConnectionException(
                 "Home Assistant is stopping; Modbus connection skipped."
             )
@@ -300,7 +321,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         attempts = max(1, max_retries + 1)
 
         for attempt in range(1, attempts + 1):
-            if self._is_stopping():
+            if self._stopping:
                 raise ConnectionException("Home Assistant is stopping; read cancelled.")
 
             try:
@@ -355,7 +376,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 if reset_on_exception or not isinstance(e, ModbusExceptionResponse):
                     await self._reset_connection_after_error()
 
-                if attempt < attempts and not self._is_stopping():
+                if attempt < attempts and not self._stopping:
                     await asyncio.sleep(base_delay * attempt)
                     continue
 
@@ -600,11 +621,35 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self.data = data
         return out
 
+    # Writes per register: at most this many per hour and per day (all sources together).
+    WRITE_BUDGET_HOUR = 20
+    WRITE_BUDGET_DAY = 150
+
+    def _check_write_budget(self, key: str, reg, lang: str) -> None:
+        """Refuse a write when the register was written too often (a loop somewhere)."""
+        now = time.monotonic()
+        times = [t for t in self._write_times.get(key, []) if now - t < 86400]
+        self._write_times[key] = times
+        per_hour = sum(1 for t in times if now - t < 3600)
+        if per_hour >= self.WRITE_BUDGET_HOUR or len(times) >= self.WRITE_BUDGET_DAY:
+            if key not in self._budget_warned:
+                self._budget_warned.add(key)
+                _LOGGER.warning("Write budget of %s reached (%s in the last hour, %s today): writes paused",
+                                key, per_hour, len(times))
+            raise tagged(WriteNotAllowedError, lang, "write_budget", name=reg.name,
+                         hour=self.WRITE_BUDGET_HOUR, day=self.WRITE_BUDGET_DAY)
+        self._budget_warned.discard(key)
+
+    def _note_write(self, key: str) -> None:
+        """Count one write of a register for the budget."""
+        self._write_times.setdefault(key, []).append(time.monotonic())
+
     def write_pending(self, key: str) -> bool:
         """True while a write of this register is running or queued (callers skip comparisons then)."""
         return key in self._write_active
 
-    async def async_write_value(self, key: str, value: Any) -> Any:
+    async def async_write_value(self, key: str, value: Any, user_id: Optional[str] = None,
+                                restore: bool = False) -> Any:
         """Write one register value; quick repeated changes of the same register are coalesced.
 
         While a write of ``key`` runs, a newer value is not dropped and not queued
@@ -612,9 +657,20 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         the running write ("latest wins").  Callers that joined wait for the write
         of the value that followed them and get its result or error.  Different
         registers are written in call order as before.
+
+        ``restore=True`` marks a write that puts the inverter back to its own
+        setting (release on stop, unload or switch-off); it is counted but never
+        blocked by the write budget, so a used-up budget cannot leave a window
+        or a charge brake active.
         """
+        reg = CONTROL_BY_KEY.get(key)
+        # Commands (write-only registers) are never merged: every press is sent.
+        if reg is not None and reg.access == "W":
+            return await self._async_write_value_once(key, value, user_id=user_id)
+        if restore:
+            self._write_restore.add(key)
         if key in self._write_active:
-            self._write_next[key] = value
+            self._write_next[key] = (value, user_id)
             fut = self._write_waiters.get(key)
             if fut is None or fut.done():
                 fut = asyncio.get_running_loop().create_future()
@@ -625,22 +681,30 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         result: Any = None
         try:
             try:
-                result = await self._async_write_value_once(key, value)
+                result = await self._async_write_value_once(key, value, user_id=user_id,
+                                                            restore=key in self._write_restore)
             except Exception as err:  # noqa: BLE001 - re-raised below after the queued value
                 first_error = err
             # Values that arrived during the write: write only the newest one.
             while key in self._write_next:
-                newest = self._write_next.pop(key)
+                newest, newest_user = self._write_next.pop(key)
                 fut = self._write_waiters.pop(key, None)
                 try:
-                    res = await self._async_write_value_once(key, newest)
+                    res = await self._async_write_value_once(key, newest, user_id=newest_user,
+                                                             restore=key in self._write_restore)
                     if fut is not None and not fut.done():
                         fut.set_result(res)
                 except Exception as err:  # noqa: BLE001 - goes to the caller of that value
                     if fut is not None and not fut.done():
                         fut.set_exception(err)
+                except BaseException:
+                    # Cancelled while writing the queued value: its caller must not wait for ever.
+                    if fut is not None and not fut.done():
+                        fut.set_exception(WriteNotAllowedError(f"Write of {key} was cancelled"))
+                    raise
         finally:
             self._write_active.discard(key)
+            self._write_restore.discard(key)
             self._write_next.pop(key, None)
             fut = self._write_waiters.pop(key, None)
             if fut is not None and not fut.done():
@@ -649,7 +713,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             raise first_error
         return result
 
-    async def _async_write_value_once(self, key: str, value: Any) -> Any:
+    async def _async_write_value_once(self, key: str, value: Any, user_id: Optional[str] = None,
+                                      restore: bool = False) -> Any:
         """Write one register value with range check, read-modify-write and read-back.
 
         Args:
@@ -678,16 +743,29 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             raise tagged(WriteNotAllowedError, lang, "register_locked", name=reg.name,
                          note=reg.note or t(lang, "not_released"))
 
+        # Clearing the fault history erases evidence: expert mode only (acknowledging the current fault stays allowed).
+        if key == "cmd_clear_faults" and _is_one(value) and not self.expert_enabled:
+            raise tagged(WriteNotAllowedError, lang, "expert_only", name=f"{reg.name} (history)")
         if asyncio.get_running_loop().time() < self._suspend_until:
             raise tagged(WriteNotAllowedError, lang, "comm_paused")
-
-        # Protective rules between the three state-of-charge limits.
-        rule_error = check_soc_rules(key, float(value), self.data or {}) if reg.unit == "%" else None
-        if rule_error:
-            raise tagged(RegisterValueError, lang, rule_error[0], **rule_error[1])
+        # Numbers must be finite (NaN passes Home Assistant's range check).
+        if isinstance(value, float) and not math.isfinite(value):
+            raise tagged(RegisterValueError, lang, "value_not_finite", name=reg.name)
+        # Write budget per register: protects the inverter's memory against loops.
+        if reg.access != "W" and not restore:
+            self._check_write_budget(key, reg, lang)
 
         async with self._io_lock:
             try:
+                # Protective rules between the three state-of-charge limits, checked
+                # against values read fresh under the lock (not against old poll data).
+                if key in SOC_RULE_KEYS:
+                    words = await self.read_holding_registers(self._unit, SOC_RULE_START, 3, max_retries=1)
+                    fresh = {k: float(w) for k, w in zip(("ongrid_discharge_depth", "offgrid_discharge_depth",
+                                                          "charge_upper_limit"), words)}
+                    rule_error = check_soc_rules(key, float(value), {**(self.data or {}), **fresh})
+                    if rule_error:
+                        raise tagged(RegisterValueError, lang, rule_error[0], **rule_error[1])
                 current = None
                 if reg.dtype in ("hi", "lo"):
                     # read-modify-write: keep the other byte (weekdays or power)
@@ -698,7 +776,12 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     stamp = dt_util.now() + timedelta(milliseconds=500)
                     value = stamp.replace(microsecond=0, tzinfo=None)
                 words = encode_reg(reg, value, current)
-                _LOGGER.info("Writing %s (0x%04X) = %r -> %s", key, reg.address, value, words)
+                _LOGGER.info("Writing %s (0x%04X) = %r -> %s%s", key, reg.address, value, words,
+                             f" (user {user_id})" if user_id else "")
+                # Count the attempt before sending: failing writes also count, so a
+                # failure loop is capped as well (restores are counted but never blocked).
+                if reg.access != "W":
+                    self._note_write(key)
                 await self._write_words(reg.address, words)
 
                 if reg.access == "W":

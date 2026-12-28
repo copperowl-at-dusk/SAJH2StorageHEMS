@@ -155,6 +155,7 @@ Beide Lernmodule können neu beginnen:
 
 ### Backup-Reserve und Prognose-Eingang
 - Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Erreicht die Dunkelflaute-Wahrscheinlichkeit die Schwelle (Zahl *Dunkelflaute-Schwelle*, Standard 50 %), wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
+- **Reserve von Hand** (bis die Automatik schreibt): Schalter *Backup-Reserve automatisch* aus und *Backup-Reserve manuell* einstellen (Entladegrenze netzparallel in %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 (braucht *Schreiben erlauben*), prüft die Ladezustandsregeln (> Inselgrenze + 5, < Ladegrenze − 5) und schreibt höchstens alle 10 Minuten neu, wenn etwas anderes den Wert ändert (KiwiGrid-/EKD-HEMS abschalten). Zurück auf automatisch bleibt der Wert im Wechselrichter, wie er ist.
 - Ein äußerer Regelkreis kann PV-Prognose und Dunkelflaute-Wahrscheinlichkeit liefern (15-Minuten-Reihen, bis zwei Tage, 36 h gültig):
 
 ```yaml

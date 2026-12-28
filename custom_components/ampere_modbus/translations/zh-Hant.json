@@ -408,6 +408,9 @@
       },
       "gridcharge_predictive": {
         "name": "电网充电预测模式"
+      },
+      "backup_reserve_auto": {
+        "name": "备用电量自动"
       }
     },
     "select": {
@@ -547,6 +550,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "无风无光阈值"
+      },
+      "backup_reserve_manual_soc": {
+        "name": "手动备用电量"
       },
       "reg_charge_slot_enable": {
         "name": "充电时段启用掩码"

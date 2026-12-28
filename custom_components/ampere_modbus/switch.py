@@ -1,4 +1,4 @@
-"""Switches of the integration: grid charging control and solar shift control."""
+"""Switches of the integration: grid charging control, solar shift control and automatic backup reserve."""
 
 from __future__ import annotations
 
@@ -18,4 +18,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if sc is not None:
         from .shift_ha import ShiftActiveSwitch
         async_add_entities([ShiftActiveSwitch(sc, entry.entry_id, name, device_info)])
+    reserve = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("reserve")
+    if reserve is not None:
+        from .reserve_ha import BackupReserveAutoSwitch
+        async_add_entities([BackupReserveAutoSwitch(reserve, entry.entry_id, name, device_info)])
     return True

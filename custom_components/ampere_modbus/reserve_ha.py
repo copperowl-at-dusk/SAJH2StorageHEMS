@@ -1,10 +1,19 @@
-"""Sensor "Backup reserve" (kWh, real-time value is recorded) with a preview for dark doldrums."""
+"""Sensor "Backup reserve" (kWh, real-time value is recorded) with a preview for dark doldrums.
+
+Until the automatic reserve writes the inverter, the reserve can be set by hand:
+switch *Backup reserve automatic* off and choose *Backup reserve manual*
+(on-grid discharge limit 0x3644 in %). The integration writes that value and
+writes it again when something else (for example another HEMS) changes it.
+"""
 
 from __future__ import annotations
 
+import logging
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.components.switch import SwitchEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
 from homeassistant.core import callback
@@ -13,9 +22,14 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH, DOMAIN
+from .control_entity import ha_error
 from .reserve import DailyLoadLearner, backup_kwh, forecast_points, need_kwh, reserve_soc_for
 
 DEFAULT_THRESHOLD = 50.0   # % dark-doldrums probability
+MANUAL_MIN, MANUAL_MAX = 5.0, 95.0      # % range of the manual reserve (0x3644)
+REWRITE_EVERY = timedelta(minutes=10)   # at most this often when the inverter value differs (poll path)
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _num(v: Any) -> Optional[float]:
@@ -37,23 +51,90 @@ class ReserveModel:
         self.learner = DailyLoadLearner()
         self.threshold = DEFAULT_THRESHOLD
         self._listeners: list = []
+        # Manual reserve: on = the integration keeps 0x3644 at manual_soc.
+        self.manual = False
+        self.manual_soc: Optional[float] = None
+        self.manual_error: Optional[str] = None
+        self.manual_written: Optional[datetime] = None
+        self._last_try: Optional[datetime] = None
+        self._writing = False
 
     async def async_setup(self) -> None:
         """Load learned daily loads and the threshold."""
         stored = await self._store.async_load() or {}
         self.learner = DailyLoadLearner(stored.get("learner"))
         self.threshold = float(stored.get("threshold", DEFAULT_THRESHOLD))
+        self.manual = bool(stored.get("manual", False))
+        self.manual_soc = _num(stored.get("manual_soc"))
 
     def _save(self) -> None:
         """Save delayed by 30 s (the learner changes with every poll)."""
-        self._store.async_delay_save(lambda: {"learner": self.learner.to_store(), "threshold": self.threshold}, 30)
+        self._store.async_delay_save(lambda: {"learner": self.learner.to_store(), "threshold": self.threshold,
+                                              "manual": self.manual, "manual_soc": self.manual_soc}, 30)
+
+    def _notify(self) -> None:
+        """Tell the entities to write their state."""
+        for cb in list(self._listeners):
+            cb()
+
+    async def async_set_manual(self, on: bool) -> None:
+        """Switch the manual reserve on (write manual_soc now) or off (leave the inverter value as it is)."""
+        self.manual = bool(on)
+        if self.manual and self.manual_soc is None:
+            # Start from the value the inverter has now.
+            self.manual_soc = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+        self.manual_error = None
+        self._save()
+        self._notify()
+        if self.manual:
+            await self.async_apply(raise_errors=True)
+
+    async def async_set_manual_soc(self, value: float) -> None:
+        """Set the manual reserve (on-grid discharge limit in %) and write it if manual is on."""
+        self.manual_soc = float(round(max(MANUAL_MIN, min(MANUAL_MAX, float(value)))))
+        self.manual_error = None
+        self._save()
+        self._notify()
+        if self.manual:
+            await self.async_apply(raise_errors=True)
+
+    async def async_apply(self, raise_errors: bool = False) -> None:
+        """Write the manual reserve to 0x3644 if it differs from the inverter value.
+
+        Args:
+            raise_errors: True for a change by the user (the error goes back to the UI);
+                the poll path only records the error.
+        """
+        if not self.manual or self.manual_soc is None or self._writing:
+            return
+        current = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+        if current is not None and abs(current - self.manual_soc) < 0.5:
+            return
+        if not getattr(self.hub, "write_enabled", False):
+            self.manual_error = "write_disabled"
+            self._notify()
+            return
+        self._writing = True
+        self._last_try = dt_util.utcnow()
+        try:
+            await self.hub.async_write_value("ongrid_discharge_depth", self.manual_soc)
+            self.manual_error = None
+            self.manual_written = dt_util.utcnow()
+            _LOGGER.info("Backup reserve set by hand: on-grid discharge limit %s %%", self.manual_soc)
+        except Exception as err:  # noqa: BLE001 - range rule, verify or transport error
+            self.manual_error = str(err) or type(err).__name__
+            if raise_errors:
+                raise ha_error(err) from err
+            _LOGGER.warning("Backup reserve could not be written: %s", err)
+        finally:
+            self._writing = False
+            self._notify()
 
     async def async_set_threshold(self, value: float) -> None:
         """Set the dark-doldrums threshold (0–100 %) and update the entities."""
         self.threshold = max(0.0, min(100.0, float(value)))
         self._save()
-        for cb in list(self._listeners):
-            cb()
+        self._notify()
 
     @callback
     def async_add_listener(self, cb):
@@ -74,6 +155,12 @@ class ReserveModel:
         d = self.hub.data or {}
         if self.learner.update(dt_util.now().date(), _num(d.get("e_load_today"))):
             self._save()
+        # Manual reserve: write again if the inverter value was changed elsewhere (at most every 10 min).
+        if self.manual and self.manual_soc is not None and not self._writing:
+            cur = _num(d.get("ongrid_discharge_depth"))
+            due = self._last_try is None or dt_util.utcnow() - self._last_try >= REWRITE_EVERY
+            if cur is not None and abs(cur - self.manual_soc) >= 0.5 and due:
+                self.hass.async_create_task(self.async_apply())
 
     def fallback_daily(self) -> Optional[float]:
         """Before the first learned days: monthly load ÷ days passed."""
@@ -161,6 +248,12 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "learned_days": len(self.model.learner.days),
             "daily_loads": self.model.learner.days,
             "forecast_points": s["points"],
+            "reserve_mode": "manual" if self.model.manual else "auto",
+            "manual_soc": self.model.manual_soc,
+            "manual_kwh": backup_kwh(self.model.manual_soc, s["offgrid"], s["capacity"]) if self.model.manual_soc is not None else None,
+            "manual_error": self.model.manual_error,
+            "manual_written": self.model.manual_written.isoformat() if self.model.manual_written else None,
+            "write_allowed": bool(getattr(self.model.hub, "write_enabled", False)),
         }
 
 
@@ -195,3 +288,70 @@ class DunkelflauteThresholdNumber(NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Pass the new value to the controller (clamped there)."""
         await self.model.async_set_threshold(value)
+
+
+class BackupReserveAutoSwitch(SwitchEntity):
+    """On: reserve from the calculation (nothing written yet). Off: the manual reserve is written to 0x3644."""
+
+    _attr_should_poll = False
+    _attr_icon = "mdi:battery-sync"
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_reserve_auto"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the reserve model."""
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_reserve_auto"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state whenever the model changes."""
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        """True while the automatic (calculated) reserve applies."""
+        return not self.model.manual
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Back to automatic: the inverter keeps its current value."""
+        await self.model.async_set_manual(False)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Manual reserve: write the chosen value."""
+        await self.model.async_set_manual(True)
+
+
+class BackupReserveManualNumber(NumberEntity):
+    """Manual backup reserve as on-grid discharge limit in % (written while automatic is off)."""
+
+    _attr_should_poll = False
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = MANUAL_MIN
+    _attr_native_max_value = MANUAL_MAX
+    _attr_native_step = 1
+    _attr_mode = NumberMode.SLIDER
+    _attr_icon = "mdi:battery-lock"
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_reserve_manual_soc"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the reserve model."""
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_reserve_manual_soc"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state whenever the model changes."""
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Optional[float]:
+        """Chosen reserve, else the inverter value."""
+        if self.model.manual_soc is not None:
+            return self.model.manual_soc
+        return _num((self.model.hub.data or {}).get("ongrid_discharge_depth"))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Pass the new value to the model (clamped and written there)."""
+        await self.model.async_set_manual_soc(value)

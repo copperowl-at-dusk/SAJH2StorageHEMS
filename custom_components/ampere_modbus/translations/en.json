@@ -408,6 +408,9 @@
       },
       "gridcharge_predictive": {
         "name": "Grid charging predictive"
+      },
+      "backup_reserve_auto": {
+        "name": "Backup reserve automatic"
       }
     },
     "select": {
@@ -547,6 +550,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "Dark-doldrums threshold"
+      },
+      "backup_reserve_manual_soc": {
+        "name": "Backup reserve manual"
       },
       "reg_charge_slot_enable": {
         "name": "Charge slots enable mask"

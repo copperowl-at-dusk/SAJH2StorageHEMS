@@ -39,6 +39,8 @@ const GC_TEXT = {
     hint_auto: "Lädt nur, wenn der Preis deutlich unter den teuren Stunden liegt; Wirkungsgradverlust ist eingerechnet.",
     hint_off: "Der Speicher lädt nur mit Solarstrom.",
     r_title: "Backup-Reserve & Dunkelflaute",
+    r_auto: "Reserve automatisch", r_autoOn: "berechnet – der Wechselrichter wird noch nicht verändert", r_autoOff: "von Hand – der Wert unten wird in den Wechselrichter geschrieben (Entladegrenze netzparallel)",
+    r_soc: "Reserve von Hand", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
     r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
     r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
     r_none: "Noch keine Verlaufs- oder Prognosedaten.",
@@ -69,6 +71,8 @@ const GC_TEXT = {
     hint_auto: "Charges only when the price is clearly below the expensive hours; efficiency loss included.",
     hint_off: "The battery charges from solar only.",
     r_title: "Backup reserve & dark doldrums",
+    r_auto: "Reserve automatic", r_autoOn: "calculated – the inverter is not changed yet", r_autoOff: "by hand – the value below is written to the inverter (on-grid discharge limit)",
+    r_soc: "Reserve by hand", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
     r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
     r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
     r_none: "No history or forecast data yet.",
@@ -99,6 +103,8 @@ const GC_TEXT = {
     hint_auto: "只有当电价明显低于高价时段时才充电；已计入效率损失。",
     hint_off: "电池只用光伏充电。",
     r_title: "备用电量与无风无光",
+    r_auto: "备用电量自动", r_autoOn: "计算值——暂不修改逆变器", r_autoOff: "手动——下方数值将写入逆变器（并网放电下限）",
+    r_soc: "手动备用电量", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
     r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
     r_past: "实测", r_future: "预测", r_threshold: "阈值",
     r_none: "尚无历史或预测数据。",
@@ -129,6 +135,8 @@ const GC_TEXT = {
     hint_auto: "高価格時間帯より明らかに安いときだけ充電します。効率損失を含みます。",
     hint_off: "蓄電池は太陽光だけで充電します。",
     r_title: "バックアップ残量と暗い凪",
+    r_auto: "残量の自動設定", r_autoOn: "計算値 – インバーターはまだ変更しません", r_autoOff: "手動 – 下の値をインバーターに書き込みます（系統連系時の放電下限）",
+    r_soc: "手動の残量", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
     r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
     r_past: "実測", r_future: "予測", r_threshold: "しきい値",
     r_none: "履歴や予測のデータはまだありません。",
@@ -399,7 +407,22 @@ class AmpereGridChargeCard extends HTMLElement {
       </div>`;
     const any = bPast.length + dPast.length + bFut.length + dFut.length;
     const note = !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
-    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}
+    // Automatic or manual reserve: switch row, and the manual value as slider.
+    let rctl = "";
+    if (a.entities?.reserve_auto) {
+      const manual = ba.reserve_mode === "manual";
+      const soc = Number(ba.manual_soc ?? ba.reserve_soc ?? 20);
+      const kwh = Number.isFinite(Number(ba.capacity_kwh)) ? Math.max(0, (soc - Number(ba.offgrid_soc || 0)) / 100 * Number(ba.capacity_kwh)) : null;
+      const err = ba.manual_error === "write_disabled" ? this._t("r_locked") : ba.manual_error ? this._t("r_err", { e: ba.manual_error }) : "";
+      rctl = `<label class="ctrl">
+          <span class="ctext"><b>${gcEsc(this._t("r_auto"))}</b><small>${gcEsc(manual ? this._t("r_autoOff") : this._t("r_autoOn"))}</small></span>
+          <input type="checkbox" class="toggle rtoggle" ${manual ? "" : "checked"}>
+        </label>
+        ${manual ? this._slider("reserve_soc", this._t("r_soc") + (kwh != null ? ` (≈ ${this._num(kwh, 1, "kWh")})` : ""), soc, 5, 95, 1, "%", 0) : ""}
+        ${manual && ba.manual_written && !err ? `<div class="hint">${gcEsc(this._t("r_written", { t: this._time(ba.manual_written) }))}</div>` : ""}
+        ${manual && err ? `<div class="hint warn">${gcEsc(err)}</div>` : ""}`;
+    }
+    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}${rctl}
       ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
       ${note}</div>`;
   }
@@ -595,8 +618,13 @@ class AmpereGridChargeCard extends HTMLElement {
       el.addEventListener("pointerup", () => setTimeout(done, 300));
       el.addEventListener("blur", done);
     });
-    const tg = root.querySelector(".toggle:not(.ptoggle)");
+    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle)");
     if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
+    const rt = root.querySelector(".rtoggle");
+    if (rt) rt.addEventListener("change", () => {
+      const id = this._attrs?.entities?.reserve_auto;
+      if (id) { this._error = null; this._call("switch", rt.checked ? "turn_on" : "turn_off", { entity_id: id }); }
+    });
     const pt = root.querySelector(".ptoggle");
     if (pt) pt.addEventListener("change", () => this._setPredictive(pt.checked));
   }
@@ -637,6 +665,7 @@ class AmpereGridChargeCard extends HTMLElement {
             background: var(--secondary-text-color); opacity: .45; }
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .hint.warn { color: var(--error-color, #db4437); }
       .srow { padding: 6px 0; }
       .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
       input[type="range"] { width: 100%; accent-color: ${GC_ACCENT}; margin: 6px 0 0; }

@@ -10,6 +10,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - Plant model: Kalman filter for the effective peak power and its drift (measured PV against satellite irradiance), shading map by sun position, snow/outage rejection; own sun position, clear-sky and PV model (no libraries).
 - Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.
 - New card `ampere-solar-card`; sensors *Solar forecast 24 h* and *Effective peak power*.
+- **Manual backup reserve**: switch *Backup reserve automatic* and number *Backup reserve manual* (on-grid discharge limit 0x3644, 5–95 %); written with the SOC rules and written again at most every 10 min if changed elsewhere; controls in the grid charging card.
 - Dashboard file: new 4th tab *Solarprognose* with the solar card (48 h history).
 
 ## 2.1.0b2

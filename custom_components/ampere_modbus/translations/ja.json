@@ -408,6 +408,9 @@
       },
       "gridcharge_predictive": {
         "name": "系統充電の予測モード"
+      },
+      "backup_reserve_auto": {
+        "name": "バックアップ残量の自動設定"
       }
     },
     "select": {
@@ -547,6 +550,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "暗い凪のしきい値"
+      },
+      "backup_reserve_manual_soc": {
+        "name": "バックアップ残量（手動）"
       },
       "reg_charge_slot_enable": {
         "name": "充電時間帯の有効化マスク"

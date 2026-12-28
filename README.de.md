@@ -95,6 +95,7 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Alle Register lesen | erweiterte Registertabelle (gestaffelt, KiwiGrid-verträglich) | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden | **aus** |
 | Expertenmodus | zusätzlich Expertenregister schreibbar | aus |
+| **Schreiben nur durch Administratoren** | Nutzer ohne Admin-Rechte können alles sehen, aber nichts ändern, was in den Wechselrichter schreibt; Automationen sind nicht betroffen | **an** |
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
@@ -157,7 +158,7 @@ Beide Lernmodule können neu beginnen:
 
 ### Backup-Reserve und Prognose-Eingang
 - Sensor *Backup-Reserve* (kWh) = (Entladegrenze netzparallel 0x3644 − Inselgrenze 0x3645) × Kapazität, als Echtzeitwert aufgezeichnet. Vorschau: Erreicht die Dunkelflaute-Wahrscheinlichkeit die Schwelle (Zahl *Dunkelflaute-Schwelle*, Standard 50 %), wird die Reserve für 12 Stunden des gelernten Nachtverbrauchs × 1,2 gezeigt (nur Vorschau, noch kein Schreiben).
-- **Reserve von Hand** (bis die Automatik schreibt): Schalter *Backup-Reserve automatisch* aus und *Backup-Reserve manuell* einstellen (Entladegrenze netzparallel in %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 (braucht *Schreiben erlauben*), prüft die Ladezustandsregeln (> Inselgrenze + 5, < Ladegrenze − 5) und schreibt höchstens alle 10 Minuten neu, wenn etwas anderes den Wert ändert (KiwiGrid-/EKD-HEMS abschalten). Zurück auf automatisch bleibt der Wert im Wechselrichter, wie er ist.
+- **Reserve von Hand** (bis die Automatik schreibt): Schalter *Backup-Reserve automatisch* aus und *Backup-Reserve manuell* einstellen (Entladegrenze netzparallel in %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 (braucht *Schreiben erlauben*), prüft die Ladezustandsregeln (> Inselgrenze + 5, < Ladegrenze − 5) und schreibt nach 10 Minuten neu, wenn etwas anderes den Wert ändert (bei weiteren Änderungen in doppelt so langen Abständen bis 6 h) (KiwiGrid-/EKD-HEMS abschalten). Zurück auf automatisch bleibt der Wert im Wechselrichter, wie er ist.
 - Ein äußerer Regelkreis kann PV-Prognose und Dunkelflaute-Wahrscheinlichkeit liefern (15-Minuten-Reihen, bis zwei Tage, 36 h gültig):
 
 ```yaml
@@ -210,6 +211,10 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 ## Sicherheit und Parallelbetrieb mit KiwiGrid/EKD
 
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme. Die Integration erkennt fremde Änderungen und zieht sich zurück.
+- **Nur Administratoren schreiben** (Option, Standard an): Register, Netzladen, Solarverschiebung, Reserve und `set_forecast` lehnen Änderungen von Nutzern ohne Admin-Rechte ab; Automationen und Skripte ohne Benutzer bleiben erlaubt. Jeder Schreibvorgang nennt den Nutzer im Log.
+- **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.
+- **Neustart und Neuladen**: Stopp, Entladen und Neuladen warten auf einen laufenden Schritt und stellen dann zurück (Bremse, Ladefenster).
+- **Antworten der Prognoseanbieter** werden auf Größe und Plausibilität geprüft; eine verspätete Modbus-Antwort wird nicht als Antwort auf die nächste Anfrage genommen.
 - Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
 - Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
 - Für die Ladegrenzen gelten zwei Schutzregeln: Ladegrenze > Entladegrenze netzparallel + 5, und Entladegrenze netzparallel > Inselgrenze + 5.

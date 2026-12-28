@@ -2,6 +2,27 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.3.0b1 – hardening
+Result of two independent hardening tests (operating logic under timing, restarts and errors; security review structured by MITRE ATT&CK for ICS and Enterprise).
+
+**Breaking:** new option *Writes only by administrators* (on by default). Users without admin rights can still see everything but no longer change settings that write to the inverter; automations and scripts started by the system are not affected. The action `ampere_modbus.set_forecast` called by a user needs admin rights as well (a long-lived token of an admin user).
+
+- **Restart and reload are safe**: on Home Assistant stop the brake (0x364D) and the charge window are now really restored (the hub only blocks reads and writes after its own shutdown, not while Home Assistant is stopping). Unload, reload and stop wait for a running grid-charging or solar-shift step before restoring, so original values can no longer be lost. The manual backup reserve is saved immediately and on unload.
+- **No write storms after errors**: grid charging, solar shift and the manual reserve wait 5 min after a failed write, doubling up to 2 h; a value that breaks a SOC rule is not retried until a limit or the target changes; a reserve fight with another system backs off from 10 min up to 6 h. A global write budget in the hub (at most 20 writes per register per hour and 150 per day, commands excluded) protects the inverter's memory against loops.
+- **Protective SOC rules** are checked against 0x3644–0x3646 read fresh under the write lock (no longer against older poll data, also without *Read all registers*).
+- The solar shift no longer overwrites a charge power limit that was changed elsewhere while braking (activity event *Charge power limit changed elsewhere*). Grid charging only compares its own bit of 0x3604 (other charge windows may be changed by the user).
+- *Clear fault history* needs expert mode (acknowledging the current fault stays allowed); its button starts disabled. Command presses are never merged.
+- Writes record the user in the log.
+- **Input validation**: NaN and infinite numbers are refused everywhere (entities, settings, registers). Stored settings are checked against their limits on load. Unit ID 0–247, polling interval 5–300 s.
+- **Forecast providers**: answers are limited to 2 MB, parsed off the event loop, no redirects; values are checked for plausibility (finite, 0 … 1500 W/m², period 5–60 min, ±3/4 days, at most 2000 rows); the error statistics ignore non-finite values; error texts are shortened.
+- **Modbus**: bytes waiting before a request (a late or unsolicited answer) reset the connection instead of being taken as the answer.
+- **Solcast key** is no longer sent back to the browser in the options; empty field = keep, separate *Remove Solcast* checkbox.
+- Help pages: the generator escapes link and image attributes, allows only safe targets and checks the result.
+- **Restores are never blocked**: writes that hand the inverter back (charge window off, original app mode, original charge power limit on stop, unload or switch-off) are counted but never stopped by the write budget. Switching grid charging to *off* or switching the solar shift off is tried at once, also during an error pause; later attempts follow the backoff. A brake change whose Modbus answer was lost is no longer mistaken for a change by another system.
+- Forecast downloads are read in pieces up to the 2 MB limit (large answers from the network were cut before). The Solcast site list in the options is limited the same way.
+- A failed platform setup also releases the solar forecast, the reserve model and the activity log.
+- Cards: an old error no longer hides the live status; a value can be sent again right after an error; the solar shift slider no longer blocks updates when dragged back to its start value.
+
 ## 2.2.0b4
 - **Fix: manual backup reserve changed twice in quick succession.** A new value set while the previous one was still being written (write, settle, read-back) was dropped; the feedback then reported "changed by another system" and the value was only written again after 10 minutes. Now the newest value is written right after the running write, a new target is never throttled, and "changed by another system" (and its activity event) only appears when the inverter had confirmed exactly this target before. A target that is not written yet shows "checking" or "not written yet".
 - **Generalised for every setting that writes to the inverter**: the hub coalesces quick repeated writes of the same register ("latest wins": no value lost, intermediate values skipped, each caller gets the result of the value written after it; an invalid newest value fails only for its caller). `hub.write_pending(key)` tells controllers that a write is running; grid charging no longer reports an override for a register that is being written, the reserve feedback shows "checking". The solar shift runs a tick requested during a running one right afterwards (a changed brake power or limit no longer waits for the next minute). The grid charging and solar shift cards send each slider value only once.

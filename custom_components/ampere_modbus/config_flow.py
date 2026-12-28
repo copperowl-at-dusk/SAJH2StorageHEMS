@@ -7,6 +7,7 @@ them.  Writing to the inverter stays off until the user enables it here.
 
 from __future__ import annotations
 
+import json
 import ipaddress
 import re
 from typing import Any
@@ -478,12 +479,20 @@ async def _solcast_sites(hass, api_key: str) -> tuple[list[dict[str, str]], str 
         session = async_get_clientsession(hass)
         async with asyncio.timeout(20):
             async with session.get("https://api.solcast.com.au/rooftop_sites?format=json",
-                                   headers={"Authorization": f"Bearer {api_key}"}) as resp:
+                                   headers={"Authorization": f"Bearer {api_key}"},
+                                   allow_redirects=False) as resp:
                 if resp.status in (401, 403):
                     return [], "solcast_auth"
-                if resp.status >= 400:
+                if resp.status >= 300:
                     return [], "solcast_connect"
-                data = await resp.json(content_type=None)
+                # At most 1 MB: the site list is small; read in pieces.
+                body, size = [], 0
+                async for chunk in resp.content.iter_chunked(65536):
+                    size += len(chunk)
+                    if size > 1_000_000:
+                        return [], "solcast_connect"
+                    body.append(chunk)
+        data = json.loads(b"".join(body))
     except Exception:  # network, timeout, invalid JSON
         return [], "solcast_connect"
     sites = []

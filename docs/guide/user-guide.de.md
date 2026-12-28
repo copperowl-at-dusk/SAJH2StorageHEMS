@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch MAG-Ampere-Storage-Pro-Connect
 
-Stand: Version 2.2.0b4. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 2.3.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -150,7 +150,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 **Automatisch (Vorschau):** Erreicht die Dunkelflaute-Wahrscheinlichkeit die *Dunkelflaute-Schwelle*, zeigt die Karte die Reserve für 12 h des gelernten Nachtverbrauchs × 1,2. Es wird noch nichts geschrieben.
 
-**Von Hand:** Schalter *Backup-Reserve automatisch* aus, Regler *Backup-Reserve manuell* setzen (5–95 %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 und prüft die Schutzregeln (Wert > Inselgrenze + 5 und < Ladegrenze − 5). Ändert ein anderes System den Wert, schreibt sie höchstens alle 10 min neu.
+**Von Hand:** Schalter *Backup-Reserve automatisch* aus, Regler *Backup-Reserve manuell* setzen (5–95 %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 und prüft die Schutzregeln (Wert > Inselgrenze + 5 und < Ladegrenze − 5). Ändert ein anderes System den Wert, schreibt sie nach 10 min neu, bei weiteren Änderungen in doppelt so langen Abständen bis 6 h.
 
 **Erwartetes Verhalten:** Zurück auf *automatisch* bleibt der zuletzt geschriebene Wert im Wechselrichter stehen. Ohne *Schreiben erlauben* zeigt die Karte „Schreiben ist ausgeschaltet“.
 
@@ -217,6 +217,7 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | Alle Register lesen | erweiterte Registertabelle, gestaffelt und KiwiGrid-verträglich | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden; ohne dies plant alles nur | **aus** |
 | Expertenmodus | zusätzlich Expertenregister schreibbar | aus |
+| **Schreiben nur durch Administratoren** | Nutzer ohne Admin-Rechte können alles sehen, aber nichts ändern, was in den Wechselrichter schreibt; Automationen sind nicht betroffen | **an** |
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
 | Abwesenheitskalender | Termine markieren Abwesenheit | – |
@@ -327,6 +328,10 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 ## 8. Sicherheit und Parallelbetrieb
 
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme.
+- **Nur Administratoren schreiben** (Option, Standard an): Register, Netzladen, Solarverschiebung, Reserve und `set_forecast` lehnen Änderungen von Nutzern ohne Admin-Rechte ab; Automationen und Skripte ohne Benutzer bleiben erlaubt. Jeder Schreibvorgang nennt den Nutzer im Log.
+- **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.
+- **Neustart und Neuladen**: Stopp, Entladen und Neuladen warten auf einen laufenden Schritt und stellen dann zurück (Bremse, Ladefenster).
+- **Antworten der Prognoseanbieter** werden auf Größe und Plausibilität geprüft; eine verspätete Modbus-Antwort wird nicht als Antwort auf die nächste Anfrage genommen.
 - Die Integration erkennt fremde Änderungen beim Netzladen und schaltet die Steuerung ab; die manuelle Reserve schreibt höchstens alle 10 min neu. Die Solarverschiebung prüft 0x364D nur vor dem Bremsen (ist der Wert schon niedriger, bremst sie an dem Tag nicht).
 - Beim Beenden von Home Assistant stellen Netzladen und Solarverschiebung zurück, was sie geändert haben; die manuelle Reserve behält ihren Wert absichtlich.
 - **Netzwerk:** Modbus TCP kennt keine Anmeldung. Den Wechselrichter in ein eigenes Netzsegment stellen, Port 502 nie ins Internet freigeben.

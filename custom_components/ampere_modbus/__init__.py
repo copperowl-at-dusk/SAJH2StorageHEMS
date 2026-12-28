@@ -280,6 +280,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Undo everything; the controllers restore inverter settings they changed.
         await shift.async_unload()
         await gridcharge.async_unload()
+        # Solar, reserve and activity log hold timers, a hub listener and pending saves: release them too.
+        for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
+                      hass.data[DOMAIN][entry.entry_id].get("activity")):
+            if model is not None:
+                try:
+                    await model.async_unload()
+                except Exception:  # noqa: BLE001 - cleanup must go on
+                    _LOGGER.debug("Cleanup after failed setup", exc_info=True)
         forecast.async_unload()
         balance.async_unload()
         await _async_shutdown_hub(hub)

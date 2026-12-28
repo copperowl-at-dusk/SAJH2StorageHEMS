@@ -81,6 +81,7 @@ class ShiftController:
         self.saved_limit: Optional[float] = None    # set = brake active (single source of truth)
         self.pending: list[dict[str, Any]] = []     # finished days whose balance is still missing
         self._applied_pct: Optional[float] = None
+        self._attempted_pct: Optional[float] = None  # last brake value sent (answer may have been lost)
         self.error: Optional[list] = None   # problem as language-neutral message part
         self.result = ShiftResult("off", t(self.lang, "sh_off"), parts=[msg("sh_off")])
         self._store = Store(hass, 1, f"{DOMAIN}.shift.{entry.entry_id}")
@@ -309,6 +310,10 @@ class ShiftController:
         if turned_off and st and st.shift and not st.released_at:
             st.released_at = dt_util.now().isoformat()
             st.release_reason = "mode_off" if key == "mode" else "control_off"
+        if turned_off:
+            # The user's switch-off is tried at once, even during an error pause;
+            # later attempts follow the normal backoff again.
+            self._error_count, self._pause_until = 0, None
         await self._async_save()
         await self._async_tick()
 
@@ -458,7 +463,7 @@ class ShiftController:
         elif not want and self.braking:
             reason = (st.release_reason if st else None) or "end"
             # Switched off by the user: release even during an error pause.
-            await self._async_release_limit(reason, force=reason in ("mode_off", "control_off"))
+            await self._async_release_limit(reason)
 
     def _paused(self) -> bool:
         """True while the controller waits after write errors (5 min, doubling up to 2 h)."""
@@ -492,6 +497,8 @@ class ShiftController:
                 # Save before writing so a crash can still restore it.
                 self.saved_limit = current if current is not None else 110.0
                 await self._async_save()
+            # Remember the value before sending: if the answer is lost, the inverter may hold it anyway.
+            self._attempted_pct = pct
             await self.hub.async_write_value(LIMIT_KEY, pct)
             # Activity log: the brake starts (or its power changes), with today's decision.
             try:
@@ -529,18 +536,20 @@ class ShiftController:
         try:
             # Read the limit fresh: if it no longer holds our brake value, the user or another
             # system changed it – keep their value and forget ours.
-            if self._applied_pct is not None:
+            if self._applied_pct is not None or self._attempted_pct is not None:
                 fresh = await self.hub.async_read_values([LIMIT_KEY])
                 current = _num(fresh.get(LIMIT_KEY))
-                if current is not None and abs(current - self._applied_pct) > 0.6:
+                ours = [v for v in (self._applied_pct, self._attempted_pct) if v is not None]
+                if current is not None and all(abs(current - v) > 0.6 for v in ours):
                     _LOGGER.info("Solar shift: limit changed elsewhere to %s %%; not restoring %s %%",
                                  current, self.saved_limit)
                     self._log("override", msg("sh_override", pct=f"{current:.0f}"), pct=current)
                     self.saved_limit = None
                     self._applied_pct = None
+                    self._attempted_pct = None
                     await self._async_save()
                     return
-            await self.hub.async_write_value(LIMIT_KEY, self.saved_limit)
+            await self.hub.async_write_value(LIMIT_KEY, self.saved_limit, restore=True)
             _LOGGER.info("Solar shift: charge power limit back to %s %% (%s)", self.saved_limit, reason)
             try:
                 self._log("release", reason_part(reason), reason=reason, pct=self.saved_limit)
@@ -548,6 +557,7 @@ class ShiftController:
                 _LOGGER.debug("Activity event could not be recorded", exc_info=True)
             self.saved_limit = None
             self._applied_pct = None
+            self._attempted_pct = None
             self._error_count, self._pause_until = 0, None
             await self._async_save()
         except Exception as err:

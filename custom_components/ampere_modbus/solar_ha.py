@@ -236,9 +236,15 @@ class SolarForecast:
                     raise src.SourceError(f"HTTP {resp.status}")
                 if (resp.content_length or 0) > MAX_BODY:
                     raise src.SourceError("answer too large")
-                body = await resp.content.read(MAX_BODY + 1)
-                if len(body) > MAX_BODY:
-                    raise src.SourceError("answer too large")
+                # Read the whole body in pieces; one read() only returns what is buffered.
+                parts: list[bytes] = []
+                size = 0
+                async for chunk in resp.content.iter_chunked(65536):
+                    size += len(chunk)
+                    if size > MAX_BODY:
+                        raise src.SourceError("answer too large")
+                    parts.append(chunk)
+                body = b"".join(parts)
         try:
             return await self.hass.async_add_executor_job(json.loads, body)
         except ValueError as err:

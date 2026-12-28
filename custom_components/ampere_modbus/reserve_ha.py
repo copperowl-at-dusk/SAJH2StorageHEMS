@@ -83,7 +83,6 @@ class ReserveModel:
         """Load learned daily loads and the threshold."""
         stored = await self._store.async_load() or {}
         self.learner = DailyLoadLearner(stored.get("learner"))
-        self.threshold = float(stored.get("threshold", DEFAULT_THRESHOLD))
         self.manual = bool(stored.get("manual", False))
         soc = _num(stored.get("manual_soc"))
         # Stored values are checked again (a damaged or edited store must not bypass the limits).

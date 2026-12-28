@@ -211,6 +211,16 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(hub_mod.WriteNotAllowedError):
             await self.hub.async_write_value("bat_charge_power_limit", 80)
         self.assertEqual(self.inv.registers[0x364D], 700)
+        # A restore (release on stop/unload) is never blocked by the budget.
+        self.assertEqual(await self.hub.async_write_value("bat_charge_power_limit", 110, restore=True), 110.0)
+        self.assertEqual(self.inv.registers[0x364D], 1100)
+
+    def test_fault_history_check_takes_every_spelling_of_one(self) -> None:
+        """1, 1.0, True and "01" all count as 'clear history'; 0 and text do not."""
+        for v in (1, 1.0, True, "01", "1"):
+            self.assertTrue(hub_mod._is_one(v), v)
+        for v in (0, 2, "x", None):
+            self.assertFalse(hub_mod._is_one(v), v)
 
     async def test_restore_works_while_home_assistant_stops(self) -> None:
         """HA is already 'stopping' when the stop event fires: restoring writes and reads must still work."""

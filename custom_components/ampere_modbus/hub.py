@@ -57,6 +57,14 @@ from .registers import (
 _LOGGER = logging.getLogger(__name__)
 
 
+def _is_one(value: Any) -> bool:
+    """True for every spelling of 1 (1, 1.0, True, "01"); used for the fault-history command."""
+    try:
+        return float(value) == 1.0
+    except (TypeError, ValueError):
+        return False
+
+
 class WriteNotAllowedError(Exception):
     """Writing is not allowed for this register or in this configuration."""
 
@@ -177,6 +185,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self._budget_warned: set[str] = set()
         # Writes in progress per register key (coalescing, see async_write_value).
         self._write_active: set[str] = set()
+        self._write_restore: set[str] = set()  # keys whose running write is a restore (no budget)
         self._write_next: dict[str, Any] = {}
         self._write_waiters: dict[str, asyncio.Future] = {}
         self.config_read_at = None   # last complete read of the settings blocks (UTC)
@@ -639,7 +648,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         """True while a write of this register is running or queued (callers skip comparisons then)."""
         return key in self._write_active
 
-    async def async_write_value(self, key: str, value: Any, user_id: Optional[str] = None) -> Any:
+    async def async_write_value(self, key: str, value: Any, user_id: Optional[str] = None,
+                                restore: bool = False) -> Any:
         """Write one register value; quick repeated changes of the same register are coalesced.
 
         While a write of ``key`` runs, a newer value is not dropped and not queued
@@ -647,11 +657,18 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         the running write ("latest wins").  Callers that joined wait for the write
         of the value that followed them and get its result or error.  Different
         registers are written in call order as before.
+
+        ``restore=True`` marks a write that puts the inverter back to its own
+        setting (release on stop, unload or switch-off); it is counted but never
+        blocked by the write budget, so a used-up budget cannot leave a window
+        or a charge brake active.
         """
         reg = CONTROL_BY_KEY.get(key)
         # Commands (write-only registers) are never merged: every press is sent.
         if reg is not None and reg.access == "W":
             return await self._async_write_value_once(key, value, user_id=user_id)
+        if restore:
+            self._write_restore.add(key)
         if key in self._write_active:
             self._write_next[key] = (value, user_id)
             fut = self._write_waiters.get(key)
@@ -664,7 +681,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         result: Any = None
         try:
             try:
-                result = await self._async_write_value_once(key, value, user_id=user_id)
+                result = await self._async_write_value_once(key, value, user_id=user_id,
+                                                            restore=key in self._write_restore)
             except Exception as err:  # noqa: BLE001 - re-raised below after the queued value
                 first_error = err
             # Values that arrived during the write: write only the newest one.
@@ -672,7 +690,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 newest, newest_user = self._write_next.pop(key)
                 fut = self._write_waiters.pop(key, None)
                 try:
-                    res = await self._async_write_value_once(key, newest, user_id=newest_user)
+                    res = await self._async_write_value_once(key, newest, user_id=newest_user,
+                                                             restore=key in self._write_restore)
                     if fut is not None and not fut.done():
                         fut.set_result(res)
                 except Exception as err:  # noqa: BLE001 - goes to the caller of that value
@@ -685,6 +704,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     raise
         finally:
             self._write_active.discard(key)
+            self._write_restore.discard(key)
             self._write_next.pop(key, None)
             fut = self._write_waiters.pop(key, None)
             if fut is not None and not fut.done():
@@ -693,7 +713,8 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             raise first_error
         return result
 
-    async def _async_write_value_once(self, key: str, value: Any, user_id: Optional[str] = None) -> Any:
+    async def _async_write_value_once(self, key: str, value: Any, user_id: Optional[str] = None,
+                                      restore: bool = False) -> Any:
         """Write one register value with range check, read-modify-write and read-back.
 
         Args:
@@ -723,7 +744,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                          note=reg.note or t(lang, "not_released"))
 
         # Clearing the fault history erases evidence: expert mode only (acknowledging the current fault stays allowed).
-        if key == "cmd_clear_faults" and str(value) == "1" and not self.expert_enabled:
+        if key == "cmd_clear_faults" and _is_one(value) and not self.expert_enabled:
             raise tagged(WriteNotAllowedError, lang, "expert_only", name=f"{reg.name} (history)")
         if asyncio.get_running_loop().time() < self._suspend_until:
             raise tagged(WriteNotAllowedError, lang, "comm_paused")
@@ -731,7 +752,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         if isinstance(value, float) and not math.isfinite(value):
             raise tagged(RegisterValueError, lang, "value_not_finite", name=reg.name)
         # Write budget per register: protects the inverter's memory against loops.
-        if reg.access != "W":
+        if reg.access != "W" and not restore:
             self._check_write_budget(key, reg, lang)
 
         async with self._io_lock:

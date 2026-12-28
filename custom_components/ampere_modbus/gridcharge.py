@@ -327,6 +327,10 @@ class GridChargeController:
             value = max(lo, min(hi, fv))
         if key == "predictive":
             value = bool(value)
+        if key == "mode" and value == "off":
+            # Switching off must take effect at once, also during an error pause.
+            self._pause_until = None
+            self._error_count = 0
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
@@ -589,9 +593,12 @@ class GridChargeController:
         self._applied_until = None
         return True
 
-    async def _write(self, key: str, value: Any) -> None:
-        """Write one register value through the hub (with read-back check)."""
-        await self.hub.async_write_value(key, value)
+    async def _write(self, key: str, value: Any, restore: bool = False) -> None:
+        """Write one register value through the hub (with read-back check).
+
+        ``restore`` marks writes that hand the inverter back (never blocked by the write budget).
+        """
+        await self.hub.async_write_value(key, value, restore=restore)
 
     async def _async_engage(self, start: str, end: str, pct: int, now: datetime) -> None:
         """Write charge slot 7 and switch to time-of-use mode."""
@@ -655,13 +662,13 @@ class GridChargeController:
             fresh = await self.hub.async_read_values(FRESH_KEYS)
             mask = int(fresh["charge_slot_enable"])
             if mask & SLOT_BIT:
-                await self._write("charge_slot_enable", mask & ~SLOT_BIT)
+                await self._write("charge_slot_enable", mask & ~SLOT_BIT, restore=True)
             if self._saved:
                 # only restore what still holds our value (otherwise another system took over)
                 if int(fresh["app_mode"]) == 1 and self._saved["app_mode"] != 1:
-                    await self._write("app_mode", self._saved["app_mode"])
+                    await self._write("app_mode", self._saved["app_mode"], restore=True)
                 if int(fresh["tou_outside_mode"]) == 1 and self._saved["tou_outside_mode"] != 1:
-                    await self._write("tou_outside_mode", self._saved["tou_outside_mode"])
+                    await self._write("tou_outside_mode", self._saved["tou_outside_mode"], restore=True)
             # Forget everything about our change.
             self._saved = None
             self._applied = None

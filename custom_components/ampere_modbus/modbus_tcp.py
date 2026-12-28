@@ -161,6 +161,13 @@ class ModbusTcpClient:
                 raise ModbusConnectionError("Not connected")
             assert self._reader is not None and self._writer is not None
 
+            # Bytes already waiting before a request are an unsolicited or stale answer
+            # (e.g. a late reply with transaction id 0): drop the connection instead of
+            # taking them as the answer to this request.
+            if len(getattr(self._reader, "_buffer", b"")) or self._reader.at_eof():
+                await self.close()
+                raise ModbusConnectionError("Unsolicited data before request; connection reset")
+
             # Build and send the frame, then read header and body.
             tid = self._next_transaction_id()
             mbap = struct.pack(">HHHB", tid, 0, len(pdu) + 1, unit)

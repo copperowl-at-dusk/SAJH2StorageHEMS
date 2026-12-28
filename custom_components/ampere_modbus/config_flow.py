@@ -19,6 +19,8 @@ import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_WRITE_ADMIN_ONLY,
+    DEFAULT_WRITE_ADMIN_ONLY,
     CONF_UNIT,
     DEFAULT_NAME,
     DEFAULT_PORT,
@@ -94,11 +96,11 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_UNIT,
                 default=defaults.get(CONF_UNIT, DEFAULT_UNIT),
-            ): cv.positive_int,
+            ): vol.All(vol.Coerce(int), vol.Range(min=0, max=247)),
             vol.Optional(
                 CONF_SCAN_INTERVAL,
                 default=defaults.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-            ): cv.positive_int,
+            ): vol.All(vol.Coerce(int), vol.Range(min=5, max=300)),
 
             # Technical system parameters
             vol.Optional(
@@ -170,6 +172,10 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_EXPERT_WRITE,
                 default=defaults.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+            ): cv.boolean,
+            vol.Optional(
+                CONF_WRITE_ADMIN_ONLY,
+                default=defaults.get(CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY),
             ): cv.boolean,
 
             # Grid charging (prices from the Tibber integration, optional PV forecast)
@@ -246,6 +252,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         (CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
         (CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
         (CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+        (CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY),
     ):
         normalized[key] = bool(normalized.get(key, default))
 
@@ -412,7 +419,12 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             api_key = (user_input.get(CONF_SOLCAST_API_KEY) or "").strip()
-            if not api_key:
+            if not api_key and not user_input.get("solcast_remove"):
+                # Empty field = keep the stored key (it is never shown again); with a key: choose the rooftop again.
+                api_key = (cur.get(CONF_SOLCAST_API_KEY) or "").strip()
+                if not api_key:
+                    return self._save({})
+            if user_input.get("solcast_remove"):
                 changes = {CONF_SOLCAST_API_KEY: None, CONF_SOLCAST_SITE: None}
                 if not (cur.get(CONF_USE_OPEN_METEO, True) or cur.get(CONF_USE_FORECAST_SOLAR, True)):
                     changes[CONF_SOLAR_ENABLED] = False    # no source left: switch the forecast off
@@ -423,10 +435,14 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
             else:
                 self._solcast_key, self._solcast_sites = api_key, sites
                 return await self.async_step_solcast_site()
-        schema = vol.Schema({
-            vol.Optional(CONF_SOLCAST_API_KEY, description={"suggested_value": cur.get(CONF_SOLCAST_API_KEY) or ""}):
+        # The stored key is not sent back to the browser.
+        fields = {
+            vol.Optional(CONF_SOLCAST_API_KEY):
                 selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
-        })
+        }
+        if cur.get(CONF_SOLCAST_API_KEY):
+            fields[vol.Optional("solcast_remove", default=False)] = cv.boolean
+        schema = vol.Schema(fields)
         return self.async_show_form(step_id="solcast", data_schema=schema, errors=errors,
                                     description_placeholders={"url": "https://solcast.com.au/free-rooftop-solar-forecasting"})
 
@@ -471,7 +487,10 @@ async def _solcast_sites(hass, api_key: str) -> tuple[list[dict[str, str]], str 
     except Exception:  # network, timeout, invalid JSON
         return [], "solcast_connect"
     sites = []
-    for row in (data or {}).get("sites") or []:
+    rows = data.get("sites") if isinstance(data, dict) else None
+    for row in (rows if isinstance(rows, list) else [])[:100]:
+        if not isinstance(row, dict):
+            continue
         rid = row.get("resource_id")
         if not rid:
             continue

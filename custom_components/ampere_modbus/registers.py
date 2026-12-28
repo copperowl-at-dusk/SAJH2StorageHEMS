@@ -23,6 +23,8 @@ Terms:
 
 from __future__ import annotations
 
+import math
+
 import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, time
@@ -726,6 +728,8 @@ def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list
         raw = iv
     else:
         fv = float(value)
+        if not math.isfinite(fv):
+            raise RegisterValueError(f"{reg.key}: not a finite number")
         if reg.min is not None and fv < reg.min - 1e-9:
             raise RegisterValueError(f"{reg.key}: {fv} < min {reg.min}")
         if reg.max is not None and fv > reg.max + 1e-9:
@@ -745,6 +749,11 @@ def encode_reg(reg: Reg, value: Any, current_word: Optional[int] = None) -> list
     if not 0 <= raw <= 0xFFFF:
         raise RegisterValueError(f"{reg.key}: uint16 out of range")
     return [raw]
+
+
+# The three state-of-charge limits checked together (0x3644 on-grid, 0x3645 off-grid, 0x3646 upper).
+SOC_RULE_KEYS = ("ongrid_discharge_depth", "offgrid_discharge_depth", "charge_upper_limit")
+SOC_RULE_START = 0x3644
 
 
 def check_soc_rules(key: str, value: float, data: dict[str, Any]) -> Optional[tuple[str, dict[str, Any]]]:

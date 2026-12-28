@@ -93,6 +93,9 @@ class Stat:
 
     def update(self, f: float, y: float, cs: float, now_key: int) -> None:
         """Add one quarter hour: forecast f, measured y, clear-sky energy cs (all kWh)."""
+        # A non-finite value would poison the sums for good: ignore it.
+        if not all(math.isfinite(x) for x in (f, y, cs)) or cs <= 0:
+            return
         # Forget with the half-life (time based, so night gaps do not matter).
         if self.t is not None:
             decay = 0.5 ** ((now_key - self.t) / 1440.0 / HALF_LIFE_DAYS)
@@ -120,8 +123,11 @@ class Stat:
     def from_dict(cls, d: Any) -> "Stat":
         """Statistics from the store (broken values give an empty statistic)."""
         try:
-            return cls(float(d["sff"]), float(d["sfy"]), float(d["sw"]), float(d["se"]), float(d["se2"]),
-                       int(d["n"]), int(d["t"]) if d.get("t") is not None else None)
+            st = cls(float(d["sff"]), float(d["sfy"]), float(d["sw"]), float(d["se"]), float(d["se2"]),
+                     int(d["n"]), int(d["t"]) if d.get("t") is not None else None)
+            if not all(math.isfinite(x) for x in (st.sff, st.sfy, st.sw, st.se, st.se2)):
+                raise ValueError("not finite")
+            return st
         except (KeyError, TypeError, ValueError):
             return cls()
 
@@ -212,7 +218,7 @@ class PlantFilter:
             f = cls(float(d["k"]), float(d["d"]), float(d["p11"]), float(d["p12"]), float(d["p22"]),
                     int(d["t"]) if d.get("t") is not None else None, int(d.get("n", 0)), int(d.get("rejected", 0)),
                     int(d["first"]) if d.get("first") is not None else None)
-            if not (0.2 * k0 <= f.k <= 3 * k0):
+            if not all(math.isfinite(x) for x in (f.k, f.d, f.p11, f.p12, f.p22)) or not (0.2 * k0 <= f.k <= 3 * k0):
                 raise ValueError("implausible")
             return f
         except (KeyError, TypeError, ValueError):

@@ -310,10 +310,15 @@ class AmpereGridChargeCard extends HTMLElement {
 
   // ------------------------------------------------------------------ actions
   _call(domain, service, data) {
-    return this._hass.callService(domain, service, data).catch((err) => {
-      this._error = err?.message || String(err);
-      this._render();
-    });
+    return this._hass.callService(domain, service, data)
+      // Success: an old error must not hide the live status any more.
+      .then(() => { if (this._error) { this._error = null; this._render(); } })
+      .catch((err) => {
+        this._error = err?.message || String(err);
+        // The same value may be sent again right away after an error.
+        if (this._sent) for (const k of Object.keys(this._sent)) if (this._attrs?.entities?.[k] === data?.entity_id) delete this._sent[k];
+        this._render();
+      });
   }
 
   /** Switch the mode select (sends the option key off/limit/auto). */
@@ -586,7 +591,7 @@ class AmpereGridChargeCard extends HTMLElement {
   _slider(key, label, value, min, max, step, unit, digits) {
     return `<div class="srow">
       <div class="slabel"><span>${gcEsc(label)}</span><b id="v-${key}">${gcEsc(this._num(value, digits, unit))}</b></div>
-      <input type="range" aria-label="${gcEsc(label)}" data-key="${key}" data-unit="${gcEsc(unit)}" data-digits="${digits}" min="${min}" max="${max}" step="${step}" value="${value}">
+      <input type="range" aria-label="${gcEsc(label)}" data-key="${key}" data-unit="${gcEsc(unit)}" data-digits="${digits}" min="${Number(min)}" max="${Number(max)}" step="${Number(step)}" value="${Number(value)}">
     </div>`;
   }
 

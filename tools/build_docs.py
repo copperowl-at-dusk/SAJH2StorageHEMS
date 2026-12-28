@@ -233,16 +233,33 @@ def _inline(s: str) -> str:
 
     s = re.sub(r"`([^`]+)`", keep, s)
     s = html.escape(s, quote=False)
-    s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: f'<img src="{_img(m.group(2))}" alt="{m.group(1)}">', s)
-    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: f'<a href="{_href(m.group(2))}">{m.group(1)}</a>', s)
+    # Attribute values are escaped again (quotes) and only safe targets are allowed.
+    s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)",
+               lambda m: f'<img src="{_attr(_img(m.group(2)))}" alt="{_attr(m.group(1))}">', s)
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: f'<a href="{_attr(_href(m.group(2)))}">{m.group(1)}</a>', s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
     s = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"<i>\1</i>", s)
     return re.sub("\x00(\\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
 
+def _attr(value: str) -> str:
+    """HTML attribute value: unescape the text escaping, then escape with quotes."""
+    return html.escape(html.unescape(value), quote=True)
+
+
+def _safe(target: str) -> str:
+    """Only https links, in-page anchors and relative files of the guide; anything else becomes '#'."""
+    t = html.unescape(target).strip()
+    if t.startswith(("https://", "#")):
+        return t
+    if re.match(r"^[\w./-]+(\.html|\.svg|\.png|\.md)(#[\w-]*)?$", t) and ":" not in t:
+        return t
+    return "#"
+
+
 def _img(src: str) -> str:
     """Images of the guide live next to the help page."""
-    return src.rsplit("/", 1)[-1] if src.startswith("../images/diagram-") else src
+    return _safe(src.rsplit("/", 1)[-1] if src.startswith("../images/diagram-") else src)
 
 
 def _href(href: str) -> str:
@@ -252,7 +269,7 @@ def _href(href: str) -> str:
         return f"{m.group(1)}.html{m.group(2) or ''}"
     if href.startswith("../../"):
         return "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/" + href[6:]
-    return href
+    return _safe(href)
 
 
 def slug(text: str) -> str:
@@ -384,6 +401,12 @@ def main() -> None:
         (HELP / f"{lang}.html").write_text(PAGE.format(lang=lang, title=html.escape(title), nav=nav, body=markdown(md)),
                                           encoding="utf-8")
     (HELP / "index.html").write_text(INDEX, encoding="utf-8")
+    # Safety check: no event handlers or javascript: URLs, scripts only in index.html.
+    for page in HELP.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        bad = re.search(r"\son\w+\s*=|javascript:", text, re.I)
+        if bad or (page.name != "index.html" and "<script" in text.lower()):
+            raise SystemExit(f"unsafe content in {page.name}: {bad.group(0) if bad else '<script>'}")
     print("written: diagrams and help pages for", ", ".join(LANGS))
 
 

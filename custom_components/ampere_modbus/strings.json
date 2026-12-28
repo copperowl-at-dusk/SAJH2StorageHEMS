@@ -20,6 +20,7 @@
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (expert registers writable)",
+          "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)"
@@ -65,6 +66,7 @@
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (expert registers writable)",
+          "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)"
@@ -84,9 +86,10 @@
       },
       "solcast": {
         "title": "Add Solcast",
-        "description": "1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. Leave the field empty to remove Solcast.",
+        "description": "1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. A stored key is not shown again: leave the field empty to keep it, or tick “Remove Solcast”.",
         "data": {
-          "solcast_api_key": "API key"
+          "solcast_api_key": "API key",
+          "solcast_remove": "Remove Solcast"
         }
       },
       "solcast_site": {
@@ -811,6 +814,15 @@
     },
     "comm_paused": {
       "message": "Communication paused after errors; writing resumes after the next successful poll."
+    },
+    "admin_only": {
+      "message": "Only administrators may change settings that write to the inverter (option \"Writes only by administrators\")."
+    },
+    "value_not_finite": {
+      "message": "{name}: not a valid number."
+    },
+    "write_budget": {
+      "message": "{name}: too many writes (at most {hour} per hour and {day} per day) – writing paused to protect the inverter's memory."
     },
     "verify_failed": {
       "message": "{name}: wrote {written}, read back {read}. Another system (e.g. KiwiGrid HEMS) may be overwriting the value."

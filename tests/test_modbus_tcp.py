@@ -50,7 +50,13 @@ class FakeInverter:
                 reply = self._process(pdu)
                 if self.mode == "wrong_tid":
                     tid = (tid + 1) & 0xFFFF
-                writer.write(struct.pack(">HHHB", tid, 0, len(reply) + 1, unit) + reply)
+                frame = struct.pack(">HHHB", tid, 0, len(reply) + 1, unit) + reply
+                if self.mode == "double_tid0":
+                    # Answer, then an unsolicited stale frame with transaction id 0 (forged values).
+                    fake = self._process(pdu)
+                    fake = fake[:2] + b"\xbe\xef" * ((len(fake) - 2) // 2)
+                    frame += struct.pack(">HHHB", 0, 0, len(fake) + 1, unit) + fake
+                writer.write(frame)
                 await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
@@ -138,6 +144,16 @@ class ModbusClientTest(unittest.IsolatedAsyncioTestCase):
             await self.client.read_holding_registers(0xA000, 126)
         with self.assertRaises(ValueError):
             await self.client.write_register(0x3647, 70000)
+
+    async def test_stale_frame_is_not_taken_as_answer(self) -> None:
+        """A stale tid-0 frame waiting in the buffer must not answer the next request."""
+        self.inv.mode = "double_tid0"
+        first = await self.client.read_holding_registers(0xA000, 2, unit=2)
+        self.inv.mode = "ok"
+        await asyncio.sleep(0.05)
+        with self.assertRaises(mb.ModbusConnectionError):
+            await self.client.read_holding_registers(0xA000, 2, unit=2)
+        self.assertNotEqual(first, [0xBEEF, 0xBEEF])
 
     async def test_connect_refused(self) -> None:
         c = mb.ModbusTcpClient("127.0.0.1", 1, timeout=0.5)

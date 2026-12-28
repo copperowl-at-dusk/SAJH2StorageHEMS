@@ -21,6 +21,9 @@ values are restored when Home Assistant stops.
 
 from __future__ import annotations
 
+import asyncio
+import math
+
 import logging
 from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
@@ -50,7 +53,8 @@ SLOT = 7                      # own charge slot; slots 1–6 stay untouched
 SLOT_BIT = 1 << (SLOT - 1)    # enable bit of the slot in 0x3604
 TICK = timedelta(seconds=60)  # planning interval
 PRICE_REFRESH = timedelta(minutes=15)  # fetch prices this often
-ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error
+ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error (doubles with each further error)
+ERROR_PAUSE_MAX = timedelta(hours=2)   # longest wait between attempts after errors
 CLOCK_TOLERANCE = timedelta(minutes=3)  # max. inverter clock deviation
 PRICE_RETRY = timedelta(minutes=1)     # retry after a price error
 PROBLEM_DELAY = timedelta(minutes=3)   # a problem is logged once it lasts this long
@@ -129,6 +133,9 @@ class GridChargeController:
         self._price_error: Optional[list] = None
         self._control_error: Optional[list] = None
         self._pause_until: Optional[datetime] = None
+        self._error_count = 0               # write errors in a row (backoff)
+        self._op_lock = asyncio.Lock()      # one tick, release or unload at a time
+        self._unloading = False
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[CALLBACK_TYPE] = []
         self._busy = False
@@ -211,28 +218,63 @@ class GridChargeController:
         stored = await self._store.async_load() or {}
         for k, v in (stored.get("settings") or {}).items():
             if k in self.settings:
+                # Stored values are checked again (a damaged or edited store must not bypass the limits).
+                if k in SETTINGS_LIMITS:
+                    try:
+                        fv = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if not math.isfinite(fv):
+                        continue
+                    lo, hi = SETTINGS_LIMITS[k]
+                    v = max(lo, min(hi, fv))
+                elif k == "mode" and v not in ("off", "limit", "auto"):
+                    continue
+                elif k in ("active", "predictive"):
+                    v = bool(v)
                 self.settings[k] = v
         self._saved = stored.get("saved")
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, TICK))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_on_stop)
         self.hass.async_create_task(self._async_tick())
 
+    async def _async_wait_idle(self) -> bool:
+        """Wait for a running tick (at most 60 s); True if the operation lock is now held."""
+        try:
+            await asyncio.wait_for(self._op_lock.acquire(), timeout=60)
+            return True
+        except asyncio.TimeoutError:
+            _LOGGER.warning("Grid charging: running step did not finish within 60 s; restoring anyway")
+            return False
+
     async def _async_on_stop(self, _event: Event) -> None:
-        """Home Assistant stops: restore the inverter settings."""
+        """Home Assistant stops: wait for a running step, then restore the inverter settings."""
         self._stop_unsub = None
-        if self._applied or self._saved:
-            await self._async_release("Home Assistant stopping")
+        self._unloading = True
+        held = await self._async_wait_idle()
+        try:
+            if self._applied or self._saved:
+                await self._async_release("Home Assistant stopping")
+        finally:
+            if held:
+                self._op_lock.release()
 
     async def async_unload(self) -> None:
-        """Integration unloads: stop the tick and restore the inverter settings."""
+        """Integration unloads: stop the tick, wait for a running one, then restore the inverter settings."""
+        self._unloading = True
         for u in self._unsubs:
             u()
         self._unsubs.clear()
         if self._stop_unsub:
             self._stop_unsub()
             self._stop_unsub = None
-        if self._applied or self._saved:
-            await self._async_release("integration unloading")
+        held = await self._async_wait_idle()
+        try:
+            if self._applied or self._saved:
+                await self._async_release("integration unloading")
+        finally:
+            if held:
+                self._op_lock.release()
 
     async def _async_save(self) -> None:
         """Persist settings and the values saved before our change."""
@@ -278,7 +320,11 @@ class GridChargeController:
             raise ValueError(value)
         if key in SETTINGS_LIMITS:
             lo, hi = SETTINGS_LIMITS[key]
-            value = max(lo, min(hi, float(value)))
+            fv = float(value)
+            # NaN passes Home Assistant's range check and would become the maximum.
+            if not math.isfinite(fv):
+                raise tagged(ValueError, self.lang, "value_not_finite", name=key)
+            value = max(lo, min(hi, fv))
         if key == "predictive":
             value = bool(value)
         if key == "active":
@@ -287,6 +333,7 @@ class GridChargeController:
                 raise tagged(PermissionError, self.lang, "write_disabled")
             self._control_error = None
             self._pause_until = None
+            self._error_count = 0
         self.settings[key] = value
         await self._async_save()
         # A new surcharge changes all prices.
@@ -410,30 +457,45 @@ class GridChargeController:
         if self._busy:
             self._pending = True
             return
+        if self._unloading:
+            return
         self._busy = True
         self._pending = False
         try:
-            now = dt_util.now()
-            await self._async_refresh_prices(now)
-            s = self.settings
-            self.result = plan(PlanInput(
-                now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
-                capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
-                charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
-                min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
-                pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
-                **self._predictive_input(),
-            ))
-            await self._async_apply(now)
-            try:
-                self._log_problem()
-            except Exception:  # the log must never break a control step
-                _LOGGER.debug("Activity problem could not be recorded", exc_info=True)
+            # Ticks, releases and the unload never overlap (an unload waits for a running tick).
+            async with self._op_lock:
+                if not self._unloading:
+                    await self._async_tick_body()
         finally:
             self._busy = False
             self._notify()
         if self._pending:
             self.hass.async_create_task(self._async_tick())
+
+    async def _async_tick_body(self) -> None:
+        """Refresh prices, plan and apply (runs under the operation lock)."""
+        now = dt_util.now()
+        await self._async_refresh_prices(now)
+        s = self.settings
+        self.result = plan(PlanInput(
+            now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
+            capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
+            charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
+            min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
+            pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
+            **self._predictive_input(),
+        ))
+        await self._async_apply(now)
+        try:
+            self._log_problem()
+        except Exception:  # the log must never break a control step
+            _LOGGER.debug("Activity problem could not be recorded", exc_info=True)
+
+    def _error_pause(self, now: datetime) -> datetime:
+        """Next attempt after a write error: 5 min, doubling up to 2 h (no write storm on a lasting error)."""
+        self._error_count += 1
+        pause = min(ERROR_PAUSE * (2 ** (self._error_count - 1)), ERROR_PAUSE_MAX)
+        return now + pause
 
     def _keep_applied(self, now: datetime) -> bool:
         """Keep the running window until its end (no write storms at interval borders)."""
@@ -502,8 +564,14 @@ class GridChargeController:
         """Has another system (e.g. the EKD HEMS) overwritten our values?"""
         d = self.hub.data or {}
         # Registers with a write running (ours or a user's change) are not compared: no false "override".
+        def differs(key: str, ours: int) -> bool:
+            """Only our own slot bit counts in 0x3604 (other windows may be changed by the user)."""
+            if key == "charge_slot_enable":
+                return (int(d[key]) & SLOT_BIT) != (ours & SLOT_BIT)
+            return int(d[key]) != ours
+
         changed = [k for k, v in self._written.items()
-                   if k in d and d[k] is not None and int(d[k]) != v and not self.hub.write_pending(k)]
+                   if k in d and d[k] is not None and not self.hub.write_pending(k) and differs(k, v)]
         if not changed:
             return False
         # Step back: switch control off and forget our window.
@@ -568,12 +636,13 @@ class GridChargeController:
             limit = (self.hub.data or {}).get("grid_max_charge_power")
             if isinstance(limit, (int, float)) and limit < pct:
                 self._control_error = msg("gc_import_limited", limit=f"{limit:.0f}", pct=pct)
+            self._error_count = 0
             _LOGGER.info("Grid charging: charge window %s–%s at %s %% set", start, end, pct)
         except Exception as err:
             # Pause, then undo whatever part was written.
             self._control_error = msg("gc_set_failed", error=getattr(err, "part", None) or str(err))
-            self._pause_until = now + ERROR_PAUSE
-            _LOGGER.warning("Grid charging: %s", err)
+            self._pause_until = self._error_pause(now)
+            _LOGGER.warning("Grid charging: %s (next attempt %s)", err, self._pause_until.strftime("%H:%M"))
             if self._saved or self._applied:
                 await self._async_release("error while setting")
 
@@ -609,7 +678,7 @@ class GridChargeController:
             _LOGGER.info("Grid charging: charge window removed (%s)", reason)
         except Exception as err:
             self._control_error = msg("gc_reset_failed", error=str(err))
-            self._pause_until = dt_util.now() + ERROR_PAUSE
+            self._pause_until = self._error_pause(dt_util.now())
             _LOGGER.warning("Grid charging: reset failed (%s): %s", reason, err)
 
     # ---------------------------------------------------------- display

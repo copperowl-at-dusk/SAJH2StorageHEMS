@@ -20,6 +20,7 @@
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）"
@@ -65,6 +66,7 @@
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）"
@@ -84,9 +86,10 @@
       },
       "solcast": {
         "title": "Solcast を追加",
-        "description": "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。空欄にすると Solcast を削除します。",
+        "description": "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。保存済みのキーは再表示されません。空欄のままにすると保持し、「Solcast を削除」にチェックすると削除します。",
         "data": {
-          "solcast_api_key": "API キー"
+          "solcast_api_key": "API キー",
+          "solcast_remove": "Solcast を削除"
         }
       },
       "solcast_site": {
@@ -811,6 +814,15 @@
     },
     "comm_paused": {
       "message": "エラーのため通信を一時停止中です。次のポーリングが成功した後に書き込みできます。"
+    },
+    "admin_only": {
+      "message": "インバーターに書き込む設定を変更できるのは管理者だけです（オプション「管理者のみ書き込み可」）。"
+    },
+    "value_not_finite": {
+      "message": "{name}：有効な数値ではありません。"
+    },
+    "write_budget": {
+      "message": "{name}：書き込みが多すぎます（1 時間に最大 {hour} 回、1 日に最大 {day} 回）。インバーターのメモリ保護のため書き込みを一時停止しました。"
     },
     "verify_failed": {
       "message": "{name}：{written} を書き込み、{read} を読み戻しました。別のシステム（例：KiwiGrid HEMS）が値を上書きしている可能性があります。"

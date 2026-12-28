@@ -15,7 +15,7 @@ from homeassistant.const import CONF_NAME, EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTR_MANUFACTURER, DOMAIN
+from .const import ATTR_MANUFACTURER, CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY, DOMAIN
 from .hub import AmpereStorageProModbusHub, WriteNotAllowedError, WriteVerifyError
 from .i18n import language_of, t, tagged
 from .modbus_tcp import ModbusError
@@ -33,6 +33,31 @@ TRANSLATED_REGS = frozenset({
 })
 # Slot registers share one text per field with the slot number as placeholder.
 _SLOT_RE = re.compile(r"^(charge|discharge)(\d)_(start|end|days|power)$")
+
+
+async def async_check_user(entity) -> Optional[str]:
+    """Allow a change only for administrators if the option says so; returns the user id.
+
+    Changes without a user (automations, scripts started by the system, the
+    integration itself) are always allowed.  A user change is refused when
+    *Writes only by administrators* is on (default) and the user is no admin.
+
+    Raises:
+        HomeAssistantError: the user is not an administrator (translated message).
+    """
+    ctx = getattr(entity, "_context", None)
+    user_id = getattr(ctx, "user_id", None) if ctx is not None else None
+    if not user_id:
+        return None
+    platform = getattr(entity, "platform", None)
+    entry = getattr(platform, "config_entry", None) if platform is not None else None
+    admin_only = (entry.data.get(CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY) if entry is not None
+                  else DEFAULT_WRITE_ADMIN_ONLY)
+    if admin_only:
+        user = await entity.hass.auth.async_get_user(user_id)
+        if user is None or not user.is_admin:
+            raise ha_error(tagged(HomeAssistantError, language_of(entity.hass), "admin_only"))
+    return user_id
 
 
 def translation_for(reg: Reg) -> Optional[tuple[str, dict[str, str]]]:
@@ -123,8 +148,9 @@ class AmpereControlEntity(CoordinatorEntity):
 
     async def _write(self, value: Any) -> None:
         """Write through the hub (checks, write, read-back) and report errors to the user."""
+        user_id = await async_check_user(self)
         try:
-            await self.hub.async_write_value(self.reg.key, value)
+            await self.hub.async_write_value(self.reg.key, value, user_id=user_id)
         except (WriteNotAllowedError, RegisterValueError, WriteVerifyError) as err:
             raise ha_error(err) from err
         except ModbusError as err:

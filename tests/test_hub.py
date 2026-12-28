@@ -189,6 +189,57 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             await t2
         self.assertEqual(self.inv.registers[0x3644], 30)
 
+    async def test_hardening_rules(self) -> None:
+        """NaN refused, SOC rule against fresh values, fault history only in expert mode, write budget."""
+        self.inv.registers.update({0x3644: 30, 0x3645: 5, 0x3646: 100, 0x364D: 1100})
+        # Poll data is stale: off-grid limit really is 20 on the inverter (another system changed it).
+        self.hub.data = {"charge_upper_limit": 100, "ongrid_discharge_depth": 30, "offgrid_discharge_depth": 5}
+        self.inv.registers[0x3645] = 20
+        self.hub.write_enabled = True
+        with self.assertRaises(hub_mod.RegisterValueError):
+            await self.hub.async_write_value("bat_charge_power_limit", float("nan"))
+        with self.assertRaises(hub_mod.RegisterValueError):
+            await self.hub.async_write_value("ongrid_discharge_depth", 22)   # 22 > 20 + 5 fails with fresh values
+        self.assertEqual(self.inv.registers[0x3644], 30)
+        with self.assertRaises(hub_mod.WriteNotAllowedError):
+            await self.hub.async_write_value("cmd_clear_faults", 1)          # history: expert only
+        self.inv.registers.setdefault(0x8015, 0)
+        await self.hub.async_write_value("cmd_clear_faults", 2)              # acknowledge: allowed
+        self.hub.WRITE_BUDGET_HOUR = 3
+        for v in (50, 60, 70):
+            await self.hub.async_write_value("bat_charge_power_limit", v)
+        with self.assertRaises(hub_mod.WriteNotAllowedError):
+            await self.hub.async_write_value("bat_charge_power_limit", 80)
+        self.assertEqual(self.inv.registers[0x364D], 700)
+
+    async def test_restore_works_while_home_assistant_stops(self) -> None:
+        """HA is already 'stopping' when the stop event fires: restoring writes and reads must still work."""
+        self.inv.registers.update({0x364D: 100})
+        self.hub.data = {}
+        self.hub.write_enabled = True
+        self.hub.hass.is_stopping = True
+        self.assertEqual(await self.hub.async_write_value("bat_charge_power_limit", 110), 110.0)
+        self.assertEqual(self.inv.registers[0x364D], 1100)
+        await self.hub.async_shutdown()
+        with self.assertRaises(Exception):
+            await self.hub.async_write_value("bat_charge_power_limit", 100)   # after shutdown: refused
+
+    async def test_commands_are_not_merged(self) -> None:
+        """Every command press is sent, even in quick succession."""
+        self.inv.registers.setdefault(0x8015, 0)
+        self.hub.write_enabled = True
+        self.hub.expert_enabled = True
+        sent = []
+        orig = self.hub._write_words
+
+        async def spy(address, words):
+            sent.append(words[0])
+            await orig(address, words)
+
+        self.hub._write_words = spy
+        await asyncio.gather(*(self.hub.async_write_value("cmd_clear_faults", v) for v in (2, 1, 2)))
+        self.assertEqual(sorted(sent), [1, 2, 2])
+
     async def test_write_verify_detects_foreign_overwrite(self) -> None:
         self.inv.registers[0x3647] = 0
         self.hub.write_enabled = True

@@ -10,13 +10,13 @@ import voluptuous as vol
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY, DOMAIN
 from .forecast import ForecastError, Series, parse_forecast
 from .i18n import language_of, t
 
@@ -113,6 +113,15 @@ def async_register_services(hass: HomeAssistant) -> None:
                    if isinstance(v, dict) and v.get("forecast") and (not wanted or k == wanted)]
         if not targets:
             raise ServiceValidationError(t(lang, "fc_no_system"), translation_domain=DOMAIN, translation_key="fc_no_system")
+        # The forecast steers grid charging: a user call needs admin rights while
+        # "Writes only by administrators" is on for a target system (automations have no user).
+        if call.context.user_id:
+            keys = [k for k, v in entries.items() if isinstance(v, dict) and v.get("forecast") and (not wanted or k == wanted)]
+            strict = any((hass.config_entries.async_get_entry(k).data if hass.config_entries.async_get_entry(k) else {})
+                         .get(CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY) for k in keys)
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if strict and (user is None or not user.is_admin):
+                raise HomeAssistantError(t(lang, "admin_only"), translation_domain=DOMAIN, translation_key="admin_only")
         try:
             new = parse_forecast(dict(call.data), dt_util.now(), parse=dt_util.parse_datetime)
         except ForecastError as err:

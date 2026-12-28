@@ -64,7 +64,7 @@ class ReserveModel:
         # Feedback of the inverter: grid state transitions and last seen limits.
         self._island_since: Optional[datetime] = None
         self._last_status: Optional[int] = None
-        self._mismatch_logged = False
+        self._mismatch_logged: Optional[float] = None   # target value whose mismatch was logged
 
     async def async_setup(self) -> None:
         """Load learned daily loads and the threshold."""
@@ -190,40 +190,44 @@ class ReserveModel:
         except (TypeError, ValueError):
             return
         prev, self._last_status = self._last_status, status
-        if prev is None or prev == status:
-            return
         soc = _num(d.get("battery_1_soc"))
-        if status == 3 and prev != 3:
+        # An episode starts with off-grid (also on the first poll after a start during a power cut)
+        # and ends only when on-grid is seen again (short waiting or fault states inside a cut do not split it).
+        if status == 3 and self._island_since is None and prev != 3:
             self._island_since = dt_util.utcnow()
             self._log("island_start", soc=soc)
-        elif prev == 3 and status != 3:
-            minutes = round((dt_util.utcnow() - self._island_since).total_seconds() / 60) if self._island_since else None
+        elif status == 4 and self._island_since is not None:
+            minutes = round((dt_util.utcnow() - self._island_since).total_seconds() / 60)
             self._island_since = None
             self._log("island_end", soc=soc, minutes=minutes)
 
     def _watch_confirm(self, d: dict[str, Any]) -> None:
         """Log once when the inverter reports another value than the manual reserve."""
         cur = _num(d.get("ongrid_discharge_depth"))
-        if not self.manual or self.manual_soc is None or cur is None or self._writing:
-            self._mismatch_logged = False
+        if self._writing:
+            return
+        if not self.manual or self.manual_soc is None or cur is None:
+            self._mismatch_logged = None
             return
         if abs(cur - self.manual_soc) >= 0.5:
-            if not self._mismatch_logged:
-                self._mismatch_logged = True
+            # Once per target value, not on every failed rewrite.
+            if self._mismatch_logged != self.manual_soc:
+                self._mismatch_logged = self.manual_soc
                 self._log("reserve_mismatch", target=self.manual_soc, actual=cur)
         else:
-            self._mismatch_logged = False
+            self._mismatch_logged = None
+
+    def _mode_stable(self, set_mode: Any) -> bool:
+        """True once the set app mode has been the same for more than 6 minutes (one slow read cycle)."""
+        now = dt_util.utcnow()
+        if set_mode != getattr(self, "_mode_seen", None):
+            self._mode_seen, self._mode_seen_at = set_mode, now
+        return now - self._mode_seen_at > timedelta(minutes=6)
 
     def limits_read_at(self) -> Optional[datetime]:
         """Wall-clock time the limit registers were last read (config group of the hub)."""
-        try:
-            t = getattr(self.hub, "_group_read_at", {}).get("config")
-            if t is None:
-                return None
-            age = self.hass.loop.time() - float(t)
-            return dt_util.utcnow() - timedelta(seconds=max(0.0, age))
-        except Exception:  # noqa: BLE001 - display only
-            return None
+        t = getattr(self.hub, "config_read_at", None)
+        return t.replace(microsecond=0) if isinstance(t, datetime) else None
 
     def feedback(self) -> dict[str, Any]:
         """What the inverter reports back: grid state, app mode, limits (target against actual), backup energy."""
@@ -236,7 +240,7 @@ class ReserveModel:
         cap = self.capacity()
         soc = _num(d.get("battery_1_soc"))
         offgrid = _num(d.get("offgrid_discharge_depth"))
-        available = round(max(0.0, (soc - (offgrid or 0.0)) / 100.0 * cap), 2) if soc is not None and cap else None
+        available = round(max(0.0, (soc - offgrid) / 100.0 * cap), 2) if soc is not None and offgrid is not None and cap else None
         set_mode, active_mode = d.get("app_mode"), d.get("set_app_mode")
         rows = []
         for key, addr in (("ongrid_discharge_depth", "0x3644"), ("offgrid_discharge_depth", "0x3645"),
@@ -261,7 +265,9 @@ class ReserveModel:
         return {
             "grid": grid, "status_raw": status, "since": self._island_since.isoformat() if self._island_since else None,
             "app_mode": set_mode, "app_mode_active": active_mode,
-            "app_mode_differs": set_mode is not None and active_mode is not None and set_mode != active_mode,
+            # The active mode (0x4022) is read every 5 min, the set one right after a change: compare only then.
+            "app_mode_differs": (set_mode is not None and active_mode is not None and set_mode != active_mode
+                                 and self._mode_stable(set_mode)),
             "soc": soc, "available_kwh": available, "rows": rows,
             "confirmed": None if not self.manual else all(r["state"] == "ok" for r in rows if r["target"] is not None),
             "limits_read_at": read_at.isoformat() if read_at else None,
@@ -306,7 +312,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 1
     _attr_icon = "mdi:battery-lock"
-    _unrecorded_attributes = frozenset({"forecast_points", "daily_loads"})
+    _unrecorded_attributes = frozenset({"forecast_points", "daily_loads", "feedback", "learning"})
     _attr_has_entity_name = True
     _attr_translation_key = "backup_reserve"
 
@@ -484,11 +490,17 @@ class BackupConfirmedSensor(CoordinatorEntity, BinarySensorEntity):
         await super().async_added_to_hass()
         self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
 
+    _last: bool = False
+
     @property
-    def is_on(self) -> Optional[bool]:
-        """On = not confirmed (only while the manual reserve is on)."""
-        c = self.model.feedback()["confirmed"]
-        return None if c is None else not c
+    def is_on(self) -> bool:
+        """On = the inverter reports another value than the manual reserve (off in automatic; unchanged while writing)."""
+        f = self.model.feedback()
+        if f["confirmed"] is None:
+            self._last = False
+        elif not any(r["state"] == "pending" for r in f["rows"]):
+            self._last = not f["confirmed"]
+        return self._last
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

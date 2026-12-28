@@ -396,6 +396,8 @@ class AmpereOverviewCard extends HTMLElement {
       else if (e.src === "system" && e.kind === "start") {
         // A restart restores the inverter settings first: open bands end there.
         if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; }
+        // The grid state after a restart is logged again (off-grid on the first poll), so an open off-grid band ends here.
+        if (island) { bands.push({ ...island, to: e.ts }); island = null; }
       }
     }
     if (grid) bands.push({ ...grid, to: now, open: true });

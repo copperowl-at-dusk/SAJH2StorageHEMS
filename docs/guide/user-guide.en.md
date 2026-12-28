@@ -85,7 +85,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` as *Integration*, install, restart Home Assistant.
 2. **Set up**: Settings → Devices & services → *Add integration* → MAG-Ampere-Storage-Pro-Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
-3. **Dashboard**: paste [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) into the raw configuration editor of an empty dashboard. Tabs: overview · settings · solar shift · solar forecast · maintenance.
+3. **Dashboard**: paste [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) into the raw configuration editor of an empty dashboard. Tabs: Übersicht (overview) · Parametrierung (settings) · Solarverschiebung (solar shift) · Solarprognose (solar forecast) · Wartung (maintenance).
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
 6. **Solar forecast** (optional): *Configure* → *Solar forecast* → switch on, enter tilt and azimuth, choose a source. Add Solcast later in its own step.
@@ -100,21 +100,21 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 **Principle:**
 1. Prices come from the Tibber action `tibber.get_prices` (refreshed every 15 min, plan every minute).
-2. Each interval gets its own threshold "pays off up to": **75 % quantile of the later prices × efficiency − minimum spread**. In mode *Price limit* the threshold is your fixed limit.
+2. Each interval gets its own threshold "pays off up to": **75 % quantile of the later prices × efficiency − minimum spread**. In mode *Price limit* the threshold is your fixed limit (no minimum spread).
 3. Only the energy missing up to the **target state of charge** is planned, in the cheapest intervals below their threshold.
-4. The PV forecast lowers the target: target − 24 h PV sum × *PV credit* / capacity.
+4. The PV forecast lowers the target (target charging only): target − 24 h PV sum × *PV credit* / capacity.
 5. With control on, the running block is written to **charge window 7**, for today's weekday only. Windows 1–6 stay untouched. Afterwards everything is restored.
 
 **Predictive charging** (switch *Grid charging predictive*): instead of the gap to the target, the planner forecasts the state of charge in 15-minute steps up to the end of the known prices.
 - Load per hour from the profile (14 days at home, absence separately) plus *consumption margin*.
-- PV per quarter hour from the cautious forecast P25, else from the 7-day mean.
+- PV per quarter hour from the cautious P25 of the own solar forecast, else from the forecast interface (`pv_kw`), else from the 7-day PV profile.
 - The battery discharges down to the on-grid discharge limit (0x3644).
 - Neighbouring cheap intervals are valued as a block. Charging happens only if the grid energy avoided later is worth more than the charge cost plus the minimum spread per kWh bought.
 - Without a profile (fewer than 3 complete days), target charging applies again.
 
 **Expected behaviour:**
 - At night or at midday with low prices a charge block appears; the card shows price, threshold and advantage.
-- If the battery lasts until the next cheap period anyway, nothing is planned ("Battery lasts").
+- If, per the forecast, the battery lasts until the end of the known prices (predictive mode only), nothing is planned ("Battery lasts").
 - If another system overwrites the values, the control switches itself off and says so.
 - If the inverter clock is off by more than 3 min, no window is set.
 
@@ -125,7 +125,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 **Rules:**
 - Shifting only with day type *surplus* (7-day mean) and surplus ≥ 1.5 × free battery capacity.
 - Planned release = middle of the learned PV window − 90 min + learned offset. Bounds: PV start + 1 h … min(latest release, PV end − 3 h).
-- Early release when export reaches the feed-in limit, when the battery falls behind or when grid charging runs.
+- Early release when export comes within 300 W of the feed-in limit, when the battery falls behind or when grid charging runs.
 - Learning: full more than 3 h before PV end → next time 30 min later. Not full → 60 min earlier. Limit ±180 min.
 
 **Expected behaviour:** at most two writes per day (brake on, brake off). On dull days nothing happens.
@@ -163,11 +163,11 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 2. **Error per source:** every forecast is archived with its lead time (0–6 h, 6–24 h, 24–48 h) and compared with the measured PV. Errors count relative to the clear-sky energy so winter and summer weigh alike. Memory: half-life 21 days.
 3. **Meta forecast:** each source is corrected by its learned factor and weighted with 1 / error variance. The most accurate source gets the largest weight. Result: P10 … P90.
 4. **Plant model:** a Kalman filter compares measured PV with the satellite irradiance and estimates the **effective peak power** (module power × system losses). After one year its trend (ageing) follows. A shading map by sun position collects the rest. Snow or outages are rejected.
-5. **Hand-over:** P50 to the forecast interface, P25 to predictive charging. An external `set_forecast` within the last 6 h takes precedence.
+5. **Hand-over:** P50 to the forecast interface, P25 to predictive charging. An external `set_forecast` from the last 6 h is not overwritten at the forecast interface; predictive charging still uses the own P25.
 
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 
-**Expected behaviour:** the forecast works after the first source is set up. In the first weeks all weights are similar; over time the most accurate source dominates. The card shows the day-ahead forecast as a dashed line over the measured PV, with the deviation.
+**Expected behaviour:** the forecast works after the first source is set up. In the first days all weights are similar; over time the most accurate source dominates. The card shows the day-ahead forecast (6–24 h lead) as a dashed line over the measured PV, with the deviation.
 
 ### 4.6 Activity log and overview
 
@@ -192,7 +192,7 @@ data:
   source: "my model"
 ```
 
-**Precedence of the PV forecast:** external `set_forecast` (younger than 6 h) → own solar forecast → field *PV forecast sensor* (24 h sum only) → no PV.
+**Precedence of the PV forecast:** for the 24 h sum (target charging): external `set_forecast` (younger than 6 h) → own solar forecast (P50) → field *PV forecast sensor* → no PV. Predictive charging: own P25 → forecast interface → 7-day PV profile.
 
 ---
 
@@ -261,7 +261,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Solar shift brake power | charge power during the brake | 0.2 … 6 kW, 1 |
 | Solar shift latest release | time after which it never brakes | 11 … 16 h, 14 |
 | Solar shift feed-in limit | release when export reaches this share of the PV nominal power | 30 … 100 %, 60 |
-| Solar shift reset learning | clears offset and history | button |
+| Reset solar shift learning | clears offset and history | button |
 
 **Backup reserve and daily balance**
 
@@ -273,7 +273,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Re-learn daily balance | discard all learned days and evaluate again | button |
 | Sync inverter time · Read inverter time | set or read the inverter clock | buttons |
 
-**Main sensors:** grid charging plan · solar shift · daily balance · night need · backup reserve · PV forecast 24 h · dark-doldrums probability · solar forecast 24 h · effective peak power · activity log · battery health · inverter clock offset · four flow sensors (PV, battery, grid, house).
+**Main sensors:** grid charging plan · solar charge shifting · daily balance · night need · backup reserve · PV forecast 24 h · dark-doldrums probability · solar forecast 24 h · effective peak power · activity log · battery health · inverter clock offset · four flow sensors (PV, battery, grid, house).
 
 ### 5.3 Registers and protective rules
 
@@ -294,14 +294,14 @@ Every learning part shows a bar with percent and amount in its card. 100 % means
 | Day type | daily balance | 7 days | 3 days |
 | Hourly consumption profile | daily balance, grid charging | 14 days at home | 3 days |
 | Hourly PV profile | daily balance, grid charging | 7 days | 3 days |
-| Daily load (reserve) | grid charging | 14 days | 1 day (before: monthly mean) |
+| Daily load (reserve, fallback without night need; mean of the last 7 days) | grid charging | 14 days | 1 day (before: monthly mean) |
 | Release time | solar shift | 14 days | at once (offset 0) |
 | Error and factor per source | solar forecast | 300 values per lead class | at once (start values) |
 | Effective peak power | solar forecast | 200 values | at once (nominal power) |
 | Shading map | solar forecast | all sun positions of the year (about 160 at 51° N) | per position from 5 values |
 | Ageing (drift) | solar forecast | 365 days | after one year |
 
-One value is one quarter hour with daylight; in winter about 25–35 come together per day, in summer more.
+One value is one quarter hour with daylight; in winter about 25–35 come together per day, in summer more. The peak power only counts quarters with ≥ 150 W/m² irradiance, far fewer in winter.
 
 ---
 
@@ -324,8 +324,8 @@ Every card finds its sensor itself and follows the language of your profile. The
 ## 8. Safety and running alongside other systems
 
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
-- The integration detects changes by others and withdraws (grid charging, solar shift) or writes again at most every 10 min (manual reserve).
-- When Home Assistant stops, the controls restore what they changed.
+- The integration detects changes by others for grid charging and switches that control off; the manual reserve writes again at most every 10 min. The solar shift only checks 0x364D before braking (if it is already lower, it does not brake that day).
+- When Home Assistant stops, grid charging and the solar shift restore what they changed; the manual reserve keeps its value on purpose.
 - **Network:** Modbus TCP has no login. Put the inverter in its own network segment and never expose port 502 to the internet.
 - **Privacy:** the Home Assistant location only goes to the forecast providers; the Solcast key stays in the options.
 
@@ -337,8 +337,8 @@ Every card finds its sensor itself and follows the language of your profile. The
 |---|---|
 | Card: "Custom element doesn't exist" | old frontend cache: reload the browser, reset the cache in the app |
 | Card: "No … sensor found" | entity disabled or function off; enable it |
-| "Writing is disabled in the options" | *Configure* → *Allow writing* |
-| "Inverter clock differs by …" | *Sync inverter time* |
+| "Writing is disabled in the integration options" | *Configure* → *Allow writing* |
+| "Inverter clock is off by …" | *Sync inverter time* |
 | "Another system overwrote the settings" | switch off the other HEMS or app |
 | Solar forecast source red | provider not reachable or key wrong; the error text is shown next to the source |
 | Solar forecast shows nothing | switch the forecast on in the options and choose a source |

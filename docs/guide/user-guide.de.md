@@ -100,21 +100,21 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 **Prinzip:**
 1. Preise kommen über die Tibber-Aktion `tibber.get_prices` (alle 15 min neu, Plan jede Minute).
-2. Jedes Intervall bekommt eine eigene Schwelle „lohnt bis“: **75-%-Quantil der späteren Preise × Wirkungsgrad − Mindestabstand**. Im Modus *Preisgrenze* ist die Schwelle deine feste Grenze.
+2. Jedes Intervall bekommt eine eigene Schwelle „lohnt bis“: **75-%-Quantil der späteren Preise × Wirkungsgrad − Mindestabstand**. Im Modus *Preisgrenze* ist die Schwelle deine feste Grenze (ohne Mindestabstand).
 3. Geplant wird nur die Energie, die bis zum **Ziel-Ladezustand** fehlt, in den günstigsten Intervallen unter ihrer Schwelle.
-4. Die PV-Prognose senkt das Ziel: Ziel − PV-24-h-Summe × *PV-Anrechnung* / Kapazität.
+4. Die PV-Prognose senkt das Ziel (nur beim Ziel-Laden): Ziel − PV-24-h-Summe × *PV-Anrechnung* / Kapazität.
 5. Mit Steuerung wird der laufende Block in **Ladefenster 7** geschrieben, nur für den heutigen Wochentag. Fenster 1–6 bleiben unberührt. Danach wird alles zurückgestellt.
 
 **Vorausschauend laden** (Schalter *Netzladen vorausschauend*): Statt der Lücke zum Ziel rechnet die Planung den Ladezustand in 15-Minuten-Schritten bis zum Ende der bekannten Preise voraus.
 - Verbrauch je Stunde aus dem Profil (14 Tage zu Hause, Abwesenheit getrennt) plus *Verbrauchszuschlag*.
-- PV je Viertelstunde aus der vorsichtigen Prognose P25, sonst aus dem 7-Tage-Mittel.
+- PV je Viertelstunde aus der vorsichtigen P25 der eigenen Solarprognose, sonst aus der Prognose-Schnittstelle (`pv_kw`), sonst aus dem 7-Tage-PV-Profil.
 - Der Speicher entlädt bis zur Entladegrenze netzparallel (0x3644).
 - Benachbarte günstige Intervalle werden als Block bewertet. Geladen wird nur, wenn der später vermiedene Netzbezug mehr wert ist als Ladekosten plus Mindestabstand je gekaufter kWh.
 - Ohne Profil (weniger als 3 vollständige Tage) gilt wieder das Ziel-Laden.
 
 **Erwartetes Verhalten:**
 - Nachts oder mittags bei Niedrigpreisen erscheint ein Ladeblock; die Karte zeigt Preis, Schwelle und Vorteil.
-- Reicht die Batterie ohnehin bis zum nächsten günstigen Zeitraum, plant sie nichts („Speicher reicht“).
+- Reicht die Batterie laut Vorhersage bis zum Ende der bekannten Preise (nur vorausschauend), plant sie nichts („Speicher reicht“).
 - Überschreibt ein anderes System die Werte, schaltet die Steuerung sich ab und meldet das.
 - Weicht die Uhr des Wechselrichters mehr als 3 min ab, wird kein Fenster gesetzt.
 
@@ -125,7 +125,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 **Regeln:**
 - Verschoben wird nur bei Tagestyp *Überschuss* (7-Tage-Mittel) und Überschuss ≥ 1,5 × freie Speicherkapazität.
 - Geplante Freigabe = Mitte des gelernten PV-Fensters − 90 min + gelernter Versatz. Grenzen: PV-Beginn + 1 h … min(späteste Freigabe, PV-Ende − 3 h).
-- Vorzeitige Freigabe, wenn die Einspeisung die Einspeisegrenze erreicht, der Speicher zurückfällt oder Netzladen läuft.
+- Vorzeitige Freigabe, wenn die Einspeisung bis auf 300 W an die Einspeisegrenze herankommt, der Speicher zurückfällt oder Netzladen läuft.
 - Lernen: mehr als 3 h vor PV-Ende voll → nächstes Mal 30 min später. Nicht voll → 60 min früher. Grenze ±180 min.
 
 **Erwartetes Verhalten:** Höchstens zwei Schreibvorgänge am Tag (Bremse an, Bremse aus). An trüben Tagen passiert nichts.
@@ -163,11 +163,11 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 2. **Fehler je Quelle:** Jede Prognose wird mit ihrer Vorlaufzeit (0–6 h, 6–24 h, 24–48 h) archiviert und mit der gemessenen PV verglichen. Fehler zählen relativ zur Klarhimmel-Energie, damit Winter und Sommer gleich wiegen. Gedächtnis: Halbwertszeit 21 Tage.
 3. **Metaprognose:** Jede Quelle wird mit ihrem gelernten Faktor korrigiert und mit 1 / Fehlervarianz gewichtet. Die genaueste Quelle bekommt das größte Gewicht. Ergebnis: P10 … P90.
 4. **Anlagenmodell:** Ein Kalman-Filter vergleicht gemessene PV mit der Satelliten-Einstrahlung und schätzt die **wirksame Spitzenleistung** (Modulleistung × Systemverluste). Nach einem Jahr kommt der Trend (Alterung) dazu. Eine Verschattungskarte nach Sonnenstand sammelt den Rest. Schnee oder Ausfall werden verworfen.
-5. **Übergabe:** P50 an die Prognose-Schnittstelle, P25 an das vorausschauende Laden. Ein externes `set_forecast` der letzten 6 h hat Vorrang.
+5. **Übergabe:** P50 an die Prognose-Schnittstelle, P25 an das vorausschauende Laden. Ein externes `set_forecast` der letzten 6 h wird an der Prognose-Schnittstelle nicht überschrieben; das vorausschauende Laden nutzt trotzdem die eigene P25.
 
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 
-**Erwartetes Verhalten:** Nach der ersten eingerichteten Quelle arbeitet die Prognose. In den ersten Wochen sind alle Gewichte ähnlich; mit der Zeit setzt sich die genaueste Quelle durch. Die Karte zeigt gestrichelt die Prognose vom Vortag über der gemessenen PV und die Abweichung.
+**Erwartetes Verhalten:** Nach der ersten eingerichteten Quelle arbeitet die Prognose. In den ersten Tagen sind alle Gewichte ähnlich; mit der Zeit setzt sich die genaueste Quelle durch. Die Karte zeigt gestrichelt die Tagesprognose (6–24 h Vorlauf) über der gemessenen PV und die Abweichung.
 
 ### 4.6 Aktivitätsprotokoll und Übersicht
 
@@ -192,7 +192,7 @@ data:
   source: "mein Modell"
 ```
 
-**Vorrang der PV-Prognose:** externes `set_forecast` (jünger als 6 h) → eigene Solarprognose → Feld *PV-Prognose-Sensor* (nur 24-h-Summe) → ohne PV.
+**Vorrang der PV-Prognose:** Für die 24-h-Summe (Ziel-Laden): externes `set_forecast` (jünger als 6 h) → eigene Solarprognose (P50) → Feld *PV-Prognose-Sensor* → ohne PV. Beim vorausschauenden Laden: eigene P25 → Prognose-Schnittstelle → 7-Tage-PV-Profil.
 
 ---
 
@@ -273,7 +273,7 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Tagesbilanz neu anlernen | alle gelernten Tage verwerfen und neu auswerten | Knopf |
 | Uhrzeit synchronisieren · Uhrzeit abrufen | Uhr des Wechselrichters stellen bzw. lesen | Knöpfe |
 
-**Wichtige Sensoren:** Netzladen Plan · Solarverschiebung · Tagesbilanz · Nachtbedarf · Backup-Reserve · PV-Prognose 24 h · Dunkelflaute-Wahrscheinlichkeit · Solarprognose 24 h · Wirksame Spitzenleistung · Aktivitätsprotokoll · Batteriezustand · Abweichung der Wechselrichter-Uhr · vier Fluss-Sensoren (PV, Batterie, Netz, Haus).
+**Wichtige Sensoren:** Netzladen Plan · Solarverschiebung · Tagesbilanz · Nachtbedarf · Backup-Reserve · PV-Prognose 24 h · Dunkelflaute-Wahrscheinlichkeit · Solarprognose 24 h · Wirksame Spitzenleistung · Aktivitätsprotokoll · Batteriezustand · Uhrzeitabweichung Wechselrichter · vier Fluss-Sensoren (PV, Batterie, Netz, Haus).
 
 ### 5.3 Register und Schutzregeln
 
@@ -294,14 +294,14 @@ Jede lernende Komponente zeigt in ihrer Karte einen Balken mit Prozent und Menge
 | Tagestyp | Tagesbilanz | 7 Tage | 3 Tage |
 | Verbrauchsprofil je Stunde | Tagesbilanz, Netzladen | 14 Tage zu Hause | 3 Tage |
 | PV-Profil je Stunde | Tagesbilanz, Netzladen | 7 Tage | 3 Tage |
-| Tagesverbrauch (Reserve) | Netzladen | 14 Tage | 1 Tag (vorher Monatsmittel) |
+| Tagesverbrauch (Reserve, Ersatz ohne Nachtbedarf; Mittel der letzten 7 Tage) | Netzladen | 14 Tage | 1 Tag (vorher Monatsmittel) |
 | Freigabezeit | Solarverschiebung | 14 Tage | sofort (Versatz 0) |
 | Fehler und Faktor je Quelle | Solarprognose | 300 Werte je Vorlaufklasse | sofort (Startwerte) |
 | Wirksame Spitzenleistung | Solarprognose | 200 Werte | sofort (Nennleistung) |
 | Verschattungskarte | Solarprognose | alle Sonnenpositionen des Jahres (bei 51° N rund 160) | je Position ab 5 Werten |
 | Alterung (Drift) | Solarprognose | 365 Tage | nach einem Jahr |
 
-Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25–35 am Tag zusammen, im Sommer mehr.
+Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25–35 am Tag zusammen, im Sommer mehr. Bei der Spitzenleistung zählen nur Viertelstunden mit ≥ 150 W/m² Einstrahlung, im Winter deutlich weniger.
 
 ---
 
@@ -324,8 +324,8 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 ## 8. Sicherheit und Parallelbetrieb
 
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme.
-- Die Integration erkennt fremde Änderungen und zieht sich zurück (Netzladen, Solarverschiebung) bzw. schreibt höchstens alle 10 min neu (manuelle Reserve).
-- Beim Beenden von Home Assistant stellen die Steuerungen zurück, was sie geändert haben.
+- Die Integration erkennt fremde Änderungen beim Netzladen und schaltet die Steuerung ab; die manuelle Reserve schreibt höchstens alle 10 min neu. Die Solarverschiebung prüft 0x364D nur vor dem Bremsen (ist der Wert schon niedriger, bremst sie an dem Tag nicht).
+- Beim Beenden von Home Assistant stellen Netzladen und Solarverschiebung zurück, was sie geändert haben; die manuelle Reserve behält ihren Wert absichtlich.
 - **Netzwerk:** Modbus TCP kennt keine Anmeldung. Den Wechselrichter in ein eigenes Netzsegment stellen, Port 502 nie ins Internet freigeben.
 - **Datenschutz:** Der Standort von Home Assistant geht nur an die Prognoseanbieter; der Solcast-Schlüssel bleibt in den Optionen.
 
@@ -337,7 +337,7 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 |---|---|
 | Karte: „Custom element doesn't exist“ | alter Frontend-Cache: Browser neu laden, in der App den Cache zurücksetzen |
 | Karte: „Kein …-Sensor gefunden“ | Entität deaktiviert oder Funktion aus; aktivieren |
-| „Schreiben ist in den Optionen deaktiviert“ | *Konfigurieren* → *Schreiben erlauben* |
+| „Schreiben ist in den Optionen der Integration deaktiviert“ | *Konfigurieren* → *Schreiben erlauben* |
 | „Uhr des Wechselrichters weicht … ab“ | *Uhrzeit synchronisieren* |
 | „Ein anderes System hat die Einstellungen überschrieben“ | anderes HEMS oder App abschalten |
 | Solarprognose-Quelle rot | Anbieter nicht erreichbar oder Schlüssel falsch; Fehlertext steht hinter der Quelle |

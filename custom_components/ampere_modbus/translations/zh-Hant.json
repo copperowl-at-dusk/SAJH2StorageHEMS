@@ -379,7 +379,7 @@
         "name": "家庭用电"
       },
       "solar_forecast": {
-        "name": "光伏预测 24 小时"
+        "name": "自有光伏预测 24 小时"
       },
       "solar_kwp": {
         "name": "有效峰值功率"

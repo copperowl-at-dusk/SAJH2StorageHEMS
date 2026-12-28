@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Help</title>
+<script>
+// Language of the Home Assistant profile (stored by the frontend), else of the browser.
+let l = "";
+try { l = JSON.parse(localStorage.getItem("selectedLanguage") || '""') || ""; } catch (e) {}
+l = (l || navigator.language || "en").toLowerCase();
+const page = l.startsWith("de") ? "de" : l.startsWith("zh") ? "zh-Hans" : "en";
+location.replace(page + ".html" + location.hash);
+</script></head><body><a href="en.html">Help</a></body></html>

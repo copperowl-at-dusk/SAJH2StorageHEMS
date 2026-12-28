@@ -68,6 +68,13 @@ const SO_TEXT = {
   },
 };
 const SO_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function soHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function soLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -278,7 +285,7 @@ class AmpereSolarCard extends HTMLElement {
     const nowPt = (a.series || []).find(([t]) => new Date(t).getTime() + 900e3 > Date.now());
     this.shadowRoot.innerHTML = `
       <ha-card>
-        <div class="head"><span class="htitle">${soEsc(this._config.title || this._t("title"))}</span>
+        <div class="head"><span class="tgrp"><span class="htitle">${soEsc(this._config.title || this._t("title"))}</span>${soHelp(this._lang(), "s4-5")}</span>
           <span class="pill">${soEsc(this._t("now"))} ${soEsc(this._num(nowPt ? nowPt[2] : null, 1, "kW"))}</span></div>
         <div class="kpis">
           <div class="kpi"><span>${soEsc(this._t("today"))}</span><b>${soEsc(this._num(a.today_kwh, 1))}</b><small>kWh</small></div>
@@ -301,6 +308,12 @@ class AmpereSolarCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
       .learn { padding: 8px 18px 12px; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

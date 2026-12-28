@@ -224,7 +224,7 @@ SENSORS = {
     "flow_grid": ("Grid power (+ import / − export)", "Netzleistung (+ Bezug / − Einspeisung)",
                   "电网功率（+ 取电 / − 馈网）", "系統電力（+ 買電 / − 売電）"),
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
-    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
+    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "自有光伏预测 24 小时", "独自の太陽光予測 24 時間"),
     "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),

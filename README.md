@@ -15,6 +15,8 @@ Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** h
 | Shows | five dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
 | Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
 
+**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card.
+
 Everything that changes the inverter is **planning-only by default**: you see what would happen first and switch control on when you trust it.
 
 ---

@@ -177,6 +177,13 @@ const TEXT = {
 
 // Card language: German, Chinese, Japanese or English (every other language → English).
 const BT_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function btHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function btLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -375,7 +382,7 @@ class AmpereBatteryCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="banner">
-          <div class="banner-title">${esc(this._config.title || this._t("title"))}</div>
+          <div class="banner-title">${esc(this._config.title || this._t("title"))}${btHelp(btLang(this._hass), "s4-7")}</div>
           <div class="brow"><span>${esc(this._t("count"))}</span><b>${esc(a.module_count ?? "–")}</b></div>
           <div class="brow"><span>${esc(this._t("bmsType"))}</span><b>${esc(a.bms_type ?? "–")}</b></div>
           <div class="brow"><span>${esc(this._t("bmsSw"))}</span><b>${esc(this._version(a.bms_software))}</b></div>
@@ -441,6 +448,12 @@ class AmpereBatteryCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
       ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; }
       .banner { background: ${ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 10px; }

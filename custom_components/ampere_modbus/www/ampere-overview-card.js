@@ -135,6 +135,13 @@ const OV_TEXT = {
 
 // Card language: German, Chinese, Japanese or English (every other language → English).
 const OV_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function ovHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function ovLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -584,7 +591,7 @@ class AmpereOverviewCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head">
-          <div class="htop"><span class="htitle">${ovEsc(this._config.title || this._t("title"))}</span>
+          <div class="htop"><span class="tgrp"><span class="htitle">${ovEsc(this._config.title || this._t("title"))}</span>${ovHelp(this._lang(), "s4-6")}</span>
             <span class="pill" style="--pc:${OV_STATUS_COLOR[cur.key]}">${ovEsc(this._t("now_" + cur.key))}${cur.w ? " · " + ovEsc(this._num(cur.w / 1000, 1, "kW")) : ""}</span></div>
           ${why.join("")}
         </div>
@@ -642,6 +649,12 @@ class AmpereOverviewCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
       ha-card { overflow: hidden; display: block; }
       .head { background: ${OV_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
       .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

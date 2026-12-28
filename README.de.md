@@ -15,6 +15,8 @@ Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pr
 | Zeigt | fünf Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
 | Sprachen | Deutsch, Englisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
 
+**Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte.
+
 Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du siehst zuerst, was passieren würde, und schaltest die Steuerung ein, wenn du ihr vertraust.
 
 ---

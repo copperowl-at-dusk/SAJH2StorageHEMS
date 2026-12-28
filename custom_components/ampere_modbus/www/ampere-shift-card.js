@@ -94,6 +94,13 @@ const SH_TEXT = {
 
 // Card language: German, Chinese, Japanese or English (every other language → English).
 const SH_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function shHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function shLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -270,7 +277,7 @@ class AmpereShiftCard extends HTMLElement {
     // Header, modes, key figures + timeline, settings (auto mode only), history, reset row.
     this.shadowRoot.innerHTML = `
       <ha-card>
-        <div class="head"><div class="htop"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>
+        <div class="head"><div class="htop"><span class="tgrp"><span class="title">${shEsc(this._config.title || this._t("title"))}</span>${shHelp(this._lang(), "s4-2")}</span>
           <span class="pill" style="--pc:${SH_STATUS_COLOR[status] || SH_ACCENT}">${shEsc(this._t("s_" + status))}</span></div>
           <div class="hmsg">${shEsc(this._msg(a.messages, a.message))}</div></div>
         <div class="segs" role="group" aria-label="${shEsc(this._t("title"))}">${segs}</div>
@@ -351,6 +358,12 @@ class AmpereShiftCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
       .learn { padding: 8px 18px 12px; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

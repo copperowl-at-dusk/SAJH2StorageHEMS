@@ -15,9 +15,6 @@ views:
           - type: custom:ampere-overview-card
             grid_options:
               columns: full
-          - type: custom:ampere-solar-card
-            grid_options:
-              columns: full
   - title: Parametrierung
     path: parametrierung
     icon: mdi:tune-variant
@@ -55,6 +52,22 @@ views:
             heading: Solarverschiebung
             icon: mdi:sun-clock
           - type: custom:ampere-shift-card
+            grid_options:
+              columns: full
+  - title: Solarprognose
+    path: solarprognose
+    icon: mdi:solar-power-variant-outline
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Solarprognose
+            icon: mdi:solar-power-variant-outline
+          - type: custom:ampere-solar-card
+            past_hours: 48
             grid_options:
               columns: full
   - title: Wartung

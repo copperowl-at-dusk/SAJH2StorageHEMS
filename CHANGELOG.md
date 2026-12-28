@@ -10,6 +10,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - Plant model: Kalman filter for the effective peak power and its drift (measured PV against satellite irradiance), shading map by sun position, snow/outage rejection; own sun position, clear-sky and PV model (no libraries).
 - Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.
 - New card `ampere-solar-card`; sensors *Solar forecast 24 h* and *Effective peak power*.
+- Dashboard file: new 4th tab *Solarprognose* with the solar card (48 h history).
 
 ## 2.1.0b2
 - **Predictive grid charging (optional)**: new switch *Grid charging predictive* and number *Grid charging consumption margin*. The planner forecasts the state of charge up to the end of the known prices from the learned hourly consumption (14 days at home, absence days separately), PV (forecast or 7-day mean) and the on-grid discharge limit. Cheap neighbouring intervals are valued as a block in money (avoided grid energy at the later prices − cost − minimum spread per kWh bought). Without a profile, target charging applies.

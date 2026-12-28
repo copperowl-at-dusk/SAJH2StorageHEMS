@@ -1,0 +1,756 @@
+/*
+ * Ampere Overview Card – when, how and why the battery charged or discharged
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
+ *
+ * Configuration (all optional):
+ *   type: custom:ampere-overview-card
+ *   entity: sensor.<name>_activity_log   # otherwise found automatically (id follows the system language)
+ *   title: Overview
+ *   hours: 24                            # initial period: 12, 24 or 48
+ *   events: 8                            # events shown before "Show all"
+ */
+
+const OV_VERSION = "1.0.0";
+const OV_RANGES = [12, 24, 48];
+
+// UI texts per card language; reasons from the backend arrive in every language.
+const OV_TEXT = {
+  de: {
+    pick_desc: "Zeigt, wann, wie und warum der Speicher geladen und entladen wurde",
+    title: "Übersicht",
+    now_grid: "Lädt aus dem Netz", now_pv: "Lädt mit Solarstrom", now_dis: "Entlädt", now_idle: "Ruht", now_unknown: "Keine Daten",
+    pv: "PV", house: "Haus", battery: "Batterie", grid: "Netz", soc: "Ladezustand",
+    why_grid: "Netzladen", why_shift: "Solarverschiebung",
+    h: "{n} h", chart: "Leistungen", chart_soc: "Ladezustand",
+    band_grid: "Netzladefenster", band_brake: "Solarbremse",
+    sum_charged: "Geladen", sum_from_grid: "davon aus dem Netz ≈", sum_discharged: "Entladen",
+    sum_import: "Bezug", sum_export: "Einspeisung", sum_pv: "PV-Erzeugung",
+    events: "Ereignisse", show_all: "Alle {n} anzeigen", show_less: "Weniger anzeigen", none: "Keine Ereignisse im Zeitraum.",
+    no_hist: "Noch keine Verlaufsdaten – die Kurven entstehen ab der Installation von Version 2.1.",
+    notFound: "Kein Sensor „Aktivitätsprotokoll“ gefunden. Bitte Integration ab Version 2.1.0b1 verwenden oder entity angeben.",
+    today: "Heute", yesterday: "Gestern",
+    ev_grid_start: "Netzladen gestartet", ev_grid_change: "Netzladen angepasst", ev_grid_stop: "Netzladen beendet",
+    ev_grid_override: "Anderes System hat übernommen", ev_grid_problem: "Netzladen: Problem",
+    ev_shift_decision_on: "Solarverschiebung geplant", ev_shift_decision_off: "Heute keine Solarverschiebung",
+    ev_shift_brake: "Laden gebremst (Solarverschiebung)", ev_shift_change: "Bremse angepasst",
+    ev_shift_release: "Volle Ladeleistung freigegeben", ev_shift_learn: "Solarverschiebung gelernt",
+    ev_shift_reset: "Lernstand zurückgesetzt", ev_shift_problem: "Solarverschiebung: Problem",
+    ev_system_start: "Home Assistant gestartet", ev_system_relearn: "Tagesbilanz neu angelernt",
+    d_window: "{start}–{end} · {kw} kW", d_price: "Preis {p} ct · Schwelle {thr} ct", d_limit: "Preis {p} ct · Preisgrenze {thr} ct", d_need: "fehlen {need} kWh",
+    d_brake: "{kw} kW bis {at}", d_offset: "Versatz {n} min", d_soc: "Ladezustand {soc} %",
+    stop_plan: "kein Ladefenster mehr im Plan", stop_error: "Fehler beim Setzen", stop_stop: "Home Assistant wird beendet",
+    stop_unload: "Integration neu geladen", stop_other: "beendet",
+    stop_override: "anderes System hat übernommen", stop_off: "Steuerung ausgeschaltet",
+    hist_error: "Verlaufsdaten konnten nicht geladen werden.",
+    how_manual: "von Hand", how_auto: "automatisch",
+  },
+  en: {
+    pick_desc: "Show when, how and why the battery charged and discharged",
+    title: "Overview",
+    now_grid: "Charging from the grid", now_pv: "Charging from solar", now_dis: "Discharging", now_idle: "Idle", now_unknown: "No data",
+    pv: "PV", house: "House", battery: "Battery", grid: "Grid", soc: "State of charge",
+    why_grid: "Grid charging", why_shift: "Solar shift",
+    h: "{n} h", chart: "Power", chart_soc: "State of charge",
+    band_grid: "Grid charge window", band_brake: "Solar brake",
+    sum_charged: "Charged", sum_from_grid: "from the grid ≈", sum_discharged: "Discharged",
+    sum_import: "Import", sum_export: "Export", sum_pv: "PV production",
+    events: "Events", show_all: "Show all {n}", show_less: "Show less", none: "No events in this period.",
+    no_hist: "No history yet – the curves start once version 2.1 is installed.",
+    notFound: "No “activity log” sensor found. Use integration 2.1.0b1 or newer, or set entity.",
+    today: "Today", yesterday: "Yesterday",
+    ev_grid_start: "Grid charging started", ev_grid_change: "Grid charging adjusted", ev_grid_stop: "Grid charging ended",
+    ev_grid_override: "Another system took over", ev_grid_problem: "Grid charging: problem",
+    ev_shift_decision_on: "Solar shift planned", ev_shift_decision_off: "No solar shift today",
+    ev_shift_brake: "Charging slowed (solar shift)", ev_shift_change: "Brake adjusted",
+    ev_shift_release: "Full charge power released", ev_shift_learn: "Solar shift learned",
+    ev_shift_reset: "Learning reset", ev_shift_problem: "Solar shift: problem",
+    ev_system_start: "Home Assistant started", ev_system_relearn: "Daily balance re-learned",
+    d_window: "{start}–{end} · {kw} kW", d_price: "Price {p} ct · threshold {thr} ct", d_limit: "Price {p} ct · price limit {thr} ct", d_need: "{need} kWh missing",
+    d_brake: "{kw} kW until {at}", d_offset: "Offset {n} min", d_soc: "State of charge {soc} %",
+    stop_plan: "no charge window left in the plan", stop_error: "error while setting", stop_stop: "Home Assistant is stopping",
+    stop_unload: "integration reloaded", stop_other: "ended",
+    stop_override: "another system took over", stop_off: "control switched off",
+    hist_error: "History could not be loaded.",
+    how_manual: "manual", how_auto: "automatic",
+  },
+  zh: {
+    pick_desc: "显示电池何时、如何以及为何充电和放电",
+    title: "总览",
+    now_grid: "正在从电网充电", now_pv: "正在用光伏充电", now_dis: "正在放电", now_idle: "空闲", now_unknown: "无数据",
+    pv: "光伏", house: "家庭", battery: "电池", grid: "电网", soc: "荷电状态",
+    why_grid: "电网充电", why_shift: "光伏充电延后",
+    h: "{n} 小时", chart: "功率", chart_soc: "荷电状态",
+    band_grid: "电网充电时段", band_brake: "光伏限功率",
+    sum_charged: "已充电", sum_from_grid: "其中来自电网 ≈", sum_discharged: "已放电",
+    sum_import: "取电", sum_export: "馈网", sum_pv: "光伏发电",
+    events: "事件", show_all: "显示全部 {n} 条", show_less: "收起", none: "此时段内没有事件。",
+    no_hist: "尚无历史数据——曲线从安装 2.1 版本后开始记录。",
+    notFound: "未找到“运行记录”传感器。请使用 2.1.0b1 或更新版本的集成，或设置 entity。",
+    today: "今天", yesterday: "昨天",
+    ev_grid_start: "电网充电已开始", ev_grid_change: "电网充电已调整", ev_grid_stop: "电网充电已结束",
+    ev_grid_override: "其他系统已接管", ev_grid_problem: "电网充电：问题",
+    ev_shift_decision_on: "已计划光伏充电延后", ev_shift_decision_off: "今天不延后光伏充电",
+    ev_shift_brake: "充电已限功率（光伏充电延后）", ev_shift_change: "限功率已调整",
+    ev_shift_release: "已放开全部充电功率", ev_shift_learn: "光伏充电延后已学习",
+    ev_shift_reset: "学习状态已重置", ev_shift_problem: "光伏充电延后：问题",
+    ev_system_start: "Home Assistant 已启动", ev_system_relearn: "日能量平衡已重新学习",
+    d_window: "{start}–{end} · {kw} kW", d_price: "电价 {p} 欧分 · 阈值 {thr} 欧分", d_limit: "电价 {p} 欧分 · 价格上限 {thr} 欧分", d_need: "缺少 {need} kWh",
+    d_brake: "{kw} kW 至 {at}", d_offset: "偏移 {n} 分钟", d_soc: "荷电状态 {soc} %",
+    stop_plan: "计划中已无充电时段", stop_error: "设置时出错", stop_stop: "Home Assistant 正在停止",
+    stop_unload: "集成已重新加载", stop_other: "已结束",
+    stop_override: "其他系统已接管", stop_off: "控制已关闭",
+    hist_error: "无法加载历史数据。",
+    how_manual: "手动", how_auto: "自动",
+  },
+  ja: {
+    pick_desc: "蓄電池がいつ、どのように、なぜ充放電したかを表示",
+    title: "概要",
+    now_grid: "系統から充電中", now_pv: "太陽光で充電中", now_dis: "放電中", now_idle: "待機中", now_unknown: "データなし",
+    pv: "太陽光", house: "家庭", battery: "蓄電池", grid: "系統", soc: "充電率",
+    why_grid: "系統充電", why_shift: "太陽光充電シフト",
+    h: "{n} 時間", chart: "電力", chart_soc: "充電率",
+    band_grid: "系統充電の時間帯", band_brake: "太陽光の充電抑制",
+    sum_charged: "充電量", sum_from_grid: "うち系統から ≈", sum_discharged: "放電量",
+    sum_import: "買電", sum_export: "売電", sum_pv: "太陽光発電量",
+    events: "イベント", show_all: "すべて表示（{n} 件）", show_less: "折りたたむ", none: "この期間のイベントはありません。",
+    no_hist: "履歴データはまだありません。曲線はバージョン 2.1 のインストール後に記録されます。",
+    notFound: "「動作ログ」センサーが見つかりません。統合 2.1.0b1 以降を使うか、entity を指定してください。",
+    today: "今日", yesterday: "昨日",
+    ev_grid_start: "系統充電を開始", ev_grid_change: "系統充電を調整", ev_grid_stop: "系統充電を終了",
+    ev_grid_override: "別のシステムが制御を引き継ぎました", ev_grid_problem: "系統充電：問題",
+    ev_shift_decision_on: "太陽光充電シフトを予定", ev_shift_decision_off: "今日は太陽光充電シフトなし",
+    ev_shift_brake: "充電を抑制（太陽光充電シフト）", ev_shift_change: "抑制を調整",
+    ev_shift_release: "充電電力の制限を解除", ev_shift_learn: "太陽光充電シフトを学習",
+    ev_shift_reset: "学習状態をリセット", ev_shift_problem: "太陽光充電シフト：問題",
+    ev_system_start: "Home Assistant を起動", ev_system_relearn: "1 日の電力収支を再学習",
+    d_window: "{start}–{end} · {kw} kW", d_price: "価格 {p} ct · しきい値 {thr} ct", d_limit: "価格 {p} ct · 価格上限 {thr} ct", d_need: "不足 {need} kWh",
+    d_brake: "{at} まで {kw} kW", d_offset: "オフセット {n} 分", d_soc: "充電率 {soc} %",
+    stop_plan: "計画に充電時間帯がなくなりました", stop_error: "設定中のエラー", stop_stop: "Home Assistant を停止中",
+    stop_unload: "統合を再読み込み", stop_other: "終了",
+    stop_override: "別のシステムが制御を引き継ぎました", stop_off: "制御をオフにしました",
+    hist_error: "履歴を読み込めませんでした。",
+    how_manual: "手動", how_auto: "自動",
+  },
+};
+
+// Card language: German, Chinese, Japanese or English (every other language → English).
+const OV_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function ovLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
+
+// Colours of the four flows (theme variables with fallbacks) and of the bands.
+const OV_ACCENT = "var(--primary-color, #03a9f4)";
+const OV_COLOR = {
+  pv: "var(--warning-color, #ffa600)", house: "var(--primary-text-color, #212121)",
+  battery: "var(--success-color, #43a047)", grid: "var(--error-color, #db4437)",
+  soc: "var(--success-color, #43a047)",
+};
+const OV_SRC_COLOR = { grid: OV_ACCENT, shift: "var(--warning-color, #ffa600)", system: "var(--secondary-text-color, #727272)" };
+const OV_STATUS_COLOR = {
+  grid: OV_ACCENT, pv: "var(--warning-color, #ffa600)", dis: "var(--success-color, #43a047)",
+  idle: "var(--disabled-text-color, #9e9e9e)", unknown: "var(--disabled-text-color, #9e9e9e)",
+};
+
+const ovEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/**
+ * Time-weighted mean of a step series per bucket.
+ * points: [{t, v}] sorted by t (each value holds until the next point).
+ * Returns [{t, v}] with one value per bucket start (null where no data).
+ */
+function ovBucket(points, t0, t1, step) {
+  // A value holds until the next point (the recorder stores changes only);
+  // "unavailable" arrives as NaN and makes a gap.
+  const HOLD = Infinity;
+  const out = [];
+  let i = 0;
+  for (let b = t0; b < t1; b += step) {
+    const e = Math.min(t1, b + step);
+    // Skip points whose hold time ended before this bucket.
+    while (i < points.length && Math.min(i + 1 < points.length ? points[i + 1].t : t1, points[i].t + HOLD) <= b) i++;
+    let sum = 0, dur = 0;
+    for (let j = i; j < points.length && points[j].t < e; j++) {
+      const v = points[j].v;
+      if (!Number.isFinite(v)) continue;
+      const end = Math.min(j + 1 < points.length ? points[j + 1].t : t1, points[j].t + HOLD);
+      const s0 = Math.max(b, points[j].t), s1 = Math.min(e, end);
+      if (s1 > s0) { sum += v * (s1 - s0); dur += s1 - s0; }
+    }
+    out.push({ t: b, v: dur > (e - b) * 0.2 ? sum / dur : null });
+  }
+  return out;
+}
+
+/**
+ * Step segments [from, to, value] of a raw series inside t0…t1 (each value holds
+ * until the next point; NaN values are gaps).
+ */
+function ovSegments(points, t0, t1) {
+  const out = [];
+  for (let j = 0; j < points.length; j++) {
+    const a = Math.max(t0, points[j].t), b = Math.min(t1, j + 1 < points.length ? points[j + 1].t : t1);
+    if (b > a && Number.isFinite(points[j].v)) out.push([a, b, points[j].v]);
+  }
+  return out;
+}
+
+/**
+ * Energy in kWh of the positive (sign 1) or negative (sign −1) part of a raw
+ * series.  Raw points are used, so a charge and a discharge within one chart
+ * bucket do not cancel out.
+ */
+function ovEnergy(points, t0, t1, sign) {
+  let wh = 0;
+  for (const [a, b, v] of ovSegments(points, t0, t1)) if (v * sign > 0) wh += Math.abs(v) * (b - a) / 3600e3;
+  return wh / 1000;
+}
+
+/** Energy in kWh charged while importing: min(charge, import) over the merged timeline. */
+function ovFromGrid(battery, grid, t0, t1) {
+  const sa = ovSegments(battery, t0, t1), sb = ovSegments(grid, t0, t1);
+  let i = 0, j = 0, wh = 0;
+  while (i < sa.length && j < sb.length) {
+    const a = Math.max(sa[i][0], sb[j][0]), b = Math.min(sa[i][1], sb[j][1]);
+    if (b > a && sa[i][2] > 0 && sb[j][2] > 0) wh += Math.min(sa[i][2], sb[j][2]) * (b - a) / 3600e3;
+    if (sa[i][1] <= sb[j][1]) i++; else j++;
+  }
+  return wh / 1000;
+}
+
+class AmpereOverviewCard extends HTMLElement {
+  /** Default configuration for the card picker (everything is found automatically). */
+  static getStubConfig() { return {}; }
+
+  /** Store the YAML configuration of the card. */
+  setConfig(config) {
+    this._config = { hours: 24, events: 8, ...(config || {}) };
+    this._hours = OV_RANGES.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
+    this._hist = null;
+    this._histAt = 0;
+    this._showAll = false;
+    this._hover = null;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+
+  /** Approximate height in rows for the masonry dashboard. */
+  getCardSize() { return 10; }
+  /** Size hints for the sections dashboard. */
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+
+  /** Card added to the page: re-render when the width changes. */
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this.clientWidth;
+        if (w && Math.abs(w - (this._lastW || 0)) > 8) { this._lastW = w; this._render(); }
+      });
+    }
+    this._ro?.observe(this);
+  }
+
+  /** Card removed: stop the observer. */
+  disconnectedCallback() { this._ro?.disconnect(); }
+
+  /** Home Assistant pushes a new state object; re-render only when our entities changed. */
+  set hass(hass) {
+    this._hass = hass;
+    const id = this._entityId();
+    const st = id ? hass.states[id] : undefined;
+    const ids = st?.attributes?.entities || {};
+    // The flows change every few seconds; the card follows them at most every 30 s.
+    const key = [st, hass.states[ids.plan], hass.states[ids.shift]];
+    const changed = key.some((s, i) => s !== this._lastKey?.[i]);
+    if (!changed && this._rendered && (this._hovering || Date.now() - (this._renderedAt || 0) < 30e3)) return;
+    this._lastKey = key;
+    this._render();
+  }
+
+  /** Card language (de/en/zh/ja) from the viewer's profile. */
+  _lang() { return ovLang(this._hass); }
+  /** Locale for number, date and time formatting. */
+  _loc() { return OV_LOCALES[this._lang()]; }
+  /** Backend text in the viewer's language (texts come in every language). */
+  _msg(all, fallback) { return (all && all[{ zh: "zh-Hans" }[this._lang()] || this._lang()]) || fallback || ""; }
+  /** Translated UI text for key, with {placeholders} filled in. */
+  _t(k, vars) {
+    let s = OV_TEXT[this._lang()][k] ?? OV_TEXT.en[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
+    return s;
+  }
+
+  /** Entity id of the activity sensor (configured or found by its marker attribute). */
+  _entityId() {
+    if (this._config?.entity) return this._config.entity;
+    if (this._autoId && this._hass?.states[this._autoId]) return this._autoId;
+    const hit = Object.values(this._hass?.states || {}).find((s) => s.attributes?.ampere_activity === true);
+    this._autoId = hit?.entity_id;
+    return this._autoId;
+  }
+
+  /** Number formatted for the card language, optionally with unit; '–' for missing values. */
+  _num(v, d = 1, unit = "") {
+    if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return "–";
+    const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
+    return unit ? `${s} ${unit}` : s;
+  }
+
+  /** Clock time (hh:mm) in the card locale. */
+  _time(t) { return new Date(t).toLocaleTimeString(this._loc(), { hour: "2-digit", minute: "2-digit" }); }
+
+  /** Day label: today, yesterday or the weekday and date. */
+  _day(t) {
+    const d = new Date(t), now = new Date();
+    const same = (a, b) => a.toDateString() === b.toDateString();
+    if (same(d, now)) return this._t("today");
+    if (same(d, new Date(now.getTime() - 864e5))) return this._t("yesterday");
+    return d.toLocaleDateString(this._loc(), { weekday: "short", day: "numeric", month: "short" });
+  }
+
+  /** Current numeric state of an entity, or null. */
+  _val(id) {
+    const v = parseFloat(this._hass?.states[id]?.state);
+    return Number.isFinite(v) ? v : null;
+  }
+
+  // ------------------------------------------------------------------ history
+  /** Fetch the flow and state-of-charge history (again after 5 minutes or a new period). */
+  _maybeFetch(ids) {
+    const list = ["pv", "house", "battery", "grid", "soc"].map((k) => k === "soc" ? (ids.soc || ids.soc_alt) : ids[k]).filter(Boolean);
+    if (!list.length || !this._hass?.callWS || this._busy) return;
+    const key = list.join() + "|" + this._hours;
+    if (this._histKey === key && Date.now() - this._histAt < 5 * 60e3) return;
+    this._busy = true;
+    const end = new Date(), start = new Date(end.getTime() - this._hours * 3600e3);
+    this._hass.callWS({
+      type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      entity_ids: list, minimal_response: true, no_attributes: true, significant_changes_only: false,
+    }).then((res) => {
+      const out = {};
+      for (const id of list) {
+        out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
+          .filter((p) => p.t > 0).sort((a, b) => a.t - b.t);
+      }
+      this._hist = out; this._histKey = key; this._histAt = Date.now(); this._histError = false;
+    }).catch(() => { this._histAt = Date.now(); this._histKey = key; this._histError = true; })
+      .finally(() => { this._busy = false; this._render(); });
+  }
+
+  /** Bucketed series for the chart period: {pv, house, battery, grid, soc, t0, t1, step}. */
+  _series(ids) {
+    const t1 = Date.now(), t0 = t1 - this._hours * 3600e3;
+    // One bucket per ~3 px, at least one minute.
+    const step = Math.max(60e3, Math.round((t1 - t0) / 300 / 60e3) * 60e3);
+    const out = { t0, t1, step, empty: true };
+    for (const k of ["pv", "house", "battery", "grid", "soc"]) {
+      const id = k === "soc" ? (ids.soc || ids.soc_alt) : ids[k];
+      const pts = (this._hist?.[id] || []).slice();
+      // The live value closes the series up to now.
+      const live = this._val(id);
+      if (live != null) pts.push({ t: t1 - 1, v: live });
+      out[k] = ovBucket(pts, t0, t1, step);
+      out.raw = out.raw || {};
+      out.raw[k] = pts;
+      if (k !== "soc" && out[k].some((b) => b.v != null)) out.empty = false;
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ events and bands
+  /** Events of the activity sensor, oldest first, with time as number. */
+  _events(a) {
+    return (a.events || []).map((e) => ({ ...e, ts: new Date(e.t).getTime(), data: e.data || {} }))
+      .filter((e) => Number.isFinite(e.ts)).sort((x, y) => x.ts - y.ts);
+  }
+
+  /** Time bands of grid charge windows and solar brake phases from the events. */
+  _bands(events, now) {
+    const bands = [];
+    let grid = null, brake = null;
+    for (const e of events) {
+      if (e.src === "grid" && (e.kind === "start" || e.kind === "change")) { if (!grid) grid = { kind: "grid", from: e.ts, ev: e }; }
+      else if (e.src === "grid" && (e.kind === "stop" || e.kind === "override")) { if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; } }
+      else if (e.src === "shift" && (e.kind === "brake" || e.kind === "change")) { if (!brake) brake = { kind: "brake", from: e.ts, ev: e }; }
+      else if (e.src === "shift" && (e.kind === "release" || e.kind === "reset")) { if (brake) { bands.push({ ...brake, to: e.ts }); brake = null; } }
+      else if (e.src === "system" && e.kind === "start") {
+        // A restart restores the inverter settings first: open bands end there.
+        if (grid) { bands.push({ ...grid, to: e.ts }); grid = null; }
+      }
+    }
+    if (grid) bands.push({ ...grid, to: now, open: true });
+    if (brake) bands.push({ ...brake, to: now, open: true });
+    return bands;
+  }
+
+  /** Title of an event in the card language. */
+  _evTitle(e) {
+    if (e.src === "shift" && e.kind === "decision") return this._t(e.data.shift ? "ev_shift_decision_on" : "ev_shift_decision_off");
+    return this._t(`ev_${e.src}_${e.kind}`);
+  }
+
+  /** Detail line of an event: numbers from its data plus the backend reason. */
+  _evDetail(e) {
+    const d = e.data, bits = [];
+    if (e.src === "grid" && (e.kind === "start" || e.kind === "change")) {
+      bits.push(this._t("d_window", { start: d.start || "–", end: d.end || "–", kw: this._num(d.kw, 1) }));
+      if (d.price != null) bits.push(this._t(d.mode === "limit" ? "d_limit" : "d_price", { p: this._num(d.price, 1), thr: this._num(d.threshold, 1) }));
+      if (d.need_kwh != null) bits.push(this._t("d_need", { need: this._num(d.need_kwh, 1) }));
+    } else if (e.src === "grid" && e.kind === "stop") {
+      if (d.reason && d.reason !== "plan") bits.push(this._t(`stop_${d.reason}`));
+      if (d.soc != null) bits.push(this._t("d_soc", { soc: this._num(d.soc, 0) }));
+    } else if (e.src === "shift" && (e.kind === "brake" || e.kind === "change")) {
+      bits.push(this._t("d_brake", { kw: this._num(d.kw, 1), at: d.release_at ? this._time(d.release_at) : "–" }));
+    } else if (e.src === "shift" && e.kind === "learn" && d.offset_min != null) {
+      bits.push(this._t("d_offset", { n: (d.offset_min > 0 ? "+" : "") + d.offset_min }));
+    } else if (d.how) {
+      bits.push(this._t(`how_${d.how}`));
+    }
+    const why = this._msg(e.texts, "");
+    return { nums: bits.join(" · "), why };
+  }
+
+  // ------------------------------------------------------------------ header
+  /** What the battery does right now: status key and power. */
+  _now(ids) {
+    const bat = this._val(ids.battery), grid = this._val(ids.grid);
+    if (bat == null) return { key: "unknown", w: null };
+    if (bat > 50) return { key: grid != null && grid > 50 && grid >= bat * 0.5 ? "grid" : "pv", w: bat };
+    if (bat < -50) return { key: "dis", w: -bat };
+    return { key: "idle", w: 0 };
+  }
+
+  // ------------------------------------------------------------------ chart
+  /** SVG chart: bands, four power lines, events, state-of-charge strip and hover line. */
+  _chart(s, bands, events) {
+    const host = this.clientWidth || 600;
+    const W = Math.max(280, Math.round(host - 36));
+    const H = host >= 700 ? 250 : 210, L = 38, R = 8, T = 16, B = 22;
+    const SH = 46, SG = 10;            // state-of-charge strip height and gap
+    const total = H + SG + SH + B;
+    const x = (t) => L + (W - L - R) * ((t - s.t0) / (s.t1 - s.t0));
+    const vals = [];
+    for (const k of ["pv", "house", "battery", "grid"]) for (const b of s[k]) if (b.v != null) vals.push(b.v / 1000);
+    let lo = Math.min(0, ...vals), hi = Math.max(1, ...vals);
+    const pad = (hi - lo) * 0.08; lo -= lo < 0 ? pad : 0; hi += pad;
+    const y = (v) => T + (H - T) * (1 - (v - lo) / (hi - lo));
+    const yS = (v) => H + SG + SH * (1 - v / 100);
+    // Bands behind everything.
+    const bandSvg = bands.map((b) => {
+      const x0 = x(Math.max(s.t0, b.from)), x1 = x(Math.min(s.t1, b.to));
+      if (x1 <= L || x0 >= W - R || x1 - x0 < 0.5) return "";
+      return `<rect class="band ${b.kind}" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${(H - T).toFixed(1)}"><title>${ovEsc(this._t(b.kind === "grid" ? "band_grid" : "band_brake"))} ${ovEsc(this._time(b.from))}–${ovEsc(b.open ? "…" : this._time(b.to))}</title></rect>`;
+    }).join("");
+    // Time ticks every 2 h (12 h), 3 h (24 h) or 6 h (48 h).
+    const every = this._hours > 24 ? 6 : this._hours > 12 ? 3 : 2;
+    const ticks = [];
+    const first = new Date(s.t0); first.setMinutes(0, 0, 0);
+    for (let t = first.getTime() + 3600e3; t < s.t1; t += 3600e3) {
+      const d = new Date(t);
+      if (d.getHours() % every) continue;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H + SG + SH}"/><text class="tick" x="${x(t)}" y="${total - 6}" text-anchor="middle">${ovEsc(lbl)}</text>`);
+    }
+    // kW axis.
+    const yt = [];
+    const stepKw = (hi - lo) > 8 ? 2 : (hi - lo) > 4 ? 1 : 0.5;
+    for (let v = Math.ceil(lo / stepKw) * stepKw; v <= hi; v += stepKw) {
+      yt.push(`<line class="grid h" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${ovEsc(this._num(v, stepKw < 1 ? 1 : 0))}</text>`);
+    }
+    // Lines (gaps where there is no data).
+    const path = (arr, f) => {
+      let d = "", pen = false;
+      for (const b of arr) {
+        if (b.v == null) { pen = false; continue; }
+        d += `${pen ? "L" : "M"}${x(b.t + s.step / 2).toFixed(1)},${f(b.v).toFixed(1)}`; pen = true;
+      }
+      return d;
+    };
+    const area = (arr) => {
+      const pts = arr.filter((b) => b.v != null);
+      if (!pts.length) return "";
+      const top = path(arr, (v) => y(Math.max(0, v / 1000)));
+      return `<path class="pvarea" d="${top}L${x(pts[pts.length - 1].t + s.step / 2).toFixed(1)},${y(0).toFixed(1)}L${x(pts[0].t + s.step / 2).toFixed(1)},${y(0).toFixed(1)}Z"/>`;
+    };
+    const lines = `${area(s.pv)}
+      <path class="ln pv" d="${path(s.pv, (v) => y(v / 1000))}"/>
+      <path class="ln house" d="${path(s.house, (v) => y(v / 1000))}"/>
+      <path class="ln grid" d="${path(s.grid, (v) => y(v / 1000))}"/>
+      <path class="ln battery" d="${path(s.battery, (v) => y(v / 1000))}"/>`;
+    // State of charge strip.
+    const soc = `<rect class="socbg" x="${L}" y="${H + SG}" width="${W - L - R}" height="${SH}"/>
+      <path class="ln soc" d="${path(s.soc, yS)}"/>
+      <text class="tick" x="${L - 5}" y="${yS(100) + 9}" text-anchor="end">100</text>
+      <text class="tick" x="${L - 5}" y="${yS(0)}" text-anchor="end">0</text>
+      <text class="tick strip" x="${L + 4}" y="${H + SG + 11}">${ovEsc(this._t("chart_soc"))} %</text>`;
+    // Event markers on top, numbered like the list.
+    const marks = events.filter((e) => e.ts >= s.t0 && e.ts <= s.t1 && e.src !== "system").map((e) =>
+      `<g class="mark ${ovEsc(e.src)}"><line x1="${x(e.ts).toFixed(1)}" x2="${x(e.ts).toFixed(1)}" y1="${T - 2}" y2="${H}"/><circle cx="${x(e.ts).toFixed(1)}" cy="${T - 6}" r="4"/><title>${ovEsc(this._time(e.ts))} · ${ovEsc(this._evTitle(e))}</title></g>`).join("");
+    const zero = `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+    this._geom = { L, R, W, T, H, SG, SH, t0: s.t0, t1: s.t1, step: s.step };
+    return `<div class="chartwrap"><svg viewBox="0 0 ${W} ${total}" width="${W}" height="${total}" role="img" aria-label="${ovEsc(this._t("chart"))}">
+      <text class="tick" x="${L - 5}" y="${T - 6}" text-anchor="end">kW</text>
+      ${bandSvg}${ticks.join("")}${yt.join("")}${zero}${lines}${soc}${marks}
+      <line class="hover" x1="0" x2="0" y1="${T}" y2="${H + SG + SH}" style="display:none"/>
+      <rect class="hit" x="${L}" y="0" width="${W - L - R}" height="${H + SG + SH}"/></svg>
+      <div class="tip" style="display:none"></div></div>
+      <div class="legend">
+        <span><i class="sw pv"></i>${ovEsc(this._t("pv"))}</span>
+        <span><i class="sw house"></i>${ovEsc(this._t("house"))}</span>
+        <span><i class="sw battery"></i>${ovEsc(this._t("battery"))} (+/−)</span>
+        <span><i class="sw grid"></i>${ovEsc(this._t("grid"))} (+/−)</span>
+        <span><i class="sw band grid"></i>${ovEsc(this._t("band_grid"))}</span>
+        <span><i class="sw band brake"></i>${ovEsc(this._t("band_brake"))}</span>
+      </div>`;
+  }
+
+  /** Tooltip text for the time under the pointer: values and active band. */
+  _tipHtml(t, s, bands) {
+    const i = Math.min(s.pv.length - 1, Math.max(0, Math.floor((t - s.t0) / s.step)));
+    const kw = (k) => s[k][i]?.v == null ? "–" : this._num(s[k][i].v / 1000, 2, "kW");
+    const band = bands.find((b) => t >= b.from && t <= b.to);
+    const why = band ? `<div class="tb">${ovEsc(this._t(band.kind === "grid" ? "band_grid" : "band_brake"))}${band.ev?.texts ? ": " + ovEsc(this._msg(band.ev.texts)) : ""}</div>` : "";
+    return `<b>${ovEsc(this._time(t))}</b>
+      <div><i class="sw pv"></i>${ovEsc(this._t("pv"))} ${ovEsc(kw("pv"))}</div>
+      <div><i class="sw house"></i>${ovEsc(this._t("house"))} ${ovEsc(kw("house"))}</div>
+      <div><i class="sw battery"></i>${ovEsc(this._t("battery"))} ${ovEsc(kw("battery"))}</div>
+      <div><i class="sw grid"></i>${ovEsc(this._t("grid"))} ${ovEsc(kw("grid"))}</div>
+      <div>${ovEsc(this._t("soc"))} ${ovEsc(s.soc[i]?.v == null ? "–" : this._num(s.soc[i].v, 0, "%"))}</div>${why}`;
+  }
+
+  // ------------------------------------------------------------------ totals
+  /** Energy totals of the period from the raw points; the grid share of charging is an estimate. */
+  _totals(s) {
+    const r = s.raw || {};
+    const e = (k, sign) => ovEnergy(r[k] || [], s.t0, s.t1, sign);
+    return {
+      charged: e("battery", 1), discharged: e("battery", -1), import: e("grid", 1), export: e("grid", -1),
+      pv: e("pv", 1), fromGrid: ovFromGrid(r.battery || [], r.grid || [], s.t0, s.t1),
+    };
+  }
+
+  // ------------------------------------------------------------------ render
+  _render() {
+    if (!this._hass || !this._config) return;
+    this._renderedAt = Date.now();
+    const id = this._entityId();
+    const st = id ? this._hass.states[id] : undefined;
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="notfound">${ovEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
+      this._rendered = true;
+      return;
+    }
+    const a = st.attributes || {}, ids = a.entities || {};
+    this._maybeFetch(ids);
+    const now = Date.now();
+    const events = this._events(a);
+    const bands = this._bands(events, now);
+    const s = this._series(ids);
+    this._s = s; this._bandsCache = bands;
+    // Header: what happens now and why.
+    const cur = this._now(ids);
+    const plan = this._hass.states[ids.plan], shift = this._hass.states[ids.shift];
+    const why = [];
+    const pm = this._msg(plan?.attributes?.messages, plan?.attributes?.message);
+    const sm = this._msg(shift?.attributes?.messages, shift?.attributes?.message);
+    if (pm) why.push(`<div class="why"><span>${ovEsc(this._t("why_grid"))}</span>${ovEsc(pm)}</div>`);
+    if (sm) why.push(`<div class="why"><span>${ovEsc(this._t("why_shift"))}</span>${ovEsc(sm)}</div>`);
+    const kv = (k, id2, d = 2) => {
+      const v = this._val(id2);
+      return `<div class="kpi"><span><i class="sw ${k}"></i>${ovEsc(this._t(k))}</span><b>${ovEsc(v == null ? "–" : this._num(v / 1000, d))}</b><small>kW</small></div>`;
+    };
+    const socV = this._val(ids.soc || ids.soc_alt);
+    const tot = this._totals(s);
+    const sum = (k, v, sub) => `<div class="sum"><span>${ovEsc(this._t(k))}</span><b>${ovEsc(this._num(v, 1))}</b><small>kWh</small>${sub || ""}</div>`;
+    // Event list, newest first, within the period.
+    const inRange = events.filter((e) => e.ts >= now - this._hours * 3600e3).reverse();
+    const limit = this._showAll ? inRange.length : Number(this._config.events) || 8;
+    let lastDay = "";
+    const items = inRange.slice(0, limit).map((e) => {
+      const day = this._day(e.ts);
+      const head = day !== lastDay ? `<li class="day">${ovEsc(day)}</li>` : "";
+      lastDay = day;
+      const det = this._evDetail(e);
+      return `${head}<li class="ev ${ovEsc(e.src)}${e.kind === "problem" || e.kind === "override" ? " warn" : ""}">
+        <time>${ovEsc(this._time(e.ts))}</time><i class="dot"></i>
+        <div><b>${ovEsc(this._evTitle(e))}</b>${det.nums ? `<small>${ovEsc(det.nums)}</small>` : ""}${det.why ? `<p>${ovEsc(det.why)}</p>` : ""}</div></li>`;
+    }).join("");
+    const more = inRange.length > (Number(this._config.events) || 8)
+      ? `<button class="b more" type="button">${ovEsc(this._showAll ? this._t("show_less") : this._t("show_all", { n: inRange.length }))}</button>` : "";
+    const ranges = OV_RANGES.map((h) => `<button class="seg${h === this._hours ? " on" : ""}" type="button" data-h="${h}" aria-pressed="${h === this._hours}">${ovEsc(this._t("h", { n: h }))}</button>`).join("");
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head">
+          <div class="htop"><span class="htitle">${ovEsc(this._config.title || this._t("title"))}</span>
+            <span class="pill" style="--pc:${OV_STATUS_COLOR[cur.key]}">${ovEsc(this._t("now_" + cur.key))}${cur.w ? " · " + ovEsc(this._num(cur.w / 1000, 1, "kW")) : ""}</span></div>
+          ${why.join("")}
+        </div>
+        <div class="kpis">
+          ${kv("pv", ids.pv)}${kv("house", ids.house)}${kv("battery", ids.battery)}${kv("grid", ids.grid)}
+          <div class="kpi"><span>${ovEsc(this._t("soc"))}</span><b>${ovEsc(this._num(socV, 0))}</b><small>%</small></div>
+        </div>
+        <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
+        <div class="chart">${s.empty ? `<div class="nodata">${ovEsc(this._t(this._histError ? "hist_error" : "no_hist"))}</div>` : this._chart(s, bands, events)}</div>
+        ${s.empty ? "" : `<div class="sums">
+          ${sum("sum_charged", tot.charged, `<em>${ovEsc(this._t("sum_from_grid"))} ${ovEsc(this._num(tot.fromGrid, 1))}</em>`)}
+          ${sum("sum_discharged", tot.discharged)}${sum("sum_import", tot.import)}${sum("sum_export", tot.export)}${sum("sum_pv", tot.pv)}
+        </div>`}
+        <div class="evsec">
+          <div class="rtitle">${ovEsc(this._t("events"))}</div>
+          ${items ? `<ul>${items}</ul>${more}` : `<div class="nodata">${ovEsc(this._t("none"))}</div>`}
+        </div>
+      </ha-card>${this._style()}`;
+    this._rendered = true;
+    this._bind();
+  }
+
+  /** Attach event handlers after rendering. */
+  _bind() {
+    const root = this.shadowRoot;
+    root.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
+      this._hours = Number(b.dataset.h);
+      this._render();
+    }));
+    root.querySelector(".more")?.addEventListener("click", () => { this._showAll = !this._showAll; this._render(); });
+    // Hover or tap on the chart: vertical line and tooltip with the values at that time.
+    const svg = root.querySelector(".chartwrap svg"), tip = root.querySelector(".tip");
+    const hit = root.querySelector(".hit"), line = root.querySelector(".hover");
+    if (!svg || !hit || !this._geom) return;
+    const g = this._geom;
+    const show = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.clientX - r.left) * (g.W / r.width);
+      const t = g.t0 + (px - g.L) / (g.W - g.L - g.R) * (g.t1 - g.t0);
+      if (t < g.t0 || t > g.t1) return;
+      line.setAttribute("x1", px); line.setAttribute("x2", px); line.style.display = "";
+      tip.innerHTML = this._tipHtml(t, this._s, this._bandsCache);
+      tip.style.display = "";
+      // Keep the tooltip inside the card.
+      const left = ev.clientX - r.left;
+      tip.style.left = `${Math.min(Math.max(4, left + 12), r.width - tip.offsetWidth - 4)}px`;
+    };
+    const hide = () => { line.style.display = "none"; tip.style.display = "none"; this._hovering = false; };
+    hit.addEventListener("pointermove", (ev) => { this._hovering = true; show(ev); });
+    hit.addEventListener("pointerdown", (ev) => { this._hovering = true; show(ev); });
+    hit.addEventListener("pointerleave", hide);
+  }
+
+  /** CSS of the card (theme variables, container queries, accessibility layer). */
+  _style() {
+    return `<style>
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
+      .head { background: ${OV_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
+      .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .htitle { font-size: 1.25em; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: .85em;
+              padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .why { margin-top: 6px; font-size: .92em; line-height: 1.35; opacity: .95; }
+      .why span { font-weight: 600; margin-right: 6px; }
+      .why span::after { content: ":"; }
+      .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 18px 4px; }
+      .kpi, .sum { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .kpi span, .sum span { display: block; color: var(--secondary-text-color); font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .kpi b, .sum b { font-size: 1.2em; } .kpi small, .sum small { color: var(--secondary-text-color); margin-left: 3px; }
+      .sum em { display: block; font-style: normal; font-size: .8em; color: var(--secondary-text-color); }
+      .segs { display: flex; gap: 6px; padding: 8px 18px 0; max-width: 360px; }
+      .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
+             color: var(--primary-text-color); padding: 6px; border-radius: 10px; font: inherit; cursor: pointer; }
+      .seg.on { background: ${OV_ACCENT}; border-color: ${OV_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
+      .chart { padding: 8px 18px 0; }
+      .chartwrap { position: relative; }
+      .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+      .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
+      .grid.h { stroke-dasharray: 2 3; }
+      .axis { stroke: var(--secondary-text-color); stroke-width: .8; opacity: .7; }
+      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .ln { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+      .ln.pv { stroke: ${OV_COLOR.pv}; } .ln.house { stroke: ${OV_COLOR.house}; stroke-width: 1.4; opacity: .8; }
+      .ln.battery { stroke: ${OV_COLOR.battery}; stroke-width: 2.2; } .ln.grid { stroke: ${OV_COLOR.grid}; }
+      .ln.soc { stroke: ${OV_COLOR.soc}; stroke-width: 2; }
+      .pvarea { fill: ${OV_COLOR.pv}; opacity: .16; }
+      .socbg { fill: var(--secondary-text-color); opacity: .06; }
+      .band.grid { fill: ${OV_ACCENT}; opacity: .16; } .band.brake { fill: var(--warning-color, #ffa600); opacity: .16; }
+      .mark line { stroke-width: 1; stroke-dasharray: 2 2; opacity: .6; }
+      .mark circle { stroke: var(--card-background-color, #fff); stroke-width: 1.5; }
+      .mark.grid line, .mark.grid circle { stroke: ${OV_SRC_COLOR.grid}; } .mark.grid circle { fill: ${OV_SRC_COLOR.grid}; }
+      .mark.shift line { stroke: ${OV_SRC_COLOR.shift}; } .mark.shift circle { fill: ${OV_SRC_COLOR.shift}; }
+      .mark circle { stroke: var(--card-background-color, #fff); }
+      .hover { stroke: var(--primary-text-color); stroke-width: 1; opacity: .7; }
+      .hit { fill: transparent; cursor: crosshair; }
+      .tip { position: absolute; top: 8px; pointer-events: none; background: var(--card-background-color, #fff);
+             color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3));
+             border-radius: 8px; padding: 6px 9px; font-size: .82em; line-height: 1.45; box-shadow: 0 2px 8px rgba(0,0,0,.18);
+             max-width: 260px; }
+      .tip .tb { margin-top: 3px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); padding-top: 3px; }
+      .legend { display: flex; gap: 6px 14px; font-size: .8em; color: var(--secondary-text-color); margin-top: 4px; flex-wrap: wrap; }
+      .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+      .sw.pv { background: ${OV_COLOR.pv}; } .sw.house { background: ${OV_COLOR.house}; opacity: .8; }
+      .sw.battery { background: ${OV_COLOR.battery}; } .sw.grid { background: ${OV_COLOR.grid}; }
+      .sw.band.grid { background: ${OV_ACCENT}; opacity: .35; } .sw.band.brake { background: var(--warning-color, #ffa600); opacity: .35; }
+      .sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 18px 4px; }
+      .evsec { padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 8px; }
+      .rtitle { font-weight: 600; margin-bottom: 4px; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li.day { font-size: .8em; font-weight: 600; color: var(--secondary-text-color); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: .03em; }
+      li.ev { display: grid; grid-template-columns: 46px 14px 1fr; align-items: start; gap: 4px; padding: 6px 0;
+              border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.12)); }
+      li.ev time { font-variant-numeric: tabular-nums; color: var(--secondary-text-color); font-size: .9em; padding-top: 1px; }
+      li.ev .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: ${OV_SRC_COLOR.system}; }
+      li.ev.grid .dot { background: ${OV_SRC_COLOR.grid}; } li.ev.shift .dot { background: ${OV_SRC_COLOR.shift}; }
+      li.ev.warn .dot { background: var(--error-color, #db4437); }
+      li.ev b { display: block; font-weight: 600; }
+      li.ev small { display: block; color: var(--secondary-text-color); font-size: .85em; margin-top: 1px; }
+      li.ev p { margin: 2px 0 0; font-size: .9em; line-height: 1.35; }
+      .b { margin-top: 8px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
+           color: var(--primary-text-color); padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; }
+      .nodata, .notfound { padding: 12px 0; color: var(--secondary-text-color); }
+      .notfound { padding: 16px; }
+      @container (min-width: 700px) {
+        .kpis { grid-template-columns: repeat(5, 1fr); }
+        .sums { grid-template-columns: repeat(5, 1fr); }
+      }
+      @container (max-width: 380px) {
+        .head, .kpis, .segs, .chart, .sums, .evsec { padding-left: 14px; padding-right: 14px; }
+      }
+      /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
+         ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
+         targets ≥ 44 px, visible keyboard focus, no motion when reduced motion is set. */
+      /* Older browsers without color-mix() keep the original colours. */
+      @supports (color: color-mix(in srgb, red, blue)) {
+        :host {
+          --amp-fill: color-mix(in srgb, ${OV_ACCENT} 72%, #000);
+          --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121));
+          --amp-tile: color-mix(in srgb, var(--primary-text-color, #212121) 5%, transparent);
+        }
+        .head, .seg.on { background: var(--amp-fill); border-color: var(--amp-fill); }
+        .pill { color: color-mix(in srgb, var(--pc, #03a9f4) 58%, #000); }
+        .kpi, .sum { background: var(--amp-tile); }
+        .kpi span, .kpi small, .sum span, .sum small, .sum em, .legend, li.day, li.ev time, li.ev small, .nodata, .notfound { color: var(--amp-label); }
+        .tick { fill: var(--amp-label); }
+      }
+      /* Sizes apply in every browser. */
+      .tick { font-size: 11px; }
+      .seg, .b { min-height: 44px; }
+      .seg:focus-visible, .b:focus-visible { outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { transition: none !important; animation: none !important; }
+      }
+    </style>`;
+  }
+}
+
+if (!customElements.get("ampere-overview-card")) customElements.define("ampere-overview-card", AmpereOverviewCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ampere-overview-card")) {
+  window.customCards.push({
+    type: "ampere-overview-card",
+    name: `Ampere ${OV_TEXT[ovLang({ locale: { language: navigator.language } })].title}`,
+    description: OV_TEXT[ovLang({ locale: { language: navigator.language } })].pick_desc,
+    preview: false,
+  });
+}
+console.info(`%c AMPERE-OVERVIEW-CARD %c ${OV_VERSION} `, "color:#fff;background:#03a9f4", "");

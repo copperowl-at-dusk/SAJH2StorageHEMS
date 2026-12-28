@@ -124,6 +124,12 @@ class BalanceModel:
 
     def _mark_relearned(self, how: str) -> None:
         """Remember when and how the model was re-learned (shown in the card)."""
+        # Activity log (imported here: activity.py imports nothing from this module).
+        from .activity import SRC_SYSTEM, activity_for
+
+        log = activity_for(self.hass, self.entry_id)
+        if log is not None:
+            log.add(SRC_SYSTEM, "relearn", how=how)
         self.relearned = {"at": dt_util.now().isoformat(timespec="seconds"), "how": how}
 
     async def async_relearn(self, how: str = "manual") -> None:

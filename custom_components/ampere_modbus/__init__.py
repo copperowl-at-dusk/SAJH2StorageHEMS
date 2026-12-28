@@ -65,7 +65,8 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 
 # Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
-CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js", "ampere-shift-card.js")
+CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js",
+         "ampere-shift-card.js", "ampere-overview-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
@@ -213,6 +214,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ) from err
 
     # Optional features; each one only logs a warning if it fails.
+    # The activity log comes first: the controllers record their decisions in it.
+    from .activity import ActivityLog
+
+    activity = ActivityLog(hass, entry.entry_id)
+    try:
+        await activity.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["activity"] = activity
+    except Exception:  # the activity log is optional
+        _LOGGER.warning("Activity log could not be set up.", exc_info=True)
+
     forecast = ForecastInput(hass, entry.entry_id)
     try:
         await forecast.async_setup()
@@ -299,6 +310,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     balance = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("balance")
     if balance is not None:
         balance.async_unload()
+    # Last: the controllers above may have recorded a final event.
+    activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
+    if activity is not None:
+        await activity.async_unload()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 

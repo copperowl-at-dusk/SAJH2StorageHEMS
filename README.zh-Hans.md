@@ -24,7 +24,7 @@
 2. [前提条件](#前提条件)
 3. [安装](#安装)
 4. [设置](#设置)
-5. [功能](#功能)——电网充电 · 光伏充电延后 · 日能量平衡 · 重新学习 · 备用电量与预测输入 · 逆变器时钟 · 电池健康 · 寄存器访问
+5. [功能](#功能)——总览 · 电网充电 · 光伏充电延后 · 日能量平衡 · 重新学习 · 备用电量与预测输入 · 逆变器时钟 · 电池健康 · 寄存器访问
 6. [安全以及与 KiwiGrid/EKD 并行运行](#安全以及与-kiwigridekd-并行运行)
 7. [语言与无障碍](#语言与无障碍)
 8. [升级](#升级)
@@ -36,10 +36,11 @@
 
 ## 卡片
 
-完整的仪表盘（三个标签页：参数设置、光伏充电延后、维护）位于 [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml)：打开一个空仪表盘 → ⋮ → *编辑* → ⋮ → *原始配置编辑器*，粘贴内容，并把实体前缀替换为你自己的前缀。截图使用演示数据。
+完整的仪表盘（四个标签页：总览、参数设置、光伏充电延后、维护）位于 [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml)：打开一个空仪表盘 → ⋮ → *编辑* → ⋮ → *原始配置编辑器*，粘贴内容，并把实体前缀替换为你自己的前缀。截图使用演示数据。
 
 | 卡片 | 电脑 | 手机 |
 |---|---|---|
+| 总览 `ampere-overview-card` | ![](docs/images/overview-card-desktop.zh-Hans.png) | ![](docs/images/overview-card-phone.zh-Hans.png) |
 | 电网充电 `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.zh-Hans.png) | ![](docs/images/grid-charge-card-phone.zh-Hans.png) |
 | 光伏充电延后 `ampere-shift-card` | ![](docs/images/shift-card-desktop.zh-Hans.png) | ![](docs/images/shift-card-phone.zh-Hans.png) |
 | 日能量平衡 `ampere-balance-card` | ![](docs/images/balance-card-desktop.zh-Hans.png) | ![](docs/images/balance-card-phone.zh-Hans.png) |
@@ -49,13 +50,14 @@
 卡片随集成一起提供，启动时自动添加为仪表盘资源（设置 → 仪表盘 → 资源）。每张卡片会自动找到对应的传感器；所有选项都是可选的：
 
 ```yaml
-type: custom:ampere-grid-charge-card   # 另有：ampere-shift-card、ampere-balance-card、
-title: 电网充电                         #       ampere-battery-card、ampere-clock-card
+type: custom:ampere-grid-charge-card   # 另有：ampere-overview-card、ampere-shift-card、
+title: 电网充电                         #       ampere-balance-card、ampere-battery-card、ampere-clock-card
 # entity: sensor.<设备>_grid_charging_plan
 # hours: 36            （电网充电：显示的电价时段）
 # history_hours: 48    （电网充电：备用电量/无风无光历史）
 # days: 21             （日能量平衡：显示天数，最多 28）
 # history_days: 30     （电池：SOH/温度趋势）
+# events: 8            （总览：“显示全部”之前的事件数；hours: 12/24/48 = 初始时段，默认 24）
 ```
 
 ## 前提条件
@@ -97,6 +99,15 @@ title: 电网充电                         #       ampere-battery-card、ampere
 *光伏馈网上限*、*基础负荷*、*可用柔性负荷*、*储能最大充电功率* 和 *限发安全余量* 这些字段会被保存，但目前尚未使用（预留给以后的控制功能）。光伏充电延后使用自己的数值实体 *光伏充电延后馈网上限*（默认 60 %，30–100 %）。
 
 ## 功能
+
+### 总览：何时、如何以及为何
+卡片 `ampere-overview-card` 在一个页面上展示全部信息：
+- **当前**：电池正在做什么（从电网充电、用光伏充电、放电、空闲），以及电网充电和光伏充电延后当前的理由。
+- **图表（12 / 24 / 48 小时）**：光伏、家庭、电池（+ 充电 / − 放电）和电网（+ 取电 / − 馈网），单位 kW，下方为荷电状态。电网充电时段和光伏限功率阶段以底色标出，决策以标记显示。悬停或点按可查看该时刻的数值和当时的理由。
+- **时段合计**：已充电（含估算的电网占比）、已放电、取电、馈网、光伏发电。
+- **带理由的事件**：每项决策都记录在运行记录中（保留 7 天，重启后保留）：电网充电开始、调整或结束（电价、阈值、缺少的电量），光伏充电延后的每日决策，限功率与放开及其原因，学习步骤，其他系统接管，问题，重启和重新学习。
+
+新实体：*运行记录*（最近事件的时间）以及四个带符号的能流传感器：*光伏功率（总览）*、*电池功率（+ 充电 / − 放电）*、*电网功率（+ 取电 / − 馈网）* 和 *家庭用电*。曲线从安装 2.1 版本后开始，因为能流传感器从那时起才被记录。
 
 ### 按电价从电网充电
 在电价低时从电网为电池充电（电价来自 Tibber 动作 `tibber.get_prices`，按小时或 15 分钟）。
@@ -219,6 +230,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | `shift.py` · `shift_ha.py` | 光伏充电延后（纯逻辑）· HA 中的控制器 |
 | `balance.py` · `balance_ha.py` | 日能量平衡模型（纯逻辑）· HA 中的统计与日历 |
 | `reserve.py` · `reserve_ha.py` | 备用电量与预览 |
+| `flows.py` · `activity.py` | 带符号的能流（纯逻辑）· 运行记录与总览传感器 |
 | `forecast.py` · `forecast_ha.py` | 预测输入与 `set_forecast` 动作 |
 | `i18n.py` | 四种语言的运行时文本、与语言无关的消息 |
 | `legacy.py` | 升级检查旧模式文本（修复提示） |
@@ -227,7 +239,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 纯逻辑模块（`*_plan.py`、`shift.py`、`balance.py`、`reserve.py`、`forecast.py`、`registers.py`、`modbus_tcp.py`）不导入 Home Assistant，直接进行单元测试。`custom_components/` 中的代码注释为英文：每个函数都有文档字符串，每个逻辑步骤都有注释。
 
 **测试**
-- `python -m unittest discover -s tests`——85 个单元测试，使用模拟逆变器，无需 Home Assistant。
+- `python -m unittest discover -s tests`——90 个单元测试，使用模拟逆变器，无需 Home Assistant。
 - `tests/ha_migration_check.py`——在同一配置和记录器上对比旧版与新版（需要 Home Assistant 环境）；出现意外变化时以非零状态退出。
 
 **翻译**：编辑 [`tools/build_translations.py`](tools/build_translations.py)（实体名称、对话框、动作、修复提示）或 `i18n.py`（运行时文本），然后运行 `python3 tools/build_translations.py`——它会生成 `strings.json` 和 `translations/*.json`。

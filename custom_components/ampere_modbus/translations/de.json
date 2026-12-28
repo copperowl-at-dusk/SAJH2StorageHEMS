@@ -323,6 +323,21 @@
           "done": "Für heute fertig"
         }
       },
+      "activity": {
+        "name": "Aktivitätsprotokoll"
+      },
+      "flow_pv": {
+        "name": "PV-Leistung (Übersicht)"
+      },
+      "flow_battery": {
+        "name": "Batterieleistung (+ Laden / − Entladen)"
+      },
+      "flow_grid": {
+        "name": "Netzleistung (+ Bezug / − Einspeisung)"
+      },
+      "flow_house": {
+        "name": "Hausverbrauch"
+      },
       "inverter_clock_offset": {
         "name": "Uhrzeitabweichung Wechselrichter"
       },

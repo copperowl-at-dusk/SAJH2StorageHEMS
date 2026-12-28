@@ -323,6 +323,21 @@
           "done": "本日は終了"
         }
       },
+      "activity": {
+        "name": "動作ログ"
+      },
+      "flow_pv": {
+        "name": "太陽光発電電力（概要）"
+      },
+      "flow_battery": {
+        "name": "蓄電池電力（+ 充電 / − 放電）"
+      },
+      "flow_grid": {
+        "name": "系統電力（+ 買電 / − 売電）"
+      },
+      "flow_house": {
+        "name": "家庭の消費電力"
+      },
       "inverter_clock_offset": {
         "name": "インバーターの時計のずれ"
       },

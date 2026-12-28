@@ -72,7 +72,8 @@ def compare():
     """Print differences between the two snapshots."""
     old, new = json.load(open("/tmp/mig/old.json")), json.load(open("/tmp/mig/new.json"))
     print("missing:", len(set(old) - set(new)), "added:", len(set(new) - set(old)))
-    failed = bool(set(old) ^ set(new))
+    # New entities are fine; an entity that disappeared is not.
+    failed = bool(set(old) - set(new))
     # Expected: translated names, and the two mode selects ("Aus" → "off").
     allowed_state = {("Aus", "off"), ("Preisgrenze", "limit"), ("Automatisch", "auto")}
     for field in ("entity_id", "uom", "state_class", "disabled", "state", "name"):

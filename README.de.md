@@ -24,7 +24,7 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 2. [Voraussetzungen](#voraussetzungen)
 3. [Installation](#installation)
 4. [Einrichtung](#einrichtung)
-5. [Funktionen](#funktionen) – Netzladen · Solarverschiebung · Tagesbilanz · Neu anlernen · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
+5. [Funktionen](#funktionen) – Übersicht · Netzladen · Solarverschiebung · Tagesbilanz · Neu anlernen · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
 6. [Sicherheit und Parallelbetrieb mit KiwiGrid/EKD](#sicherheit-und-parallelbetrieb-mit-kiwigridekd)
 7. [Sprachen und Barrierefreiheit](#sprachen-und-barrierefreiheit)
 8. [Aktualisieren](#aktualisieren)
@@ -36,10 +36,11 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 
 ## Karten
 
-Ein vollständiges Dashboard mit drei Reitern (Parametrierung, Solarverschiebung, Wartung) liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): leeres Dashboard öffnen → ⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*, einfügen und den Entitäten-Präfix durch deinen ersetzen. Die Screenshots zeigen Demodaten.
+Ein vollständiges Dashboard mit vier Reitern (Übersicht, Parametrierung, Solarverschiebung, Wartung) liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): leeres Dashboard öffnen → ⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*, einfügen und den Entitäten-Präfix durch deinen ersetzen. Die Screenshots zeigen Demodaten.
 
 | Karte | PC | Handy |
 |---|---|---|
+| Übersicht `ampere-overview-card` | ![](docs/images/overview-card-desktop.de.png) | ![](docs/images/overview-card-phone.de.png) |
 | Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.de.png) | ![](docs/images/grid-charge-card-phone.de.png) |
 | Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.de.png) | ![](docs/images/shift-card-phone.de.png) |
 | Tagesbilanz `ampere-balance-card` | ![](docs/images/balance-card-desktop.de.png) | ![](docs/images/balance-card-phone.de.png) |
@@ -49,13 +50,14 @@ Ein vollständiges Dashboard mit drei Reitern (Parametrierung, Solarverschiebung
 Die Karten gehören zur Integration und werden beim Start automatisch als Dashboard-Ressourcen eingetragen (Einstellungen → Dashboards → Ressourcen). Jede Karte findet ihren Sensor selbst; alle Optionen sind optional:
 
 ```yaml
-type: custom:ampere-grid-charge-card   # außerdem: ampere-shift-card, ampere-balance-card,
-title: Netzladen                       #           ampere-battery-card, ampere-clock-card
+type: custom:ampere-grid-charge-card   # außerdem: ampere-overview-card, ampere-shift-card,
+title: Netzladen                       #           ampere-balance-card, ampere-battery-card, ampere-clock-card
 # entity: sensor.<gerät>_netzladen_plan
 # hours: 36            (Netzladen: sichtbarer Preiszeitraum)
 # history_hours: 48    (Netzladen: Verlauf Reserve/Dunkelflaute)
 # days: 21             (Tagesbilanz: gezeigte Tage, max. 28)
 # history_days: 30     (Batterie: Verlauf SOH/Temperatur)
+# events: 8            (Übersicht: Ereignisse vor „Alle anzeigen“; hours: 12/24/48 = Startzeitraum, Standard 24)
 ```
 
 ## Voraussetzungen
@@ -97,6 +99,15 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max. Speicher-Ladeleistung* und *Sicherheitsreserve Abregelung* werden gespeichert, aber noch nicht genutzt (vorgesehen für spätere Steuerfunktionen). Die Solarverschiebung nutzt ihre eigene Zahl-Entität *Solarverschiebung Einspeisegrenze* (Standard 60 %, 30–100 %).
 
 ## Funktionen
+
+### Übersicht: wann, wie und warum
+Die Karte `ampere-overview-card` zeigt alles auf einem Blick:
+- **Jetzt**: was der Speicher tut (lädt aus dem Netz oder mit Solarstrom, entlädt, ruht) und die aktuelle Begründung von Netzladen und Solarverschiebung.
+- **Diagramm (12 / 24 / 48 h)**: PV, Haus, Batterie (+ Laden / − Entladen) und Netz (+ Bezug / − Einspeisung) in kW, darunter der Ladezustand. Netzladefenster und Bremsphasen der Solarverschiebung sind hinterlegt, Entscheidungen markiert. Antippen oder Überfahren zeigt die Werte und den gerade gültigen Grund.
+- **Summen für den Zeitraum**: geladen (mit geschätztem Anteil aus dem Netz), entladen, Bezug, Einspeisung, PV-Erzeugung.
+- **Ereignisse mit Begründung**: Jede Entscheidung landet in einem Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet, angepasst oder beendet (Preis, Schwelle, fehlende Energie), Tagesentscheidung der Solarverschiebung, Bremse und Freigabe mit Grund, Lernschritte, Übernahme durch ein anderes System, Probleme, Neustarts und Neu-Anlernen.
+
+Neue Entitäten: *Aktivitätsprotokoll* (Zeit des letzten Ereignisses) und vier Fluss-Sensoren mit Vorzeichen: *PV-Leistung (Übersicht)*, *Batterieleistung (+ Laden / − Entladen)*, *Netzleistung (+ Bezug / − Einspeisung)* und *Hausverbrauch*. Die Kurven beginnen mit der Installation von 2.1, weil die Fluss-Sensoren erst ab dann aufgezeichnet werden.
 
 ### Netzladen nach Strompreis
 Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Preise aus der Tibber-Aktion `tibber.get_prices`, Stunden- oder Viertelstundenpreise).
@@ -219,6 +230,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `shift.py` · `shift_ha.py` | Solarverschiebung (reine Logik) · Steuerung in HA |
 | `balance.py` · `balance_ha.py` | Tagesbilanz-Modell (reine Logik) · Statistik und Kalender in HA |
 | `reserve.py` · `reserve_ha.py` | Backup-Reserve und Vorschau |
+| `flows.py` · `activity.py` | Energieflüsse mit Vorzeichen (reine Logik) · Aktivitätsprotokoll und Übersichts-Sensoren |
 | `forecast.py` · `forecast_ha.py` | Prognose-Eingang und Aktion `set_forecast` |
 | `i18n.py` | Laufzeittexte in vier Sprachen, sprachneutrale Meldungen |
 | `legacy.py` | Update-Prüfung auf alte Modus-Texte (Reparatur-Hinweis) |
@@ -227,7 +239,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
-- `python -m unittest discover -s tests` – 85 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
+- `python -m unittest discover -s tests` – 90 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
 - `tests/ha_migration_check.py` – alte gegen neue Version auf derselben Konfiguration mit Recorder (braucht eine Home-Assistant-Installation); schlägt bei unerwarteten Änderungen fehl.
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.

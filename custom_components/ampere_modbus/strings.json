@@ -323,6 +323,21 @@
           "done": "Done for today"
         }
       },
+      "activity": {
+        "name": "Activity log"
+      },
+      "flow_pv": {
+        "name": "PV power (overview)"
+      },
+      "flow_battery": {
+        "name": "Battery power (+ charge / − discharge)"
+      },
+      "flow_grid": {
+        "name": "Grid power (+ import / − export)"
+      },
+      "flow_house": {
+        "name": "House consumption"
+      },
       "inverter_clock_offset": {
         "name": "Inverter clock offset"
       },

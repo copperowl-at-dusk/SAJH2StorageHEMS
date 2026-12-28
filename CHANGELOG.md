@@ -2,6 +2,12 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.1.0b1
+- **New card `ampere-overview-card`**: what the battery does now and why; chart of PV, house, battery and grid power with the state of charge over 12/24/48 h; grid charge windows and solar brake phases shaded; totals for the period (charged, of which from the grid, discharged, import, export, PV); event list with reasons.
+- **Activity log**: grid charging and solar shifting record every decision with its reason (start, change, end, override by another system, daily decision, brake, release, learning, reset, problems, restarts). Kept for 7 days and across restarts. New sensor *Activity log*.
+- **Signed flow sensors** for the chart: PV, battery (+ charge / − discharge), grid (+ import / − export), house consumption.
+- Dashboard file with a new first tab *Übersicht*.
+
 ## 2.0.0
 First stable release of the 1.9 beta line. It is the basis for replacing an existing HEMS; until that is done, the integration still runs alongside the KiwiGrid/EKD HEMS.
 

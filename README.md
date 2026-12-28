@@ -24,7 +24,7 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 2. [Requirements](#requirements)
 3. [Installation](#installation)
 4. [Setup](#setup)
-5. [Features](#features) – grid charging · solar charge shifting · daily balance · re-learn and self-repair · backup reserve and forecast input · inverter clock · battery health · register access
+5. [Features](#features) – overview · grid charging · solar charge shifting · daily balance · re-learn and self-repair · backup reserve and forecast input · inverter clock · battery health · register access
 6. [Safety and KiwiGrid/EKD coexistence](#safety-and-kiwigridekd-coexistence)
 7. [Languages and accessibility](#languages-and-accessibility)
 8. [Upgrading](#upgrading)
@@ -36,10 +36,11 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 
 ## Cards
 
-A complete dashboard with three tabs (settings, solar shift, maintenance) is kept in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): open an empty dashboard → ⋮ → *Edit* → ⋮ → *Raw configuration editor*, paste it and replace the entity prefix with yours. Screenshots use demo data.
+A complete dashboard with four tabs (overview, settings, solar shift, maintenance) is kept in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): open an empty dashboard → ⋮ → *Edit* → ⋮ → *Raw configuration editor*, paste it and replace the entity prefix with yours. Screenshots use demo data.
 
 | Card | Desktop | Phone |
 |---|---|---|
+| Overview `ampere-overview-card` | ![](docs/images/overview-card-desktop.png) | ![](docs/images/overview-card-phone.png) |
 | Grid charging `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
 | Solar charge shifting `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
 | Daily balance `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
@@ -49,13 +50,14 @@ A complete dashboard with three tabs (settings, solar shift, maintenance) is kep
 The cards are shipped with the integration and added as dashboard resources automatically on start (Settings → Dashboards → Resources). Every card finds its sensor by itself; all options are optional:
 
 ```yaml
-type: custom:ampere-grid-charge-card   # also: ampere-shift-card, ampere-balance-card,
-title: Grid charging                   #       ampere-battery-card, ampere-clock-card
+type: custom:ampere-grid-charge-card   # also: ampere-overview-card, ampere-shift-card,
+title: Grid charging                   #       ampere-balance-card, ampere-battery-card, ampere-clock-card
 # entity: sensor.<device>_grid_charging_plan
 # hours: 36            (grid charge card: visible price period)
 # history_hours: 48    (grid charge card: reserve / dark-doldrums history)
 # days: 21             (balance card: days shown, max. 28)
 # history_days: 30     (battery card: SOH/temperature trend)
+# hours: 24 / events: 8 (overview card: initial period 12/24/48 h, events before "Show all")
 ```
 
 ## Requirements
@@ -97,6 +99,15 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max storage charge power* and *Clipping safety reserve* are stored but not used yet (reserved for later control features). The solar shift uses its own number entity *Solar shift feed-in limit* (default 60 %, 30–100 %).
 
 ## Features
+
+### Overview: when, how and why
+The card `ampere-overview-card` puts everything on one screen:
+- **Now**: what the battery does (charging from the grid or from solar, discharging, idle) and the current reasoning of grid charging and solar shifting.
+- **Chart (12 / 24 / 48 h)**: PV, house, battery (+ charge / − discharge) and grid (+ import / − export) in kW, the state of charge below. Grid charge windows and solar brake phases are shaded, decisions are marked. Hover or tap shows the values and the active reason at that time.
+- **Totals for the period**: charged (with the estimated share from the grid), discharged, import, export, PV production.
+- **Events with reasons**: every decision is recorded in an activity log (7 days, survives restarts): grid charging started, adjusted or ended (price, threshold, missing energy), the daily solar-shift decision, brake and release with the reason, learning steps, another system taking over, problems, restarts and re-learning.
+
+New entities: *Activity log* (time of the latest event) and four signed flow sensors *PV power (overview)*, *Battery power (+ charge / − discharge)*, *Grid power (+ import / − export)* and *House consumption*. The curves start with the installation of 2.1, because the flow sensors are recorded from then on.
 
 ### Grid charging by price
 Charges the battery from the grid when electricity is cheap (prices from the Tibber action `tibber.get_prices`, hourly or 15-minute intervals).
@@ -219,6 +230,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `shift.py` · `shift_ha.py` | solar shift logic (pure) · controller in HA |
 | `balance.py` · `balance_ha.py` | daily balance model (pure) · statistics and calendar in HA |
 | `reserve.py` · `reserve_ha.py` | backup reserve and preview |
+| `flows.py` · `activity.py` | signed energy flows (pure) · activity log and overview sensors |
 | `forecast.py` · `forecast_ha.py` | forecast input and the `set_forecast` action |
 | `i18n.py` | runtime texts in four languages, language-neutral messages |
 | `legacy.py` | upgrade check for old mode texts (repair issue) |
@@ -227,7 +239,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
-- `python -m unittest discover -s tests` – 85 unit tests with a simulated inverter, no Home Assistant needed.
+- `python -m unittest discover -s tests` – 90 unit tests with a simulated inverter, no Home Assistant needed.
 - `tests/ha_migration_check.py` – old vs. new version on the same configuration with recorder (needs a Home Assistant installation); exits non-zero on unexpected changes.
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.

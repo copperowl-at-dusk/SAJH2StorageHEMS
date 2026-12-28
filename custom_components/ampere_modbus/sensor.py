@@ -124,6 +124,14 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if reserve is not None:
         entities.append(BackupReserveSensor(reserve, entry.entry_id, hub_name, device_info))
 
+    # Overview: signed energy flows (recorded for the chart) and the activity log.
+    from .activity import ActivitySensor, FlowSensor
+
+    entities += [FlowSensor(hub, entry.entry_id, device_info, key) for key in ("pv", "battery", "grid", "house")]
+    activity = hub_data.get("activity")
+    if activity is not None:
+        entities.append(ActivitySensor(activity, entry.entry_id, device_info))
+
     async_add_entities(entities)
     return True
 

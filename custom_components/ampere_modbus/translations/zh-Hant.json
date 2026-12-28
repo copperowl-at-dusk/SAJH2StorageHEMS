@@ -323,6 +323,21 @@
           "done": "今日已结束"
         }
       },
+      "activity": {
+        "name": "运行记录"
+      },
+      "flow_pv": {
+        "name": "光伏功率（总览）"
+      },
+      "flow_battery": {
+        "name": "电池功率（+ 充电 / − 放电）"
+      },
+      "flow_grid": {
+        "name": "电网功率（+ 取电 / − 馈网）"
+      },
+      "flow_house": {
+        "name": "家庭用电"
+      },
       "inverter_clock_offset": {
         "name": "逆变器时钟偏差"
       },

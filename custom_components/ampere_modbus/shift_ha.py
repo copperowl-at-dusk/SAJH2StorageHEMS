@@ -34,6 +34,7 @@ from .const import (
     DEFAULT_PV_NOMINAL_POWER_KW,
     DOMAIN,
 )
+from .activity import SRC_SHIFT, activity_for
 from .control_entity import ha_error
 from .i18n import language_of, msg, render, render_all, t, tagged
 from .shift import REASON_TIME, DayState, ShiftInput, ShiftResult, adapt_offset, mean_time, reason_part, reason_text, sanitize_store, step
@@ -131,6 +132,27 @@ class ShiftController:
         if self.braking:
             await self._async_release_limit("unload")
 
+    # ---------------------------------------------------------- activity log
+    def _log(self, kind: str, *parts: Any, **data: Any) -> None:
+        """Record a decision in the activity log (no-op if the log is missing)."""
+        log = activity_for(self.hass, self.entry.entry_id)
+        if log is not None:
+            log.add(SRC_SHIFT, kind, *parts, **data)
+
+    def _log_decision(self) -> None:
+        """Record today's decision once (also across restarts)."""
+        st = self.state
+        log = activity_for(self.hass, self.entry.entry_id)
+        if log is None or st is None or not st.decided:
+            return
+        # Already recorded today (the state survives restarts, the log too).
+        if any(e.get("src") == SRC_SHIFT and e.get("kind") == "decision" and (e.get("data") or {}).get("day") == st.day
+               for e in log.events):
+            return
+        info = self.balance.info if self.balance else {}
+        log.add(SRC_SHIFT, "decision", st.reason, day=st.day, shift=st.shift, release_at=st.release_at,
+                day_type=info.get("type"), surplus_kwh=info.get("surplus_kwh"), offset_min=st.offset_min)
+
     async def async_reset(self, how: str = "manual") -> None:
         """Reset the learned state (offset, history, today's decision) and decide again.
 
@@ -146,6 +168,7 @@ class ShiftController:
         self.state = None
         self.error = None
         self.reset_info = {"at": dt_util.now().isoformat(timespec="seconds"), "how": how}
+        self._log("reset", how=how)
         await self._async_save()
         await self._async_tick()
 
@@ -276,9 +299,19 @@ class ShiftController:
                 lang=self.lang,
             ), self.state)
             self.state = self.result.state
+            self._log_decision()
             # Write the brake or release it, then persist.
             await self._async_apply()
             await self._async_save()
+            # A problem is recorded once, after it has lasted 3 minutes (start-up effects stay out).
+            key = self.error[0] if isinstance(self.error, list) and self.error else None
+            if key != getattr(self, "_problem_key", None):
+                self._problem_key, self._problem_since = key, now
+            if key and key != getattr(self, "_logged_problem", None) and now - self._problem_since >= timedelta(minutes=3):
+                self._log("problem", self.error)
+                self._logged_problem = key
+            if key is None:
+                self._logged_problem = None
         finally:
             self._busy = False
             self._notify()
@@ -315,6 +348,8 @@ class ShiftController:
                 learning = {"key": key}
             self.history.append({**item, "full_time": match.full_time if match else None,
                                  "offset_after": self.offset_min, "learning": learning})
+            self._log("learn", msg(learning["key"], reason=reason_part(learning.get("reason"))),
+                      day=item["day"], offset_min=self.offset_min, full_time=match.full_time if match else None)
         self.pending = keep
         self.history = self.history[-14:]
 
@@ -356,6 +391,10 @@ class ShiftController:
                 self.saved_limit = current if current is not None else 110.0
                 await self._async_save()
             await self.hub.async_write_value(LIMIT_KEY, pct)
+            # Activity log: the brake starts (or its power changes), with today's decision.
+            self._log("brake" if self._applied_pct is None else "change", st.reason if st else None,
+                      pct=pct, kw=float(self.settings["brake_kw"]), saved_pct=self.saved_limit,
+                      release_at=st.release_at if st else None)
             self._applied_pct = pct
             if st:
                 st.braked = True
@@ -375,6 +414,7 @@ class ShiftController:
         try:
             await self.hub.async_write_value(LIMIT_KEY, self.saved_limit)
             _LOGGER.info("Solar shift: charge power limit back to %s %% (%s)", self.saved_limit, reason)
+            self._log("release", reason_part(reason), reason=reason, pct=self.saved_limit)
             self.saved_limit = None
             self._applied_pct = None
             await self._async_save()

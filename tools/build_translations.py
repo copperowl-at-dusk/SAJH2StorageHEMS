@@ -178,6 +178,13 @@ SENSORS = {
     "balance_night": ("Night need", "Nachtbedarf", "夜间需求", "夜間の必要量"),
     "balance_surplus": ("Solar surplus", "Solarüberschuss", "光伏余电", "太陽光の余剰"),
     "shift_status": ("Solar charge shifting", "Solarverschiebung", "光伏充电延后", "太陽光充電シフト"),
+    "activity": ("Activity log", "Aktivitätsprotokoll", "运行记录", "動作ログ"),
+    "flow_pv": ("PV power (overview)", "PV-Leistung (Übersicht)", "光伏功率（总览）", "太陽光発電電力（概要）"),
+    "flow_battery": ("Battery power (+ charge / − discharge)", "Batterieleistung (+ Laden / − Entladen)",
+                     "电池功率（+ 充电 / − 放电）", "蓄電池電力（+ 充電 / − 放電）"),
+    "flow_grid": ("Grid power (+ import / − export)", "Netzleistung (+ Bezug / − Einspeisung)",
+                  "电网功率（+ 取电 / − 馈网）", "系統電力（+ 買電 / − 売電）"),
+    "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
 }

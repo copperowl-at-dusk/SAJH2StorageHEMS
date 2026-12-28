@@ -408,6 +408,9 @@
       },
       "gridcharge_predictive": {
         "name": "Netzladen vorausschauend"
+      },
+      "backup_reserve_auto": {
+        "name": "Backup-Reserve automatisch"
       }
     },
     "select": {
@@ -547,6 +550,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "Dunkelflaute-Schwelle"
+      },
+      "backup_reserve_manual_soc": {
+        "name": "Backup-Reserve manuell"
       },
       "reg_charge_slot_enable": {
         "name": "Ladefenster Freigabemaske"

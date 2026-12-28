@@ -66,6 +66,16 @@ class BalanceModel:
         self.profile: Optional[Profile] = None   # consumption/PV per hour of day (predictive charging)
         self._retry_unsub = None
 
+    def learning(self) -> list[dict[str, Any]]:
+        """Progress of the day type, the consumption profile and the PV profile."""
+        from . import learning as L
+
+        p = self.profile
+        home = p.days if p else 0
+        return [L.item("day_type", min(self.info.get("window_days") or 0, L.DAY_TYPE_DAYS), L.DAY_TYPE_DAYS),
+                L.item("load_profile", min(home, L.LOAD_PROFILE_DAYS), L.LOAD_PROFILE_DAYS),
+                L.item("pv_profile", min(home + (p.absent_days if p else 0), L.PV_PROFILE_DAYS), L.PV_PROFILE_DAYS)]
+
     @property
     def lang(self) -> str:
         """Language for messages (follows the Home Assistant system language)."""
@@ -382,6 +392,7 @@ class BalanceModelSensor(_BalanceSensor):
             "calendar_error": render(self.model.lang, self.model.calendar_error) if self.model.calendar_error else None,
             "calendar_errors": render_all(self.model.calendar_error) if self.model.calendar_error else None,
             "days": [d.as_dict() for d in self.model.days],
+            "learning": self.model.learning(),
             # The re-learn button, so the card can offer it.
             "entities": {"relearn": er.async_get(self.hass).async_get_entity_id(
                 "button", DOMAIN, f"{DOMAIN}_{self._entry_id}_balance_relearn")} if self.hass else {},

@@ -125,6 +125,8 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         )
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url, str(path), True) for url, path in files]
+            # User guide in three languages, opened by the ? button of the cards.
+            + [StaticPathConfig(f"/{DOMAIN}/help", str(WWW / "help"), False)]
         )
         hass.data[f"{DOMAIN}_card_registered"] = True
         urls = [f"{url}?v={mtime}" for (url, _), mtime in zip(files, mtimes)]

@@ -224,7 +224,7 @@ SENSORS = {
     "flow_grid": ("Grid power (+ import / − export)", "Netzleistung (+ Bezug / − Einspeisung)",
                   "电网功率（+ 取电 / − 馈网）", "系統電力（+ 買電 / − 売電）"),
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
-    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
+    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "自有光伏预测 24 小时", "独自の太陽光予測 24 時間"),
     "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
@@ -271,6 +271,7 @@ SWITCHES = {
     "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),
     "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏充电延后控制", "太陽光充電シフトの制御"),
     "gridcharge_predictive": ("Grid charging predictive", "Netzladen vorausschauend", "电网充电预测模式", "系統充電の予測モード"),
+    "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
 AUTO = ("Automatic", "Automatisch", "自动", "自動")
@@ -293,6 +294,7 @@ NUMBERS = {
     "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),
     "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い凪のしきい値"),
+    "backup_reserve_manual_soc": ("Backup reserve manual", "Backup-Reserve manuell", "手动备用电量", "バックアップ残量（手動）"),
 }
 BUTTONS = {
     "clear_current_fault": ("Clear current fault", "Aktuellen Fehler quittieren", "清除当前故障", "現在のエラーを解除"),

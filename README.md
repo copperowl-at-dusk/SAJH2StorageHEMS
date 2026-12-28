@@ -15,6 +15,8 @@ Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** h
 | Shows | five dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
 | Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
 
+**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card.
+
 Everything that changes the inverter is **planning-only by default**: you see what would happen first and switch control on when you trust it.
 
 ---
@@ -155,6 +157,7 @@ Both learning modules can start over:
 
 ### Backup reserve and forecast input
 - Sensor *Backup reserve* (kWh) = (on-grid discharge limit 0x3644 − off-grid limit 0x3645) × capacity, recorded in real time. Preview: when the dark-doldrums probability reaches the threshold (number *Dark-doldrums threshold*, default 50 %), the reserve for 12 hours of the learned night load × 1.2 is shown (preview only, not written yet).
+- **Manual reserve** (until the automatic one writes): switch *Backup reserve automatic* off and set *Backup reserve manual* (on-grid discharge limit in %, the card shows the kWh). The integration writes 0x3644 (needs *Allow writing*), checks the SOC rules (> off-grid limit + 5, < charge limit − 5) and writes again at most every 10 minutes if something else changes the value (switch off the KiwiGrid/EKD HEMS). Switching back to automatic leaves the inverter value as it is.
 - An outer control loop can deliver a PV forecast and a dark-doldrums probability (15-minute series, up to two days, valid 36 h):
 
 ```yaml

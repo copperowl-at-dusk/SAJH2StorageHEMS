@@ -103,6 +103,7 @@ class SolarForecast:
                     "solcast": bool(self.solcast_key and self.solcast_site),
                     "satellite": True}
         self.ok_at: dict[str, Optional[datetime]] = {s: None for s in (*src.SOURCES, "satellite")}
+        self.sun_cells: set[str] = set()   # shading cells the sun passes in a year (for the progress)
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}")
         # Archive: source → lead class → key → value (open_meteo: [poa, temp, wind]; others: kWh).
         # Each entry is [value, lead hours]; per class the forecast nearest to the class middle is kept.
@@ -133,6 +134,18 @@ class SolarForecast:
         self._unsubs.append(self.hub.async_add_listener(self._on_hub))
         self._unsubs.append(async_track_time_interval(self.hass, self._async_cycle, timedelta(minutes=5)))
         self.hass.async_create_task(self._async_cycle())
+        self.hass.async_create_task(self._async_sun_cells())
+
+    async def _async_sun_cells(self) -> None:
+        """Shading cells the sun reaches in a year at this place (hourly, once, off the event loop)."""
+        from .learning import sun_cells_year
+
+        try:
+            p = self.plant
+            self.sun_cells = await self.hass.async_add_executor_job(
+                sun_cells_year, p.lat, p.lon, geo.sun_position, Shading.cell, MIN_ELEV)
+        except Exception:  # noqa: BLE001 - display only
+            _LOGGER.debug("Sun cells not computed", exc_info=True)
 
     async def async_unload(self) -> None:
         """Stop timers and listeners and save the store now (a reload reads it at once)."""
@@ -565,6 +578,23 @@ class SolarForecast:
             }
         return out
 
+    def learning(self) -> list[dict[str, Any]]:
+        """Learning progress: error statistics per source, peak power, shading map and drift."""
+        from . import learning as L
+
+        out = []
+        for name in src.SOURCES:
+            if self._active(name):
+                n = sum(min(s.n, L.SOURCE_SAMPLES) for s in self.stats[name]) / len(self.stats[name])
+                out.append(L.item(f"src_{name}", n, L.SOURCE_SAMPLES, "values"))
+        out.append(L.item("plant_kwp", min(self.filter.n, L.PLANT_SAMPLES), L.PLANT_SAMPLES, "values"))
+        if self.sun_cells:
+            done = sum(1 for c in self.sun_cells if (self.shading.cells.get(c) or [0, 0])[1] >= L.SHADING_MIN)
+            out.append(L.item("shading", done, len(self.sun_cells), "cells"))
+        days = (key(dt_util.utcnow()) - self.filter.first) / (60 * 24) if self.filter.first is not None else 0
+        out.append(L.item("drift", min(max(0.0, days), L.DRIFT_DAYS), L.DRIFT_DAYS))
+        return out
+
     def _active(self, name: str) -> bool:
         """Source switched on (Solcast: key and site entered)."""
         return bool(self.use.get(name))
@@ -653,6 +683,7 @@ class SolarForecastSensor(SensorEntity):
             "plant_samples": c.filter.n, "plant_rejected": c.filter.rejected,
             "tilt": c.plant.tilt, "azimuth": c.plant.azimuth,
             "errors": {n: e for n, e in c.errors.items() if e},
+            "learning": c.learning(),
             "status": {n: {"state": c.status(n, now), "updated": c.ok_at[n].isoformat() if c.ok_at.get(n) else None,
                            "error": c.errors.get(n)} for n in (*src.SOURCES, "satellite")},
             "fetched": {n: t.isoformat() if t else None for n, t in c.fetched.items()},

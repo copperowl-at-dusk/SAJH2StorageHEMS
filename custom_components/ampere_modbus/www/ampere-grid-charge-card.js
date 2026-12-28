@@ -39,6 +39,8 @@ const GC_TEXT = {
     hint_auto: "Lädt nur, wenn der Preis deutlich unter den teuren Stunden liegt; Wirkungsgradverlust ist eingerechnet.",
     hint_off: "Der Speicher lädt nur mit Solarstrom.",
     r_title: "Backup-Reserve & Dunkelflaute",
+    r_auto: "Reserve automatisch", r_autoOn: "berechnet – der Wechselrichter wird noch nicht verändert", r_autoOff: "von Hand – der Wert unten wird in den Wechselrichter geschrieben (Entladegrenze netzparallel)",
+    r_soc: "Reserve von Hand", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
     r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
     r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
     r_none: "Noch keine Verlaufs- oder Prognosedaten.",
@@ -69,6 +71,8 @@ const GC_TEXT = {
     hint_auto: "Charges only when the price is clearly below the expensive hours; efficiency loss included.",
     hint_off: "The battery charges from solar only.",
     r_title: "Backup reserve & dark doldrums",
+    r_auto: "Reserve automatic", r_autoOn: "calculated – the inverter is not changed yet", r_autoOff: "by hand – the value below is written to the inverter (on-grid discharge limit)",
+    r_soc: "Reserve by hand", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
     r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
     r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
     r_none: "No history or forecast data yet.",
@@ -99,6 +103,8 @@ const GC_TEXT = {
     hint_auto: "只有当电价明显低于高价时段时才充电；已计入效率损失。",
     hint_off: "电池只用光伏充电。",
     r_title: "备用电量与无风无光",
+    r_auto: "备用电量自动", r_autoOn: "计算值——暂不修改逆变器", r_autoOff: "手动——下方数值将写入逆变器（并网放电下限）",
+    r_soc: "手动备用电量", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
     r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
     r_past: "实测", r_future: "预测", r_threshold: "阈值",
     r_none: "尚无历史或预测数据。",
@@ -129,6 +135,8 @@ const GC_TEXT = {
     hint_auto: "高価格時間帯より明らかに安いときだけ充電します。効率損失を含みます。",
     hint_off: "蓄電池は太陽光だけで充電します。",
     r_title: "バックアップ残量と暗い凪",
+    r_auto: "残量の自動設定", r_autoOn: "計算値 – インバーターはまだ変更しません", r_autoOff: "手動 – 下の値をインバーターに書き込みます（系統連系時の放電下限）",
+    r_soc: "手動の残量", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
     r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
     r_past: "実測", r_future: "予測", r_threshold: "しきい値",
     r_none: "履歴や予測のデータはまだありません。",
@@ -138,6 +146,13 @@ const GC_TEXT = {
 
 // Card language: German, Chinese, Japanese or English (every other language → English).
 const GC_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function gcHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function gcLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -157,6 +172,39 @@ const GC_STATUS_COLOR = {
 };
 
 const gcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Learning progress: one bar per learner (format from learning.py: id, pct, have, need, unit).
+const GC_LEARN_TEXT = {
+  de: { title: "Lernstand", days: "{h} von {n} Tagen", values: "{h} von {n} Werten", cells: "{h} von {n} Sonnenpositionen", done: "fertig gelernt – lernt laufend weiter",
+        day_type: "Tagestyp (Bilanz)", load_profile: "Verbrauchsprofil je Stunde", pv_profile: "PV-Profil je Stunde", daily_load: "Tagesverbrauch (Reserve)",
+        shift_offset: "Freigabezeit (Solarverschiebung)", src_open_meteo: "Fehler und Faktor Open-Meteo", src_forecast_solar: "Fehler und Faktor Forecast.Solar",
+        src_solcast: "Fehler und Faktor Solcast", plant_kwp: "Wirksame Spitzenleistung", shading: "Verschattungskarte", drift: "Alterung (Drift)" },
+  en: { title: "Learning progress", days: "{h} of {n} days", values: "{h} of {n} values", cells: "{h} of {n} sun positions", done: "fully learned – keeps learning",
+        day_type: "Day type (balance)", load_profile: "Hourly consumption profile", pv_profile: "Hourly PV profile", daily_load: "Daily load (reserve)",
+        shift_offset: "Release time (solar shift)", src_open_meteo: "Error and factor Open-Meteo", src_forecast_solar: "Error and factor Forecast.Solar",
+        src_solcast: "Error and factor Solcast", plant_kwp: "Effective peak power", shading: "Shading map", drift: "Ageing (drift)" },
+  zh: { title: "学习进度", days: "{h} / {n} 天", values: "{h} / {n} 个数值", cells: "{h} / {n} 个太阳位置", done: "已学完——继续学习",
+        day_type: "日类型（平衡）", load_profile: "每小时用电曲线", pv_profile: "每小时光伏曲线", daily_load: "日用电量（备用）",
+        shift_offset: "放开时间（光伏延后）", src_open_meteo: "Open-Meteo 误差与系数", src_forecast_solar: "Forecast.Solar 误差与系数",
+        src_solcast: "Solcast 误差与系数", plant_kwp: "有效峰值功率", shading: "遮挡图", drift: "老化（漂移）" },
+  ja: { title: "学習の進み具合", days: "{n} 日中 {h} 日", values: "{n} 件中 {h} 件", cells: "{n} 太陽位置中 {h}", done: "学習完了 – 学習は継続",
+        day_type: "日タイプ（収支）", load_profile: "時間別の消費プロファイル", pv_profile: "時間別の PV プロファイル", daily_load: "1 日の消費（残量）",
+        shift_offset: "解除時刻（太陽光シフト）", src_open_meteo: "Open-Meteo の誤差と係数", src_forecast_solar: "Forecast.Solar の誤差と係数",
+        src_solcast: "Solcast の誤差と係数", plant_kwp: "実効ピーク出力", shading: "影マップ", drift: "劣化（ドリフト）" },
+};
+function gcLearn(items, lang, esc, num) {
+  if (!Array.isArray(items) || !items.length) return "";
+  const T = GC_LEARN_TEXT[lang] || GC_LEARN_TEXT.en;
+  const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(x), s);
+  const rows = items.map((it) => {
+    const pct = Math.max(0, Math.min(100, Number(it.pct) || 0));
+    const amount = fill(T[it.unit] || T.values, { h: num(it.have, 0), n: num(it.need, 0) });
+    return `<li class="lrow"><div class="lhead"><span>${esc(T[it.id] || it.id)}</span><b>${pct} %</b></div>
+      <div class="lbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(T[it.id] || it.id)}"><i style="width:${pct}%"></i></div>
+      <small>${esc(pct >= 100 ? T.done : amount)}</small></li>`;
+  }).join("");
+  return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
+}
 
 class AmpereGridChargeCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
@@ -399,7 +447,22 @@ class AmpereGridChargeCard extends HTMLElement {
       </div>`;
     const any = bPast.length + dPast.length + bFut.length + dFut.length;
     const note = !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
-    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}
+    // Automatic or manual reserve: switch row, and the manual value as slider.
+    let rctl = "";
+    if (a.entities?.reserve_auto) {
+      const manual = ba.reserve_mode === "manual";
+      const soc = Number(ba.manual_soc ?? ba.reserve_soc ?? 20);
+      const kwh = Number.isFinite(Number(ba.capacity_kwh)) ? Math.max(0, (soc - Number(ba.offgrid_soc || 0)) / 100 * Number(ba.capacity_kwh)) : null;
+      const err = ba.manual_error === "write_disabled" ? this._t("r_locked") : ba.manual_error ? this._t("r_err", { e: ba.manual_error }) : "";
+      rctl = `<label class="ctrl">
+          <span class="ctext"><b>${gcEsc(this._t("r_auto"))}</b><small>${gcEsc(manual ? this._t("r_autoOff") : this._t("r_autoOn"))}</small></span>
+          <input type="checkbox" class="toggle rtoggle" ${manual ? "" : "checked"}>
+        </label>
+        ${manual ? this._slider("reserve_soc", this._t("r_soc") + (kwh != null ? ` (≈ ${this._num(kwh, 1, "kWh")})` : ""), soc, 5, 95, 1, "%", 0) : ""}
+        ${manual && ba.manual_written && !err ? `<div class="hint">${gcEsc(this._t("r_written", { t: this._time(ba.manual_written) }))}</div>` : ""}
+        ${manual && err ? `<div class="hint warn">${gcEsc(err)}</div>` : ""}`;
+    }
+    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}${rctl}
       ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
       ${note}</div>`;
   }
@@ -541,7 +604,7 @@ class AmpereGridChargeCard extends HTMLElement {
       <ha-card>
         <div class="head">
           <div class="htop">
-            <span class="htitle">${gcEsc(this._config.title || this._t("title"))}</span>
+            <span class="tgrp"><span class="htitle">${gcEsc(this._config.title || this._t("title"))}</span>${gcHelp(this._lang(), "s4-1")}</span>
             <span class="pill" style="--pc:${GC_STATUS_COLOR[status] || GC_ACCENT}">${gcEsc(this._t("st_" + status))}</span>
           </div>
           <div class="hmsg">${gcEsc(this._msg(a.plan_messages, a.plan_message) || this._msg(a.messages, a.message) || "")}</div>
@@ -567,6 +630,7 @@ class AmpereGridChargeCard extends HTMLElement {
           </div>
         </div>
         ${this._reserveSection(a)}
+        ${gcLearn([...(a.predictive ? a.learning || [] : []), ...(this._hass.states[a.entities?.backup]?.attributes?.learning || [])], this._lang(), gcEsc, (v, d) => this._num(v, d))}
         <div class="foot">
           <span>${gcEsc(socLine)}${pvLine ? " · " + gcEsc(pvLine) : ""}</span>
           <span>${a.interval_minutes ? gcEsc(this._t("source", { src: a.price_source || "–", step: a.interval_minutes })) : ""}</span>
@@ -595,8 +659,13 @@ class AmpereGridChargeCard extends HTMLElement {
       el.addEventListener("pointerup", () => setTimeout(done, 300));
       el.addEventListener("blur", done);
     });
-    const tg = root.querySelector(".toggle:not(.ptoggle)");
+    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle)");
     if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
+    const rt = root.querySelector(".rtoggle");
+    if (rt) rt.addEventListener("change", () => {
+      const id = this._attrs?.entities?.reserve_auto;
+      if (id) { this._error = null; this._call("switch", rt.checked ? "turn_on" : "turn_off", { entity_id: id }); }
+    });
     const pt = root.querySelector(".ptoggle");
     if (pt) pt.addEventListener("change", () => this._setPredictive(pt.checked));
   }
@@ -605,6 +674,19 @@ class AmpereGridChargeCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
+      .learn { padding: 8px 18px 12px; }
+      .ltitle { font-weight: 600; margin-bottom: 6px; }
+      ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: .92em; }
+      .lbar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; margin: 3px 0 2px; }
+      .lbar i { display: block; height: 100%; background: ${GC_ACCENT}; border-radius: 3px; }
+      .lrow small { color: var(--secondary-text-color); font-size: .82em; }
       ha-card { overflow: hidden; display: block; }
       .head { background: ${GC_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
       .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -637,6 +719,7 @@ class AmpereGridChargeCard extends HTMLElement {
             background: var(--secondary-text-color); opacity: .45; }
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .hint.warn { color: var(--error-color, #db4437); }
       .srow { padding: 6px 0; }
       .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
       input[type="range"] { width: 100%; accent-color: ${GC_ACCENT}; margin: 6px 0 0; }

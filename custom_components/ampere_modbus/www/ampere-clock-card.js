@@ -57,6 +57,13 @@ const CK_TEXT = {
 
 // Card language: German, Chinese, Japanese or English (every other language → English).
 const CK_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+// Help button: opens the user guide (served by the integration) at the section of this card.
+function ckHelp(lang, section) {
+  const page = lang === "de" ? "de" : lang === "zh" ? "zh-Hans" : "en";
+  const label = ({ de: "Hilfe", en: "Help", zh: "帮助", ja: "ヘルプ" })[lang] || "Help";
+  return `<a class="help" href="/ampere_modbus/help/${page}.html#${section}" target="_blank" rel="noopener" aria-label="${label}" title="${label}"><span aria-hidden="true">?</span></a>`;
+}
+
 function ckLang(hass) {
   const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
   if (code.startsWith("de")) return "de";
@@ -167,7 +174,7 @@ class AmpereClockCard extends HTMLElement {
     const locked = !a.write_allowed;
     this.shadowRoot.innerHTML = `
       <ha-card>
-        <div class="head"><span class="title">${ckEsc(this._config.title || this._t("title"))}</span>
+        <div class="head"><span class="tgrp"><span class="title">${ckEsc(this._config.title || this._t("title"))}</span>${ckHelp(this._lang(), "s4-7")}</span>
           <span class="pill" style="--pc:${color}">${ckEsc(known ? `${sign}${off} ${this._t("sec")}` : "–")}</span></div>
         <div class="grid">
           <div class="tile"><span>${ckEsc(this._t("real"))}</span><b id="real">${ckEsc(this._fmtTime(new Date()))}</b></div>
@@ -193,6 +200,12 @@ class AmpereClockCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
+               vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
+      a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+               border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
+      a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+      .tgrp { display: inline-flex; align-items: center; min-width: 0; }
       ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; color: var(--secondary-text-color); }
       .head { background: ${CK_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px; display: flex;

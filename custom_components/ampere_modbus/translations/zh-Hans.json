@@ -38,6 +38,15 @@
     "step": {
       "init": {
         "title": "AmpereStorage.Pro 设置",
+        "description": "选择要设置的内容。每部分单独保存，因此可以逐个添加预测数据源。",
+        "menu_options": {
+          "general": "连接、电站和电网充电",
+          "solar": "光伏预测：开关和无需账户的数据源",
+          "solcast": "光伏预测：添加 Solcast（免费账户）"
+        }
+      },
+      "general": {
+        "title": "连接、电站和电网充电",
         "description": "写入功能默认关闭，需手动启用。写入前请停用 KiwiGrid/EKD HEMS，否则两个系统会相互覆盖。",
         "data": {
           "host": "IP 地址",
@@ -60,10 +69,40 @@
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）"
         }
+      },
+      "solar": {
+        "title": "自有光伏预测",
+        "description": "第 1 步：开启并描述组件平面。Open-Meteo 和 Forecast.Solar 无需账户——只要开启其中一个，预测即开始工作。Solcast 可稍后在单独步骤中添加。预测直接用于电网充电；“光伏预测传感器”字段（当前：{current}）仅作为 24 小时总量的备用——若尚未填入此预测，最后一个开关会将其填入。",
+        "data": {
+          "solar_forecast_enabled": "开启自有光伏预测",
+          "pv_tilt": "组件倾角（度，0 = 水平）",
+          "pv_azimuth": "组件方位角（度，0 = 南，−90 = 东，90 = 西）",
+          "solar_use_open_meteo": "Open-Meteo DWD ICON（无需账户）",
+          "pv_forecast_link": "将此预测填入“光伏预测传感器”字段",
+          "solar_use_forecast_solar": "Forecast.Solar 公共接口（无需账户）"
+        }
+      },
+      "solcast": {
+        "title": "添加 Solcast",
+        "description": "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。留空则移除 Solcast。",
+        "data": {
+          "solcast_api_key": "API 密钥"
+        }
+      },
+      "solcast_site": {
+        "title": "选择 Solcast 屋顶",
+        "description": "密钥有效。请选择要使用的屋顶；从下一次请求起，Solcast 将纳入预测。",
+        "data": {
+          "solcast_site_id": "屋顶"
+        }
       }
     },
     "error": {
-      "invalid_host": "无效的地址"
+      "invalid_host": "无效的地址",
+      "no_source": "请至少开启一个数据源（或先添加 Solcast）。",
+      "solcast_auth": "Solcast 拒绝了该 API 密钥。",
+      "solcast_connect": "无法连接 Solcast——请稍后重试。",
+      "solcast_no_sites": "该账户尚无屋顶——请先在 Solcast 工具中添加。"
     }
   },
   "entity": {
@@ -338,6 +377,12 @@
       },
       "flow_house": {
         "name": "家庭用电"
+      },
+      "solar_forecast": {
+        "name": "光伏预测 24 小时"
+      },
+      "solar_kwp": {
+        "name": "有效峰值功率"
       },
       "inverter_clock_offset": {
         "name": "逆变器时钟偏差"

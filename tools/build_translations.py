@@ -56,6 +56,45 @@ OPTIONS_DESC = (
 )
 ALREADY = ("Device is already configured", "Gerät ist bereits konfiguriert", "设备已配置", "デバイスはすでに設定されています")
 INVALID_HOST = ("Invalid host", "Ungültige Adresse", "无效的地址", "無効なアドレスです")
+# Guided options: menu, solar forecast and Solcast steps.
+MENU = {
+    "general": ("Connection, plant and grid charging", "Verbindung, Anlage und Netzladen", "连接、电站和电网充电", "接続・設備・系統充電"),
+    "solar": ("Solar forecast: switch and sources without account", "Solarprognose: Schalter und Quellen ohne Konto", "光伏预测：开关和无需账户的数据源", "太陽光予測：スイッチとアカウント不要のソース"),
+    "solcast": ("Solar forecast: add Solcast (free account)", "Solarprognose: Solcast hinzufügen (kostenloses Konto)", "光伏预测：添加 Solcast（免费账户）", "太陽光予測：Solcast を追加（無料アカウント）"),
+}
+MENU_DESC = ("Choose what to set up. Each part is saved on its own, so you can add the forecast sources one at a time.",
+             "Wähle, was du einrichten möchtest. Jeder Teil wird für sich gespeichert – die Prognosequellen lassen sich so Schritt für Schritt hinzufügen.",
+             "选择要设置的内容。每部分单独保存，因此可以逐个添加预测数据源。",
+             "設定する項目を選んでください。各項目は個別に保存されるため、予測ソースを 1 つずつ追加できます。")
+SOLAR_TITLE = ("Own solar forecast", "Eigene Solarprognose", "自有光伏预测", "独自の太陽光予測")
+SOLAR_DESC = ("Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – if it does not show this forecast yet, the last switch enters it.",
+              "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – steht dort noch nicht diese Prognose, trägt der letzte Schalter sie ein.",
+              "第 1 步：开启并描述组件平面。Open-Meteo 和 Forecast.Solar 无需账户——只要开启其中一个，预测即开始工作。Solcast 可稍后在单独步骤中添加。预测直接用于电网充电；“光伏预测传感器”字段（当前：{current}）仅作为 24 小时总量的备用——若尚未填入此预测，最后一个开关会将其填入。",
+              "ステップ 1：オンにしてモジュール面を指定します。Open-Meteo と Forecast.Solar はアカウント不要で、どちらかをオンにすれば予測がすぐに動作します。Solcast は後で別のステップで追加できます。予測は系統充電に直接使われます。「PV 予測センサー」欄（現在：{current}）は 24 時間合計の予備にすぎず、まだこの予測が入っていなければ、最後のスイッチで入力します。")
+SOLAR_FIELDS = {
+    "solar_forecast_enabled": ("Own solar forecast on", "Eigene Solarprognose an", "开启自有光伏预测", "独自の太陽光予測をオン"),
+    "pv_tilt": ("Module tilt in degrees (0 = flat)", "Modulneigung in Grad (0 = flach)", "组件倾角（度，0 = 水平）", "モジュール傾斜角（度、0 = 水平）"),
+    "pv_azimuth": ("Module azimuth in degrees (0 = south, −90 = east, 90 = west)", "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)", "组件方位角（度，0 = 南，−90 = 东，90 = 西）", "モジュール方位角（度、0 = 南、−90 = 東、90 = 西）"),
+    "solar_use_open_meteo": ("Open-Meteo DWD ICON (no account)", "Open-Meteo DWD ICON (ohne Konto)", "Open-Meteo DWD ICON（无需账户）", "Open-Meteo DWD ICON（アカウント不要）"),
+    "pv_forecast_link": ("Enter this forecast in the field “PV forecast sensor”", "Diese Prognose im Feld „PV-Prognose-Sensor“ eintragen", "将此预测填入“光伏预测传感器”字段", "この予測を「PV 予測センサー」欄に入力"),
+    "solar_use_forecast_solar": ("Forecast.Solar public (no account)", "Forecast.Solar Public (ohne Konto)", "Forecast.Solar 公共接口（无需账户）", "Forecast.Solar 公開版（アカウント不要）"),
+}
+SOLCAST_TITLE = ("Add Solcast", "Solcast hinzufügen", "添加 Solcast", "Solcast を追加")
+SOLCAST_DESC = ("1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. Leave the field empty to remove Solcast.",
+                "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Feld leer lassen, um Solcast zu entfernen.",
+                "1. 创建免费个人账户：{url}（激活最多可能需要 24 小时）。2. 在 Solcast 工具中添加屋顶（倾角、方位角、峰值功率），并删除示例站点。3. 从账户页面复制 API 密钥并粘贴到此处。密钥会立即验证，然后选择屋顶。留空则移除 Solcast。",
+                "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。空欄にすると Solcast を削除します。")
+SOLCAST_SITE_TITLE = ("Choose the Solcast rooftop", "Solcast-Dachfläche wählen", "选择 Solcast 屋顶", "Solcast の屋根を選択")
+SOLCAST_SITE_DESC = ("The key works. Choose the rooftop to use; the forecast includes Solcast from the next request on.",
+                     "Der Schlüssel funktioniert. Wähle die Dachfläche; ab dem nächsten Abruf fließt Solcast in die Prognose ein.",
+                     "密钥有效。请选择要使用的屋顶；从下一次请求起，Solcast 将纳入预测。",
+                     "キーは有効です。使用する屋根を選んでください。次回の取得から Solcast が予測に加わります。")
+FLOW_ERRORS = {
+    "no_source": ("Switch on at least one source (or add Solcast first).", "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).", "请至少开启一个数据源（或先添加 Solcast）。", "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。"),
+    "solcast_auth": ("Solcast rejected the API key.", "Solcast hat den API-Schlüssel abgelehnt.", "Solcast 拒绝了该 API 密钥。", "Solcast が API キーを拒否しました。"),
+    "solcast_connect": ("Solcast could not be reached – try again later.", "Solcast nicht erreichbar – später erneut versuchen.", "无法连接 Solcast——请稍后重试。", "Solcast に接続できません。後でもう一度お試しください。"),
+    "solcast_no_sites": ("The account has no rooftop yet – add it in the Solcast toolkit first.", "Das Konto hat noch keine Dachfläche – zuerst im Solcast-Toolkit anlegen.", "该账户尚无屋顶——请先在 Solcast 工具中添加。", "アカウントに屋根がまだありません。先に Solcast ツールキットで登録してください。"),
+}
 
 # ---------------------------------------------------------------- action set_forecast
 SERVICE = {
@@ -185,6 +224,8 @@ SENSORS = {
     "flow_grid": ("Grid power (+ import / − export)", "Netzleistung (+ Bezug / − Einspeisung)",
                   "电网功率（+ 取电 / − 馈网）", "系統電力（+ 買電 / − 売電）"),
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
+    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
+    "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
 }
@@ -308,8 +349,18 @@ def build(lang_index: int) -> dict:
             "abort": {"already_configured": pick(ALREADY)},
         },
         "options": {
-            "step": {"init": {"title": pick(TITLE), "description": pick(OPTIONS_DESC), "data": data}},
-            "error": {"invalid_host": pick(INVALID_HOST)},
+            "step": {
+                "init": {"title": pick(TITLE), "description": pick(MENU_DESC),
+                         "menu_options": {k: pick(v) for k, v in MENU.items()}},
+                "general": {"title": pick(MENU["general"]), "description": pick(OPTIONS_DESC), "data": data},
+                "solar": {"title": pick(SOLAR_TITLE), "description": pick(SOLAR_DESC),
+                          "data": {k: pick(v) for k, v in SOLAR_FIELDS.items()}},
+                "solcast": {"title": pick(SOLCAST_TITLE), "description": pick(SOLCAST_DESC),
+                            "data": {"solcast_api_key": pick(("API key", "API-Schlüssel", "API 密钥", "API キー"))}},
+                "solcast_site": {"title": pick(SOLCAST_SITE_TITLE), "description": pick(SOLCAST_SITE_DESC),
+                                 "data": {"solcast_site_id": pick(("Rooftop", "Dachfläche", "屋顶", "屋根"))}},
+            },
+            "error": {"invalid_host": pick(INVALID_HOST), **{k: pick(v) for k, v in FLOW_ERRORS.items()}},
         },
         # Entity names and states.
         "entity": {

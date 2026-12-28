@@ -38,6 +38,15 @@
     "step": {
       "init": {
         "title": "AmpereStorage.Pro Einrichtung",
+        "description": "Wähle, was du einrichten möchtest. Jeder Teil wird für sich gespeichert – die Prognosequellen lassen sich so Schritt für Schritt hinzufügen.",
+        "menu_options": {
+          "general": "Verbindung, Anlage und Netzladen",
+          "solar": "Solarprognose: Schalter und Quellen ohne Konto",
+          "solcast": "Solarprognose: Solcast hinzufügen (kostenloses Konto)"
+        }
+      },
+      "general": {
+        "title": "Verbindung, Anlage und Netzladen",
         "description": "Schreiben ist ausgeschaltet, bis du es aktivierst. Vor dem Schreiben das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme gegenseitig.",
         "data": {
           "host": "IP-Adresse",
@@ -60,10 +69,40 @@
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)"
         }
+      },
+      "solar": {
+        "title": "Eigene Solarprognose",
+        "description": "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – steht dort noch nicht diese Prognose, trägt der letzte Schalter sie ein.",
+        "data": {
+          "solar_forecast_enabled": "Eigene Solarprognose an",
+          "pv_tilt": "Modulneigung in Grad (0 = flach)",
+          "pv_azimuth": "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)",
+          "solar_use_open_meteo": "Open-Meteo DWD ICON (ohne Konto)",
+          "pv_forecast_link": "Diese Prognose im Feld „PV-Prognose-Sensor“ eintragen",
+          "solar_use_forecast_solar": "Forecast.Solar Public (ohne Konto)"
+        }
+      },
+      "solcast": {
+        "title": "Solcast hinzufügen",
+        "description": "1. Kostenloses Hobbyist-Konto anlegen: {url} (die Freischaltung kann bis zu 24 h dauern). 2. Im Solcast-Toolkit deine Dachfläche eintragen (Neigung, Ausrichtung, Spitzenleistung) und Beispiel-Dachflächen löschen. 3. Den API-Schlüssel von der Kontoseite kopieren und hier einfügen. Der Schlüssel wird sofort geprüft, danach wählst du die Dachfläche. Feld leer lassen, um Solcast zu entfernen.",
+        "data": {
+          "solcast_api_key": "API-Schlüssel"
+        }
+      },
+      "solcast_site": {
+        "title": "Solcast-Dachfläche wählen",
+        "description": "Der Schlüssel funktioniert. Wähle die Dachfläche; ab dem nächsten Abruf fließt Solcast in die Prognose ein.",
+        "data": {
+          "solcast_site_id": "Dachfläche"
+        }
       }
     },
     "error": {
-      "invalid_host": "Ungültige Adresse"
+      "invalid_host": "Ungültige Adresse",
+      "no_source": "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).",
+      "solcast_auth": "Solcast hat den API-Schlüssel abgelehnt.",
+      "solcast_connect": "Solcast nicht erreichbar – später erneut versuchen.",
+      "solcast_no_sites": "Das Konto hat noch keine Dachfläche – zuerst im Solcast-Toolkit anlegen."
     }
   },
   "entity": {
@@ -338,6 +377,12 @@
       },
       "flow_house": {
         "name": "Hausverbrauch"
+      },
+      "solar_forecast": {
+        "name": "Solarprognose 24 h"
+      },
+      "solar_kwp": {
+        "name": "Wirksame Spitzenleistung"
       },
       "inverter_clock_offset": {
         "name": "Uhrzeitabweichung Wechselrichter"

@@ -24,7 +24,7 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 2. [Voraussetzungen](#voraussetzungen)
 3. [Installation](#installation)
 4. [Einrichtung](#einrichtung)
-5. [Funktionen](#funktionen) – Übersicht · Netzladen · Solarverschiebung · Tagesbilanz · Neu anlernen · Backup-Reserve und Prognose-Eingang · Uhrzeit · Batteriezustand · Registerzugriff
+5. [Funktionen](#funktionen) – Übersicht · Netzladen · Solarverschiebung · Tagesbilanz · Neu anlernen · Backup-Reserve und Prognose-Eingang · eigene Solarprognose · Uhrzeit · Batteriezustand · Registerzugriff
 6. [Sicherheit und Parallelbetrieb mit KiwiGrid/EKD](#sicherheit-und-parallelbetrieb-mit-kiwigridekd)
 7. [Sprachen und Barrierefreiheit](#sprachen-und-barrierefreiheit)
 8. [Aktualisieren](#aktualisieren)
@@ -40,6 +40,7 @@ Ein vollständiges Dashboard mit vier Reitern (Übersicht, Parametrierung, Solar
 
 | Karte | PC | Handy |
 |---|---|---|
+| Solarprognose `ampere-solar-card` | ![](docs/images/solar-card-desktop.de.png) | ![](docs/images/solar-card-phone.de.png) |
 | Übersicht `ampere-overview-card` | ![](docs/images/overview-card-desktop.de.png) | ![](docs/images/overview-card-phone.de.png) |
 | Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.de.png) | ![](docs/images/grid-charge-card-phone.de.png) |
 | Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.de.png) | ![](docs/images/shift-card-phone.de.png) |
@@ -95,6 +96,8 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
+
+Die Solarprognose hat eigene Schritte im Optionsmenü (siehe unten).
 
 Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max. Speicher-Ladeleistung* und *Sicherheitsreserve Abregelung* werden gespeichert, aber noch nicht genutzt (vorgesehen für spätere Steuerfunktionen). Die Solarverschiebung nutzt ihre eigene Zahl-Entität *Solarverschiebung Einspeisegrenze* (Standard 60 %, 30–100 %).
 
@@ -168,6 +171,24 @@ Bei mehreren Wechselrichtern wählt `config_entry_id` einen aus (Standard: alle)
 
 Sensoren *PV-Prognose 24 h* (kWh) und *Dunkelflaute-Wahrscheinlichkeit* (% des laufenden Intervalls; Höchstwerte 24/48 h und die Zeitreihe in den Attributen). Netzladen nutzt diese PV-Prognose vorrangig vor dem optionalen Prognose-Sensor.
 
+### Eigene Solarprognose (optional)
+Die Optionen öffnen sich als Menü: *Verbindung, Anlage und Netzladen*, *Solarprognose* und *Solcast hinzufügen*. Jeder Teil wird für sich gespeichert – die Prognose arbeitet ab der ersten Quelle, weitere Quellen folgen Schritt für Schritt:
+
+1. **Solarprognose**: einschalten, Modulneigung und -ausrichtung eintragen (0 = Süd, −90 = Ost, 90 = West), Open-Meteo und/oder Forecast.Solar wählen (ohne Konto). Eine Quelle genügt – nach dem Speichern arbeitet die Prognose. Ein letzter Schalter trägt diese Prognose im Feld *PV-Prognose-Sensor* ein (nur Ersatz für die 24-h-Summe; das Netzladen nutzt die Zeitreihe direkt).
+2. **Solcast hinzufügen** (optional, später): Der Assistent nennt die Schritte zum kostenlosen Hobbyist-Konto, prüft den API-Schlüssel sofort und listet die Dachflächen des Kontos zur Auswahl. Ein leerer Schlüssel entfernt Solcast.
+
+Jede Quelle zeigt eine **Statusampel**: grün = aktuell, gelb = nicht aktuell (Prognose reicht noch ≥ 6 h voraus, letzter Erfolg < 24 h – wird weiter genutzt), rot = nicht abrufbar (wird nicht genutzt), grau = aus. Nur grüne und gelbe Quellen gehen in die Metaprognose und die Gewichte ein.
+
+Die Integration erstellt eine eigene PV-Prognose für 48 Stunden in 15-Minuten-Schritten und lernt, wie gut jede Quelle ist:
+
+- **Quellen** (eigene Abrufe, keine weitere Integration nötig): **Open-Meteo** mit den DWD-ICON-Modellen (Einstrahlung auf die Modulfläche, ohne Konto), **Forecast.Solar** Public (ohne Konto, heute und morgen), **Solcast** Hobbyist (optional, kostenloses Konto: API-Schlüssel und Dachflächen-ID, höchstens 8 Abrufe am Tag). Die **Satelliten-Einstrahlung** von Open-Meteo dient als gemessene Referenz.
+- **Wetterfehler je Quelle**: Jede Prognose wird mit ihrer Vorlaufzeit archiviert (0–6 h, 6–24 h, 24–48 h) und mit der von der Integration selbst gemessenen PV-Energie verglichen. Fehler zählen relativ zur Klarhimmel-Energie, damit Winter und Sommer gleich wiegen; Halbwertszeit des Gedächtnisses 21 Tage.
+- **Metaprognose**: Jede Quelle wird mit ihrem gelernten Faktor korrigiert und dann mit 1 / Fehlervarianz gewichtet – die genaueste Quelle bekommt das größte Gewicht. Ergebnis mit Bandbreite P10 … P90.
+- **Anlagenmodell**: Ein Kalman-Filter vergleicht die gemessene PV mit der Satelliten-Einstrahlung (ohne Prognosefehler) und schätzt die **wirksame Spitzenleistung** – Modulleistung × Systemverluste (Wechselrichter, Leitungen, Einfallswinkel) × Satelliten-Abweichung, also nicht die Nennleistung der Module selbst – und nach einem Jahr Daten ihren Trend; eine Verschattungskarte nach Sonnenstand sammelt den Rest. Schnee oder Ausfall (viel zu wenig PV bei guter Sonne) wird verworfen.
+- **Übergabe**: Die P50-Reihe geht an die Prognose-Schnittstelle (`pv_kw`, genutzt vom Netzladen); vorausschauendes Laden nutzt das vorsichtige P25. Ein externes `set_forecast` der letzten 6 Stunden hat Vorrang; ohne Quelldaten wird nichts übergeben.
+- Karte `ampere-solar-card`: Statusampel je Quelle, frühere Prognose (vom Vortag) gegen die Messung mit der Abweichung im gezeigten Zeitraum, Metaprognose mit Bandbreite, Quellen, Messung, Genauigkeit je Quelle und Vorlauf, gelernte Spitzenleistung. Sensoren *Solarprognose 24 h* und *Wirksame Spitzenleistung* (aufgezeichnet, für den Langzeittrend).
+- Datenschutz: Der Standort von Home Assistant geht nur an die drei Anbieter; der Solcast-Schlüssel bleibt in den Optionen.
+
 ### Uhrzeit des Wechselrichters
 Der Wechselrichter kennt nur Uhrzeiten, deshalb zählt seine Uhr für die Ladefenster. Die Uhrzeit-Karte zeigt Realzeit, hochgerechnete Wechselrichterzeit und Abweichung (Sensor, aufgezeichnet), mit den Knöpfen *Uhrzeit synchronisieren* (braucht *Schreiben erlauben*) und *Uhrzeit abrufen*.
 
@@ -239,6 +260,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `shift.py` · `shift_ha.py` | Solarverschiebung (reine Logik) · Steuerung in HA |
 | `balance.py` · `balance_ha.py` | Tagesbilanz-Modell (reine Logik) · Statistik und Kalender in HA |
 | `reserve.py` · `reserve_ha.py` | Backup-Reserve und Vorschau |
+| `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | Sonnenstand, Klarhimmel, PV-Modell · Abrufe und Auswertung der Anbieter · Fehlerstatistik, Kalman-Filter, Metaprognose (reine Logik) · Solarprognose in HA |
 | `flows.py` · `activity.py` | Energieflüsse mit Vorzeichen (reine Logik) · Aktivitätsprotokoll und Übersichts-Sensoren |
 | `forecast.py` · `forecast_ha.py` | Prognose-Eingang und Aktion `set_forecast` |
 | `i18n.py` | Laufzeittexte in vier Sprachen, sprachneutrale Meldungen |
@@ -248,7 +270,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
-- `python -m unittest discover -s tests` – 105 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
+- `python -m unittest discover -s tests` – 122 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.
 - `tests/ha_migration_check.py` – alte gegen neue Version auf derselben Konfiguration mit Recorder (braucht eine Home-Assistant-Installation); schlägt bei unerwarteten Änderungen fehl.
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.

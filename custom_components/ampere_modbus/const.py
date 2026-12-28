@@ -177,3 +177,15 @@ FAULT_MESSAGES = {
 CONF_TIBBER_HOME = "tibber_home"
 CONF_PV_FORECAST_ENTITY = "pv_forecast_entity"
 CONF_ABSENCE_CALENDAR = "absence_calendar"
+# Own solar forecast (Open-Meteo, Forecast.Solar, Solcast; see solar_ha.py).
+CONF_SOLAR_ENABLED = "solar_forecast_enabled"
+CONF_PV_TILT = "pv_tilt"
+CONF_PV_AZIMUTH = "pv_azimuth"
+CONF_SOLCAST_API_KEY = "solcast_api_key"
+CONF_SOLCAST_SITE = "solcast_site_id"
+DEFAULT_SOLAR_ENABLED = False
+DEFAULT_PV_TILT = 35.0
+DEFAULT_PV_AZIMUTH = 0.0    # 0 = south, −90 = east, +90 = west
+CONF_USE_OPEN_METEO = "solar_use_open_meteo"
+CONF_USE_FORECAST_SOLAR = "solar_use_forecast_solar"
+CONF_PV_LINK_PENDING = "pv_forecast_link_pending"     # enter the own solar sensor as PV forecast sensor at its first start

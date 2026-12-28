@@ -24,7 +24,7 @@
 2. [前提条件](#前提条件)
 3. [安装](#安装)
 4. [设置](#设置)
-5. [功能](#功能)——总览 · 电网充电 · 光伏充电延后 · 日能量平衡 · 重新学习 · 备用电量与预测输入 · 逆变器时钟 · 电池健康 · 寄存器访问
+5. [功能](#功能)——总览 · 电网充电 · 光伏充电延后 · 日能量平衡 · 重新学习 · 备用电量与预测输入 · 自有光伏预测 · 逆变器时钟 · 电池健康 · 寄存器访问
 6. [安全以及与 KiwiGrid/EKD 并行运行](#安全以及与-kiwigridekd-并行运行)
 7. [语言与无障碍](#语言与无障碍)
 8. [升级](#升级)
@@ -40,6 +40,7 @@
 
 | 卡片 | 电脑 | 手机 |
 |---|---|---|
+| 光伏预测 `ampere-solar-card` | ![](docs/images/solar-card-desktop.zh-Hans.png) | ![](docs/images/solar-card-phone.zh-Hans.png) |
 | 总览 `ampere-overview-card` | ![](docs/images/overview-card-desktop.zh-Hans.png) | ![](docs/images/overview-card-phone.zh-Hans.png) |
 | 电网充电 `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.zh-Hans.png) | ![](docs/images/grid-charge-card-phone.zh-Hans.png) |
 | 光伏充电延后 `ampere-shift-card` | ![](docs/images/shift-card-desktop.zh-Hans.png) | ![](docs/images/shift-card-phone.zh-Hans.png) |
@@ -95,6 +96,8 @@ title: 电网充电                         #       ampere-balance-card、ampere
 | Tibber 家庭 | Tibber 家庭的昵称（留空 = 第一个） | – |
 | 光伏预测传感器 | 可选，单位 kWh（例如今日剩余） | – |
 | 外出日历 | 其日程表示外出的日历 | – |
+
+光伏预测在选项菜单中有单独的步骤（见下文）。
 
 *光伏馈网上限*、*基础负荷*、*可用柔性负荷*、*储能最大充电功率* 和 *限发安全余量* 这些字段会被保存，但目前尚未使用（预留给以后的控制功能）。光伏充电延后使用自己的数值实体 *光伏充电延后馈网上限*（默认 60 %，30–100 %）。
 
@@ -168,6 +171,24 @@ data:
 
 传感器 *光伏预测 24 小时*（kWh）和 *无风无光概率*（当前时段的百分比；24/48 小时最大值和时间序列在属性中）。电网充电优先使用此光伏预测，其次才是可选的预测传感器。
 
+### 自有光伏预测（可选）
+选项以菜单形式打开：*连接、电站和电网充电*、*光伏预测* 和 *添加 Solcast*。每部分单独保存——预测从第一个数据源起即开始工作，其他数据源可逐步添加：
+
+1. **光伏预测**：开启，填写组件倾角和方位角（0 = 南，−90 = 东，90 = 西），选择 Open-Meteo 和/或 Forecast.Solar（无需账户）。一个数据源即可——保存后预测即开始工作。最后一个开关会将此预测填入 *光伏预测传感器* 字段（仅作为 24 小时总量的备用；电网充电直接使用时间序列）。
+2. **添加 Solcast**（可选，稍后）：向导列出注册免费个人账户的步骤，立即验证 API 密钥，并列出账户中的屋顶供选择。留空密钥即移除 Solcast。
+
+每个数据源显示一个 **状态灯**：绿 = 最新，黄 = 不是最新（预测仍覆盖 ≥ 6 小时，最近一次成功 < 24 小时——仍在使用），红 = 无法获取（不使用），灰 = 关闭。只有绿色和黄色的数据源参与综合预测和权重。
+
+集成会生成自己的 48 小时光伏预测（15 分钟步长），并学习每个数据源的准确度：
+
+- **数据源**（自行请求，无需其他集成）：**Open-Meteo** 的 DWD ICON 模型（组件平面辐照度，无需账户）、**Forecast.Solar** 公共接口（无需账户，今天和明天）、**Solcast** 个人版（可选，免费账户：API 密钥和屋顶站点 ID，每天最多 8 次请求）。Open-Meteo 的 **卫星辐照度** 作为实测参考。
+- **各数据源的天气误差**：每个预测都按提前量（0–6 小时、6–24 小时、24–48 小时）存档，并与集成自身测得的光伏电量比较。误差以晴空电量为基准，因此冬季和夏季同等权重；记忆半衰期 21 天。
+- **综合预测**：每个数据源先用学习到的系数校正，再按 1 / 误差方差加权——最准确的数据源权重最大。结果带有 P10 … P90 区间。
+- **电站模型**：卡尔曼滤波器将实测光伏与卫星辐照度（不含预测误差）比较，估算 **有效峰值功率**（组件功率 × 系统损耗（逆变器、线缆、入射角）× 卫星偏差，并非组件额定功率本身），一年数据后再给出其趋势；按太阳位置的遮挡图收集其余偏差。积雪或故障（阳光充足但光伏过低）会被剔除。
+- **交接**：P50 序列送入预测接口（`pv_kw`，供电网充电使用）；预测充电使用保守的 P25。最近 6 小时内外部发送的 `set_forecast` 优先；没有数据源数据时不交接。
+- 卡片 `ampere-solar-card`：各数据源状态灯、过去的预测（前一天）与实测对比及所示时段的偏差、带区间的综合预测、各数据源、实测值、各数据源及提前量的准确度、学习到的峰值功率。传感器 *光伏预测 24 小时* 和 *有效峰值功率*（记录，用于长期趋势）。
+- 隐私：Home Assistant 的位置只发送给这三个提供方；Solcast 密钥保存在选项中。
+
 ### 逆变器时钟
 逆变器只认识时刻，因此其时钟对充电时段很重要。时钟卡片显示实际时间、推算的逆变器时间和偏差（传感器，会记录），并提供 *同步时间*（需要 *允许写入*）和 *读取时间* 按钮。
 
@@ -239,6 +260,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | `shift.py` · `shift_ha.py` | 光伏充电延后（纯逻辑）· HA 中的控制器 |
 | `balance.py` · `balance_ha.py` | 日能量平衡模型（纯逻辑）· HA 中的统计与日历 |
 | `reserve.py` · `reserve_ha.py` | 备用电量与预览 |
+| `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | 太阳位置、晴空、光伏模型 · 数据源请求与解析 · 误差统计、卡尔曼滤波、综合预测（纯逻辑）· HA 中的光伏预测 |
 | `flows.py` · `activity.py` | 带符号的能流（纯逻辑）· 运行记录与总览传感器 |
 | `forecast.py` · `forecast_ha.py` | 预测输入与 `set_forecast` 动作 |
 | `i18n.py` | 四种语言的运行时文本、与语言无关的消息 |
@@ -248,7 +270,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 纯逻辑模块（`*_plan.py`、`shift.py`、`balance.py`、`reserve.py`、`forecast.py`、`registers.py`、`modbus_tcp.py`）不导入 Home Assistant，直接进行单元测试。`custom_components/` 中的代码注释为英文：每个函数都有文档字符串，每个逻辑步骤都有注释。
 
 **测试**
-- `python -m unittest discover -s tests`——105 个单元测试，使用模拟逆变器，无需 Home Assistant。
+- `python -m unittest discover -s tests`——122 个单元测试，使用模拟逆变器，无需 Home Assistant。
 - `tests/ha_migration_check.py`——在同一配置和记录器上对比旧版与新版（需要 Home Assistant 环境）；出现意外变化时以非零状态退出。
 
 **翻译**：编辑 [`tools/build_translations.py`](tools/build_translations.py)（实体名称、对话框、动作、修复提示）或 `i18n.py`（运行时文本），然后运行 `python3 tools/build_translations.py`——它会生成 `strings.json` 和 `translations/*.json`。

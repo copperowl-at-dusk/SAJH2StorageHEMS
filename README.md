@@ -24,7 +24,7 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 2. [Requirements](#requirements)
 3. [Installation](#installation)
 4. [Setup](#setup)
-5. [Features](#features) – overview · grid charging · solar charge shifting · daily balance · re-learn and self-repair · backup reserve and forecast input · inverter clock · battery health · register access
+5. [Features](#features) – overview · grid charging · solar charge shifting · daily balance · re-learn and self-repair · backup reserve and forecast input · own solar forecast · inverter clock · battery health · register access
 6. [Safety and KiwiGrid/EKD coexistence](#safety-and-kiwigridekd-coexistence)
 7. [Languages and accessibility](#languages-and-accessibility)
 8. [Upgrading](#upgrading)
@@ -40,6 +40,7 @@ A complete dashboard with four tabs (overview, settings, solar shift, maintenanc
 
 | Card | Desktop | Phone |
 |---|---|---|
+| Solar forecast `ampere-solar-card` | ![](docs/images/solar-card-desktop.png) | ![](docs/images/solar-card-phone.png) |
 | Overview `ampere-overview-card` | ![](docs/images/overview-card-desktop.png) | ![](docs/images/overview-card-phone.png) |
 | Grid charging `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
 | Solar charge shifting `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
@@ -95,6 +96,8 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 | Tibber home | nickname of the Tibber home (empty = first home) | – |
 | PV forecast sensor | optional sensor in kWh (e.g. remaining today) | – |
 | Absence calendar | calendar whose events mark absences | – |
+
+The solar forecast has its own steps in the options menu (see below).
 
 The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max storage charge power* and *Clipping safety reserve* are stored but not used yet (reserved for later control features). The solar shift uses its own number entity *Solar shift feed-in limit* (default 60 %, 30–100 %).
 
@@ -168,6 +171,24 @@ With several inverters, `config_entry_id` selects one (default: all). The respon
 
 Sensors *PV forecast 24 h* (kWh) and *Dark-doldrums probability* (% of the running interval; maxima of 24/48 h and the series in the attributes). Grid charging prefers this PV forecast over the optional forecast sensor.
 
+### Own solar forecast (optional)
+The options open as a menu: *Connection, plant and grid charging*, *Solar forecast* and *Add Solcast*. Each part is saved on its own, so the forecast starts with the first source and further sources follow step by step:
+
+1. **Solar forecast**: switch on, enter module tilt and azimuth (0 = south, −90 = east, 90 = west), choose Open-Meteo and/or Forecast.Solar (no account). One source is enough – the forecast works after saving. A last switch enters this forecast in the field *PV forecast sensor* (only a fallback for the 24 h sum; grid charging uses the series directly).
+2. **Add Solcast** (optional, later): the assistant names the steps for the free hobbyist account, checks the API key right away and lists the account's rooftops to choose from. An empty key removes Solcast.
+
+Each source shows a **status light**: green = up to date, yellow = not up to date (forecast still reaches ≥ 6 h ahead, last success < 24 h – still used), red = not reachable (not used), grey = off. Only green and yellow sources enter the meta forecast and the weights.
+
+The integration builds its own 48-hour PV forecast, 15-minute steps, and learns how good each source is:
+
+- **Sources** (own requests, no other integration needed): **Open-Meteo** with the DWD ICON models (irradiance on the module plane, no account), **Forecast.Solar** public (no account, today and tomorrow), **Solcast** hobbyist (optional, free account: API key and rooftop site ID, at most 8 requests per day). **Open-Meteo satellite** irradiance serves as the measured reference.
+- **Weather error per source**: every forecast is archived with its lead time (0–6 h, 6–24 h, 24–48 h) and compared with the PV energy measured by the integration itself. Errors are taken relative to the clear-sky energy, so winter and summer count alike; memory half-life 21 days.
+- **Meta forecast**: each source is corrected by its learned factor, then weighted with 1 / error variance – the most accurate source gets the largest weight. The result has a band P10 … P90.
+- **Plant model**: a Kalman filter compares the measured PV with the satellite irradiance (no forecast error involved) and estimates the **effective peak power** – module power × system losses (inverter, cables, angle of incidence) × satellite bias, not the module rating itself – and, after one year of data, its drift; a shading map by sun position collects the rest. Snow or outages (far too little PV in good sun) are rejected.
+- **Hand-over**: the P50 series feeds the forecast interface (`pv_kw`, used by grid charging); predictive grid charging uses the cautious P25. An external `set_forecast` sent within the last 6 hours takes precedence; without source data nothing is handed over.
+- Card `ampere-solar-card`: status light per source, meta forecast with band, past forecast (day ahead) against the measurement with the deviation of the shown period, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
+- Privacy: the Home Assistant location goes to the three providers only; the Solcast key stays in the options.
+
 ### Inverter clock
 The inverter only knows clock times, so its clock matters for charge slots. The clock card shows real time, the extrapolated inverter time and the offset (sensor, recorded), with buttons *Sync inverter time* (needs *Allow writing*) and *Read inverter time*.
 
@@ -239,6 +260,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `shift.py` · `shift_ha.py` | solar shift logic (pure) · controller in HA |
 | `balance.py` · `balance_ha.py` | daily balance model (pure) · statistics and calendar in HA |
 | `reserve.py` · `reserve_ha.py` | backup reserve and preview |
+| `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | sun position, clear sky, PV model · provider requests and parsing · error statistics, Kalman filter, meta forecast (pure) · solar forecast in HA |
 | `flows.py` · `activity.py` | signed energy flows (pure) · activity log and overview sensors |
 | `forecast.py` · `forecast_ha.py` | forecast input and the `set_forecast` action |
 | `i18n.py` | runtime texts in four languages, language-neutral messages |
@@ -248,7 +270,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
-- `python -m unittest discover -s tests` – 105 unit tests with a simulated inverter, no Home Assistant needed.
+- `python -m unittest discover -s tests` – 122 unit tests with a simulated inverter, no Home Assistant needed.
 - `tests/ha_migration_check.py` – old vs. new version on the same configuration with recorder (needs a Home Assistant installation); exits non-zero on unexpected changes.
 
 **Translations**: edit [`tools/build_translations.py`](tools/build_translations.py) (entity names, dialogs, action, repair issue) or `i18n.py` (runtime texts), then run `python3 tools/build_translations.py` – it writes `strings.json` and `translations/*.json`.

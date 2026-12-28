@@ -50,6 +50,16 @@ from .const import (
     DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W,
     DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
     DEFAULT_CLIPPING_SAFETY_RESERVE_W,
+    CONF_PV_AZIMUTH,
+    CONF_PV_TILT,
+    CONF_SOLAR_ENABLED,
+    CONF_SOLCAST_API_KEY,
+    CONF_SOLCAST_SITE,
+    CONF_PV_LINK_PENDING,
+    CONF_USE_FORECAST_SOLAR,
+    CONF_USE_OPEN_METEO,
+    DEFAULT_PV_AZIMUTH,
+    DEFAULT_PV_TILT,
 )
 
 
@@ -310,36 +320,168 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
         self._config_entry = config_entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
-        """Manage integration options."""
+        """Options as a guided menu: connection and plant, solar forecast, Solcast."""
+        return self.async_show_menu(step_id="init", menu_options=["general", "solar", "solcast"])
+
+    def _current(self) -> dict[str, Any]:
+        """Current values (entry data plus any old options)."""
+        return {**self._config_entry.data, **self._config_entry.options}
+
+    def _save(self, changes: dict[str, Any], title: str | None = None):
+        """Merge changes into the entry data (the single source) and finish; the entry reloads."""
+        new_data = {**self._config_entry.data, **self._config_entry.options}
+        new_data.update(changes)
+        self.hass.config_entries.async_update_entry(
+            self._config_entry, title=title or self._config_entry.title, data=new_data, options={},
+        )
+        return self.async_create_entry(title="", data={})
+
+    async def async_step_general(self, user_input: dict[str, Any] | None = None):
+        """Connection, plant data, register access, grid charging and absence calendar."""
         errors: dict[str, str] = {}
-
-        # Show the current values as defaults.
-        current_values = {
-            **self._config_entry.data,
-            **self._config_entry.options,
-        }
-
         if user_input is not None:
             user_input = _normalize_user_input(user_input)
-
             if not host_valid(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
             else:
-                # Merge into the entry data and clear options (data is the single source).
-                new_data = dict(self._config_entry.data)
-                new_data.update(user_input)
+                return self._save(user_input, user_input[CONF_NAME])
+        return self.async_show_form(step_id="general", data_schema=_data_schema(self._current()), errors=errors)
 
-                self.hass.config_entries.async_update_entry(
-                    self._config_entry,
-                    title=user_input[CONF_NAME],
-                    data=new_data,
-                    options={},
-                )
+    def _own_solar_entity(self) -> str | None:
+        """Entity id of this entry's own solar forecast sensor (None before its first start)."""
+        from homeassistant.helpers import entity_registry as er
 
-                return self.async_create_entry(title="", data={})
+        return er.async_get(self.hass).async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{self._config_entry.entry_id}_solar_forecast")
 
-        return self.async_show_form(
-            step_id="init",
-            data_schema=_data_schema(current_values),
-            errors=errors,
-        )
+    async def async_step_solar(self, user_input: dict[str, Any] | None = None):
+        """Own solar forecast: switch, module plane and the sources without account.
+
+        The forecast works as soon as one source is on; further sources (Solcast)
+        can be added later, one at a time.
+        """
+        cur = self._current()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            enabled = bool(user_input.get(CONF_SOLAR_ENABLED))
+            has_solcast = bool(cur.get(CONF_SOLCAST_API_KEY) and cur.get(CONF_SOLCAST_SITE))
+            if enabled and not (user_input.get(CONF_USE_OPEN_METEO) or user_input.get(CONF_USE_FORECAST_SOLAR) or has_solcast):
+                errors["base"] = "no_source"
+            else:
+                changes = {}
+                own = self._own_solar_entity()
+                if not enabled and own and cur.get(CONF_PV_FORECAST_ENTITY) == own:
+                    changes[CONF_PV_FORECAST_ENTITY] = None    # forecast off: do not point at a sensor that goes away
+                # Optionally enter the own forecast in the field "PV forecast sensor" (fallback for the 24 h sum).
+                link = enabled and user_input.get("pv_forecast_link")
+                if not link:
+                    changes[CONF_PV_LINK_PENDING] = None
+                if link:
+                    if own:
+                        changes[CONF_PV_FORECAST_ENTITY] = own
+                    else:
+                        # First start: the sensor does not exist yet; it enters itself after the reload.
+                        changes[CONF_PV_LINK_PENDING] = True
+                return self._save({
+                    **changes,
+                    CONF_SOLAR_ENABLED: enabled,
+                    CONF_PV_TILT: float(user_input.get(CONF_PV_TILT, DEFAULT_PV_TILT)),
+                    CONF_PV_AZIMUTH: float(user_input.get(CONF_PV_AZIMUTH, DEFAULT_PV_AZIMUTH)),
+                    CONF_USE_OPEN_METEO: bool(user_input.get(CONF_USE_OPEN_METEO)),
+                    CONF_USE_FORECAST_SOLAR: bool(user_input.get(CONF_USE_FORECAST_SOLAR)),
+                })
+        schema = vol.Schema({
+            vol.Optional(CONF_SOLAR_ENABLED, default=cur.get(CONF_SOLAR_ENABLED, True)): cv.boolean,
+            vol.Optional(CONF_PV_TILT, default=cur.get(CONF_PV_TILT, DEFAULT_PV_TILT)):
+                vol.All(vol.Coerce(float), vol.Range(min=0, max=90)),
+            vol.Optional(CONF_PV_AZIMUTH, default=cur.get(CONF_PV_AZIMUTH, DEFAULT_PV_AZIMUTH)):
+                vol.All(vol.Coerce(float), vol.Range(min=-180, max=180)),
+            vol.Optional(CONF_USE_OPEN_METEO, default=cur.get(CONF_USE_OPEN_METEO, True)): cv.boolean,
+            vol.Optional(CONF_USE_FORECAST_SOLAR, default=cur.get(CONF_USE_FORECAST_SOLAR, True)): cv.boolean,
+        })
+        own = self._own_solar_entity()
+        linked = cur.get(CONF_PV_FORECAST_ENTITY)
+        if not (own and linked == own):
+            # Ask whether the field "PV forecast sensor" should show the own forecast (default yes if empty).
+            schema = schema.extend({vol.Optional("pv_forecast_link", default=not linked): cv.boolean})
+        return self.async_show_form(step_id="solar", data_schema=schema, errors=errors,
+                                    description_placeholders={"current": linked or "–"})
+
+    async def async_step_solcast(self, user_input: dict[str, Any] | None = None):
+        """Solcast step 1: API key (empty removes Solcast); the key is checked right away."""
+        cur = self._current()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            api_key = (user_input.get(CONF_SOLCAST_API_KEY) or "").strip()
+            if not api_key:
+                changes = {CONF_SOLCAST_API_KEY: None, CONF_SOLCAST_SITE: None}
+                if not (cur.get(CONF_USE_OPEN_METEO, True) or cur.get(CONF_USE_FORECAST_SOLAR, True)):
+                    changes[CONF_SOLAR_ENABLED] = False    # no source left: switch the forecast off
+                return self._save(changes)
+            sites, err = await _solcast_sites(self.hass, api_key)
+            if err:
+                errors["base"] = err
+            else:
+                self._solcast_key, self._solcast_sites = api_key, sites
+                return await self.async_step_solcast_site()
+        schema = vol.Schema({
+            vol.Optional(CONF_SOLCAST_API_KEY, description={"suggested_value": cur.get(CONF_SOLCAST_API_KEY) or ""}):
+                selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+        })
+        return self.async_show_form(step_id="solcast", data_schema=schema, errors=errors,
+                                    description_placeholders={"url": "https://solcast.com.au/free-rooftop-solar-forecasting"})
+
+    async def async_step_solcast_site(self, user_input: dict[str, Any] | None = None):
+        """Solcast step 2: choose the rooftop site from the account's list."""
+        if user_input is not None:
+            # Adding a source means the forecast is wanted: switch it on as well.
+            return self._save({CONF_SOLCAST_API_KEY: self._solcast_key, CONF_SOLCAST_SITE: user_input[CONF_SOLCAST_SITE],
+                               CONF_SOLAR_ENABLED: True})
+        options = [selector.SelectOptionDict(value=s["id"], label=s["label"]) for s in self._solcast_sites]
+        current = self._current().get(CONF_SOLCAST_SITE)
+        default = current if any(o["value"] == current for o in options) else options[0]["value"]
+        schema = vol.Schema({
+            vol.Required(CONF_SOLCAST_SITE, default=default):
+                selector.SelectSelector(selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.LIST)),
+        })
+        return self.async_show_form(step_id="solcast_site", data_schema=schema)
+
+
+async def _solcast_sites(hass, api_key: str) -> tuple[list[dict[str, str]], str | None]:
+    """The rooftop sites of a Solcast account, or an error key.
+
+    Uses the site list of the account (it does not use a forecast request).
+
+    Returns:
+        ([{"id", "label"}], None) or ([], "solcast_auth" | "solcast_connect" | "solcast_no_sites").
+    """
+    import asyncio
+
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+    try:
+        session = async_get_clientsession(hass)
+        async with asyncio.timeout(20):
+            async with session.get("https://api.solcast.com.au/rooftop_sites?format=json",
+                                   headers={"Authorization": f"Bearer {api_key}"}) as resp:
+                if resp.status in (401, 403):
+                    return [], "solcast_auth"
+                if resp.status >= 400:
+                    return [], "solcast_connect"
+                data = await resp.json(content_type=None)
+    except Exception:  # network, timeout, invalid JSON
+        return [], "solcast_connect"
+    sites = []
+    for row in (data or {}).get("sites") or []:
+        rid = row.get("resource_id")
+        if not rid:
+            continue
+        name = row.get("name") or rid
+        detail = []
+        if row.get("capacity") is not None:
+            detail.append(f"{row['capacity']} kW")
+        if row.get("tilt") is not None:
+            detail.append(f"{row['tilt']}°")
+        if row.get("azimuth") is not None:
+            detail.append(f"az {row['azimuth']}")
+        sites.append({"id": str(rid), "label": f"{name} ({', '.join(detail)})" if detail else str(name)})
+    return (sites, None) if sites else ([], "solcast_no_sites")

@@ -23,6 +23,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import (
     CONF_ABSENCE_CALENDAR,
+    CONF_SOLAR_ENABLED,
     CONF_EXPERT_WRITE,
     CONF_EXTENDED_READ,
     CONF_UNIT,
@@ -66,7 +67,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 # Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
 CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js",
-         "ampere-shift-card.js", "ampere-overview-card.js")
+         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
@@ -231,6 +232,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # the forecast input is optional
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
 
+    # Own solar forecast (optional, off by default): feeds the forecast interface.
+    if entry.data.get(CONF_SOLAR_ENABLED):
+        from .solar_ha import SolarForecast
+
+        solar = SolarForecast(hass, entry, hub, forecast)
+        try:
+            await solar.async_setup()
+            hass.data[DOMAIN][entry.entry_id]["solar"] = solar
+        except Exception:  # the solar forecast is optional
+            _LOGGER.warning("Solar forecast could not be set up.", exc_info=True)
+
     balance = BalanceModel(hass, entry.entry_id, entry.data.get(CONF_ABSENCE_CALENDAR))
     try:
         await balance.async_setup()
@@ -310,6 +322,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     balance = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("balance")
     if balance is not None:
         balance.async_unload()
+    solar = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("solar")
+    if solar is not None:
+        await solar.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

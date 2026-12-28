@@ -38,6 +38,15 @@
     "step": {
       "init": {
         "title": "AmpereStorage.Pro の設定",
+        "description": "設定する項目を選んでください。各項目は個別に保存されるため、予測ソースを 1 つずつ追加できます。",
+        "menu_options": {
+          "general": "接続・設備・系統充電",
+          "solar": "太陽光予測：スイッチとアカウント不要のソース",
+          "solcast": "太陽光予測：Solcast を追加（無料アカウント）"
+        }
+      },
+      "general": {
+        "title": "接続・設備・系統充電",
         "description": "有効にするまで書き込みはオフのままです。書き込む前に KiwiGrid/EKD の HEMS を無効にしてください。そうしないと両方のシステムが互いに上書きします。",
         "data": {
           "host": "IP アドレス",
@@ -60,10 +69,40 @@
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）"
         }
+      },
+      "solar": {
+        "title": "独自の太陽光予測",
+        "description": "ステップ 1：オンにしてモジュール面を指定します。Open-Meteo と Forecast.Solar はアカウント不要で、どちらかをオンにすれば予測がすぐに動作します。Solcast は後で別のステップで追加できます。予測は系統充電に直接使われます。「PV 予測センサー」欄（現在：{current}）は 24 時間合計の予備にすぎず、まだこの予測が入っていなければ、最後のスイッチで入力します。",
+        "data": {
+          "solar_forecast_enabled": "独自の太陽光予測をオン",
+          "pv_tilt": "モジュール傾斜角（度、0 = 水平）",
+          "pv_azimuth": "モジュール方位角（度、0 = 南、−90 = 東、90 = 西）",
+          "solar_use_open_meteo": "Open-Meteo DWD ICON（アカウント不要）",
+          "pv_forecast_link": "この予測を「PV 予測センサー」欄に入力",
+          "solar_use_forecast_solar": "Forecast.Solar 公開版（アカウント不要）"
+        }
+      },
+      "solcast": {
+        "title": "Solcast を追加",
+        "description": "1. 無料の個人アカウントを作成：{url}（有効化に最大 24 時間かかる場合があります）。2. Solcast ツールキットで屋根（傾斜・方位・ピーク出力）を登録し、サンプルサイトを削除します。3. アカウントページの API キーをコピーしてここに貼り付けます。キーはすぐに確認され、次に屋根を選びます。空欄にすると Solcast を削除します。",
+        "data": {
+          "solcast_api_key": "API キー"
+        }
+      },
+      "solcast_site": {
+        "title": "Solcast の屋根を選択",
+        "description": "キーは有効です。使用する屋根を選んでください。次回の取得から Solcast が予測に加わります。",
+        "data": {
+          "solcast_site_id": "屋根"
+        }
       }
     },
     "error": {
-      "invalid_host": "無効なアドレスです"
+      "invalid_host": "無効なアドレスです",
+      "no_source": "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。",
+      "solcast_auth": "Solcast が API キーを拒否しました。",
+      "solcast_connect": "Solcast に接続できません。後でもう一度お試しください。",
+      "solcast_no_sites": "アカウントに屋根がまだありません。先に Solcast ツールキットで登録してください。"
     }
   },
   "entity": {
@@ -338,6 +377,12 @@
       },
       "flow_house": {
         "name": "家庭の消費電力"
+      },
+      "solar_forecast": {
+        "name": "太陽光予測 24 時間"
+      },
+      "solar_kwp": {
+        "name": "実効ピーク出力"
       },
       "inverter_clock_offset": {
         "name": "インバーターの時計のずれ"

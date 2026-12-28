@@ -22,7 +22,12 @@
           "expert_write": "专家模式（可写专家寄存器）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
-          "absence_calendar": "外出日历（可选）"
+          "absence_calendar": "外出日历（可选）",
+          "solar_forecast_enabled": "自有光伏预测（Open-Meteo、Forecast.Solar、Solcast）",
+          "pv_tilt": "组件倾角（度，0 = 水平）",
+          "pv_azimuth": "组件方位角（度，0 = 南，−90 = 东，90 = 西）",
+          "solcast_api_key": "Solcast API 密钥（可选，免费个人账户）",
+          "solcast_site_id": "Solcast 屋顶站点 ID（可选）"
         }
       }
     },
@@ -58,7 +63,12 @@
           "expert_write": "专家模式（可写专家寄存器）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
-          "absence_calendar": "外出日历（可选）"
+          "absence_calendar": "外出日历（可选）",
+          "solar_forecast_enabled": "自有光伏预测（Open-Meteo、Forecast.Solar、Solcast）",
+          "pv_tilt": "组件倾角（度，0 = 水平）",
+          "pv_azimuth": "组件方位角（度，0 = 南，−90 = 东，90 = 西）",
+          "solcast_api_key": "Solcast API 密钥（可选，免费个人账户）",
+          "solcast_site_id": "Solcast 屋顶站点 ID（可选）"
         }
       }
     },
@@ -338,6 +348,12 @@
       },
       "flow_house": {
         "name": "家庭用电"
+      },
+      "solar_forecast": {
+        "name": "光伏预测 24 小时"
+      },
+      "solar_kwp": {
+        "name": "有效峰值功率"
       },
       "inverter_clock_offset": {
         "name": "逆变器时钟偏差"

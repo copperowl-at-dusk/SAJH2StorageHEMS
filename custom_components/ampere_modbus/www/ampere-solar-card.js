@@ -1,0 +1,282 @@
+/*
+ * Ampere Solar Card – own solar forecast: meta forecast with band, sources,
+ * measurement, source quality and the learned peak power.
+ * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
+ *
+ * Configuration (all optional):
+ *   type: custom:ampere-solar-card
+ *   entity: sensor.<name>_solar_forecast_24_h   # otherwise found automatically
+ *   title: Solar forecast
+ *   past_hours: 24                              # measured history shown
+ */
+
+const SO_VERSION = "1.0.0";
+
+// UI texts per card language.
+const SO_TEXT = {
+  de: {
+    pick_desc: "Zeigt die eigene Solarprognose mit Bandbreite, Quellen, Genauigkeit und gelernter Spitzenleistung",
+    title: "Solarprognose", today: "Heute", tomorrow: "Morgen", next24: "Nächste 24 h", now: "Jetzt",
+    meta: "Metaprognose (P50)", band: "Bandbreite P10–P90", measured: "gemessen",
+    open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellit",
+    quality: "Genauigkeit der Quellen", lead: "Vorlauf", error: "Fehler", factor: "Faktor", weight: "Gewicht", samples: "Werte",
+    plant: "Anlage (gelernt)", kwp: "Wirksame Spitzenleistung", nominal: "Nennwert {v} kWp", drift: "Trend {v} %/Jahr",
+    plant_n: "{n} Messwerte, {r} verworfen (Schnee, Ausfall)", learning: "lernt noch",
+    err_title: "Quelle nicht erreichbar", notFound: "Kein Sensor „Solarprognose“ gefunden. Bitte in den Optionen der Integration die eigene Solarprognose einschalten (ab Version 2.2.0b1).",
+    hint: "Fett: Gewicht in der Metaprognose. Darunter der Fehler in % der Klarhimmel-Energie und der gelernte Korrekturfaktor.", no_data: "Noch keine Prognosedaten – der erste Abruf läuft.",
+  },
+  en: {
+    pick_desc: "Show the own solar forecast with band, sources, accuracy and learned peak power",
+    title: "Solar forecast", today: "Today", tomorrow: "Tomorrow", next24: "Next 24 h", now: "Now",
+    meta: "Meta forecast (P50)", band: "Band P10–P90", measured: "measured",
+    open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellite",
+    quality: "Accuracy of the sources", lead: "Lead", error: "Error", factor: "Factor", weight: "Weight", samples: "Samples",
+    plant: "Plant (learned)", kwp: "Effective peak power", nominal: "Nominal {v} kWp", drift: "Trend {v} %/year",
+    plant_n: "{n} samples, {r} rejected (snow, outage)", learning: "still learning",
+    err_title: "Source not reachable", notFound: "No “Solar forecast” sensor found. Switch on the own solar forecast in the integration options (version 2.2.0b1 or newer).",
+    hint: "Bold: weight in the meta forecast. Below: the error in % of the clear-sky energy and the learned correction factor.", no_data: "No forecast data yet – the first request is running.",
+  },
+  zh: {
+    pick_desc: "显示自有光伏预测，含区间、数据源、准确度和学习到的峰值功率",
+    title: "光伏预测", today: "今天", tomorrow: "明天", next24: "未来 24 小时", now: "当前",
+    meta: "综合预测（P50）", band: "区间 P10–P90", measured: "实测",
+    open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "卫星",
+    quality: "数据源准确度", lead: "提前量", error: "误差", factor: "系数", weight: "权重", samples: "样本",
+    plant: "电站（学习值）", kwp: "有效峰值功率", nominal: "额定 {v} kWp", drift: "趋势 {v} %/年",
+    plant_n: "{n} 个样本，{r} 个被剔除（积雪、故障）", learning: "仍在学习",
+    err_title: "数据源无法访问", notFound: "未找到“光伏预测”传感器。请在集成选项中开启自有光伏预测（2.2.0b1 或更新版本）。",
+    hint: "粗体：在综合预测中的权重。下方：误差（占晴空电量的百分比）和学习到的校正系数。", no_data: "尚无预测数据——首次获取正在进行。",
+  },
+  ja: {
+    pick_desc: "独自の太陽光予測を幅、ソース、精度、学習したピーク出力とともに表示",
+    title: "太陽光予測", today: "今日", tomorrow: "明日", next24: "今後 24 時間", now: "現在",
+    meta: "統合予測（P50）", band: "幅 P10–P90", measured: "実測",
+    open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "衛星",
+    quality: "ソースの精度", lead: "先行時間", error: "誤差", factor: "係数", weight: "重み", samples: "件数",
+    plant: "設備（学習値）", kwp: "実効ピーク出力", nominal: "定格 {v} kWp", drift: "傾向 {v} %/年",
+    plant_n: "{n} 件、{r} 件を除外（積雪・停止）", learning: "学習中",
+    err_title: "ソースに接続できません", notFound: "「太陽光予測」センサーが見つかりません。統合のオプションで独自の太陽光予測をオンにしてください（2.2.0b1 以降）。",
+    hint: "太字：統合予測での重み。下：晴天時エネルギーに対する誤差（%）と学習した補正係数。", no_data: "予測データはまだありません。最初の取得中です。",
+  },
+};
+const SO_LOCALES = { de: "de-DE", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+function soLang(hass) {
+  const code = String(hass?.locale?.language || hass?.language || "en").toLowerCase();
+  if (code.startsWith("de")) return "de";
+  if (code.startsWith("zh")) return "zh";
+  if (code.startsWith("ja")) return "ja";
+  return "en";
+}
+const SO_ACCENT = "var(--warning-color, #ffa600)";
+const SO_SRC_COLOR = { open_meteo: "var(--primary-color, #03a9f4)", solcast: "var(--purple-color, #926bc7)", forecast_solar: "var(--success-color, #43a047)" };
+const soEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+class AmpereSolarCard extends HTMLElement {
+  /** Default configuration for the card picker. */
+  static getStubConfig() { return {}; }
+
+  /** Store the YAML configuration of the card. */
+  setConfig(config) {
+    this._config = { past_hours: 24, ...(config || {}) };
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+  }
+
+  /** Approximate height in rows for the masonry dashboard. */
+  getCardSize() { return 8; }
+  /** Size hints for the sections dashboard. */
+  getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+
+  /** Re-render when the width changes. */
+  connectedCallback() {
+    if (!this._ro && window.ResizeObserver) {
+      this._ro = new ResizeObserver(() => {
+        const w = this.clientWidth;
+        if (w && Math.abs(w - (this._lastW || 0)) > 8) { this._lastW = w; this._render(); }
+      });
+    }
+    this._ro?.observe(this);
+  }
+
+  /** Stop the observer. */
+  disconnectedCallback() { this._ro?.disconnect(); }
+
+  /** New state object; re-render only when the solar sensor changed. */
+  set hass(hass) {
+    this._hass = hass;
+    const st = this._hass.states[this._entityId()];
+    if (st === this._last && this._rendered) return;
+    this._last = st;
+    this._render();
+  }
+
+  /** Card language. */
+  _lang() { return soLang(this._hass); }
+  /** Locale for numbers and times. */
+  _loc() { return SO_LOCALES[this._lang()]; }
+  /** Translated text with {placeholders}. */
+  _t(k, vars) {
+    let s = SO_TEXT[this._lang()][k] ?? SO_TEXT.en[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b);
+    return s;
+  }
+  /** Number in the card locale ('–' when missing). */
+  _num(v, d = 1, unit = "") {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "–";
+    const s = Number(v).toLocaleString(this._loc(), { minimumFractionDigits: d, maximumFractionDigits: d });
+    return unit ? `${s} ${unit}` : s;
+  }
+  /** Entity id: configured or found by the marker attribute. */
+  _entityId() {
+    if (this._config?.entity) return this._config.entity;
+    if (this._auto && this._hass?.states[this._auto]) return this._auto;
+    const hit = Object.values(this._hass?.states || {}).find((s) => s.attributes?.ampere_solar === true);
+    this._auto = hit?.entity_id;
+    return this._auto;
+  }
+
+  /** Chart: band and P50 (future), sources (thin), measured (past), now line. */
+  _chart(a) {
+    const now = Date.now();
+    const series = (a.series || []).map(([t, p10, p50, p90]) => ({ t: new Date(t).getTime(), p10, p50, p90 }));
+    const meas = (a.measured || []).map(([t, v]) => ({ t: new Date(t).getTime(), v }))
+      .filter((p) => p.t >= now - this._config.past_hours * 3600e3);
+    if (!series.length && !meas.length) return `<div class="nodata">${soEsc(this._t("no_data"))}</div>`;
+    const t0 = Math.min(now - this._config.past_hours * 3600e3, ...meas.map((p) => p.t));
+    const t1 = Math.max(now + 3600e3, ...series.map((p) => p.t + 900e3));
+    const host = this.clientWidth || 600;
+    const W = Math.max(280, Math.round(host - 36)), H = host >= 700 ? 230 : 200, L = 34, R = 8, T = 10, B = 22;
+    const srcs = a.sources || {};
+    const vals = [1, ...series.map((p) => p.p90), ...meas.map((p) => p.v)];
+    for (const pts of Object.values(srcs)) for (const [, v] of pts) vals.push(v);
+    const hi = Math.max(...vals) * 1.08;
+    const x = (t) => L + (W - L - R) * ((t - t0) / (t1 - t0));
+    const y = (v) => T + (H - T - B) * (1 - v / hi);
+    const mid = (t) => x(t + 450e3);
+    const line = (pts, f) => pts.map((p, i) => `${i ? "L" : "M"}${mid(p.t).toFixed(1)},${y(f(p)).toFixed(1)}`).join("");
+    const bandPath = series.length
+      ? `${line(series, (p) => p.p90)}L${series.slice().reverse().map((p) => `${mid(p.t).toFixed(1)},${y(p.p10).toFixed(1)}`).join("L")}Z` : "";
+    const srcLines = Object.entries(srcs).map(([name, pts]) => {
+      const pp = pts.map(([t, v]) => ({ t: new Date(t).getTime(), v })).filter((p) => p.t >= now - 900e3);
+      return pp.length ? `<path class="src" style="stroke:${SO_SRC_COLOR[name] || "gray"}" d="${line(pp, (p) => p.v)}"/>` : "";
+    }).join("");
+    // Ticks every 6 h, day names at midnight.
+    const ticks = [];
+    const first = new Date(t0); first.setMinutes(0, 0, 0);
+    for (let t = first.getTime() + 3600e3; t < t1; t += 3600e3) {
+      const d = new Date(t);
+      if (d.getHours() % 6) continue;
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 6}" text-anchor="middle">${soEsc(lbl)}</text>`);
+    }
+    const yt = [0, hi / 2].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${soEsc(this._num(v, 1))}</text>`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${soEsc(this._t("title"))}">
+      ${ticks.join("")}${yt}<text class="tick" x="${L - 5}" y="${T + 8}" text-anchor="end">kW</text>
+      <path class="band" d="${bandPath}"/>${srcLines}
+      <path class="meas" d="${line(meas, (p) => p.v)}"/>
+      <path class="p50" d="${line(series, (p) => p.p50)}"/>
+      <line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}"/></svg>
+      <div class="legend"><span><i class="sw p50"></i>${soEsc(this._t("meta"))}</span><span><i class="sw band"></i>${soEsc(this._t("band"))}</span>
+        <span><i class="sw meas"></i>${soEsc(this._t("measured"))}</span>
+        ${Object.keys(srcs).map((n) => `<span><i class="sw" style="background:${SO_SRC_COLOR[n] || "gray"}"></i>${soEsc(this._t(n))}</span>`).join("")}</div>`;
+  }
+
+  /** Accuracy table: one row per source, columns per lead class. */
+  _quality(a) {
+    const q = a.quality || {};
+    const leads = Object.keys(q);
+    if (!leads.length) return "";
+    const names = [...new Set(leads.flatMap((l) => Object.keys(q[l] || {})))];
+    const head = `<tr><th></th>${leads.map((l) => `<th>${soEsc(l)}</th>`).join("")}</tr>`;
+    const rows = names.map((n) => `<tr><th><i class="sw" style="background:${SO_SRC_COLOR[n] || "gray"}"></i>${soEsc(this._t(n))}</th>${leads.map((l) => {
+      const s = (q[l] || {})[n];
+      if (!s) return "<td>–</td>";
+      const few = s.samples < 20;
+      return `<td><b>${soEsc(this._num(s.weight_pct, 0))} %</b><small>${soEsc(this._t("error"))} ${soEsc(this._num(s.error_pct, 0))} % · ×${soEsc(this._num(s.factor, 2))}${few ? ` · ${soEsc(this._t("learning"))}` : ""}</small></td>`;
+    }).join("")}</tr>`).join("");
+    return `<div class="sec"><div class="rtitle">${soEsc(this._t("quality"))}</div>
+      <table><thead>${head}</thead><tbody>${rows}</tbody></table><div class="hint">${soEsc(this._t("hint"))}</div></div>`;
+  }
+
+  /** Render the whole card. */
+  _render() {
+    if (!this._hass || !this._config || !this.shadowRoot) return;
+    const st = this._hass.states[this._entityId()];
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="notfound">${soEsc(this._t("notFound"))}</div></ha-card>${this._style()}`;
+      this._rendered = true;
+      return;
+    }
+    const a = st.attributes || {};
+    const nowPt = (a.series || []).find(([t]) => new Date(t).getTime() + 900e3 > Date.now());
+    const errs = Object.entries(a.errors || {});
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head"><span class="htitle">${soEsc(this._config.title || this._t("title"))}</span>
+          <span class="pill">${soEsc(this._t("now"))} ${soEsc(this._num(nowPt ? nowPt[2] : null, 1, "kW"))}</span></div>
+        <div class="kpis">
+          <div class="kpi"><span>${soEsc(this._t("today"))}</span><b>${soEsc(this._num(a.today_kwh, 1))}</b><small>kWh</small></div>
+          <div class="kpi"><span>${soEsc(this._t("tomorrow"))}</span><b>${soEsc(this._num(a.tomorrow_kwh, 1))}</b><small>kWh</small></div>
+          <div class="kpi"><span>${soEsc(this._t("next24"))}</span><b>${soEsc(this._num(st.state, 1))}</b><small>kWh</small></div>
+        </div>
+        <div class="chart">${this._chart(a)}</div>
+        ${this._quality(a)}
+        <div class="sec plant"><div class="rtitle">${soEsc(this._t("plant"))}</div>
+          <div class="kpi wide"><span>${soEsc(this._t("kwp"))}</span><b>${soEsc(this._num(a.kwp_effective, 2))}</b><small>± ${soEsc(this._num(a.kwp_sigma, 2))} kWp</small></div>
+          <div class="hint">${soEsc(this._t("nominal", { v: this._num(a.kwp_nominal, 1) }))} · ${soEsc(this._t("drift", { v: this._num(Math.abs(Number(a.drift_pct_per_year)) < 0.05 ? 0 : a.drift_pct_per_year, 1) }))} · ${soEsc(this._t("plant_n", { n: a.plant_samples ?? 0, r: a.plant_rejected ?? 0 }))}</div>
+        </div>
+        ${errs.length ? `<div class="err">${soEsc(this._t("err_title"))}: ${errs.map(([n, e]) => `${soEsc(this._t(n))} (${soEsc(e)})`).join(", ")}</div>` : ""}
+      </ha-card>${this._style()}`;
+    this._rendered = true;
+  }
+
+  /** CSS (theme variables, container queries, accessibility layer). */
+  _style() {
+    return `<style>
+      :host { display: block; container-type: inline-size; }
+      ha-card { overflow: hidden; display: block; }
+      .head { background: ${SO_ACCENT}; color: #000; padding: 14px 18px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .htitle { font-size: 1.25em; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); font-weight: 600; font-size: .85em; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 18px 4px; }
+      .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .kpi b { font-size: 1.2em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .chart { padding: 8px 18px 0; } .chart svg { width: 100%; height: auto; display: block; }
+      .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
+      .tick { fill: var(--secondary-text-color); font-size: 11px; }
+      .band { fill: ${SO_ACCENT}; opacity: .22; } .p50 { fill: none; stroke: ${SO_ACCENT}; stroke-width: 2.4; }
+      .meas { fill: none; stroke: var(--primary-text-color); stroke-width: 1.8; }
+      .src { fill: none; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .85; }
+      .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .5; }
+      .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: .8em; color: var(--secondary-text-color); margin-top: 4px; }
+      .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+      .sw.p50 { background: ${SO_ACCENT}; } .sw.band { background: ${SO_ACCENT}; opacity: .35; } .sw.meas { background: var(--primary-text-color); }
+      .sec { padding: 10px 18px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 8px; }
+      .rtitle { font-weight: 600; margin-bottom: 6px; }
+      table { width: 100%; border-collapse: collapse; font-size: .9em; }
+      th, td { text-align: left; padding: 5px 6px; vertical-align: top; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.12)); }
+      thead th { color: var(--secondary-text-color); font-weight: 500; }
+      td small { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .hint { color: var(--secondary-text-color); font-size: .85em; margin-top: 6px; line-height: 1.35; }
+      .kpi.wide { display: inline-block; min-width: 200px; }
+      .err { margin: 0 18px 14px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--error-color, #db4437) 12%, transparent); font-size: .9em; }
+      .nodata, .notfound { padding: 12px 0; color: var(--secondary-text-color); } .notfound { padding: 16px; }
+      @container (max-width: 380px) { .head, .kpis, .chart, .sec { padding-left: 14px; padding-right: 14px; } }
+      /* Accessibility layer (Apple HIG / WCAG AA): dark text on the amber header, labels ≥ 4.5:1. */
+      @supports (color: color-mix(in srgb, red, blue)) {
+        :host { --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121)); }
+        .kpi span, .kpi small, .legend, .hint, td small, thead th, .nodata, .notfound { color: var(--amp-label); }
+        .tick { fill: var(--amp-label); }
+      }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+    </style>`;
+  }
+}
+
+if (!customElements.get("ampere-solar-card")) customElements.define("ampere-solar-card", AmpereSolarCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "ampere-solar-card")) {
+  const l = soLang({ locale: { language: navigator.language } });
+  window.customCards.push({ type: "ampere-solar-card", name: `Ampere ${SO_TEXT[l].title}`, description: SO_TEXT[l].pick_desc, preview: false });
+}
+console.info(`%c AMPERE-SOLAR-CARD %c ${SO_VERSION} `, "color:#000;background:#ffa600", "");

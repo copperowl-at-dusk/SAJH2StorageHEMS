@@ -1,0 +1,530 @@
+"""Own solar forecast in Home Assistant: fetch, archive, learn, combine and hand over.
+
+Data flow (konzept/solarprognose):
+
+    Open-Meteo ICON (irradiance) ─┐
+    Solcast (PV, optional) ───────┼─► archive by lead class ─► error statistics per source ─┐
+    Forecast.Solar (PV) ──────────┘                                                         ▼
+    Open-Meteo satellite ─► measured irradiance ─► Kalman filter (kWp, drift), shading ─► meta forecast
+    PV power of the inverter ─► measured energy per quarter hour ──────────────────────┘   (P10…P90)
+                                                                                             │
+                                                    forecast interface (pv_kw) ◄─────────────┘
+
+All requests are own code on Home Assistant's HTTP session; no third-party
+integration is needed.  The coordinates leave Home Assistant only towards the
+three providers.  Nothing here writes to the inverter.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Optional
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import UnitOfEnergy
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from . import solar_geo as geo
+from . import solar_sources as src
+from .const import (
+    CONF_PV_AZIMUTH,
+    CONF_PV_NOMINAL_POWER_KW,
+    CONF_PV_TILT,
+    CONF_SOLCAST_API_KEY,
+    CONF_SOLCAST_SITE,
+    DEFAULT_PV_AZIMUTH,
+    DEFAULT_PV_NOMINAL_POWER_KW,
+    DEFAULT_PV_TILT,
+    DOMAIN,
+)
+from .forecast import Series
+from .solar_learn import (
+    KEEP_DAYS,
+    LEADS,
+    MIN_CS_KWH,
+    MIN_ELEV,
+    Plant,
+    PlantFilter,
+    Shading,
+    Stat,
+    combine,
+    from_key,
+    key,
+    lead_class,
+    model_energy_per_kwp,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+QUARTER = timedelta(minutes=15)
+HORIZON_H = 48
+TIMEOUT = 25                         # seconds per request
+# Minimum time between requests per source (Solcast: 10 per UTC day, 8 used in daylight).
+EVERY = {"open_meteo": timedelta(minutes=30), "forecast_solar": timedelta(minutes=60),
+         "solcast": timedelta(minutes=105), "satellite": timedelta(minutes=30)}
+SOLCAST_PER_DAY = 8
+STORE_VERSION = 1
+
+
+class SolarForecast:
+    """Fetches the sources, learns their errors and the plant, publishes the meta forecast."""
+
+    def __init__(self, hass, entry, hub, forecast_input=None) -> None:
+        """Read the plant from the options; ``async_setup`` loads the store and starts the timers."""
+        self.hass, self.entry, self.hub, self.forecast_input = hass, entry, hub, forecast_input
+        data = {**entry.data, **entry.options}
+        self.plant = Plant(
+            lat=float(hass.config.latitude), lon=float(hass.config.longitude),
+            tilt=float(data.get(CONF_PV_TILT, DEFAULT_PV_TILT)),
+            azimuth=float(data.get(CONF_PV_AZIMUTH, DEFAULT_PV_AZIMUTH)),
+            kwp_nominal=float(data.get(CONF_PV_NOMINAL_POWER_KW, DEFAULT_PV_NOMINAL_POWER_KW)),
+        )
+        self.solcast_key = (data.get(CONF_SOLCAST_API_KEY) or "").strip() or None
+        self.solcast_site = (data.get(CONF_SOLCAST_SITE) or "").strip() or None
+        self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}")
+        # Archive: source → lead class → key → value (open_meteo: [poa, temp, wind]; others: kWh).
+        self.archive: dict[str, list[dict[int, Any]]] = {s: [{}, {}, {}] for s in src.SOURCES}
+        self.latest: dict[str, dict[int, Any]] = {s: {} for s in src.SOURCES}
+        self.solcast_band: dict[int, tuple[float, float]] = {}
+        self.measured: dict[int, float] = {}          # key → kWh (closed quarters)
+        self.satellite: dict[int, float] = {}         # key → W/m²
+        self.stats: dict[str, list[Stat]] = {s: [Stat(), Stat(), Stat()] for s in src.SOURCES}
+        self.filter = PlantFilter(k=self.plant.kwp_nominal)
+        self.shading = Shading()
+        self.last_eval: Optional[int] = None
+        self.fetched: dict[str, Optional[datetime]] = {s: None for s in (*src.SOURCES, "satellite")}
+        self.errors: dict[str, Optional[str]] = {s: None for s in (*src.SOURCES, "satellite")}
+        self.solcast_calls: dict[str, int] = {}       # UTC date → requests
+        self.meta: dict[int, dict[str, float]] = {}   # key → p10…p90 (kWh)
+        self._acc: dict[int, list[float]] = {}        # key → [Wh·s, seconds] (open quarter)
+        self._last_sample: Optional[datetime] = None
+        self._listeners: list[Callable[[], None]] = []
+        self._unsubs: list[Callable[[], None]] = []
+        self._busy = False
+        self._published: Optional[datetime] = None
+
+    # ------------------------------------------------------------------ lifecycle
+    async def async_setup(self) -> None:
+        """Load the store, listen to the inverter and start the 15-minute cycle."""
+        await self._async_load()
+        self._unsubs.append(self.hub.async_add_listener(self._on_hub))
+        self._unsubs.append(async_track_time_interval(self.hass, self._async_cycle, timedelta(minutes=5)))
+        self.hass.async_create_task(self._async_cycle())
+
+    def async_unload(self) -> None:
+        """Stop timers and listeners (the store is saved by the delayed save)."""
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+
+    def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Call ``cb`` after each cycle; returns the function that removes it."""
+        self._listeners.append(cb)
+        return lambda: self._listeners.remove(cb)
+
+    def _notify(self) -> None:
+        """Tell the entities to write their state."""
+        for cb in list(self._listeners):
+            cb()
+
+    # ------------------------------------------------------------------ measurement
+    def _on_hub(self) -> None:
+        """Integrate the PV power of each inverter poll into the running quarter hour."""
+        now = dt_util.utcnow()
+        power = (self.hub.data or {}).get("totalpvpower")
+        last, self._last_sample = self._last_sample, now
+        if not isinstance(power, (int, float)) or last is None:
+            return
+        dt = (now - last).total_seconds()
+        if dt <= 0 or dt > 180:          # gap (restart, connection loss): do not bridge it
+            return
+        # Split the sample at the quarter boundary.
+        t = last
+        while t < now:
+            q = geo.floor_quarter(t)
+            end = min(now, q + QUARTER)
+            secs = (end - t).total_seconds()
+            acc = self._acc.setdefault(key(q), [0.0, 0.0])
+            acc[0] += max(0.0, float(power)) * secs
+            acc[1] += secs
+            t = end
+
+    def _close_quarters(self, now: datetime) -> None:
+        """Move finished quarter hours into ``measured`` (only if mostly covered)."""
+        current = key(geo.floor_quarter(now))
+        for k in [k for k in self._acc if k < current]:
+            ws, secs = self._acc.pop(k)
+            if secs >= 0.8 * QUARTER.total_seconds():
+                # Mean power × 0.25 h, scaled to the full quarter.
+                self.measured[k] = ws / secs * 0.25 / 1000.0
+
+    # ------------------------------------------------------------------ cycle
+    async def _async_cycle(self, *_: Any) -> None:
+        """Fetch due sources, learn from finished quarters, rebuild the meta forecast."""
+        if self._busy:
+            return
+        self._busy = True
+        try:
+            now = dt_util.utcnow()
+            self._close_quarters(now)
+            fetched = await self._async_fetch_due(now)
+            self._evaluate(now)
+            self._build_meta(now)
+            # Hand over after new data, else every 15 minutes (the interface stores each update).
+            if fetched or self._published is None or now - self._published >= QUARTER:
+                self._publish(now)
+                self._published = now
+            self._prune(now)
+            self._store.async_delay_save(self._to_store, 60)
+        except Exception:  # the forecast must never break the integration
+            _LOGGER.exception("Solar forecast cycle failed")
+        finally:
+            self._busy = False
+            self._notify()
+
+    async def _get_json(self, url: str, headers: Optional[dict[str, str]] = None) -> Any:
+        """GET a JSON document; raises on HTTP or network errors."""
+        session = async_get_clientsession(self.hass)
+        async with asyncio.timeout(TIMEOUT):
+            async with session.get(url, headers=headers or {}) as resp:
+                if resp.status == 429:
+                    raise src.SourceError("rate limit (HTTP 429)")
+                if resp.status >= 400:
+                    raise src.SourceError(f"HTTP {resp.status}")
+                return await resp.json(content_type=None)
+
+    def _due(self, name: str, now: datetime) -> bool:
+        """True if the source has not been asked for its interval."""
+        last = self.fetched.get(name)
+        return last is None or now - last >= EVERY[name]
+
+    async def _async_fetch_due(self, now: datetime) -> bool:
+        """Ask every source that is due; one failing source does not stop the others.
+
+        Returns:
+            True if at least one source delivered new data.
+        """
+        got = False
+        p = self.plant
+        jobs = []
+        if self._due("open_meteo", now):
+            jobs.append(("open_meteo", src.open_meteo_url(p.lat, p.lon, p.tilt, p.azimuth, HORIZON_H), None))
+        if self._due("forecast_solar", now):
+            jobs.append(("forecast_solar", src.forecast_solar_url(p.lat, p.lon, p.tilt, p.azimuth, p.kwp_nominal), None))
+        if self._due("satellite", now):
+            jobs.append(("satellite", src.open_meteo_satellite_url(p.lat, p.lon, p.tilt, p.azimuth, now), None))
+        if self.solcast_key and self.solcast_site and self._due("solcast", now) and self._solcast_allowed(now):
+            jobs.append(("solcast", src.solcast_url(self.solcast_site, HORIZON_H),
+                         {"Authorization": f"Bearer {self.solcast_key}"}))
+        for name, url, headers in jobs:
+            self.fetched[name] = now
+            try:
+                data = await self._get_json(url, headers)
+                self._ingest(name, data, now)
+                self.errors[name] = None
+                got = True
+            except (src.SourceError, asyncio.TimeoutError, OSError, ValueError) as err:
+                self.errors[name] = str(err) or type(err).__name__
+                _LOGGER.debug("Solar source %s failed: %s", name, err)
+            except Exception as err:  # aiohttp errors and anything unexpected
+                self.errors[name] = type(err).__name__
+                _LOGGER.debug("Solar source %s failed", name, exc_info=True)
+        return got
+
+    def _solcast_allowed(self, now: datetime) -> bool:
+        """Solcast only in daylight and at most SOLCAST_PER_DAY times per UTC day."""
+        day = now.date().isoformat()
+        if self.solcast_calls.get(day, 0) >= SOLCAST_PER_DAY:
+            return False
+        elev, _ = geo.sun_position(now, self.plant.lat, self.plant.lon)
+        if elev < -3:
+            return False
+        self.solcast_calls = {day: self.solcast_calls.get(day, 0) + 1}
+        return True
+
+    def _ingest(self, name: str, data: Any, now: datetime) -> None:
+        """Parse a response and file it: latest series plus archive by lead class."""
+        if name == "satellite":
+            for t, v in src.parse_open_meteo(data).items():
+                self.satellite[key(t)] = v["poa"]
+            return
+        if name == "open_meteo":
+            series = {t: [v["poa"], v.get("temp"), v.get("wind")] for t, v in src.parse_open_meteo(data).items()}
+        elif name == "forecast_solar":
+            series = src.parse_forecast_solar(data)
+        else:
+            series, band = src.parse_solcast(data)
+            self.solcast_band = {key(t): b for t, b in band.items()}
+        latest: dict[int, Any] = {}
+        for t, v in series.items():
+            if t + QUARTER <= now:
+                continue                 # past quarters are no forecast
+            k = key(t)
+            latest[k] = v
+            c = lead_class((t - now).total_seconds() / 3600.0)
+            if c is not None:
+                self.archive[name][c][k] = v
+        self.latest[name] = latest
+
+    # ------------------------------------------------------------------ learning
+    def _energy(self, name: str, value: Any, t: datetime) -> Optional[float]:
+        """Forecast energy (kWh) of a source value: irradiance through the plant model."""
+        if value is None:
+            return None
+        if name == "open_meteo":
+            poa, temp, wind = value
+            return model_energy_per_kwp(self.plant, t, poa, temp, wind, self.shading) * self.filter.k
+        return float(value)
+
+    def _evaluate(self, now: datetime) -> None:
+        """Learn from every finished, measured quarter hour since the last run."""
+        p = self.plant
+        for k in sorted(self.measured):
+            if self.last_eval is not None and k <= self.last_eval:
+                continue
+            t = from_key(k)
+            y = self.measured[k]
+            elev, az = geo.sun_position(t + QUARTER / 2, p.lat, p.lon)
+            cs = geo.clear_sky_energy(t, p.lat, p.lon, p.tilt, p.azimuth, p.kwp_nominal)
+            self.last_eval = k
+            if elev < MIN_ELEV or cs < MIN_CS_KWH:
+                continue
+            # Weather error of each source and lead class.
+            for name in src.SOURCES:
+                for c in range(len(LEADS)):
+                    f = self._energy(name, self.archive[name][c].get(k), t)
+                    if f is not None:
+                        self.stats[name][c].update(f, y, cs, k)
+            # Plant: measured against the satellite irradiance.
+            poa = self.satellite.get(k)
+            if poa is not None and poa >= 150:
+                om = self._om_weather(k)
+                h = model_energy_per_kwp(p, t, poa, om[0], om[1], self.shading)
+                if h > 0 and self.filter.update(y, h, k):
+                    # Shading map from clear quarters only (satellite near clear sky).
+                    cs_poa = geo.clear_sky_poa(t + QUARTER / 2, p.lat, p.lon, p.tilt, p.azimuth)
+                    h0 = model_energy_per_kwp(p, t, poa, om[0], om[1], None)
+                    if cs_poa > 0 and poa >= 0.6 * cs_poa and h0 > 0:
+                        self.shading.add(az, elev, y / (self.filter.k * h0))
+
+    def _om_weather(self, k: int) -> tuple[Optional[float], Optional[float]]:
+        """Temperature and wind of a quarter from the newest Open-Meteo forecast that has it."""
+        for c in range(len(LEADS)):
+            v = self.archive["open_meteo"][c].get(k)
+            if v:
+                return v[1], v[2]
+        return None, None
+
+    def _build_meta(self, now: datetime) -> None:
+        """Meta forecast for the next 48 h from the newest forecast of each source."""
+        p = self.plant
+        start = geo.floor_quarter(now)
+        meta: dict[int, dict[str, float]] = {}
+        for i in range(HORIZON_H * 4):
+            t = start + i * QUARTER
+            k = key(t)
+            cs = geo.clear_sky_energy(t, p.lat, p.lon, p.tilt, p.azimuth, self.filter.k)
+            if cs < 1e-4:
+                meta[k] = {n: 0.0 for n in ("p10", "p25", "p50", "p75", "p90")}
+                continue
+            c = lead_class(max(0.0, (t - now).total_seconds() / 3600.0)) or 0
+            fc = {name: self._energy(name, self.latest[name].get(k), t) for name in src.SOURCES}
+            stats = {name: self.stats[name][c] for name in src.SOURCES}
+            out = combine(fc, stats, cs)
+            if out is not None:
+                meta[k] = out
+        self.meta = meta
+
+    def _publish(self, now: datetime) -> None:
+        """Hand the P50 power series to the forecast interface (used by grid charging)."""
+        if self.forecast_input is None or not self.meta:
+            return
+        keys = sorted(self.meta)
+        values = []
+        for k in range(keys[0], keys[-1] + 15, 15):
+            m = self.meta.get(k)
+            values.append(round(m["p50"] * 4.0, 3) if m else 0.0)
+        series = Series(start=from_key(keys[0]).astimezone(dt_util.DEFAULT_TIME_ZONE), step=QUARTER,
+                        values=values, received=dt_util.now(), source="ampere_meta")
+        self.hass.async_create_task(self.forecast_input.async_update({"pv_kw": series}))
+
+    def low_at(self, moment: datetime) -> Optional[float]:
+        """Cautious PV power (P25, kW) at a moment, for predictive grid charging."""
+        m = self.meta.get(key(geo.floor_quarter(moment)))
+        return round(m["p25"] * 4.0, 3) if m else None
+
+    def _prune(self, now: datetime) -> None:
+        """Drop archive and measurements older than KEEP_DAYS."""
+        limit = key(now - timedelta(days=KEEP_DAYS))
+        for name in self.archive:
+            for c in range(len(LEADS)):
+                self.archive[name][c] = {k: v for k, v in self.archive[name][c].items() if k >= limit}
+        self.measured = {k: v for k, v in self.measured.items() if k >= limit}
+        self.satellite = {k: v for k, v in self.satellite.items() if k >= limit}
+
+    # ------------------------------------------------------------------ store
+    def _to_store(self) -> dict[str, Any]:
+        """Everything needed after a restart."""
+        enc = lambda d: {str(k): v for k, v in d.items()}  # noqa: E731
+        return {
+            "archive": {n: [enc(c) for c in classes] for n, classes in self.archive.items()},
+            "measured": enc(self.measured), "satellite": enc(self.satellite),
+            "stats": {n: [s.as_dict() for s in st] for n, st in self.stats.items()},
+            "filter": self.filter.as_dict(), "shading": self.shading.cells,
+            "last_eval": self.last_eval, "solcast_calls": self.solcast_calls,
+            "fetched": {n: t.isoformat() if t else None for n, t in self.fetched.items()},
+            "latest": {n: enc(v) for n, v in self.latest.items()},
+        }
+
+    async def _async_load(self) -> None:
+        """Restore the store; broken parts start empty (the forecast learns again)."""
+        try:
+            d = await self._store.async_load() or {}
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Solar forecast store unreadable, starting empty", exc_info=True)
+            d = {}
+        dec = lambda m: {int(k): v for k, v in (m or {}).items()}  # noqa: E731
+        try:
+            for n in src.SOURCES:
+                classes = (d.get("archive") or {}).get(n) or [{}, {}, {}]
+                self.archive[n] = [dec(c) for c in classes[:3]] + [{}] * (3 - len(classes[:3]))
+                self.stats[n] = [Stat.from_dict(x) for x in ((d.get("stats") or {}).get(n) or [{}, {}, {}])[:3]]
+                while len(self.stats[n]) < 3:
+                    self.stats[n].append(Stat())
+                self.latest[n] = dec((d.get("latest") or {}).get(n))
+            self.measured = {k: float(v) for k, v in dec(d.get("measured")).items()}
+            self.satellite = {k: float(v) for k, v in dec(d.get("satellite")).items()}
+            self.filter = PlantFilter.from_dict(d.get("filter"), self.plant.kwp_nominal)
+            self.shading = Shading({str(k): list(v) for k, v in (d.get("shading") or {}).items()})
+            self.last_eval = d.get("last_eval")
+            self.solcast_calls = dict(d.get("solcast_calls") or {})
+            for n, t in (d.get("fetched") or {}).items():
+                self.fetched[n] = dt_util.parse_datetime(t) if t else None
+        except Exception:  # noqa: BLE001 - a broken store means: learn again
+            _LOGGER.warning("Solar forecast store broken, starting empty", exc_info=True)
+
+    # ------------------------------------------------------------------ view
+    def quality(self) -> dict[str, Any]:
+        """Per source and lead class: error (% of clear sky), bias factor, weight share, samples."""
+        out: dict[str, Any] = {}
+        for c, (a, b) in enumerate(LEADS):
+            ws = {n: 1.0 / max(1e-4, self.stats[n][c].var) for n in src.SOURCES if self._active(n)}
+            total = sum(ws.values()) or 1.0
+            out[f"{a}-{b}h"] = {
+                n: {"error_pct": round(self.stats[n][c].var ** 0.5 * 100, 1), "factor": round(self.stats[n][c].a, 3),
+                    "weight_pct": round(ws.get(n, 0.0) / total * 100, 1), "samples": self.stats[n][c].n}
+                for n in src.SOURCES if self._active(n)
+            }
+        return out
+
+    def _active(self, name: str) -> bool:
+        """Source configured (Solcast needs key and site)."""
+        return name != "solcast" or bool(self.solcast_key and self.solcast_site)
+
+    def energy_between(self, a: datetime, b: datetime, q: str = "p50") -> float:
+        """Meta forecast energy (kWh) between two moments."""
+        return round(sum(v[q] for k, v in self.meta.items() if a <= from_key(k) < b), 2)
+
+
+class SolarForecastSensor(SensorEntity):
+    """PV energy forecast of the next 24 h (P50) with series, band, quality and plant estimate."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "solar_forecast"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_icon = "mdi:solar-power-variant-outline"
+    _unrecorded_attributes = frozenset({"series", "sources", "measured", "quality", "errors"})
+
+    def __init__(self, ctl: SolarForecast, entry_id: str, device_info) -> None:
+        """Set up the entity: controller, unique id and device."""
+        self.ctl = ctl
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_solar_forecast"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state after every cycle."""
+        self.async_on_remove(self.ctl.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Optional[float]:
+        """P50 energy of the next 24 h."""
+        if not self.ctl.meta:
+            return None
+        now = dt_util.utcnow()
+        return self.ctl.energy_between(now, now + timedelta(hours=24))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Series for the card (15 min, kW), sources, measurement and learning state."""
+        c = self.ctl
+        now = dt_util.utcnow()
+        local = lambda k: from_key(k).astimezone(dt_util.DEFAULT_TIME_ZONE).isoformat()  # noqa: E731
+        series = [[local(k), round(v["p10"] * 4, 3), round(v["p50"] * 4, 3), round(v["p90"] * 4, 3)]
+                  for k, v in sorted(c.meta.items())]
+        sources = {}
+        for name in src.SOURCES:
+            if not c._active(name):
+                continue
+            pts = []
+            for k in sorted(c.latest[name]):
+                e = c._energy(name, c.latest[name][k], from_key(k))
+                if e is not None:
+                    pts.append([local(k), round(e * 4, 3)])
+            sources[name] = pts
+        since = key(now - timedelta(hours=48))
+        measured = [[local(k), round(v * 4, 3)] for k, v in sorted(c.measured.items()) if k >= since]
+        midnight = dt_util.start_of_local_day()
+        return {
+            "ampere_solar": True,
+            "series": series, "sources": sources, "measured": measured,
+            "today_kwh": c.energy_between(midnight, midnight + timedelta(days=1)),
+            "tomorrow_kwh": c.energy_between(midnight + timedelta(days=1), midnight + timedelta(days=2)),
+            "quality": c.quality(),
+            "kwp_effective": round(c.filter.k, 3), "kwp_sigma": round(c.filter.k_sigma, 3),
+            "kwp_nominal": c.plant.kwp_nominal, "drift_pct_per_year": round(c.filter.drift_per_year, 2),
+            "plant_samples": c.filter.n, "plant_rejected": c.filter.rejected,
+            "tilt": c.plant.tilt, "azimuth": c.plant.azimuth,
+            "errors": {n: e for n, e in c.errors.items() if e},
+            "fetched": {n: t.isoformat() if t else None for n, t in c.fetched.items()},
+        }
+
+
+class SolarPeakPowerSensor(SensorEntity):
+    """Effective peak power from the Kalman filter (recorded, for the long-term trend)."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "solar_kwp"
+    _attr_native_unit_of_measurement = "kWp"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:solar-panel"
+
+    def __init__(self, ctl: SolarForecast, entry_id: str, device_info) -> None:
+        """Set up the entity: controller, unique id and device."""
+        self.ctl = ctl
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_solar_kwp"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state after every cycle."""
+        self.async_on_remove(self.ctl.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Optional[float]:
+        """Estimated effective peak power (kWp)."""
+        return round(self.ctl.filter.k, 3)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Uncertainty, drift and samples."""
+        f = self.ctl.filter
+        return {"sigma_kwp": round(f.k_sigma, 3), "drift_pct_per_year": round(f.drift_per_year, 2),
+                "samples": f.n, "rejected": f.rejected, "nominal_kwp": self.ctl.plant.kwp_nominal}

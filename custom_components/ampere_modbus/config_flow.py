@@ -50,6 +50,14 @@ from .const import (
     DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W,
     DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
     DEFAULT_CLIPPING_SAFETY_RESERVE_W,
+    CONF_PV_AZIMUTH,
+    CONF_PV_TILT,
+    CONF_SOLAR_ENABLED,
+    CONF_SOLCAST_API_KEY,
+    CONF_SOLCAST_SITE,
+    DEFAULT_PV_AZIMUTH,
+    DEFAULT_PV_TILT,
+    DEFAULT_SOLAR_ENABLED,
 )
 
 
@@ -176,6 +184,27 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_ABSENCE_CALENDAR,
                 description={"suggested_value": defaults.get(CONF_ABSENCE_CALENDAR)},
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
+            # Own solar forecast: module plane and the optional Solcast account.
+            vol.Optional(
+                CONF_SOLAR_ENABLED,
+                default=defaults.get(CONF_SOLAR_ENABLED, DEFAULT_SOLAR_ENABLED),
+            ): cv.boolean,
+            vol.Optional(
+                CONF_PV_TILT,
+                default=defaults.get(CONF_PV_TILT, DEFAULT_PV_TILT),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=90)),
+            vol.Optional(
+                CONF_PV_AZIMUTH,
+                default=defaults.get(CONF_PV_AZIMUTH, DEFAULT_PV_AZIMUTH),
+            ): vol.All(vol.Coerce(float), vol.Range(min=-180, max=180)),
+            vol.Optional(
+                CONF_SOLCAST_API_KEY,
+                description={"suggested_value": defaults.get(CONF_SOLCAST_API_KEY) or ""},
+            ): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+            vol.Optional(
+                CONF_SOLCAST_SITE,
+                description={"suggested_value": defaults.get(CONF_SOLCAST_SITE) or ""},
+            ): cv.string,
         }
     )
 
@@ -229,6 +258,8 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_FLEXIBLE_LOAD_AVAILABLE_W: DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W,
         CONF_MAX_STORAGE_CHARGE_POWER_W: DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
         CONF_CLIPPING_SAFETY_RESERVE_W: DEFAULT_CLIPPING_SAFETY_RESERVE_W,
+        CONF_PV_TILT: DEFAULT_PV_TILT,
+        CONF_PV_AZIMUTH: DEFAULT_PV_AZIMUTH,
     }
 
     # Switches are always stored as booleans.
@@ -236,11 +267,12 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         (CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
         (CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
         (CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
+        (CONF_SOLAR_ENABLED, DEFAULT_SOLAR_ENABLED),
     ):
         normalized[key] = bool(normalized.get(key, default))
 
     # Optional texts and entity selectors: empty means "not used" (None).
-    for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY, CONF_ABSENCE_CALENDAR):
+    for key in (CONF_TIBBER_HOME, CONF_PV_FORECAST_ENTITY, CONF_ABSENCE_CALENDAR, CONF_SOLCAST_API_KEY, CONF_SOLCAST_SITE):
         value = normalized.get(key)
         normalized[key] = value.strip() if isinstance(value, str) and value.strip() else None
 

@@ -2,6 +2,13 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.2.0b1
+- **Own solar forecast (optional)**, 48 h in 15-minute steps: own requests to Open-Meteo (DWD ICON, irradiance on the module plane), Forecast.Solar public and Solcast hobbyist (optional key), plus Open-Meteo satellite irradiance as measured reference. New options: own solar forecast, module tilt, module azimuth, Solcast API key and rooftop site ID.
+- Archive by lead time (0–6, 6–24, 24–48 h); error statistics per source relative to the clear-sky energy (half-life 21 days); meta forecast with learned correction factors and inverse-variance weights, band P10 … P90.
+- Plant model: Kalman filter for the effective peak power and its drift (measured PV against satellite irradiance), shading map by sun position, snow/outage rejection; own sun position, clear-sky and PV model (no libraries).
+- Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.
+- New card `ampere-solar-card`; sensors *Solar forecast 24 h* and *Effective peak power*.
+
 ## 2.1.0b2
 - **Predictive grid charging (optional)**: new switch *Grid charging predictive* and number *Grid charging consumption margin*. The planner forecasts the state of charge up to the end of the known prices from the learned hourly consumption (14 days at home, absence days separately), PV (forecast or 7-day mean) and the on-grid discharge limit. Cheap neighbouring intervals are valued as a block in money (avoided grid energy at the later prices − cost − minimum spread per kWh bought). Without a profile, target charging applies.
 - **Per-interval thresholds** in the grid charging card: stepped "pays off up to" line, intervals below their own threshold marked, criterion at the cheapest coming interval; forecast state of charge with and without the plan.

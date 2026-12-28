@@ -128,6 +128,13 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     from .activity import ActivitySensor, FlowSensor
 
     entities += [FlowSensor(hub, entry.entry_id, device_info, key) for key in ("pv", "battery", "grid", "house")]
+    # Own solar forecast (only when switched on in the options).
+    solar = hub_data.get("solar")
+    if solar is not None:
+        from .solar_ha import SolarForecastSensor, SolarPeakPowerSensor
+
+        entities += [SolarForecastSensor(solar, entry.entry_id, device_info),
+                     SolarPeakPowerSensor(solar, entry.entry_id, device_info)]
     activity = hub_data.get("activity")
     if activity is not None:
         entities.append(ActivitySensor(activity, entry.entry_id, device_info))

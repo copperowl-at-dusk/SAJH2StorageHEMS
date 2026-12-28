@@ -46,6 +46,11 @@ FIELDS = {
     "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
+    "solar_forecast_enabled": ("Own solar forecast (Open-Meteo, Forecast.Solar, Solcast)", "Eigene Solarprognose (Open-Meteo, Forecast.Solar, Solcast)", "自有光伏预测（Open-Meteo、Forecast.Solar、Solcast）", "独自の太陽光予測（Open-Meteo、Forecast.Solar、Solcast）"),
+    "pv_tilt": ("Module tilt in degrees (0 = flat)", "Modulneigung in Grad (0 = flach)", "组件倾角（度，0 = 水平）", "モジュール傾斜角（度、0 = 水平）"),
+    "pv_azimuth": ("Module azimuth in degrees (0 = south, −90 = east, 90 = west)", "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)", "组件方位角（度，0 = 南，−90 = 东，90 = 西）", "モジュール方位角（度、0 = 南、−90 = 東、90 = 西）"),
+    "solcast_api_key": ("Solcast API key (optional, free hobbyist account)", "Solcast-API-Schlüssel (optional, kostenloses Hobbyist-Konto)", "Solcast API 密钥（可选，免费个人账户）", "Solcast API キー（任意、無料の個人アカウント）"),
+    "solcast_site_id": ("Solcast rooftop site ID (optional)", "Solcast-Dachflächen-ID (optional)", "Solcast 屋顶站点 ID（可选）", "Solcast ルーフトップサイト ID（任意）"),
 }
 TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
 OPTIONS_DESC = (
@@ -185,6 +190,8 @@ SENSORS = {
     "flow_grid": ("Grid power (+ import / − export)", "Netzleistung (+ Bezug / − Einspeisung)",
                   "电网功率（+ 取电 / − 馈网）", "系統電力（+ 買電 / − 売電）"),
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
+    "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
+    "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
 }

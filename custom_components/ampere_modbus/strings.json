@@ -22,7 +22,12 @@
           "expert_write": "Expert mode (expert registers writable)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)"
+          "absence_calendar": "Absence calendar (optional)",
+          "solar_forecast_enabled": "Own solar forecast (Open-Meteo, Forecast.Solar, Solcast)",
+          "pv_tilt": "Module tilt in degrees (0 = flat)",
+          "pv_azimuth": "Module azimuth in degrees (0 = south, −90 = east, 90 = west)",
+          "solcast_api_key": "Solcast API key (optional, free hobbyist account)",
+          "solcast_site_id": "Solcast rooftop site ID (optional)"
         }
       }
     },
@@ -58,7 +63,12 @@
           "expert_write": "Expert mode (expert registers writable)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)"
+          "absence_calendar": "Absence calendar (optional)",
+          "solar_forecast_enabled": "Own solar forecast (Open-Meteo, Forecast.Solar, Solcast)",
+          "pv_tilt": "Module tilt in degrees (0 = flat)",
+          "pv_azimuth": "Module azimuth in degrees (0 = south, −90 = east, 90 = west)",
+          "solcast_api_key": "Solcast API key (optional, free hobbyist account)",
+          "solcast_site_id": "Solcast rooftop site ID (optional)"
         }
       }
     },
@@ -338,6 +348,12 @@
       },
       "flow_house": {
         "name": "House consumption"
+      },
+      "solar_forecast": {
+        "name": "Solar forecast 24 h"
+      },
+      "solar_kwp": {
+        "name": "Effective peak power"
       },
       "inverter_clock_offset": {
         "name": "Inverter clock offset"

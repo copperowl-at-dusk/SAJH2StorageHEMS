@@ -22,7 +22,12 @@
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
-          "absence_calendar": "Abwesenheitskalender (optional)"
+          "absence_calendar": "Abwesenheitskalender (optional)",
+          "solar_forecast_enabled": "Eigene Solarprognose (Open-Meteo, Forecast.Solar, Solcast)",
+          "pv_tilt": "Modulneigung in Grad (0 = flach)",
+          "pv_azimuth": "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)",
+          "solcast_api_key": "Solcast-API-Schlüssel (optional, kostenloses Hobbyist-Konto)",
+          "solcast_site_id": "Solcast-Dachflächen-ID (optional)"
         }
       }
     },
@@ -58,7 +63,12 @@
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
-          "absence_calendar": "Abwesenheitskalender (optional)"
+          "absence_calendar": "Abwesenheitskalender (optional)",
+          "solar_forecast_enabled": "Eigene Solarprognose (Open-Meteo, Forecast.Solar, Solcast)",
+          "pv_tilt": "Modulneigung in Grad (0 = flach)",
+          "pv_azimuth": "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)",
+          "solcast_api_key": "Solcast-API-Schlüssel (optional, kostenloses Hobbyist-Konto)",
+          "solcast_site_id": "Solcast-Dachflächen-ID (optional)"
         }
       }
     },
@@ -338,6 +348,12 @@
       },
       "flow_house": {
         "name": "Hausverbrauch"
+      },
+      "solar_forecast": {
+        "name": "Solarprognose 24 h"
+      },
+      "solar_kwp": {
+        "name": "Wirksame Spitzenleistung"
       },
       "inverter_clock_offset": {
         "name": "Uhrzeitabweichung Wechselrichter"

@@ -4,7 +4,7 @@
  *
  * Configuration (all optional):
  *   type: custom:ampere-overview-card
- *   entity: sensor.<name>_activity_log   # otherwise found automatically
+ *   entity: sensor.<name>_activity_log   # otherwise found automatically (id follows the system language)
  *   title: Overview
  *   hours: 24                            # initial period: 12, 24 or 48
  *   events: 8                            # events shown before "Show all"
@@ -40,6 +40,8 @@ const OV_TEXT = {
     d_brake: "{kw} kW bis {at}", d_offset: "Versatz {n} min", d_soc: "Ladezustand {soc} %",
     stop_plan: "kein Ladefenster mehr im Plan", stop_error: "Fehler beim Setzen", stop_stop: "Home Assistant wird beendet",
     stop_unload: "Integration neu geladen", stop_other: "beendet",
+    stop_override: "anderes System hat übernommen", stop_off: "Steuerung ausgeschaltet",
+    hist_error: "Verlaufsdaten konnten nicht geladen werden.",
     how_manual: "von Hand", how_auto: "automatisch",
   },
   en: {
@@ -67,6 +69,8 @@ const OV_TEXT = {
     d_brake: "{kw} kW until {at}", d_offset: "Offset {n} min", d_soc: "State of charge {soc} %",
     stop_plan: "no charge window left in the plan", stop_error: "error while setting", stop_stop: "Home Assistant is stopping",
     stop_unload: "integration reloaded", stop_other: "ended",
+    stop_override: "another system took over", stop_off: "control switched off",
+    hist_error: "History could not be loaded.",
     how_manual: "manual", how_auto: "automatic",
   },
   zh: {
@@ -94,6 +98,8 @@ const OV_TEXT = {
     d_brake: "{kw} kW 至 {at}", d_offset: "偏移 {n} 分钟", d_soc: "荷电状态 {soc} %",
     stop_plan: "计划中已无充电时段", stop_error: "设置时出错", stop_stop: "Home Assistant 正在停止",
     stop_unload: "集成已重新加载", stop_other: "已结束",
+    stop_override: "其他系统已接管", stop_off: "控制已关闭",
+    hist_error: "无法加载历史数据。",
     how_manual: "手动", how_auto: "自动",
   },
   ja: {
@@ -121,6 +127,8 @@ const OV_TEXT = {
     d_brake: "{at} まで {kw} kW", d_offset: "オフセット {n} 分", d_soc: "充電率 {soc} %",
     stop_plan: "計画に充電時間帯がなくなりました", stop_error: "設定中のエラー", stop_stop: "Home Assistant を停止中",
     stop_unload: "統合を再読み込み", stop_other: "終了",
+    stop_override: "別のシステムが制御を引き継ぎました", stop_off: "制御をオフにしました",
+    hist_error: "履歴を読み込めませんでした。",
     how_manual: "手動", how_auto: "自動",
   },
 };
@@ -178,10 +186,39 @@ function ovBucket(points, t0, t1, step) {
   return out;
 }
 
-/** Energy in kWh of the positive (sign 1) or negative (sign −1) part of a bucketed series. */
-function ovEnergy(buckets, step, sign) {
+/**
+ * Step segments [from, to, value] of a raw series inside t0…t1 (each value holds
+ * until the next point; NaN values are gaps).
+ */
+function ovSegments(points, t0, t1) {
+  const out = [];
+  for (let j = 0; j < points.length; j++) {
+    const a = Math.max(t0, points[j].t), b = Math.min(t1, j + 1 < points.length ? points[j + 1].t : t1);
+    if (b > a && Number.isFinite(points[j].v)) out.push([a, b, points[j].v]);
+  }
+  return out;
+}
+
+/**
+ * Energy in kWh of the positive (sign 1) or negative (sign −1) part of a raw
+ * series.  Raw points are used, so a charge and a discharge within one chart
+ * bucket do not cancel out.
+ */
+function ovEnergy(points, t0, t1, sign) {
   let wh = 0;
-  for (const b of buckets) if (b.v != null && b.v * sign > 0) wh += Math.abs(b.v) * step / 3600e3;
+  for (const [a, b, v] of ovSegments(points, t0, t1)) if (v * sign > 0) wh += Math.abs(v) * (b - a) / 3600e3;
+  return wh / 1000;
+}
+
+/** Energy in kWh charged while importing: min(charge, import) over the merged timeline. */
+function ovFromGrid(battery, grid, t0, t1) {
+  const sa = ovSegments(battery, t0, t1), sb = ovSegments(grid, t0, t1);
+  let i = 0, j = 0, wh = 0;
+  while (i < sa.length && j < sb.length) {
+    const a = Math.max(sa[i][0], sb[j][0]), b = Math.min(sa[i][1], sb[j][1]);
+    if (b > a && sa[i][2] > 0 && sb[j][2] > 0) wh += Math.min(sa[i][2], sb[j][2]) * (b - a) / 3600e3;
+    if (sa[i][1] <= sb[j][1]) i++; else j++;
+  }
   return wh / 1000;
 }
 
@@ -228,7 +265,7 @@ class AmpereOverviewCard extends HTMLElement {
     // The flows change every few seconds; the card follows them at most every 30 s.
     const key = [st, hass.states[ids.plan], hass.states[ids.shift]];
     const changed = key.some((s, i) => s !== this._lastKey?.[i]);
-    if (!changed && this._rendered && Date.now() - (this._renderedAt || 0) < 30e3) return;
+    if (!changed && this._rendered && (this._hovering || Date.now() - (this._renderedAt || 0) < 30e3)) return;
     this._lastKey = key;
     this._render();
   }
@@ -298,8 +335,8 @@ class AmpereOverviewCard extends HTMLElement {
         out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
           .filter((p) => p.t > 0).sort((a, b) => a.t - b.t);
       }
-      this._hist = out; this._histKey = key; this._histAt = Date.now();
-    }).catch(() => { this._histAt = Date.now(); this._histKey = key; })
+      this._hist = out; this._histKey = key; this._histAt = Date.now(); this._histError = false;
+    }).catch(() => { this._histAt = Date.now(); this._histKey = key; this._histError = true; })
       .finally(() => { this._busy = false; this._render(); });
   }
 
@@ -316,6 +353,8 @@ class AmpereOverviewCard extends HTMLElement {
       const live = this._val(id);
       if (live != null) pts.push({ t: t1 - 1, v: live });
       out[k] = ovBucket(pts, t0, t1, step);
+      out.raw = out.raw || {};
+      out.raw[k] = pts;
       if (k !== "soc" && out[k].some((b) => b.v != null)) out.empty = false;
     }
     return out;
@@ -405,7 +444,7 @@ class AmpereOverviewCard extends HTMLElement {
       if (x1 <= L || x0 >= W - R || x1 - x0 < 0.5) return "";
       return `<rect class="band ${b.kind}" x="${x0.toFixed(1)}" y="${T}" width="${(x1 - x0).toFixed(1)}" height="${(H - T).toFixed(1)}"><title>${ovEsc(this._t(b.kind === "grid" ? "band_grid" : "band_brake"))} ${ovEsc(this._time(b.from))}–${ovEsc(b.open ? "…" : this._time(b.to))}</title></rect>`;
     }).join("");
-    // Time ticks every 3 h (6 h for 48 h).
+    // Time ticks every 2 h (12 h), 3 h (24 h) or 6 h (48 h).
     const every = this._hours > 24 ? 6 : this._hours > 12 ? 3 : 2;
     const ticks = [];
     const first = new Date(s.t0); first.setMinutes(0, 0, 0);
@@ -449,7 +488,7 @@ class AmpereOverviewCard extends HTMLElement {
       <text class="tick strip" x="${L + 4}" y="${H + SG + 11}">${ovEsc(this._t("chart_soc"))} %</text>`;
     // Event markers on top, numbered like the list.
     const marks = events.filter((e) => e.ts >= s.t0 && e.ts <= s.t1 && e.src !== "system").map((e) =>
-      `<g class="mark ${e.src}"><line x1="${x(e.ts).toFixed(1)}" x2="${x(e.ts).toFixed(1)}" y1="${T - 2}" y2="${H}"/><circle cx="${x(e.ts).toFixed(1)}" cy="${T - 6}" r="4"/><title>${ovEsc(this._time(e.ts))} · ${ovEsc(this._evTitle(e))}</title></g>`).join("");
+      `<g class="mark ${ovEsc(e.src)}"><line x1="${x(e.ts).toFixed(1)}" x2="${x(e.ts).toFixed(1)}" y1="${T - 2}" y2="${H}"/><circle cx="${x(e.ts).toFixed(1)}" cy="${T - 6}" r="4"/><title>${ovEsc(this._time(e.ts))} · ${ovEsc(this._evTitle(e))}</title></g>`).join("");
     const zero = `<line class="axis" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
     this._geom = { L, R, W, T, H, SG, SH, t0: s.t0, t1: s.t1, step: s.step };
     return `<div class="chartwrap"><svg viewBox="0 0 ${W} ${total}" width="${W}" height="${total}" role="img" aria-label="${ovEsc(this._t("chart"))}">
@@ -483,17 +522,13 @@ class AmpereOverviewCard extends HTMLElement {
   }
 
   // ------------------------------------------------------------------ totals
-  /** Energy totals of the period; the grid share of charging is estimated per bucket. */
+  /** Energy totals of the period from the raw points; the grid share of charging is an estimate. */
   _totals(s) {
-    let fromGrid = 0;
-    for (let i = 0; i < s.battery.length; i++) {
-      const b = s.battery[i].v, g = s.grid[i]?.v;
-      if (b != null && g != null && b > 0 && g > 0) fromGrid += Math.min(b, g) * s.step / 3600e3;
-    }
+    const r = s.raw || {};
+    const e = (k, sign) => ovEnergy(r[k] || [], s.t0, s.t1, sign);
     return {
-      charged: ovEnergy(s.battery, s.step, 1), discharged: ovEnergy(s.battery, s.step, -1),
-      import: ovEnergy(s.grid, s.step, 1), export: ovEnergy(s.grid, s.step, -1),
-      pv: ovEnergy(s.pv, s.step, 1), fromGrid: fromGrid / 1000,
+      charged: e("battery", 1), discharged: e("battery", -1), import: e("grid", 1), export: e("grid", -1),
+      pv: e("pv", 1), fromGrid: ovFromGrid(r.battery || [], r.grid || [], s.t0, s.t1),
     };
   }
 
@@ -539,7 +574,7 @@ class AmpereOverviewCard extends HTMLElement {
       const head = day !== lastDay ? `<li class="day">${ovEsc(day)}</li>` : "";
       lastDay = day;
       const det = this._evDetail(e);
-      return `${head}<li class="ev ${e.src}${e.kind === "problem" || e.kind === "override" ? " warn" : ""}">
+      return `${head}<li class="ev ${ovEsc(e.src)}${e.kind === "problem" || e.kind === "override" ? " warn" : ""}">
         <time>${ovEsc(this._time(e.ts))}</time><i class="dot"></i>
         <div><b>${ovEsc(this._evTitle(e))}</b>${det.nums ? `<small>${ovEsc(det.nums)}</small>` : ""}${det.why ? `<p>${ovEsc(det.why)}</p>` : ""}</div></li>`;
     }).join("");
@@ -558,7 +593,7 @@ class AmpereOverviewCard extends HTMLElement {
           <div class="kpi"><span>${ovEsc(this._t("soc"))}</span><b>${ovEsc(this._num(socV, 0))}</b><small>%</small></div>
         </div>
         <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
-        <div class="chart">${s.empty ? `<div class="nodata">${ovEsc(this._t("no_hist"))}</div>` : this._chart(s, bands, events)}</div>
+        <div class="chart">${s.empty ? `<div class="nodata">${ovEsc(this._t(this._histError ? "hist_error" : "no_hist"))}</div>` : this._chart(s, bands, events)}</div>
         ${s.empty ? "" : `<div class="sums">
           ${sum("sum_charged", tot.charged, `<em>${ovEsc(this._t("sum_from_grid"))} ${ovEsc(this._num(tot.fromGrid, 1))}</em>`)}
           ${sum("sum_discharged", tot.discharged)}${sum("sum_import", tot.import)}${sum("sum_export", tot.export)}${sum("sum_pv", tot.pv)}
@@ -597,9 +632,9 @@ class AmpereOverviewCard extends HTMLElement {
       const left = ev.clientX - r.left;
       tip.style.left = `${Math.min(Math.max(4, left + 12), r.width - tip.offsetWidth - 4)}px`;
     };
-    const hide = () => { line.style.display = "none"; tip.style.display = "none"; };
-    hit.addEventListener("pointermove", show);
-    hit.addEventListener("pointerdown", show);
+    const hide = () => { line.style.display = "none"; tip.style.display = "none"; this._hovering = false; };
+    hit.addEventListener("pointermove", (ev) => { this._hovering = true; show(ev); });
+    hit.addEventListener("pointerdown", (ev) => { this._hovering = true; show(ev); });
     hit.addEventListener("pointerleave", hide);
   }
 

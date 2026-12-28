@@ -57,7 +57,7 @@ title: Grid charging                   #       ampere-balance-card, ampere-batte
 # history_hours: 48    (grid charge card: reserve / dark-doldrums history)
 # days: 21             (balance card: days shown, max. 28)
 # history_days: 30     (battery card: SOH/temperature trend)
-# hours: 24 / events: 8 (overview card: initial period 12/24/48 h, events before "Show all")
+# events: 8            (overview card: events before "Show all"; hours: 12/24/48 = initial period, default 24)
 ```
 
 ## Requirements

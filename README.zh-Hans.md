@@ -50,13 +50,14 @@
 卡片随集成一起提供，启动时自动添加为仪表盘资源（设置 → 仪表盘 → 资源）。每张卡片会自动找到对应的传感器；所有选项都是可选的：
 
 ```yaml
-type: custom:ampere-grid-charge-card   # 另有：ampere-shift-card、ampere-balance-card、
-title: 电网充电                         #       ampere-battery-card、ampere-clock-card
+type: custom:ampere-grid-charge-card   # 另有：ampere-overview-card、ampere-shift-card、
+title: 电网充电                         #       ampere-balance-card、ampere-battery-card、ampere-clock-card
 # entity: sensor.<设备>_grid_charging_plan
 # hours: 36            （电网充电：显示的电价时段）
 # history_hours: 48    （电网充电：备用电量/无风无光历史）
 # days: 21             （日能量平衡：显示天数，最多 28）
 # history_days: 30     （电池：SOH/温度趋势）
+# events: 8            （总览：“显示全部”之前的事件数；hours: 12/24/48 = 初始时段，默认 24）
 ```
 
 ## 前提条件

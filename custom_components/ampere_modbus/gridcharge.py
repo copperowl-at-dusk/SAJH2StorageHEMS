@@ -54,6 +54,7 @@ ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error
 CLOCK_TOLERANCE = timedelta(minutes=3)  # max. inverter clock deviation
 PRICE_RETRY = timedelta(minutes=1)     # retry after a price error
 PROBLEM_DELAY = timedelta(minutes=3)   # a problem is logged once it lasts this long
+NOT_PROBLEMS = {"gc_import_limited"}    # hints shown in the card, not logged as problems
 REENGAGE_SOC = 3.0            # % – hysteresis against on/off at the target
 RESTORABLE_MODES = (0, 1, 2, 3)   # app modes we can restore safely
 FRESH_KEYS = ["charge_slot_enable", "app_mode", "tou_outside_mode"]  # read before each change
@@ -81,8 +82,8 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
 
 
 # Release reasons (internal log texts) → codes for the activity log.
-RELEASE_CODES = {"no charge block active": "plan", "error while setting": "error",
-                 "Home Assistant stopping": "stop", "integration unloading": "unload"}
+RELEASE_CODES = {"no charge block active": "plan", "error while setting": "error", "override": "override",
+                 "control off": "off", "Home Assistant stopping": "stop", "integration unloading": "unload"}
 
 
 class _Refused(RuntimeError):
@@ -132,13 +133,17 @@ class GridChargeController:
         self.result: PlanResult = plan(PlanInput(now=dt_util.now(), slots=[]))
         self.slots = []
         self._logged_problem: Optional[str] = None   # last problem written to the activity log
+        self._overridden = False                       # another system took over (until released)
 
     # ---------------------------------------------------------- activity log
     def _log(self, kind: str, *parts: Any, **data: Any) -> None:
         """Record a decision in the activity log (no-op if the log is missing)."""
-        log = activity_for(self.hass, self.entry.entry_id)
-        if log is not None:
-            log.add(SRC_GRID, kind, *parts, **data)
+        try:
+            log = activity_for(self.hass, self.entry.entry_id)
+            if log is not None:
+                log.add(SRC_GRID, kind, *parts, **data)
+        except Exception:  # the log must never break a control step
+            _LOGGER.debug("Activity event could not be recorded", exc_info=True)
 
     def _plan_data(self) -> dict[str, Any]:
         """Numbers of the current plan that explain a decision."""
@@ -155,6 +160,8 @@ class GridChargeController:
         """
         problem = self._control_error or self._price_error
         key = problem[0] if isinstance(problem, list) and problem else None
+        if key in NOT_PROBLEMS:
+            key = None
         now = dt_util.now()
         if key != getattr(self, "_problem_key", None):
             self._problem_key, self._problem_since = key, now
@@ -378,7 +385,10 @@ class GridChargeController:
                 pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
             ))
             await self._async_apply(now)
-            self._log_problem()
+            try:
+                self._log_problem()
+            except Exception:  # the log must never break a control step
+                _LOGGER.debug("Activity problem could not be recorded", exc_info=True)
         finally:
             self._busy = False
             self._notify()
@@ -413,7 +423,13 @@ class GridChargeController:
         # Nothing wanted: restore (unless pausing after an error).
         if want is None:
             if (self._applied or self._saved) and not (self._pause_until and now < self._pause_until):
-                await self._async_release("no charge block active")
+                # The reason shown in the activity log: override, control off or the plan.
+                reason = "no charge block active"
+                if self._overridden:
+                    reason = "override"
+                elif not enabled:
+                    reason = "control off"
+                await self._async_release(reason)
             return
         if not self.write_allowed:
             self._control_error = msg("write_disabled")
@@ -441,10 +457,14 @@ class GridChargeController:
             return False
         # Step back: switch control off and forget our window.
         self._control_error = msg("gc_override", keys=", ".join(changed))
-        self._log("override", self._control_error, keys=changed)
+        try:
+            self._log("override", self._control_error, keys=changed)
+        except Exception:  # the log must never break the override handling
+            _LOGGER.debug("Activity event could not be recorded", exc_info=True)
         self._logged_problem = "gc_override"
         _LOGGER.warning("Grid charging: other system overwrote %s, control switched off", changed)
         self.settings["active"] = False
+        self._overridden = True
         self.hass.async_create_task(self._async_save())
         self._applied = None
         self._applied_until = None
@@ -482,8 +502,11 @@ class GridChargeController:
             self._written = {"app_mode": 1, "tou_outside_mode": 1,
                              "charge_slot_enable": mask | SLOT_BIT}
             # Activity log: a new window or a changed power, with the plan's explanation.
-            self._log("start" if self._applied is None else "change", *self.result.parts,
-                      start=start, end=end, pct=pct, kw=float(self.settings["charge_kw"]), **self._plan_data())
+            try:
+                self._log("start" if self._applied is None else "change", *self.result.parts,
+                          start=start, end=end, pct=pct, kw=float(self.settings["charge_kw"]), **self._plan_data())
+            except Exception:  # the log must never undo a correctly written window
+                _LOGGER.debug("Activity event could not be recorded", exc_info=True)
             self._applied = (start, end, pct)
             # Absolute end of the written window.
             hh, mm = (int(x) for x in end.split(":"))
@@ -524,10 +547,14 @@ class GridChargeController:
             self._applied = None
             self._applied_until = None
             self._written = {}
+            self._overridden = False
             await self._async_save()
             # Activity log: why the window ended (the plan text explains "no block").
-            self._log("stop", *(self.result.parts if reason == "no charge block active" else ()),
-                      reason=RELEASE_CODES.get(reason, "other"), **self._plan_data())
+            try:
+                self._log("stop", *(self.result.parts if reason == "no charge block active" else ()),
+                          reason=RELEASE_CODES.get(reason, "other"), **self._plan_data())
+            except Exception:  # the log must never break the release
+                _LOGGER.debug("Activity event could not be recorded", exc_info=True)
             _LOGGER.info("Grid charging: charge window removed (%s)", reason)
         except Exception as err:
             self._control_error = msg("gc_reset_failed", error=str(err))

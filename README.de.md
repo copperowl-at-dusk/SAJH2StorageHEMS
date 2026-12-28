@@ -50,13 +50,14 @@ Ein vollständiges Dashboard mit vier Reitern (Übersicht, Parametrierung, Solar
 Die Karten gehören zur Integration und werden beim Start automatisch als Dashboard-Ressourcen eingetragen (Einstellungen → Dashboards → Ressourcen). Jede Karte findet ihren Sensor selbst; alle Optionen sind optional:
 
 ```yaml
-type: custom:ampere-grid-charge-card   # außerdem: ampere-shift-card, ampere-balance-card,
-title: Netzladen                       #           ampere-battery-card, ampere-clock-card
+type: custom:ampere-grid-charge-card   # außerdem: ampere-overview-card, ampere-shift-card,
+title: Netzladen                       #           ampere-balance-card, ampere-battery-card, ampere-clock-card
 # entity: sensor.<gerät>_netzladen_plan
 # hours: 36            (Netzladen: sichtbarer Preiszeitraum)
 # history_hours: 48    (Netzladen: Verlauf Reserve/Dunkelflaute)
 # days: 21             (Tagesbilanz: gezeigte Tage, max. 28)
 # history_days: 30     (Batterie: Verlauf SOH/Temperatur)
+# events: 8            (Übersicht: Ereignisse vor „Alle anzeigen“; hours: 12/24/48 = Startzeitraum, Standard 24)
 ```
 
 ## Voraussetzungen

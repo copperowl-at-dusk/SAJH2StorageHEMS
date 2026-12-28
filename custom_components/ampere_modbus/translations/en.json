@@ -72,7 +72,7 @@
       },
       "solar": {
         "title": "Own solar forecast",
-        "description": "Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – the last switch fills it with this forecast.",
+        "description": "Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – if it does not show this forecast yet, the last switch enters it.",
         "data": {
           "solar_forecast_enabled": "Own solar forecast on",
           "pv_tilt": "Module tilt in degrees (0 = flat)",

@@ -72,7 +72,7 @@
       },
       "solar": {
         "title": "Eigene Solarprognose",
-        "description": "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – der letzte Schalter trägt dort diese Prognose ein.",
+        "description": "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – steht dort noch nicht diese Prognose, trägt der letzte Schalter sie ein.",
         "data": {
           "solar_forecast_enabled": "Eigene Solarprognose an",
           "pv_tilt": "Modulneigung in Grad (0 = flach)",

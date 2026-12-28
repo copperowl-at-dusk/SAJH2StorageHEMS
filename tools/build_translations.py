@@ -67,10 +67,10 @@ MENU_DESC = ("Choose what to set up. Each part is saved on its own, so you can a
              "选择要设置的内容。每部分单独保存，因此可以逐个添加预测数据源。",
              "設定する項目を選んでください。各項目は個別に保存されるため、予測ソースを 1 つずつ追加できます。")
 SOLAR_TITLE = ("Own solar forecast", "Eigene Solarprognose", "自有光伏预测", "独自の太陽光予測")
-SOLAR_DESC = ("Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – the last switch fills it with this forecast.",
-              "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – der letzte Schalter trägt dort diese Prognose ein.",
-              "第 1 步：开启并描述组件平面。Open-Meteo 和 Forecast.Solar 无需账户——只要开启其中一个，预测即开始工作。Solcast 可稍后在单独步骤中添加。预测直接用于电网充电；“光伏预测传感器”字段（当前：{current}）仅作为 24 小时总量的备用——最后一个开关会将此预测填入该字段。",
-              "ステップ 1：オンにしてモジュール面を指定します。Open-Meteo と Forecast.Solar はアカウント不要で、どちらかをオンにすれば予測がすぐに動作します。Solcast は後で別のステップで追加できます。予測は系統充電に直接使われます。「PV 予測センサー」欄（現在：{current}）は 24 時間合計の予備にすぎず、最後のスイッチでこの予測を入力します。")
+SOLAR_DESC = ("Step 1: switch on and describe the module plane. Open-Meteo and Forecast.Solar need no account – with one of them on, the forecast starts working right away. Solcast can be added later in its own step. The forecast feeds grid charging directly; the field “PV forecast sensor” (now: {current}) is only a fallback for the 24 h sum – if it does not show this forecast yet, the last switch enters it.",
+              "Schritt 1: einschalten und die Modulfläche beschreiben. Open-Meteo und Forecast.Solar brauchen kein Konto – sobald eine davon an ist, arbeitet die Prognose. Solcast lässt sich später im eigenen Schritt hinzufügen. Die Prognose speist das Netzladen direkt; das Feld „PV-Prognose-Sensor“ (jetzt: {current}) ist nur Ersatz für die 24-h-Summe – steht dort noch nicht diese Prognose, trägt der letzte Schalter sie ein.",
+              "第 1 步：开启并描述组件平面。Open-Meteo 和 Forecast.Solar 无需账户——只要开启其中一个，预测即开始工作。Solcast 可稍后在单独步骤中添加。预测直接用于电网充电；“光伏预测传感器”字段（当前：{current}）仅作为 24 小时总量的备用——若尚未填入此预测，最后一个开关会将其填入。",
+              "ステップ 1：オンにしてモジュール面を指定します。Open-Meteo と Forecast.Solar はアカウント不要で、どちらかをオンにすれば予測がすぐに動作します。Solcast は後で別のステップで追加できます。予測は系統充電に直接使われます。「PV 予測センサー」欄（現在：{current}）は 24 時間合計の予備にすぎず、まだこの予測が入っていなければ、最後のスイッチで入力します。")
 SOLAR_FIELDS = {
     "solar_forecast_enabled": ("Own solar forecast on", "Eigene Solarprognose an", "开启自有光伏预测", "独自の太陽光予測をオン"),
     "pv_tilt": ("Module tilt in degrees (0 = flat)", "Modulneigung in Grad (0 = flach)", "组件倾角（度，0 = 水平）", "モジュール傾斜角（度、0 = 水平）"),

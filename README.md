@@ -186,7 +186,7 @@ The integration builds its own 48-hour PV forecast, 15-minute steps, and learns 
 - **Meta forecast**: each source is corrected by its learned factor, then weighted with 1 / error variance – the most accurate source gets the largest weight. The result has a band P10 … P90.
 - **Plant model**: a Kalman filter compares the measured PV with the satellite irradiance (no forecast error involved) and estimates the **effective peak power** – module power × system losses (inverter, cables, angle of incidence) × satellite bias, not the module rating itself – and, after one year of data, its drift; a shading map by sun position collects the rest. Snow or outages (far too little PV in good sun) are rejected.
 - **Hand-over**: the P50 series feeds the forecast interface (`pv_kw`, used by grid charging); predictive grid charging uses the cautious P25. An external `set_forecast` sent within the last 6 hours takes precedence; without source data nothing is handed over.
-- Card `ampere-solar-card`: status light per source, meta forecast with band, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
+- Card `ampere-solar-card`: status light per source, meta forecast with band, past forecast (day ahead) against the measurement with the deviation of the shown period, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
 - Privacy: the Home Assistant location goes to the three providers only; the Solcast key stays in the options.
 
 ### Inverter clock

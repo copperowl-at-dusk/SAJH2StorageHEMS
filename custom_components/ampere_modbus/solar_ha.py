@@ -77,7 +77,7 @@ SOLCAST_PER_DAY = 8
 GREEN_AGE = {"open_meteo": timedelta(minutes=90), "forecast_solar": timedelta(hours=2, minutes=30),
              "solcast": timedelta(hours=4), "satellite": timedelta(hours=2)}
 YELLOW_AGE = timedelta(hours=24)
-NIGHT_GREEN_AGE = timedelta(hours=16)        # Solcast and satellite at night
+NIGHT_GREEN_AGE = timedelta(hours=18)        # Solcast and satellite at night
 STORE_VERSION = 1
 PLANT_DELAY = timedelta(hours=3)     # the satellite value of a quarter arrives 20 min … 2 h late
 SAVE_DELAY = 900                     # seconds; the store is about 1 MB, written at most every 15 min
@@ -134,11 +134,15 @@ class SolarForecast:
         self._unsubs.append(async_track_time_interval(self.hass, self._async_cycle, timedelta(minutes=5)))
         self.hass.async_create_task(self._async_cycle())
 
-    def async_unload(self) -> None:
-        """Stop timers and listeners (the store is saved by the delayed save)."""
+    async def async_unload(self) -> None:
+        """Stop timers and listeners and save the store now (a reload reads it at once)."""
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        try:
+            await self._store.async_save(self._to_store())
+        except Exception:  # noqa: BLE001 - saving is best effort
+            _LOGGER.debug("Solar forecast store not saved on unload", exc_info=True)
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         """Call ``cb`` after each cycle; returns the function that removes it."""
@@ -255,14 +259,18 @@ class SolarForecast:
                 _LOGGER.debug("Solar source %s failed", name, exc_info=True)
         return got
 
-    def _solcast_allowed(self, now: datetime) -> bool:
-        """Solcast only in daylight and at most SOLCAST_PER_DAY times per UTC day."""
-        day = now.date().isoformat()
-        if self.solcast_calls.get(day, 0) >= SOLCAST_PER_DAY:
+    def _solcast_possible(self, now: datetime) -> bool:
+        """True if a Solcast request would be allowed now (daylight, quota left); counts nothing."""
+        if self.solcast_calls.get(now.date().isoformat(), 0) >= SOLCAST_PER_DAY:
             return False
         elev, _ = geo.sun_position(now, self.plant.lat, self.plant.lon)
-        if elev < -3:
+        return elev >= -3
+
+    def _solcast_allowed(self, now: datetime) -> bool:
+        """Solcast only in daylight and at most SOLCAST_PER_DAY times per UTC day (counts the request)."""
+        if not self._solcast_possible(now):
             return False
+        day = now.date().isoformat()
         self.solcast_calls = {day: self.solcast_calls.get(day, 0) + 1}
         return True
 
@@ -418,6 +426,9 @@ class SolarForecast:
                 green = NIGHT_GREEN_AGE
         if age <= green:
             return "green"
+        # No newer request was allowed (Solcast quota used up today, or night): still up to date.
+        if name == "solcast" and age <= YELLOW_AGE and self.errors.get(name) is None and not self._solcast_possible(now):
+            return "green"
         if name == "satellite":
             return "yellow" if age <= YELLOW_AGE else "red"
         # Usable only while the forecast still reaches at least 6 h ahead.
@@ -499,7 +510,11 @@ class SolarForecast:
         if d and d.get("geometry") != self._geometry():
             # Tilt, azimuth or peak power changed: what was learned no longer fits.
             _LOGGER.info("Solar forecast: module plane changed, learning again")
-            d = {"fetched": d.get("fetched"), "solcast_calls": d.get("solcast_calls")}
+            # Solcast uses the rooftop stored at Solcast, so its forecast stays; the others are fetched again now.
+            d = {"fetched": {"solcast": (d.get("fetched") or {}).get("solcast")},
+                 "ok_at": {"solcast": (d.get("ok_at") or {}).get("solcast")},
+                 "latest": {"solcast": (d.get("latest") or {}).get("solcast")},
+                 "solcast_calls": d.get("solcast_calls")}
         try:
             for n in (*src.SOURCES, "meta"):
                 classes = (d.get("archive") or {}).get(n) or [{}, {}, {}]
@@ -517,8 +532,15 @@ class SolarForecast:
             self.solcast_calls = dict(d.get("solcast_calls") or {})
             for n, t in (d.get("fetched") or {}).items():
                 self.fetched[n] = dt_util.parse_datetime(t) if t else None
-            for n, t in (d.get("ok_at") or {}).items():
-                self.ok_at[n] = dt_util.parse_datetime(t) if t else None
+            if "ok_at" in d:
+                for n, t in (d.get("ok_at") or {}).items():
+                    self.ok_at[n] = dt_util.parse_datetime(t) if t else None
+            else:
+                # Store from before the status lights: a source with data counts as fetched at its last request.
+                for n in self.ok_at:
+                    has = bool(self.latest.get(n)) if n != "satellite" else bool(self.satellite)
+                    if has and self.fetched.get(n) is not None:
+                        self.ok_at[n] = self.fetched[n]
         except Exception:  # noqa: BLE001 - a broken store means: learn again
             _LOGGER.warning("Solar forecast store broken, starting empty", exc_info=True)
 
@@ -561,7 +583,7 @@ class SolarForecastSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
     _attr_icon = "mdi:solar-power-variant-outline"
-    _unrecorded_attributes = frozenset({"series", "sources", "measured", "quality", "errors", "status"})
+    _unrecorded_attributes = frozenset({"series", "sources", "measured", "forecast_past", "quality", "errors", "status"})
 
     def __init__(self, ctl: SolarForecast, entry_id: str, device_info) -> None:
         """Set up the entity: controller, unique id and device."""
@@ -576,13 +598,13 @@ class SolarForecastSensor(SensorEntity):
         if entry.data.get(CONF_PV_LINK_PENDING) and self.entity_id:
             data = {k: v for k, v in entry.data.items() if k != CONF_PV_LINK_PENDING}
             data[CONF_PV_FORECAST_ENTITY] = self.entity_id
-            # Changes the entry once, which reloads it with the field filled in.
+            # Changes the entry once (no reload: the field is read live).
             self.hass.config_entries.async_update_entry(entry, data=data)
 
     @property
     def native_value(self) -> Optional[float]:
         """P50 energy of the next 24 h."""
-        if not self.ctl.meta:
+        if not self.ctl.meta or not self.ctl.has_data():
             return None
         now = dt_util.utcnow()
         return self.ctl.energy_between(now, now + timedelta(hours=24))
@@ -607,12 +629,20 @@ class SolarForecastSensor(SensorEntity):
             sources[name] = pts
         since = key(now - timedelta(hours=48))
         measured = [[local(k), round(v * 4, 3)] for k, v in sorted(c.measured.items()) if k >= since]
+        # What the meta forecast said for the past quarters: the day-ahead value (6–24 h lead), else the short-term one.
+        past = []
+        for k in sorted(c.measured):
+            if k < since or k >= key(now):
+                continue
+            m = c.archive["meta"][1].get(k) or c.archive["meta"][0].get(k)
+            if m is not None:
+                past.append([local(k), round(float(m[0]) * 4, 3)])
         midnight = dt_util.start_of_local_day()
         # Today: measured so far plus the forecast for the rest of the day.
         done_today = sum(v for k, v in c.measured.items() if key(midnight) <= k < key(now))
         return {
             "ampere_solar": True,
-            "series": series, "sources": sources, "measured": measured,
+            "series": series, "sources": sources, "measured": measured, "forecast_past": past,
             "today_kwh": round(done_today + c.energy_between(now, midnight + timedelta(days=1)), 2),
             "today_rest_kwh": c.energy_between(now, midnight + timedelta(days=1)),
             "tomorrow_kwh": c.energy_between(midnight + timedelta(days=1), midnight + timedelta(days=2)),

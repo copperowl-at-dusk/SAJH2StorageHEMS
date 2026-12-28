@@ -329,7 +329,7 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
 
     def _save(self, changes: dict[str, Any], title: str | None = None):
         """Merge changes into the entry data (the single source) and finish; the entry reloads."""
-        new_data = dict(self._config_entry.data)
+        new_data = {**self._config_entry.data, **self._config_entry.options}
         new_data.update(changes)
         self.hass.config_entries.async_update_entry(
             self._config_entry, title=title or self._config_entry.title, data=new_data, options={},
@@ -372,7 +372,10 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
                 if not enabled and own and cur.get(CONF_PV_FORECAST_ENTITY) == own:
                     changes[CONF_PV_FORECAST_ENTITY] = None    # forecast off: do not point at a sensor that goes away
                 # Optionally enter the own forecast in the field "PV forecast sensor" (fallback for the 24 h sum).
-                if enabled and user_input.get("pv_forecast_link"):
+                link = enabled and user_input.get("pv_forecast_link")
+                if not link:
+                    changes[CONF_PV_LINK_PENDING] = None
+                if link:
                     if own:
                         changes[CONF_PV_FORECAST_ENTITY] = own
                     else:
@@ -410,7 +413,10 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
         if user_input is not None:
             api_key = (user_input.get(CONF_SOLCAST_API_KEY) or "").strip()
             if not api_key:
-                return self._save({CONF_SOLCAST_API_KEY: None, CONF_SOLCAST_SITE: None})
+                changes = {CONF_SOLCAST_API_KEY: None, CONF_SOLCAST_SITE: None}
+                if not (cur.get(CONF_USE_OPEN_METEO, True) or cur.get(CONF_USE_FORECAST_SOLAR, True)):
+                    changes[CONF_SOLAR_ENABLED] = False    # no source left: switch the forecast off
+                return self._save(changes)
             sites, err = await _solcast_sites(self.hass, api_key)
             if err:
                 errors["base"] = err

@@ -324,7 +324,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         balance.async_unload()
     solar = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("solar")
     if solar is not None:
-        solar.async_unload()
+        await solar.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

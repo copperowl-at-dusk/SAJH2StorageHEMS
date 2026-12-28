@@ -2,6 +2,9 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.2.0b4
+- **Fix: manual backup reserve changed twice in quick succession.** A new value set while the previous one was still being written (write, settle, read-back) was dropped; the feedback then reported "changed by another system" and the value was only written again after 10 minutes. Now the newest value is written right after the running write, a new target is never throttled, and "changed by another system" (and its activity event) only appears when the inverter had confirmed exactly this target before. A target that is not written yet shows "checking" or "not written yet".
+
 ## 2.2.0b3
 - **Inverter feedback** in the grid charging card: grid state (on grid / off grid – power cut) from 0x4004, active app mode 0x4022 (hint when it differs from 0x3647), state-of-charge bar with off-grid limit and reserve, energy available in a power cut, and target against actual of 0x3644, 0x3645, 0x3646 and 0x3651 with confirmation time.
 - New binary sensor *Backup reserve not confirmed* (problem while the inverter reports another value than the manual reserve) and sensor *Backup energy available* (kWh, recorded).

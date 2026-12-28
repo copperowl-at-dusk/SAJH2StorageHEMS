@@ -25,6 +25,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .learning import SHIFT_DAYS
+from .learning import item as learning_item
 from .const import (
     CONF_BATTERY_NOMINAL_CAPACITY_KWH,
     CONF_INVERTER_NOMINAL_POWER_KW,
@@ -491,7 +493,17 @@ class ShiftController:
             "checks": res.checks, "history": self._history_view(),
             "day_type": (self.balance.info.get("type") if self.balance else None),
             "reset_info": self.reset_info,
+            "learning": [learning_item("shift_offset", min(self._learned_days(), SHIFT_DAYS), SHIFT_DAYS)],
         }
+
+    def _learned_days(self) -> int:
+        """Days the release offset has learned from (a balance existed and the day was judged)."""
+        n = 0
+        for h in self.history:
+            key = (h.get("learning") or {}).get("key") if isinstance(h.get("learning"), dict) else None
+            if key and key not in ("learn_no_balance",):
+                n += 1
+        return n
 
 
 # ---------------------------------------------------------------- entities

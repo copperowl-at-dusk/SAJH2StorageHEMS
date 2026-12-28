@@ -23,6 +23,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH, DOMAIN
 from .control_entity import ha_error
+from .learning import DAILY_LOAD_DAYS
+from .learning import item as learning_item
 from .reserve import DailyLoadLearner, backup_kwh, forecast_points, need_kwh, reserve_soc_for
 
 DEFAULT_THRESHOLD = 50.0   # % dark-doldrums probability
@@ -248,6 +250,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "learned_days": len(self.model.learner.days),
             "daily_loads": self.model.learner.days,
             "forecast_points": s["points"],
+            "learning": [learning_item("daily_load", min(len(self.model.learner.days), DAILY_LOAD_DAYS), DAILY_LOAD_DAYS)],
             "reserve_mode": "manual" if self.model.manual else "auto",
             "manual_soc": self.model.manual_soc,
             "manual_kwh": backup_kwh(self.model.manual_soc, s["offgrid"], s["capacity"]) if self.model.manual_soc is not None else None,

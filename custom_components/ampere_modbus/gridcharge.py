@@ -372,6 +372,14 @@ class GridChargeController:
         kw = _num(self.entry.data.get(CONF_INVERTER_NOMINAL_POWER_KW, DEFAULT_INVERTER_NOMINAL_POWER_KW)) or 6.0
         return kw * 1000.0
 
+    def _learning(self) -> list[dict[str, Any]]:
+        """Progress of the consumption profile used by predictive charging (from the daily balance)."""
+        balance = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("balance")
+        try:
+            return [x for x in balance.learning() if x["id"] in ("load_profile", "pv_profile")] if balance else []
+        except Exception:  # noqa: BLE001 - display only
+            return []
+
     def pv_forecast(self) -> Optional[float]:
         """PV energy of the next 24 h: from the outer control loop if available, else from the sensor in the options."""
         if self.forecast is not None:
@@ -656,6 +664,7 @@ class GridChargeController:
             "prices": prices,
             "predictive": bool(self.settings.get("predictive")),
             "predictive_used": r.predictive,
+            "learning": self._learning(),
             "pred_margin": self.settings.get("pred_margin"),
             "soc_forecast": fc(r.soc_forecast),
             "soc_forecast_base": fc(r.soc_forecast_base),

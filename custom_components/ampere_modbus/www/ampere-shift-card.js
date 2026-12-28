@@ -109,6 +109,39 @@ const SH_STATUS_COLOR = {
 };
 const shEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Learning progress: one bar per learner (format from learning.py: id, pct, have, need, unit).
+const SH_LEARN_TEXT = {
+  de: { title: "Lernstand", days: "{h} von {n} Tagen", values: "{h} von {n} Werten", cells: "{h} von {n} Sonnenpositionen", done: "fertig gelernt – lernt laufend weiter",
+        day_type: "Tagestyp (Bilanz)", load_profile: "Verbrauchsprofil je Stunde", pv_profile: "PV-Profil je Stunde", daily_load: "Tagesverbrauch (Reserve)",
+        shift_offset: "Freigabezeit (Solarverschiebung)", src_open_meteo: "Fehler und Faktor Open-Meteo", src_forecast_solar: "Fehler und Faktor Forecast.Solar",
+        src_solcast: "Fehler und Faktor Solcast", plant_kwp: "Wirksame Spitzenleistung", shading: "Verschattungskarte", drift: "Alterung (Drift)" },
+  en: { title: "Learning progress", days: "{h} of {n} days", values: "{h} of {n} values", cells: "{h} of {n} sun positions", done: "fully learned – keeps learning",
+        day_type: "Day type (balance)", load_profile: "Hourly consumption profile", pv_profile: "Hourly PV profile", daily_load: "Daily load (reserve)",
+        shift_offset: "Release time (solar shift)", src_open_meteo: "Error and factor Open-Meteo", src_forecast_solar: "Error and factor Forecast.Solar",
+        src_solcast: "Error and factor Solcast", plant_kwp: "Effective peak power", shading: "Shading map", drift: "Ageing (drift)" },
+  zh: { title: "学习进度", days: "{h} / {n} 天", values: "{h} / {n} 个数值", cells: "{h} / {n} 个太阳位置", done: "已学完——继续学习",
+        day_type: "日类型（平衡）", load_profile: "每小时用电曲线", pv_profile: "每小时光伏曲线", daily_load: "日用电量（备用）",
+        shift_offset: "放开时间（光伏延后）", src_open_meteo: "Open-Meteo 误差与系数", src_forecast_solar: "Forecast.Solar 误差与系数",
+        src_solcast: "Solcast 误差与系数", plant_kwp: "有效峰值功率", shading: "遮挡图", drift: "老化（漂移）" },
+  ja: { title: "学習の進み具合", days: "{n} 日中 {h} 日", values: "{n} 件中 {h} 件", cells: "{n} 太陽位置中 {h}", done: "学習完了 – 学習は継続",
+        day_type: "日タイプ（収支）", load_profile: "時間別の消費プロファイル", pv_profile: "時間別の PV プロファイル", daily_load: "1 日の消費（残量）",
+        shift_offset: "解除時刻（太陽光シフト）", src_open_meteo: "Open-Meteo の誤差と係数", src_forecast_solar: "Forecast.Solar の誤差と係数",
+        src_solcast: "Solcast の誤差と係数", plant_kwp: "実効ピーク出力", shading: "影マップ", drift: "劣化（ドリフト）" },
+};
+function shLearn(items, lang, esc, num) {
+  if (!Array.isArray(items) || !items.length) return "";
+  const T = SH_LEARN_TEXT[lang] || SH_LEARN_TEXT.en;
+  const fill = (s, v) => Object.entries(v).reduce((a, [k, x]) => a.split(`{${k}}`).join(x), s);
+  const rows = items.map((it) => {
+    const pct = Math.max(0, Math.min(100, Number(it.pct) || 0));
+    const amount = fill(T[it.unit] || T.values, { h: num(it.have, 0), n: num(it.need, 0) });
+    return `<li class="lrow"><div class="lhead"><span>${esc(T[it.id] || it.id)}</span><b>${pct} %</b></div>
+      <div class="lbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(T[it.id] || it.id)}"><i style="width:${pct}%"></i></div>
+      <small>${esc(pct >= 100 ? T.done : amount)}</small></li>`;
+  }).join("");
+  return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
+}
+
 class AmpereShiftCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
@@ -264,6 +297,7 @@ class AmpereShiftCard extends HTMLElement {
         </div>
         ${hist ? `<div class="hist"><div class="htitle">${shEsc(this._t("history"))}</div><table>
           <tr><th>${shEsc(this._t("h_day"))}</th><th>${shEsc(this._t("h_shift"))}</th><th>${shEsc(this._t("h_rel"))}</th><th>${shEsc(this._t("h_full"))}</th><th class="why">${shEsc(this._t("h_why"))}</th></tr>${hist}</table></div>` : ""}
+        ${shLearn(a.learning, this._lang(), shEsc, (v, d) => this._num(v, d))}
         ${this._resetRow(a.entities?.reset, a.reset_info)}
       </ha-card>${this._style()}`;
     this._bind();
@@ -317,6 +351,13 @@ class AmpereShiftCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      .learn { padding: 8px 18px 12px; }
+      .ltitle { font-weight: 600; margin-bottom: 6px; }
+      ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: .92em; }
+      .lbar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; margin: 3px 0 2px; }
+      .lbar i { display: block; height: 100%; background: ${SH_ACCENT}; border-radius: 3px; }
+      .lrow small { color: var(--secondary-text-color); font-size: .82em; }
       ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; color: var(--secondary-text-color); }
       .head { background: ${SH_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }

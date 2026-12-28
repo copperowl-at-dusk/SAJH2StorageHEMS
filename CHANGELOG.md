@@ -11,6 +11,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.
 - New card `ampere-solar-card`; sensors *Solar forecast 24 h* and *Effective peak power*.
 - **Manual backup reserve**: switch *Backup reserve automatic* and number *Backup reserve manual* (on-grid discharge limit 0x3644, 5–95 %); written with the SOC rules and written again at most every 10 min if changed elsewhere; controls in the grid charging card.
+- **Learning progress** in the cards (balance, grid charging, solar shift, solar forecast): one bar per learner with % and amount (days, values, sun positions) – day type 7 days, consumption profile 14, PV profile 7, daily load 14, release offset 14, error statistics 300 values per source, peak power 200 values, shading map by sun positions of the year, drift 365 days. Attribute `learning` on the sensors.
 - Dashboard file: new 4th tab *Solarprognose* with the solar card (48 h history).
 
 ## 2.1.0b2

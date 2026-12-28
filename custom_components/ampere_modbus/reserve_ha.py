@@ -61,6 +61,8 @@ class ReserveModel:
         self.manual_written: Optional[datetime] = None
         self._last_try: Optional[datetime] = None
         self._writing = False
+        self._dirty = False                       # a newer value arrived while writing
+        self._confirmed_soc: Optional[float] = None   # last value the inverter confirmed by read-back
         # Feedback of the inverter: grid state transitions and last seen limits.
         self._island_since: Optional[datetime] = None
         self._last_status: Optional[int] = None
@@ -112,30 +114,52 @@ class ReserveModel:
             raise_errors: True for a change by the user (the error goes back to the UI);
                 the poll path only records the error.
         """
-        if not self.manual or self.manual_soc is None or self._writing:
+        if not self.manual or self.manual_soc is None:
             return
-        current = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
-        if current is not None and abs(current - self.manual_soc) < 0.5:
-            return
-        if not getattr(self.hub, "write_enabled", False):
-            self.manual_error = "write_disabled"
+        if self._writing:
+            # A write is running: the newest value follows right after it (no lost change, no false "differs").
+            self._dirty = True
             self._notify()
             return
+        if not getattr(self.hub, "write_enabled", False):
+            current = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+            if current is None or abs(current - self.manual_soc) >= 0.5:
+                self.manual_error = "write_disabled"
+                self._notify()
+            return
         self._writing = True
-        self._last_try = dt_util.utcnow()
         try:
-            await self.hub.async_write_value("ongrid_discharge_depth", self.manual_soc)
-            self.manual_error = None
-            self.manual_written = dt_util.utcnow()
-            self._log("reserve_set", target=self.manual_soc)
-            _LOGGER.info("Backup reserve set by hand: on-grid discharge limit %s %%", self.manual_soc)
-        except Exception as err:  # noqa: BLE001 - range rule, verify or transport error
-            self.manual_error = str(err) or type(err).__name__
-            if raise_errors:
-                raise ha_error(err) from err
-            _LOGGER.warning("Backup reserve could not be written: %s", err)
+            while True:
+                self._dirty = False
+                target = self.manual_soc
+                current = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+                if target is None or not self.manual:
+                    break
+                if current is not None and abs(current - target) < 0.5:
+                    self._confirmed_soc = target
+                    break
+                self._last_try = dt_util.utcnow()
+                try:
+                    await self.hub.async_write_value("ongrid_discharge_depth", target)
+                    self.manual_error = None
+                    self.manual_written = dt_util.utcnow()
+                    self._confirmed_soc = target
+                    self._log("reserve_set", target=target)
+                    _LOGGER.info("Backup reserve set by hand: on-grid discharge limit %s %%", target)
+                except Exception as err:  # noqa: BLE001 - range rule, verify or transport error
+                    self.manual_error = str(err) or type(err).__name__
+                    if self._dirty:
+                        continue   # the user already chose another value: try that one
+                    if raise_errors:
+                        raise ha_error(err) from err
+                    _LOGGER.warning("Backup reserve could not be written: %s", err)
+                    break
+                # Changed again while writing: write the newest value as well.
+                if not self._dirty or self.manual_soc == target:
+                    break
         finally:
             self._writing = False
+            self._dirty = False
             self._notify()
 
     async def async_set_threshold(self, value: float) -> None:
@@ -168,7 +192,9 @@ class ReserveModel:
         # Manual reserve: write again if the inverter value was changed elsewhere (at most every 10 min).
         if self.manual and self.manual_soc is not None and not self._writing:
             cur = _num(d.get("ongrid_discharge_depth"))
-            due = self._last_try is None or dt_util.utcnow() - self._last_try >= REWRITE_EVERY
+            # A new target is written at once; a value changed elsewhere again at most every 10 min.
+            due = (self._last_try is None or self._confirmed_soc != self.manual_soc
+                   or dt_util.utcnow() - self._last_try >= REWRITE_EVERY)
             if cur is not None and abs(cur - self.manual_soc) >= 0.5 and due:
                 self.hass.async_create_task(self.async_apply())
 
@@ -204,18 +230,23 @@ class ReserveModel:
     def _watch_confirm(self, d: dict[str, Any]) -> None:
         """Log once when the inverter reports another value than the manual reserve."""
         cur = _num(d.get("ongrid_discharge_depth"))
-        if self._writing:
+        if self._writing or self._dirty or self.hub_pending("ongrid_discharge_depth"):
             return
         if not self.manual or self.manual_soc is None or cur is None:
             self._mismatch_logged = None
             return
-        if abs(cur - self.manual_soc) >= 0.5:
+        if abs(cur - self.manual_soc) >= 0.5 and self._confirmed_soc == self.manual_soc:
             # Once per target value, not on every failed rewrite.
             if self._mismatch_logged != self.manual_soc:
                 self._mismatch_logged = self.manual_soc
                 self._log("reserve_mismatch", target=self.manual_soc, actual=cur)
         else:
             self._mismatch_logged = None
+
+    def hub_pending(self, key: str) -> bool:
+        """True while the hub writes this register (from any entity or controller)."""
+        fn = getattr(self.hub, "write_pending", None)
+        return bool(fn(key)) if callable(fn) else False
 
     def _mode_stable(self, set_mode: Any) -> bool:
         """True once the set app mode has been the same for more than 6 minutes (one slow read cycle)."""
@@ -249,7 +280,7 @@ class ReserveModel:
             target = self.manual_soc if key == "ongrid_discharge_depth" and self.manual else None
             if target is None:
                 state = "read" if actual is not None else "missing"
-            elif self._writing:
+            elif self._writing or self._dirty or self.hub_pending(key):
                 state = "pending"
             elif actual is not None and abs(actual - target) < 0.5:
                 state = "ok"
@@ -259,7 +290,8 @@ class ReserveModel:
             if state == "ok" and self.manual_written:
                 row["confirmed"] = self.manual_written.isoformat()
             if state == "mismatch":
-                row["reason"] = self.manual_error or "changed"
+                # "Changed by another system" only if the inverter had confirmed exactly this target before.
+                row["reason"] = self.manual_error or ("changed" if self._confirmed_soc == target else "not_written")
             rows.append(row)
         read_at = self.limits_read_at()
         return {

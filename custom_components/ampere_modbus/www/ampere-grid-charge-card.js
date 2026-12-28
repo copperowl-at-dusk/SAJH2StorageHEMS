@@ -44,7 +44,7 @@ const GC_TEXT = {
     fb_title: "Rückmeldung Wechselrichter", fb_net: "Netz", fb_grid: "Netzbetrieb", fb_island: "Inselbetrieb – Stromausfall", fb_fault: "Störung", fb_other: "Zustand: {s}", st0: "Initialisierung", st1: "Warten", st2: "Läuft", st6: "Update", st7: "Test", st8: "Selbsttest", st9: "Neustart",
     fb_mode: "Betriebsart aktiv", fb_mode_set: "eingestellt: {m}", fb_soc: "Ladezustand {s} % · bei Stromausfall verfügbar ≈ {k}", fb_island_lbl: "Insel {v} %", fb_res_lbl: "Reserve {v} %",
     fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
-    fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
+    fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_not_written: "noch nicht geschrieben", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
     fb_r_upper: "Ladegrenze", fb_r_backup: "Reserve im Backup-Modus", fb_foot: "Zuletzt gelesen {t} · Grenzen alle 5 min, Netzzustand bei jeder Abfrage",
     m0: "Eigenverbrauch", m1: "Zeitsteuerung", m2: "Backup", m3: "Passiv", m14: "Alterungsmodus", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
     r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
@@ -82,7 +82,7 @@ const GC_TEXT = {
     fb_title: "Inverter feedback", fb_net: "Grid", fb_grid: "On grid", fb_island: "Off grid – power cut", fb_fault: "Fault", fb_other: "State: {s}", st0: "Initialising", st1: "Waiting", st2: "Running", st6: "Update", st7: "Test", st8: "Self-check", st9: "Reset",
     fb_mode: "Active app mode", fb_mode_set: "set: {m}", fb_soc: "State of charge {s} % · available in a power cut ≈ {k}", fb_island_lbl: "Off-grid {v} %", fb_res_lbl: "Reserve {v} %",
     fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
-    fb_mismatch: "differs", fb_changed: "changed by another system", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
+    fb_mismatch: "differs", fb_changed: "changed by another system", fb_not_written: "not written yet", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
     fb_r_upper: "Charge limit", fb_r_backup: "Reserve in backup mode", fb_foot: "Last read {t} · limits every 5 min, grid state at every poll",
     m0: "Self-use", m1: "Time mode", m2: "Backup", m3: "Passive", m14: "Ageing mode", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
     r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
@@ -120,7 +120,7 @@ const GC_TEXT = {
     fb_title: "逆变器反馈", fb_net: "电网", fb_grid: "并网运行", fb_island: "离网运行——停电", fb_fault: "故障", fb_other: "状态：{s}", st0: "初始化", st1: "等待", st2: "运行", st6: "升级", st7: "测试", st8: "自检", st9: "复位",
     fb_mode: "当前工作模式", fb_mode_set: "设定：{m}", fb_soc: "荷电状态 {s} % · 停电时可用 ≈ {k}", fb_island_lbl: "离网 {v} %", fb_res_lbl: "备用 {v} %",
     fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
-    fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
+    fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_not_written: "尚未写入", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
     fb_r_upper: "充电上限", fb_r_backup: "备用模式下的备用电量", fb_foot: "最近读取 {t} · 限值每 5 分钟，电网状态每次轮询",
     m0: "自发自用", m1: "时段模式", m2: "备用", m3: "被动", m14: "老化模式", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
     r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
@@ -158,7 +158,7 @@ const GC_TEXT = {
     fb_title: "インバーターからの応答", fb_net: "系統", fb_grid: "系統連系運転", fb_island: "自立運転 – 停電", fb_fault: "異常", fb_other: "状態：{s}", st0: "初期化", st1: "待機", st2: "運転", st6: "更新", st7: "テスト", st8: "自己診断", st9: "リセット",
     fb_mode: "有効な運転モード", fb_mode_set: "設定：{m}", fb_soc: "充電率 {s} % · 停電時に使用可能 ≈ {k}", fb_island_lbl: "自立 {v} %", fb_res_lbl: "残量 {v} %",
     fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
-    fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
+    fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_not_written: "まだ書き込まれていません", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
     fb_r_upper: "充電上限", fb_r_backup: "バックアップモードの残量", fb_foot: "最終読み取り {t} · 限度は 5 分ごと、系統状態は毎回のポーリング",
     m0: "自家消費", m1: "時間モード", m2: "バックアップ", m3: "パッシブ", m14: "劣化モード", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
     r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
@@ -327,7 +327,13 @@ class AmpereGridChargeCard extends HTMLElement {
   /** Set one number entity from a slider. */
   _setNumber(key, value) {
     const id = this._attrs?.entities?.[key];
-    if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
+    if (!id) return;
+    // The slider reports the end of a drag more than once (change, pointer up, blur): send each value once.
+    const v = Number(value), now = Date.now(), last = (this._sent ||= {})[key];
+    if (last && last.v === v && now - last.t < 3000) return;
+    this._sent[key] = { v, t: now };
+    this._error = null;
+    this._call("number", "set_value", { entity_id: id, value: v });
   }
 
   /** Switch predictive charging on or off. */
@@ -515,6 +521,7 @@ class AmpereGridChargeCard extends HTMLElement {
       return `<span class="fbmuted">${gcEsc(this._t({ pending: "fb_pending", missing: "fb_missing" }[r.state] || "fb_read"))}</span>`;
     };
     const why = rows.filter((r) => r.state === "mismatch").map((r) => r.reason === "changed" ? this._t("fb_changed")
+      : r.reason === "not_written" ? this._t("fb_not_written")
       : r.reason === "write_disabled" ? this._t("r_locked") : this._t("r_err", { e: r.reason })).join(" ");
     const trs = rows.map((r) => `<tr><td>${gcEsc(this._t(names[r.key]))}<small>${gcEsc(r.address)}</small></td>
       <td class="n">${r.target == null ? "–" : gcEsc(this._num(r.target, 0, "%"))}</td><td class="n">${r.actual == null ? "–" : gcEsc(this._num(r.actual, 0, "%"))}</td><td class="n">${st(r)}</td></tr>`).join("");

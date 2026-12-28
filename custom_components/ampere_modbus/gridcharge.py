@@ -501,7 +501,9 @@ class GridChargeController:
     def _detect_override(self) -> bool:
         """Has another system (e.g. the EKD HEMS) overwritten our values?"""
         d = self.hub.data or {}
-        changed = [k for k, v in self._written.items() if k in d and d[k] is not None and int(d[k]) != v]
+        # Registers with a write running (ours or a user's change) are not compared: no false "override".
+        changed = [k for k, v in self._written.items()
+                   if k in d and d[k] is not None and int(d[k]) != v and not self.hub.write_pending(k)]
         if not changed:
             return False
         # Step back: switch control off and forget our window.

@@ -345,7 +345,15 @@ class AmpereShiftCard extends HTMLElement {
     }));
     r.querySelectorAll('input[type="range"]').forEach((el) => {
       const key = el.dataset.key;
-      const send = () => { this._dragging = false; if (ids[key]) this._call("number", "set_value", { entity_id: ids[key], value: Number(el.value) }); };
+      const send = () => {
+        this._dragging = false;
+        if (!ids[key]) return;
+        // Send each value once (change, pointer up and blur can all end the same drag).
+        const v = Number(el.value), now = Date.now(), last = (this._sent ||= {})[key];
+        if (last && last.v === v && now - last.t < 3000) return;
+        this._sent[key] = { v, t: now };
+        this._call("number", "set_value", { entity_id: ids[key], value: v });
+      };
       el.addEventListener("input", () => { this._dragging = true; const v = r.getElementById(`v-${key}`); if (v) v.textContent = this._num(el.value, Number(el.dataset.d), el.dataset.unit); });
       el.addEventListener("change", send);
       el.addEventListener("blur", () => { if (this._dragging) send(); });

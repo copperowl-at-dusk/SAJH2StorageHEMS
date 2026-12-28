@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.2.0b3. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.2.0b4. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -284,6 +284,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 - **locked** – never written (communication, protection, grid code, firmware).
 - Protective rules: charge limit 0x3646 > on-grid discharge limit 0x3644 + 5 and 0x3644 > off-grid limit 0x3645 + 5.
 - Every write is range-checked, uses read-modify-write for shared registers and is read back.
+- Quick changes of the same value (for example a slider moved twice in a row) are not lost: while a write runs, only the newest value is written right after it. While a value is being written it never counts as "changed by another system".
 
 ---
 

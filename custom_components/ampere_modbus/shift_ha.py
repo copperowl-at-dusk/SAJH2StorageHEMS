@@ -86,6 +86,7 @@ class ShiftController:
         self._unsubs: list = []
         self._stop_unsub = None
         self._busy = False
+        self._pending_tick = False
         self.reset_info: Optional[dict[str, str]] = None   # last reset: time and how (manual/auto)
 
     @property
@@ -302,10 +303,12 @@ class ShiftController:
     # ---------------------------------------------------------- tick
     async def _async_tick(self, *_: Any) -> None:
         """One step: close the old day, learn, decide, write."""
-        # Never run two ticks at the same time.
+        # Never run two ticks at the same time; a tick asked for meanwhile (e.g. a changed setting) runs right after.
         if self._busy:
+            self._pending_tick = True
             return
         self._busy = True
+        self._pending_tick = False
         try:
             now = dt_util.now()
             # A new day: move yesterday to the learning queue.
@@ -337,6 +340,9 @@ class ShiftController:
         finally:
             self._busy = False
             self._notify()
+        if self._pending_tick:
+            self._pending_tick = False
+            self.hass.async_create_task(self._async_tick())
 
     def _close_day(self) -> None:
         """Finish the previous day; it is learned from once its daily balance exists."""

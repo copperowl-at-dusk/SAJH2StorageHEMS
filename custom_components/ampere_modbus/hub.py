@@ -169,6 +169,10 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         # interval (pauses for KiwiGrid coexistence), blocks are still read at
         # the latest after interval × 1.2.
         _t0 = time.monotonic()
+        # Writes in progress per register key (coalescing, see async_write_value).
+        self._write_active: set[str] = set()
+        self._write_next: dict[str, Any] = {}
+        self._write_waiters: dict[str, asyncio.Future] = {}
         self.config_read_at = None   # last complete read of the settings blocks (UTC)
         self._group_read_at: dict[str, float] = {g: _t0 for g in ("static", "medium", "slow", "config")}
 
@@ -596,7 +600,56 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         self.data = data
         return out
 
+    def write_pending(self, key: str) -> bool:
+        """True while a write of this register is running or queued (callers skip comparisons then)."""
+        return key in self._write_active
+
     async def async_write_value(self, key: str, value: Any) -> Any:
+        """Write one register value; quick repeated changes of the same register are coalesced.
+
+        While a write of ``key`` runs, a newer value is not dropped and not queued
+        behind every intermediate value: only the newest one is written right after
+        the running write ("latest wins").  Callers that joined wait for the write
+        of the value that followed them and get its result or error.  Different
+        registers are written in call order as before.
+        """
+        if key in self._write_active:
+            self._write_next[key] = value
+            fut = self._write_waiters.get(key)
+            if fut is None or fut.done():
+                fut = asyncio.get_running_loop().create_future()
+                self._write_waiters[key] = fut
+            return await asyncio.shield(fut)
+        self._write_active.add(key)
+        first_error: Optional[BaseException] = None
+        result: Any = None
+        try:
+            try:
+                result = await self._async_write_value_once(key, value)
+            except Exception as err:  # noqa: BLE001 - re-raised below after the queued value
+                first_error = err
+            # Values that arrived during the write: write only the newest one.
+            while key in self._write_next:
+                newest = self._write_next.pop(key)
+                fut = self._write_waiters.pop(key, None)
+                try:
+                    res = await self._async_write_value_once(key, newest)
+                    if fut is not None and not fut.done():
+                        fut.set_result(res)
+                except Exception as err:  # noqa: BLE001 - goes to the caller of that value
+                    if fut is not None and not fut.done():
+                        fut.set_exception(err)
+        finally:
+            self._write_active.discard(key)
+            self._write_next.pop(key, None)
+            fut = self._write_waiters.pop(key, None)
+            if fut is not None and not fut.done():
+                fut.set_exception(WriteNotAllowedError(f"Write of {key} was cancelled"))
+        if first_error is not None:
+            raise first_error
+        return result
+
+    async def _async_write_value_once(self, key: str, value: Any) -> Any:
         """Write one register value with range check, read-modify-write and read-back.
 
         Args:

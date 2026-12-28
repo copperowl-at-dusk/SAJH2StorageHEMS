@@ -285,6 +285,7 @@
           "no_data": "无数据",
           "full": "已达目标",
           "waiting": "等待低价",
+          "enough": "电量充足",
           "planned": "已计划",
           "charging": "正在电网充电"
         }
@@ -359,6 +360,9 @@
       },
       "shift_active": {
         "name": "光伏充电延后控制"
+      },
+      "gridcharge_predictive": {
+        "name": "电网充电预测模式"
       }
     },
     "select": {
@@ -483,6 +487,9 @@
       },
       "gridcharge_price_offset": {
         "name": "电网充电价格附加"
+      },
+      "gridcharge_pred_margin": {
+        "name": "电网充电用电余量"
       },
       "shift_brake_kw": {
         "name": "光伏充电延后限制功率"

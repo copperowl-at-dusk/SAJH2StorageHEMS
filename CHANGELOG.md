@@ -2,6 +2,12 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.1.0b2
+- **Predictive grid charging (optional)**: new switch *Grid charging predictive* and number *Grid charging consumption margin*. The planner forecasts the state of charge up to the end of the known prices from the learned hourly consumption (14 days at home, absence days separately), PV (forecast or 7-day mean) and the on-grid discharge limit. Cheap neighbouring intervals are valued as a block in money (avoided grid energy at the later prices − cost − minimum spread per kWh bought). Without a profile, target charging applies.
+- **Per-interval thresholds** in the grid charging card: stepped "pays off up to" line, intervals below their own threshold marked, criterion at the cheapest coming interval; forecast state of charge with and without the plan.
+- Daily balance stores the hourly consumption profile (survives restarts; re-learn clears it).
+- New plan state *Battery lasts* (`enough`).
+
 ## 2.1.0b1
 - **New card `ampere-overview-card`**: what the battery does now and why; chart of PV, house, battery and grid power with the state of charge over 12/24/48 h; grid charge windows and solar brake phases shaded; totals for the period (charged, of which from the grid, discharged, import, export, PV); event list with reasons.
 - **Activity log**: grid charging and solar shifting record every decision with its reason (start, change, end, override by another system, daily decision, brake, release, learning, reset, problems, restarts). Kept for 7 days and across restarts. New sensor *Activity log*.

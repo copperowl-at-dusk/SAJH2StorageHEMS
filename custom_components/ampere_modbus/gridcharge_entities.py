@@ -34,6 +34,7 @@ NUMBERS = (
     ("efficiency", "%", 60.0, 100.0, 1.0, "mdi:percent"),
     ("pv_credit", "%", 0.0, 100.0, 5.0, "mdi:solar-power"),
     ("price_offset", "ct/kWh", -20.0, 40.0, 0.1, "mdi:plus-minus-variant"),
+    ("pred_margin", "%", 0.0, 50.0, 5.0, "mdi:chart-bell-curve-cumulative"),
 )
 
 
@@ -117,6 +118,27 @@ class GridChargeActiveSwitch(_Base, SwitchEntity):
         await self._set("active", False)
 
 
+class GridChargePredictiveSwitch(_Base, SwitchEntity):
+    """Predictive charging: decide from the forecast state of charge instead of the gap to the target."""
+
+    def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
+        """Set up the entity: controller, unique id, device and icon."""
+        super().__init__(ctl, entry_id, platform_name, device_info, "predictive", "mdi:crystal-ball")
+
+    @property
+    def is_on(self) -> bool:
+        """True while predictive charging is on."""
+        return bool(self.ctl.settings.get("predictive"))
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Switch predictive charging on."""
+        await self._set("predictive", True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Back to target charging."""
+        await self._set("predictive", False)
+
+
 class GridChargeNumber(_Base, NumberEntity):
     """One numeric grid charging setting."""
 
@@ -177,7 +199,8 @@ class GridChargePlanSensor(_Base, SensorEntity):
             ent = er.async_get(self.hass)
             ids = {}
             # Own settings entities.
-            for key, domain in (("mode", "select"), ("active", "switch"), *((n[0], "number") for n in NUMBERS)):
+            for key, domain in (("mode", "select"), ("active", "switch"), ("predictive", "switch"),
+                                *((n[0], "number") for n in NUMBERS)):
                 eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_gridcharge_{key}")
                 if eid:
                     ids[key] = eid

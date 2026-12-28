@@ -69,6 +69,8 @@ SETTINGS_DEFAULTS: dict[str, Any] = {
     "efficiency": 90.0,     # %
     "pv_credit": 50.0,      # %
     "price_offset": 0.0,    # ct/kWh surcharge on the Tibber price
+    "predictive": False,    # forecast the state of charge from the learned consumption
+    "pred_margin": 10.0,    # %, safety margin on the learned consumption
 }
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "price_limit": (-20.0, 100.0),
@@ -78,6 +80,7 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "efficiency": (60.0, 100.0),
     "pv_credit": (0.0, 100.0),
     "price_offset": (-20.0, 40.0),
+    "pred_margin": (0.0, 50.0),
 }
 
 
@@ -151,6 +154,29 @@ class GridChargeController:
         return {"need_kwh": round(r.need_kwh, 2), "grid_kwh": round(r.grid_kwh, 2),
                 "price": r.current_price, "avg_price": r.avg_price, "threshold": r.threshold,
                 "mode": self.settings["mode"], "target_soc": self.settings["target_soc"], "soc": self._soc()}
+
+    def _predictive_input(self) -> dict[str, Any]:
+        """Inputs of predictive charging: profile, discharge floor, absence and PV forecast.
+
+        Missing parts are left out; without a profile the planner falls back to
+        target charging and says so.
+        """
+        if not self.settings.get("predictive"):
+            return {}
+        out: dict[str, Any] = {"predictive": True, "margin": float(self.settings["pred_margin"]) / 100.0}
+        balance = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("balance")
+        if balance is not None:
+            out["profile"] = balance.profile
+            out["absent"] = bool(balance.absent_now())
+        # The battery stops discharging at the on-grid discharge limit (0x3644).
+        floor = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+        if floor is not None and 0 <= floor <= 100:
+            out["discharge_floor"] = floor
+        # PV forecast from the forecast interface, if fresh.
+        series = self.forecast.get("pv_kw") if self.forecast is not None else None
+        if series is not None:
+            out["pv_at"] = series.at
+        return out
 
     def _log_problem(self) -> None:
         """Record a control or price problem once it has lasted PROBLEM_DELAY (not every minute).
@@ -250,6 +276,8 @@ class GridChargeController:
         if key in SETTINGS_LIMITS:
             lo, hi = SETTINGS_LIMITS[key]
             value = max(lo, min(hi, float(value)))
+        if key == "predictive":
+            value = bool(value)
         if key == "active":
             value = bool(value)
             if value and not self.write_allowed:
@@ -383,6 +411,7 @@ class GridChargeController:
                 charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
                 min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
                 pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
+                **self._predictive_input(),
             ))
             await self._async_apply(now)
             try:
@@ -569,11 +598,14 @@ class GridChargeController:
         # A control or price problem replaces the plan text in the header.
         problem = self._control_error or self._price_error
         shown = [problem] if problem else r.parts
-        # Prices from one hour ago on; 1 marks planned intervals.
+        # Prices from one hour ago on; 1 marks planned intervals; then the interval's
+        # own "pays off up to" price (None for past intervals).
         horizon = now - timedelta(hours=1)
         sel = {s.start for s in r.selected}
-        prices = [[s.start.isoformat(), round(s.price, 2), 1 if s.start in sel else 0]
+        prices = [[s.start.isoformat(), round(s.price, 2), 1 if s.start in sel else 0, r.slot_thresholds.get(s.start)]
                   for s in self.slots if s.end > horizon]
+        # Forecast state of charge (predictive mode), one value per 15 minutes.
+        fc = lambda rows: [[t.isoformat(), v] for t, v in rows]  # noqa: E731
         step = int((self.slots[0].end - self.slots[0].start).total_seconds() // 60) if self.slots else None
         blk = lambda b: [b[0].isoformat(), b[1].isoformat()] if b else None  # noqa: E731
         return {
@@ -610,4 +642,11 @@ class GridChargeController:
             "interval_minutes": step,
             "price_source": "Tibber",
             "prices": prices,
+            "predictive": bool(self.settings.get("predictive")),
+            "predictive_used": r.predictive,
+            "pred_margin": self.settings.get("pred_margin"),
+            "soc_forecast": fc(r.soc_forecast),
+            "soc_forecast_base": fc(r.soc_forecast_base),
+            "empty_at": r.empty_at.isoformat() if r.empty_at else None,
+            "shortfall_kwh": r.shortfall_kwh,
         }

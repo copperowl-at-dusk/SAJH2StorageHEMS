@@ -285,6 +285,7 @@
           "no_data": "データなし",
           "full": "目標達成",
           "waiting": "安い価格を待機中",
+          "enough": "蓄電池で足りる",
           "planned": "計画済み",
           "charging": "系統から充電中"
         }
@@ -359,6 +360,9 @@
       },
       "shift_active": {
         "name": "太陽光充電シフトの制御"
+      },
+      "gridcharge_predictive": {
+        "name": "系統充電の予測モード"
       }
     },
     "select": {
@@ -483,6 +487,9 @@
       },
       "gridcharge_price_offset": {
         "name": "系統充電の価格加算"
+      },
+      "gridcharge_pred_margin": {
+        "name": "系統充電の消費マージン"
       },
       "shift_brake_kw": {
         "name": "太陽光充電シフトの抑制電力"

@@ -158,14 +158,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "条件（{why}）を満たす価格区間がありません。系統充電は行いません。",
     },
     "gc_charging": {
-        "de": "Lädt aus dem Netz bis {end} Uhr ({why}).",
-        "en": "Charging from the grid until {end} ({why}).",
+        "de": "Lädt aus dem Netz bis {end} Uhr – {why}.",
+        "en": "Charging from the grid until {end} – {why}.",
         "zh-Hans": "正在从电网充电，直到 {end}（{why}）。",
         "ja": "{end} まで系統から充電中（{why}）。",
     },
     "gc_planned": {
-        "de": "Nächste Netzladung {start}–{end} Uhr ({why}).",
-        "en": "Next grid charging {start}–{end} ({why}).",
+        "de": "Nächste Netzladung {start}–{end} Uhr – {why}.",
+        "en": "Next grid charging {start}–{end} – {why}.",
         "zh-Hans": "下次电网充电 {start}–{end}（{why}）。",
         "ja": "次回の系統充電 {start}–{end}（{why}）。",
     },
@@ -174,6 +174,36 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": " The cheap intervals cover only {energy} of {needed} kWh.",
         "zh-Hans": "低价时段仅能覆盖 {needed} kWh 中的 {energy} kWh。",
         "ja": "安い区間では {needed} kWh のうち {energy} kWh しか賄えません。",
+    },
+    "gc_pred_enough": {
+        "de": "Vorhersage: Der Speicher reicht bis zum Ende der bekannten Preise (tiefster Stand {soc} % um {at} Uhr). Es wird nicht aus dem Netz geladen.",
+        "en": "Forecast: the battery lasts until the end of the known prices (lowest {soc} % at {at}). No grid charging.",
+        "zh-Hans": "预测：电池电量足以维持到已知电价时段结束（最低 {soc} %，时间 {at}）。不进行电网充电。",
+        "ja": "予測：蓄電池は既知の価格の終わりまで持ちます（最低 {soc} %、{at}）。系統充電は行いません。",
+    },
+    "gc_pred_empty": {
+        "de": "Vorhersage: Der Speicher wäre um {at} Uhr leer, {kwh} kWh kämen dann aus dem Netz.",
+        "en": "Forecast: the battery would be empty at {at}; {kwh} kWh would then come from the grid.",
+        "zh-Hans": "预测：电池将在 {at} 耗尽，届时将有 {kwh} kWh 来自电网。",
+        "ja": "予測：蓄電池は {at} に空になり、{kwh} kWh を系統から買うことになります。",
+    },
+    "gc_pred_note": {
+        "de": "Vorhersage ohne Netzladen: Speicher um {at} Uhr leer, {kwh} kWh zu höheren Preisen aus dem Netz.",
+        "en": "Forecast without grid charging: battery empty at {at}, {kwh} kWh from the grid at higher prices.",
+        "zh-Hans": "不进行电网充电的预测：电池在 {at} 耗尽，{kwh} kWh 将以更高电价从电网获取。",
+        "ja": "系統充電なしの予測：{at} に蓄電池が空になり、{kwh} kWh を高い価格で系統から買うことになります。",
+    },
+    "gc_pred_keep": {
+        "de": "Vorhersage: Die Ladung ersetzt später teureren Netzstrom.",
+        "en": "Forecast: the charge replaces more expensive grid power later.",
+        "zh-Hans": "预测：本次充电将替代之后更贵的电网用电。",
+        "ja": "予測：この充電は後のより高い系統電力を置き換えます。",
+    },
+    "gc_pred_no_profile": {
+        "de": "(Vorausschauend: noch kein Verbrauchsprofil – es gilt das Ziel-Laden.)",
+        "en": "(Predictive: no consumption profile yet – target charging applies.)",
+        "zh-Hans": "（预测充电：尚无用电曲线——按目标荷电状态充电。）",
+        "ja": "（予測充電：消費プロファイルがまだないため、目標充電率で充電します。）",
     },
     # ------------------------------------------------------------ grid charging control
     "gc_no_tibber": {

@@ -22,6 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, stored_days_valid, summary
 from .const import DOMAIN
+from .soc_forecast import Profile, hourly_profile
 from .i18n import language_of, msg, render, render_all, t
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ class BalanceModel:
         # Last result, so a restart shows the learned days at once (no new learning phase).
         self._store = Store(hass, 1, f"{DOMAIN}.balance.{entry_id}")
         self.relearned: Optional[dict[str, str]] = None   # last re-learn: time and how (manual/auto)
+        self.profile: Optional[Profile] = None   # consumption/PV per hour of day (predictive charging)
         self._retry_unsub = None
 
     @property
@@ -100,6 +102,8 @@ class BalanceModel:
             stored = await self._store.async_load() or {}
             days = [DayBalance(**d) for d in stored.get("days") or []]
             self.relearned = stored.get("relearned")
+            # Consumption profile for predictive grid charging (optional in older stores).
+            self.profile = Profile.from_dict(stored.get("profile")) if stored.get("profile") else None
             if not stored_days_valid(days, dt_util.now().date()):
                 raise ValueError("implausible stored days")
         except Exception as err:  # noqa: BLE001 - any broken store means: learn again
@@ -120,6 +124,7 @@ class BalanceModel:
             "days": [d.as_dict() for d in self.days],
             "updated": self.updated.isoformat() if self.updated else None,
             "relearned": self.relearned,
+            "profile": self.profile.as_dict() if self.profile else None,
         })
 
     def _mark_relearned(self, how: str) -> None:
@@ -136,6 +141,7 @@ class BalanceModel:
         """Forget all learned days and evaluate the statistics again (reset button)."""
         _LOGGER.info("Daily balance: re-learning from the statistics (%s)", how)
         self.days, self.info, self.error, self.updated = [], summary([]), None, None
+        self.profile = None
         self._mark_relearned(how)
         await self._store.async_remove()
         self._notify()
@@ -258,6 +264,10 @@ class BalanceModel:
             return
         self.days = days
         self.info = summary(self.days)
+        # Hourly consumption and PV profile for predictive grid charging.
+        profile = hourly_profile(list(hours.values()), now.date(), {d.day for d in days if d.absent})
+        if profile is not None:
+            self.profile = profile
         self.error = None if self.days else msg("bl_no_days")
         if not self.days:
             self._schedule_retry()

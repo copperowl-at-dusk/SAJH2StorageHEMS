@@ -21,7 +21,7 @@ const SO_TEXT = {
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellit",
     quality: "Genauigkeit der Quellen", lead: "Vorlauf", error: "Fehler", factor: "Faktor", weight: "Gewicht", samples: "Werte",
     plant: "Anlage (gelernt)", kwp: "Wirksame Spitzenleistung", nominal: "Nennwert {v} kWp", drift: "Trend {v} %/Jahr",
-    plant_n: "{n} Messwerte, {r} verworfen (Schnee, Ausfall)", learning: "lernt noch",
+    drift_wait: "Trend erst nach einem Jahr Daten", plant_n: "{n} Messwerte, {r} verworfen (Schnee, Ausfall)", learning: "lernt noch",
     err_title: "Quelle nicht erreichbar", notFound: "Kein Sensor „Solarprognose“ gefunden. Bitte in den Optionen der Integration die eigene Solarprognose einschalten (ab Version 2.2.0b1).",
     hint: "Fett: Gewicht in der Metaprognose. Darunter der Fehler in % der Klarhimmel-Energie und der gelernte Korrekturfaktor.", no_data: "Noch keine Prognosedaten – der erste Abruf läuft.",
   },
@@ -32,7 +32,7 @@ const SO_TEXT = {
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellite",
     quality: "Accuracy of the sources", lead: "Lead", error: "Error", factor: "Factor", weight: "Weight", samples: "Samples",
     plant: "Plant (learned)", kwp: "Effective peak power", nominal: "Nominal {v} kWp", drift: "Trend {v} %/year",
-    plant_n: "{n} samples, {r} rejected (snow, outage)", learning: "still learning",
+    drift_wait: "trend after one year of data", plant_n: "{n} samples, {r} rejected (snow, outage)", learning: "still learning",
     err_title: "Source not reachable", notFound: "No “Solar forecast” sensor found. Switch on the own solar forecast in the integration options (version 2.2.0b1 or newer).",
     hint: "Bold: weight in the meta forecast. Below: the error in % of the clear-sky energy and the learned correction factor.", no_data: "No forecast data yet – the first request is running.",
   },
@@ -43,7 +43,7 @@ const SO_TEXT = {
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "卫星",
     quality: "数据源准确度", lead: "提前量", error: "误差", factor: "系数", weight: "权重", samples: "样本",
     plant: "电站（学习值）", kwp: "有效峰值功率", nominal: "额定 {v} kWp", drift: "趋势 {v} %/年",
-    plant_n: "{n} 个样本，{r} 个被剔除（积雪、故障）", learning: "仍在学习",
+    drift_wait: "需一年数据后显示趋势", plant_n: "{n} 个样本，{r} 个被剔除（积雪、故障）", learning: "仍在学习",
     err_title: "数据源无法访问", notFound: "未找到“光伏预测”传感器。请在集成选项中开启自有光伏预测（2.2.0b1 或更新版本）。",
     hint: "粗体：在综合预测中的权重。下方：误差（占晴空电量的百分比）和学习到的校正系数。", no_data: "尚无预测数据——首次获取正在进行。",
   },
@@ -54,7 +54,7 @@ const SO_TEXT = {
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "衛星",
     quality: "ソースの精度", lead: "先行時間", error: "誤差", factor: "係数", weight: "重み", samples: "件数",
     plant: "設備（学習値）", kwp: "実効ピーク出力", nominal: "定格 {v} kWp", drift: "傾向 {v} %/年",
-    plant_n: "{n} 件、{r} 件を除外（積雪・停止）", learning: "学習中",
+    drift_wait: "傾向は 1 年分のデータ後", plant_n: "{n} 件、{r} 件を除外（積雪・停止）", learning: "学習中",
     err_title: "ソースに接続できません", notFound: "「太陽光予測」センサーが見つかりません。統合のオプションで独自の太陽光予測をオンにしてください（2.2.0b1 以降）。",
     hint: "太字：統合予測での重み。下：晴天時エネルギーに対する誤差（%）と学習した補正係数。", no_data: "予測データはまだありません。最初の取得中です。",
   },
@@ -222,7 +222,7 @@ class AmpereSolarCard extends HTMLElement {
         ${this._quality(a)}
         <div class="sec plant"><div class="rtitle">${soEsc(this._t("plant"))}</div>
           <div class="kpi wide"><span>${soEsc(this._t("kwp"))}</span><b>${soEsc(this._num(a.kwp_effective, 2))}</b><small>± ${soEsc(this._num(a.kwp_sigma, 2))} kWp</small></div>
-          <div class="hint">${soEsc(this._t("nominal", { v: this._num(a.kwp_nominal, 1) }))} · ${soEsc(this._t("drift", { v: this._num(Math.abs(Number(a.drift_pct_per_year)) < 0.05 ? 0 : a.drift_pct_per_year, 1) }))} · ${soEsc(this._t("plant_n", { n: a.plant_samples ?? 0, r: a.plant_rejected ?? 0 }))}</div>
+          <div class="hint">${soEsc(this._t("nominal", { v: this._num(a.kwp_nominal, 1) }))} · ${soEsc((a.drift_pct_per_year == null ? this._t("drift_wait") : this._t("drift", { v: this._num(a.drift_pct_per_year, 1) })))} · ${soEsc(this._t("plant_n", { n: a.plant_samples ?? 0, r: a.plant_rejected ?? 0 }))}</div>
         </div>
         ${errs.length ? `<div class="err">${soEsc(this._t("err_title"))}: ${errs.map(([n, e]) => `${soEsc(this._t(n))} (${soEsc(e)})`).join(", ")}</div>` : ""}
       </ha-card>${this._style()}`;

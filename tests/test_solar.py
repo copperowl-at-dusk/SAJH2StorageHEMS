@@ -173,6 +173,33 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(sl.PlantFilter.from_dict(f.as_dict(), 8.0).k, 7.9)
         self.assertEqual(sl.PlantFilter.from_dict({"k": 99}, 8.0).k, 8.0)
 
+    def test_band_from_meta_errors(self):
+        """With enough samples the band follows the meta forecast's own errors."""
+        src, meta = sl.Stat(), sl.Stat()
+        k = 0
+        for i in range(100):
+            k += 15
+            src.update(0.5, 0.5 + (0.05 if i % 2 else -0.05), 1.0, k)
+            meta.update(0.5, 0.5 + (0.3 if i % 2 else -0.3), 1.0, k)
+        narrow = sl.combine({"a": 0.5}, {"a": src}, 1.0)
+        wide = sl.combine({"a": 0.5}, {"a": src}, 1.0, meta)
+        self.assertGreater(wide["p90"] - wide["p10"], narrow["p90"] - narrow["p10"])
+
+    def test_drift_only_after_a_year(self):
+        """The drift is not reported before one year of samples."""
+        f = sl.PlantFilter(k=8.0)
+        f.update(1.6, 0.2, 15)
+        self.assertIsNone(f.drift_per_year)
+        f.update(1.6, 0.2, 15 + 366 * 1440)
+        self.assertIsNotNone(f.drift_per_year)
+
+    def test_bias_prior_pulls_to_one(self):
+        """Three samples of a 20 % low source move the factor only part of the way."""
+        st = sl.Stat()
+        for k in (15, 30, 45):
+            st.update(1.0, 0.8, 1.0, k)
+        self.assertTrue(0.82 < st.a < 0.95, st.a)
+
     def test_shading_map(self):
         """A shaded sun position learns its factor; unknown cells stay 1."""
         sh = sl.Shading()

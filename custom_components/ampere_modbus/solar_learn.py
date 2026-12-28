@@ -76,9 +76,9 @@ class Stat:
     @property
     def a(self) -> float:
         """Bias factor, kept in 0.5 … 1.6 and pulled to 1 while there are few samples."""
-        if self.sff <= 0:
-            return 1.0
-        raw = (self.sfy + PRIOR_N * 0.01) / (self.sff + PRIOR_N * 0.01)
+        # Prior: PRIOR_N samples with factor 1 and a typical normalised forecast² of 0.1.
+        prior = PRIOR_N * 0.1
+        raw = (self.sfy + prior) / (self.sff + prior)
         return max(0.5, min(1.6, raw))
 
     @property
@@ -145,6 +145,7 @@ class PlantFilter:
 
     Q_K = 4e-6                # random walk of k per day (kWp²)
     Q_D = 1e-11               # random walk of d per day
+    first: Optional[int] = None   # key of the first accepted sample (drift needs a long span)
 
     def predict(self, now_key: int) -> None:
         """Move the state to ``now_key`` (days since the last update)."""
@@ -166,12 +167,14 @@ class PlantFilter:
         """Use one measurement; returns False if it was rejected as implausible."""
         self.predict(now_key)
         expected = self.k * h
-        # Snow, outage or curtailment: far below the model with good sun.
-        if y < 0.3 * expected or y > 1.8 * expected:
+        # Measurement noise: satellite about 8 % per quarter, inflated ×4 in variance because the
+        # satellite errors are correlated over hours and days (else σ_k becomes falsely small).
+        r = 4.0 * ((0.08 * expected) ** 2 + 0.005 ** 2)
+        s = h * h * self.p11 + r
+        # Snow, outage or curtailment: far off the model (coarse gate) or beyond 3 σ of the innovation.
+        if y < 0.3 * expected or y > 1.8 * expected or (self.n >= 20 and abs(y - expected) > 3.0 * math.sqrt(s)):
             self.rejected += 1
             return False
-        r = (0.08 * expected) ** 2 + 0.005 ** 2      # measurement noise: satellite about 8 %
-        s = h * h * self.p11 + r
         k1, k2 = self.p11 * h / s, self.p12 * h / s
         innov = y - expected
         self.k += k1 * innov
@@ -181,6 +184,8 @@ class PlantFilter:
         p22 = self.p22 - k2 * h * self.p12
         self.p11, self.p12, self.p22 = p11, p12, max(p22, 1e-14)
         self.n += 1
+        if self.first is None:
+            self.first = now_key
         return True
 
     @property
@@ -189,21 +194,24 @@ class PlantFilter:
         return math.sqrt(max(0.0, self.p11))
 
     @property
-    def drift_per_year(self) -> float:
-        """Drift of the peak power in % per year."""
-        return self.d * 365.0 / self.k * 100.0 if self.k else 0.0
+    def drift_per_year(self) -> Optional[float]:
+        """Drift of the peak power in % per year; None before one year of data (seasons dominate)."""
+        if self.first is None or self.t is None or (self.t - self.first) < 365 * 1440 or not self.k:
+            return None
+        return self.d * 365.0 / self.k * 100.0
 
     def as_dict(self) -> dict[str, Any]:
         """Plain dict for the store."""
         return {"k": self.k, "d": self.d, "p11": self.p11, "p12": self.p12, "p22": self.p22,
-                "t": self.t, "n": self.n, "rejected": self.rejected}
+                "t": self.t, "n": self.n, "rejected": self.rejected, "first": self.first}
 
     @classmethod
     def from_dict(cls, d: Any, k0: float) -> "PlantFilter":
         """Filter from the store, or a fresh one starting at ``k0`` kWp."""
         try:
             f = cls(float(d["k"]), float(d["d"]), float(d["p11"]), float(d["p12"]), float(d["p22"]),
-                    int(d["t"]) if d.get("t") is not None else None, int(d.get("n", 0)), int(d.get("rejected", 0)))
+                    int(d["t"]) if d.get("t") is not None else None, int(d.get("n", 0)), int(d.get("rejected", 0)),
+                    int(d["first"]) if d.get("first") is not None else None)
             if not (0.2 * k0 <= f.k <= 3 * k0):
                 raise ValueError("implausible")
             return f
@@ -257,8 +265,8 @@ def model_energy_per_kwp(plant: Plant, t: datetime, poa: float, temp: Optional[f
     return e
 
 
-def combine(forecasts: dict[str, Optional[float]], stats: dict[str, Stat], cs: float
-            ) -> Optional[dict[str, float]]:
+def combine(forecasts: dict[str, Optional[float]], stats: dict[str, Stat], cs: float,
+            meta_stat: Optional[Stat] = None) -> Optional[dict[str, float]]:
     """Meta forecast of one quarter hour from the sources' forecasts (kWh).
 
     Each source is bias-corrected (× a) and weighted with 1 / error variance;
@@ -278,8 +286,11 @@ def combine(forecasts: dict[str, Optional[float]], stats: dict[str, Stat], cs: f
     if den <= 0:
         return None
     p50 = num / den
-    # Combined variance; at least 30 % of the best source (errors are partly shared).
+    # Band: from the measured errors of the meta forecast itself once there are enough of them;
+    # before that the best source's variance (sources share the weather models, so their
+    # errors are correlated and averaging does not shrink the error much).
     best = min((stats.get(s) or Stat()).var for s, f in forecasts.items() if f is not None)
-    sigma = math.sqrt(max(1.0 / den, 0.3 * best)) * cs
+    var = meta_stat.var if meta_stat is not None and meta_stat.n >= 50 else best
+    sigma = math.sqrt(max(var, 0.5 * best)) * cs
     hi = max(cs * 1.3, p50)
     return {name: max(0.0, min(hi, p50 + z * sigma)) for name, z in Z.items()}

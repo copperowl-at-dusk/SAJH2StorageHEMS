@@ -69,6 +69,8 @@ EVERY = {"open_meteo": timedelta(minutes=30), "forecast_solar": timedelta(minute
          "solcast": timedelta(minutes=105), "satellite": timedelta(minutes=30)}
 SOLCAST_PER_DAY = 8
 STORE_VERSION = 1
+PLANT_DELAY = timedelta(hours=3)     # the satellite value of a quarter arrives 20 min … 2 h late
+SAVE_DELAY = 900                     # seconds; the store is about 1 MB, written at most every 15 min
 
 
 class SolarForecast:
@@ -88,15 +90,16 @@ class SolarForecast:
         self.solcast_site = (data.get(CONF_SOLCAST_SITE) or "").strip() or None
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}")
         # Archive: source → lead class → key → value (open_meteo: [poa, temp, wind]; others: kWh).
-        self.archive: dict[str, list[dict[int, Any]]] = {s: [{}, {}, {}] for s in src.SOURCES}
+        # Each entry is [value, lead hours]; per class the forecast nearest to the class middle is kept.
+        self.archive: dict[str, list[dict[int, Any]]] = {s: [{}, {}, {}] for s in (*src.SOURCES, "meta")}
         self.latest: dict[str, dict[int, Any]] = {s: {} for s in src.SOURCES}
-        self.solcast_band: dict[int, tuple[float, float]] = {}
         self.measured: dict[int, float] = {}          # key → kWh (closed quarters)
         self.satellite: dict[int, float] = {}         # key → W/m²
-        self.stats: dict[str, list[Stat]] = {s: [Stat(), Stat(), Stat()] for s in src.SOURCES}
+        self.stats: dict[str, list[Stat]] = {s: [Stat(), Stat(), Stat()] for s in (*src.SOURCES, "meta")}
         self.filter = PlantFilter(k=self.plant.kwp_nominal)
         self.shading = Shading()
         self.last_eval: Optional[int] = None
+        self.last_plant_eval: Optional[int] = None
         self.fetched: dict[str, Optional[datetime]] = {s: None for s in (*src.SOURCES, "satellite")}
         self.errors: dict[str, Optional[str]] = {s: None for s in (*src.SOURCES, "satellite")}
         self.solcast_calls: dict[str, int] = {}       # UTC date → requests
@@ -180,7 +183,7 @@ class SolarForecast:
                 self._publish(now)
                 self._published = now
             self._prune(now)
-            self._store.async_delay_save(self._to_store, 60)
+            self._store.async_delay_save(self._to_store, SAVE_DELAY)
         except Exception:  # the forecast must never break the integration
             _LOGGER.exception("Solar forecast cycle failed")
         finally:
@@ -215,7 +218,7 @@ class SolarForecast:
         if self._due("open_meteo", now):
             jobs.append(("open_meteo", src.open_meteo_url(p.lat, p.lon, p.tilt, p.azimuth, HORIZON_H), None))
         if self._due("forecast_solar", now):
-            jobs.append(("forecast_solar", src.forecast_solar_url(p.lat, p.lon, p.tilt, p.azimuth, p.kwp_nominal), None))
+            jobs.append(("forecast_solar", src.forecast_solar_url(p.lat, p.lon, round(p.tilt), round(p.azimuth), p.kwp_nominal), None))
         if self._due("satellite", now):
             jobs.append(("satellite", src.open_meteo_satellite_url(p.lat, p.lon, p.tilt, p.azimuth, now), None))
         if self.solcast_key and self.solcast_site and self._due("solcast", now) and self._solcast_allowed(now):
@@ -258,18 +261,32 @@ class SolarForecast:
         elif name == "forecast_solar":
             series = src.parse_forecast_solar(data)
         else:
-            series, band = src.parse_solcast(data)
-            self.solcast_band = {key(t): b for t, b in band.items()}
+            series, _band = src.parse_solcast(data)
         latest: dict[int, Any] = {}
         for t, v in series.items():
             if t + QUARTER <= now:
                 continue                 # past quarters are no forecast
             k = key(t)
             latest[k] = v
-            c = lead_class((t - now).total_seconds() / 3600.0)
-            if c is not None:
-                self.archive[name][c][k] = v
+            self._file(name, t, now, v)
         self.latest[name] = latest
+
+    def _file(self, name: str, t: datetime, now: datetime, value: Any) -> None:
+        """Archive a forecast value; per lead class the one nearest the class middle stays.
+
+        Night quarters are not archived (nothing to learn there).
+        """
+        p = self.plant
+        if geo.clear_sky_poa(t + QUARTER / 2, p.lat, p.lon, p.tilt, p.azimuth) <= 0:
+            return
+        lead = (t - now).total_seconds() / 3600.0
+        c = lead_class(lead)
+        if c is None:
+            return
+        middle = sum(LEADS[c]) / 2.0
+        old = self.archive[name][c].get(key(t))
+        if old is None or abs(lead - middle) < abs(float(old[1]) - middle):
+            self.archive[name][c][key(t)] = [value, round(lead, 2)]
 
     # ------------------------------------------------------------------ learning
     def _energy(self, name: str, value: Any, t: datetime) -> Optional[float]:
@@ -297,9 +314,31 @@ class SolarForecast:
             # Weather error of each source and lead class.
             for name in src.SOURCES:
                 for c in range(len(LEADS)):
-                    f = self._energy(name, self.archive[name][c].get(k), t)
+                    f = self._energy(name, (self.archive[name][c].get(k) or [None])[0], t)
                     if f is not None:
                         self.stats[name][c].update(f, y, cs, k)
+            # The meta forecast itself (its errors give the band).
+            for c in range(len(LEADS)):
+                m = self.archive["meta"][c].get(k)
+                if m is not None:
+                    self.stats["meta"][c].update(float(m[0]), y, cs, k)
+        self._evaluate_plant(now)
+
+    def _evaluate_plant(self, now: datetime) -> None:
+        """Plant model from quarters older than PLANT_DELAY (the satellite value must be there)."""
+        p = self.plant
+        limit = key(now - PLANT_DELAY)
+        for k in sorted(self.measured):
+            if k > limit:
+                break
+            if self.last_plant_eval is not None and k <= self.last_plant_eval:
+                continue
+            self.last_plant_eval = k
+            t = from_key(k)
+            y = self.measured[k]
+            elev, az = geo.sun_position(t + QUARTER / 2, p.lat, p.lon)
+            if elev < MIN_ELEV:
+                continue
             # Plant: measured against the satellite irradiance.
             poa = self.satellite.get(k)
             if poa is not None and poa >= 150:
@@ -316,8 +355,8 @@ class SolarForecast:
         """Temperature and wind of a quarter from the newest Open-Meteo forecast that has it."""
         for c in range(len(LEADS)):
             v = self.archive["open_meteo"][c].get(k)
-            if v:
-                return v[1], v[2]
+            if v and v[0]:
+                return v[0][1], v[0][2]
         return None, None
 
     def _build_meta(self, now: datetime) -> None:
@@ -335,27 +374,45 @@ class SolarForecast:
             c = lead_class(max(0.0, (t - now).total_seconds() / 3600.0)) or 0
             fc = {name: self._energy(name, self.latest[name].get(k), t) for name in src.SOURCES}
             stats = {name: self.stats[name][c] for name in src.SOURCES}
-            out = combine(fc, stats, cs)
+            out = combine(fc, stats, cs, self.stats["meta"][c])
             if out is not None:
                 meta[k] = out
+                self._file("meta", t, now, out["p50"])
         self.meta = meta
 
+    def has_data(self) -> bool:
+        """True while at least one source delivered a forecast for the coming daylight hours."""
+        now_k = key(dt_util.utcnow())
+        return any(k >= now_k for name in src.SOURCES for k in self.latest[name])
+
     def _publish(self, now: datetime) -> None:
-        """Hand the P50 power series to the forecast interface (used by grid charging)."""
-        if self.forecast_input is None or not self.meta:
+        """Hand the P50 power series to the forecast interface (used by grid charging).
+
+        An external forecast sent with ``set_forecast`` within the last 6 hours is not
+        overwritten; without any source data nothing is published.  The series ends
+        at the first daylight quarter without a forecast (no invented zeros).
+        """
+        if self.forecast_input is None or not self.meta or not self.has_data():
+            return
+        current = getattr(self.forecast_input, "series", {}).get("pv_kw")
+        if current is not None and current.source != "ampere_meta" and now - current.received < timedelta(hours=6):
             return
         keys = sorted(self.meta)
         values = []
         for k in range(keys[0], keys[-1] + 15, 15):
             m = self.meta.get(k)
-            values.append(round(m["p50"] * 4.0, 3) if m else 0.0)
+            if m is None:
+                break
+            values.append(round(m["p50"] * 4.0, 3))
+        if not values:
+            return
         series = Series(start=from_key(keys[0]).astimezone(dt_util.DEFAULT_TIME_ZONE), step=QUARTER,
                         values=values, received=dt_util.now(), source="ampere_meta")
         self.hass.async_create_task(self.forecast_input.async_update({"pv_kw": series}))
 
     def low_at(self, moment: datetime) -> Optional[float]:
-        """Cautious PV power (P25, kW) at a moment, for predictive grid charging."""
-        m = self.meta.get(key(geo.floor_quarter(moment)))
+        """Cautious PV power (P25, kW) at a moment, for predictive grid charging (None without data)."""
+        m = self.meta.get(key(geo.floor_quarter(moment))) if self.has_data() else None
         return round(m["p25"] * 4.0, 3) if m else None
 
     def _prune(self, now: datetime) -> None:
@@ -376,7 +433,8 @@ class SolarForecast:
             "measured": enc(self.measured), "satellite": enc(self.satellite),
             "stats": {n: [s.as_dict() for s in st] for n, st in self.stats.items()},
             "filter": self.filter.as_dict(), "shading": self.shading.cells,
-            "last_eval": self.last_eval, "solcast_calls": self.solcast_calls,
+            "last_eval": self.last_eval, "last_plant_eval": self.last_plant_eval,
+            "solcast_calls": self.solcast_calls, "geometry": self._geometry(),
             "fetched": {n: t.isoformat() if t else None for n, t in self.fetched.items()},
             "latest": {n: enc(v) for n, v in self.latest.items()},
         }
@@ -389,8 +447,12 @@ class SolarForecast:
             _LOGGER.warning("Solar forecast store unreadable, starting empty", exc_info=True)
             d = {}
         dec = lambda m: {int(k): v for k, v in (m or {}).items()}  # noqa: E731
+        if d and d.get("geometry") != self._geometry():
+            # Tilt, azimuth or peak power changed: what was learned no longer fits.
+            _LOGGER.info("Solar forecast: module plane changed, learning again")
+            d = {"fetched": d.get("fetched"), "solcast_calls": d.get("solcast_calls")}
         try:
-            for n in src.SOURCES:
+            for n in (*src.SOURCES, "meta"):
                 classes = (d.get("archive") or {}).get(n) or [{}, {}, {}]
                 self.archive[n] = [dec(c) for c in classes[:3]] + [{}] * (3 - len(classes[:3]))
                 self.stats[n] = [Stat.from_dict(x) for x in ((d.get("stats") or {}).get(n) or [{}, {}, {}])[:3]]
@@ -402,11 +464,16 @@ class SolarForecast:
             self.filter = PlantFilter.from_dict(d.get("filter"), self.plant.kwp_nominal)
             self.shading = Shading({str(k): list(v) for k, v in (d.get("shading") or {}).items()})
             self.last_eval = d.get("last_eval")
+            self.last_plant_eval = d.get("last_plant_eval")
             self.solcast_calls = dict(d.get("solcast_calls") or {})
             for n, t in (d.get("fetched") or {}).items():
                 self.fetched[n] = dt_util.parse_datetime(t) if t else None
         except Exception:  # noqa: BLE001 - a broken store means: learn again
             _LOGGER.warning("Solar forecast store broken, starting empty", exc_info=True)
+
+    def _geometry(self) -> list[float]:
+        """Module plane and nominal peak power; a change resets the learned state."""
+        return [self.plant.tilt, self.plant.azimuth, self.plant.kwp_nominal]
 
     # ------------------------------------------------------------------ view
     def quality(self) -> dict[str, Any]:
@@ -481,14 +548,18 @@ class SolarForecastSensor(SensorEntity):
         since = key(now - timedelta(hours=48))
         measured = [[local(k), round(v * 4, 3)] for k, v in sorted(c.measured.items()) if k >= since]
         midnight = dt_util.start_of_local_day()
+        # Today: measured so far plus the forecast for the rest of the day.
+        done_today = sum(v for k, v in c.measured.items() if key(midnight) <= k < key(now))
         return {
             "ampere_solar": True,
             "series": series, "sources": sources, "measured": measured,
-            "today_kwh": c.energy_between(midnight, midnight + timedelta(days=1)),
+            "today_kwh": round(done_today + c.energy_between(now, midnight + timedelta(days=1)), 2),
+            "today_rest_kwh": c.energy_between(now, midnight + timedelta(days=1)),
             "tomorrow_kwh": c.energy_between(midnight + timedelta(days=1), midnight + timedelta(days=2)),
             "quality": c.quality(),
             "kwp_effective": round(c.filter.k, 3), "kwp_sigma": round(c.filter.k_sigma, 3),
-            "kwp_nominal": c.plant.kwp_nominal, "drift_pct_per_year": round(c.filter.drift_per_year, 2),
+            "kwp_nominal": c.plant.kwp_nominal,
+            "drift_pct_per_year": round(c.filter.drift_per_year, 2) if c.filter.drift_per_year is not None else None,
             "plant_samples": c.filter.n, "plant_rejected": c.filter.rejected,
             "tilt": c.plant.tilt, "azimuth": c.plant.azimuth,
             "errors": {n: e for n, e in c.errors.items() if e},
@@ -526,5 +597,6 @@ class SolarPeakPowerSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Uncertainty, drift and samples."""
         f = self.ctl.filter
-        return {"sigma_kwp": round(f.k_sigma, 3), "drift_pct_per_year": round(f.drift_per_year, 2),
+        drift = f.drift_per_year
+        return {"sigma_kwp": round(f.k_sigma, 3), "drift_pct_per_year": round(drift, 2) if drift is not None else None,
                 "samples": f.n, "rejected": f.rejected, "nominal_kwp": self.ctl.plant.kwp_nominal}

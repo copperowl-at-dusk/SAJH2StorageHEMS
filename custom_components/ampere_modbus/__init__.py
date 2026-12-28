@@ -23,6 +23,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import (
     CONF_ABSENCE_CALENDAR,
+    CONF_SOLAR_ENABLED,
     CONF_EXPERT_WRITE,
     CONF_EXTENDED_READ,
     CONF_UNIT,
@@ -232,7 +233,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.warning("Forecast input could not be set up.", exc_info=True)
 
     # Own solar forecast (optional, off by default): feeds the forecast interface.
-    if entry.data.get("solar_forecast_enabled"):
+    if entry.data.get(CONF_SOLAR_ENABLED):
         from .solar_ha import SolarForecast
 
         solar = SolarForecast(hass, entry, hub, forecast)

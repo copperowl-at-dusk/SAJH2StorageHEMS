@@ -175,7 +175,7 @@ class GridChargeController:
         # PV forecast: the cautious P25 of the own solar forecast, else the forecast interface.
         solar = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("solar")
         series = self.forecast.get("pv_kw") if self.forecast is not None else None
-        if solar is not None and solar.meta:
+        if solar is not None and solar.has_data():
             out["pv_at"] = solar.low_at
         elif series is not None:
             out["pv_at"] = series.at

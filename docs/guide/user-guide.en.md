@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.2.0b2. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.2.0b3. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -154,6 +154,8 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 **Expected behaviour:** back on *automatic*, the last written value stays in the inverter. Without *Allow writing* the card says "Writing is off".
 
+**Inverter feedback** (grid charging card, below the reserve): on grid or off grid (power cut, from the inverter state 0x4004, every 15 s), the active app mode (0x4022, with a hint when it differs from the set 0x3647), a bar with state of charge, off-grid limit and reserve, and the energy available in a power cut ((state of charge − off-grid limit) × capacity). Below it target and actual of 0x3644, 0x3645, 0x3646 and 0x3651 (read every 5 min, read back right after each write): ✓ with time = written and confirmed, ✗ = the inverter reports another value (with reason), "read" = no target. Plus the binary sensor *Backup reserve not confirmed* (problem while target ≠ actual), the sensor *Backup energy available* and activity-log events (off-grid started and ended with duration, reserve written, reserve differs); the overview card shades off-grid operation in its chart.
+
 ### 4.5 Solar forecast
 
 **Goal:** the best possible PV forecast for 48 h in 15-minute steps, adapting itself to winter, summer and your plant.
@@ -273,7 +275,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Re-learn daily balance | discard all learned days and evaluate again | button |
 | Sync inverter time · Read inverter time | set or read the inverter clock | buttons |
 
-**Main sensors:** grid charging plan · solar charge shifting · daily balance · night need · backup reserve · PV forecast 24 h · dark-doldrums probability · solar forecast 24 h · effective peak power · activity log · battery health · inverter clock offset · four flow sensors (PV, battery, grid, house).
+**Main sensors:** grid charging plan · solar charge shifting · daily balance · night need · backup reserve · backup energy available · backup reserve not confirmed · PV forecast 24 h · dark-doldrums probability · solar forecast 24 h · effective peak power · activity log · battery health · inverter clock offset · four flow sensors (PV, battery, grid, house).
 
 ### 5.3 Registers and protective rules
 

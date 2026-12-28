@@ -40,7 +40,13 @@ const GC_TEXT = {
     hint_off: "Der Speicher lädt nur mit Solarstrom.",
     r_title: "Backup-Reserve & Dunkelflaute",
     r_auto: "Reserve automatisch", r_autoOn: "berechnet – der Wechselrichter wird noch nicht verändert", r_autoOff: "von Hand – der Wert unten wird in den Wechselrichter geschrieben (Entladegrenze netzparallel)",
-    r_soc: "Reserve von Hand", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
+    r_soc: "Reserve von Hand",
+    fb_title: "Rückmeldung Wechselrichter", fb_net: "Netz", fb_grid: "Netzbetrieb", fb_island: "Inselbetrieb – Stromausfall", fb_fault: "Störung", fb_other: "Wechselrichter startet",
+    fb_mode: "Betriebsart aktiv", fb_mode_set: "eingestellt: {m}", fb_soc: "Ladezustand {s} % · bei Stromausfall verfügbar ≈ {k}", fb_island_lbl: "Insel {v}", fb_res_lbl: "Reserve {v}",
+    fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
+    fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
+    fb_r_upper: "Ladegrenze", fb_r_backup: "Reserve im Backup-Modus", fb_foot: "Zuletzt gelesen {t} · Grenzen alle 5 min, Netzzustand alle 15 s",
+    m0: "Eigenverbrauch", m1: "Zeitsteuerung", m2: "Backup", m3: "Passiv", m14: "Alterungsmodus", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
     r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
     r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
     r_none: "Noch keine Verlaufs- oder Prognosedaten.",
@@ -72,7 +78,13 @@ const GC_TEXT = {
     hint_off: "The battery charges from solar only.",
     r_title: "Backup reserve & dark doldrums",
     r_auto: "Reserve automatic", r_autoOn: "calculated – the inverter is not changed yet", r_autoOff: "by hand – the value below is written to the inverter (on-grid discharge limit)",
-    r_soc: "Reserve by hand", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
+    r_soc: "Reserve by hand",
+    fb_title: "Inverter feedback", fb_net: "Grid", fb_grid: "On grid", fb_island: "Off grid – power cut", fb_fault: "Fault", fb_other: "Inverter starting",
+    fb_mode: "Active app mode", fb_mode_set: "set: {m}", fb_soc: "State of charge {s} % · available in a power cut ≈ {k}", fb_island_lbl: "Off-grid {v}", fb_res_lbl: "Reserve {v}",
+    fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
+    fb_mismatch: "differs", fb_changed: "changed by another system", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
+    fb_r_upper: "Charge limit", fb_r_backup: "Reserve in backup mode", fb_foot: "Last read {t} · limits every 5 min, grid state every 15 s",
+    m0: "Self-use", m1: "Time mode", m2: "Backup", m3: "Passive", m14: "Ageing mode", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
     r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
     r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
     r_none: "No history or forecast data yet.",
@@ -104,7 +116,13 @@ const GC_TEXT = {
     hint_off: "电池只用光伏充电。",
     r_title: "备用电量与无风无光",
     r_auto: "备用电量自动", r_autoOn: "计算值——暂不修改逆变器", r_autoOff: "手动——下方数值将写入逆变器（并网放电下限）",
-    r_soc: "手动备用电量", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
+    r_soc: "手动备用电量",
+    fb_title: "逆变器反馈", fb_net: "电网", fb_grid: "并网运行", fb_island: "离网运行——停电", fb_fault: "故障", fb_other: "逆变器启动中",
+    fb_mode: "当前工作模式", fb_mode_set: "设定：{m}", fb_soc: "荷电状态 {s} % · 停电时可用 ≈ {k}", fb_island_lbl: "离网 {v}", fb_res_lbl: "备用 {v}",
+    fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
+    fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
+    fb_r_upper: "充电上限", fb_r_backup: "备用模式下的备用电量", fb_foot: "最近读取 {t} · 限值每 5 分钟，电网状态每 15 秒",
+    m0: "自发自用", m1: "时段模式", m2: "备用", m3: "被动", m14: "老化模式", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
     r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
     r_past: "实测", r_future: "预测", r_threshold: "阈值",
     r_none: "尚无历史或预测数据。",
@@ -136,7 +154,13 @@ const GC_TEXT = {
     hint_off: "蓄電池は太陽光だけで充電します。",
     r_title: "バックアップ残量と暗い凪",
     r_auto: "残量の自動設定", r_autoOn: "計算値 – インバーターはまだ変更しません", r_autoOff: "手動 – 下の値をインバーターに書き込みます（系統連系時の放電下限）",
-    r_soc: "手動の残量", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
+    r_soc: "手動の残量",
+    fb_title: "インバーターからの応答", fb_net: "系統", fb_grid: "系統連系運転", fb_island: "自立運転 – 停電", fb_fault: "異常", fb_other: "インバーター起動中",
+    fb_mode: "有効な運転モード", fb_mode_set: "設定：{m}", fb_soc: "充電率 {s} % · 停電時に使用可能 ≈ {k}", fb_island_lbl: "自立 {v}", fb_res_lbl: "残量 {v}",
+    fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
+    fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
+    fb_r_upper: "充電上限", fb_r_backup: "バックアップモードの残量", fb_foot: "最終読み取り {t} · 限度は 5 分ごと、系統状態は 15 秒ごと",
+    m0: "自家消費", m1: "時間モード", m2: "バックアップ", m3: "パッシブ", m14: "劣化モード", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
     r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
     r_past: "実測", r_future: "予測", r_threshold: "しきい値",
     r_none: "履歴や予測のデータはまだありません。",
@@ -462,9 +486,44 @@ class AmpereGridChargeCard extends HTMLElement {
         ${manual && ba.manual_written && !err ? `<div class="hint">${gcEsc(this._t("r_written", { t: this._time(ba.manual_written) }))}</div>` : ""}
         ${manual && err ? `<div class="hint warn">${gcEsc(err)}</div>` : ""}`;
     }
-    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}${rctl}
+    return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}${rctl}${this._feedback(ba)}
       ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
       ${note}</div>`;
+  }
+
+  /** Inverter feedback: grid state, active app mode, state-of-charge bar with limits, limits target against actual. */
+  _feedback(ba) {
+    const f = ba.feedback;
+    if (!f) return "";
+    const net = { grid: ["ok", "fb_grid", "plug-connected"], island: ["warn", "fb_island", "plug-connected-x"],
+      fault: ["bad", "fb_fault", "alert-triangle"], other: ["", "fb_other", "loader"] }[f.grid] || ["", "fb_other", ""];
+    const mode = (m) => (m == null ? "–" : this._t("m" + m) !== "m" + m ? this._t("m" + m) : String(m));
+    const kwh = f.available_kwh != null ? this._num(f.available_kwh, 1, "kWh") : "–";
+    const rows = f.rows || [];
+    const val = (k) => rows.find((r) => r.key === k)?.actual;
+    const pct = (v) => Math.max(0, Math.min(100, Number(v) || 0));
+    const marker = (v, cls, lbl) => (v == null ? "" : `<i class="fbm ${cls}" style="left:${pct(v)}%"></i><span class="fbl ${cls}" style="left:${pct(v)}%">${gcEsc(this._t(lbl, { v: this._num(v, 0) }))}</span>`);
+    const bar = f.soc == null ? "" : `<div class="fbsoc">${gcEsc(this._t("fb_soc", { s: this._num(f.soc, 0), k: kwh }))}</div>
+      <div class="fbbar" role="img" aria-label="${gcEsc(this._t("fb_soc", { s: this._num(f.soc, 0), k: kwh }))}"><i class="fbfill" style="width:${pct(f.soc)}%"></i>
+      ${marker(val("offgrid_discharge_depth"), "isl", "fb_island_lbl")}${marker(val("ongrid_discharge_depth"), "res", "fb_res_lbl")}</div>`;
+    const names = { ongrid_discharge_depth: "fb_r_ongrid", offgrid_discharge_depth: "fb_r_offgrid", charge_upper_limit: "fb_r_upper", backup_reserve_soc: "fb_r_backup" };
+    const st = (r) => {
+      if (r.state === "ok") return `<span class="fbok">✓ ${r.confirmed ? gcEsc(this._time(r.confirmed)) : ""}</span>`;
+      if (r.state === "mismatch") return `<span class="fbbad">✗ ${gcEsc(this._t("fb_mismatch"))}</span>`;
+      return `<span class="fbmuted">${gcEsc(this._t({ pending: "fb_pending", missing: "fb_missing" }[r.state] || "fb_read"))}</span>`;
+    };
+    const why = rows.filter((r) => r.state === "mismatch").map((r) => r.reason === "changed" ? this._t("fb_changed")
+      : r.reason === "write_disabled" ? this._t("r_locked") : this._t("r_err", { e: r.reason })).join(" ");
+    const trs = rows.map((r) => `<tr><td>${gcEsc(this._t(names[r.key]))}<small>${gcEsc(r.address)}</small></td>
+      <td class="n">${r.target == null ? "–" : gcEsc(this._num(r.target, 0, "%"))}</td><td class="n">${r.actual == null ? "–" : gcEsc(this._num(r.actual, 0, "%"))}</td><td class="n">${st(r)}</td></tr>`).join("");
+    return `<div class="fb"><div class="fbt">${gcEsc(this._t("fb_title"))}</div>
+      <div class="fbtiles"><div class="fbtile ${net[0]}"><span>${gcEsc(this._t("fb_net"))}</span><b>${gcEsc(this._t(net[1]))}</b></div>
+        <div class="fbtile${f.app_mode_differs ? " warn" : ""}"><span>${gcEsc(this._t("fb_mode"))}</span><b>${gcEsc(mode(f.app_mode_active ?? f.app_mode))}</b>
+          ${f.app_mode_differs ? `<small>${gcEsc(this._t("fb_mode_set", { m: mode(f.app_mode) }))}</small>` : ""}</div></div>
+      ${bar}
+      <table class="fbtab"><thead><tr><th>${gcEsc(this._t("fb_limit"))}</th><th class="n">${gcEsc(this._t("fb_target"))}</th><th class="n">${gcEsc(this._t("fb_actual"))}</th><th class="n">${gcEsc(this._t("fb_state"))}</th></tr></thead><tbody>${trs}</tbody></table>
+      ${why ? `<div class="hint warn">${gcEsc(why)}</div>` : ""}
+      ${f.limits_read_at ? `<div class="hint">${gcEsc(this._t("fb_foot", { t: this._time(f.limits_read_at) }))}</div>` : ""}</div>`;
   }
 
   /** Chart of the reserve (kWh, left axis) and probability (%, right axis): measured past, forecast ahead. */
@@ -720,6 +779,29 @@ class AmpereGridChargeCard extends HTMLElement {
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
       .hint.warn { color: var(--error-color, #db4437); }
+      .fb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .fbt { font-weight: 600; margin-bottom: 8px; }
+      .fbtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+      .fbtile { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
+      .fbtile span, .fbtile small { display: block; font-size: .82em; color: var(--secondary-text-color); }
+      .fbtile b { font-size: 1.02em; }
+      .fbtile.ok { background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+      .fbtile.warn { background: color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent); }
+      .fbtile.bad { background: color-mix(in srgb, var(--error-color, #db4437) 16%, transparent); }
+      .fbsoc { font-size: .9em; color: var(--secondary-text-color); margin-bottom: 4px; }
+      .fbbar { position: relative; height: 14px; border-radius: 7px; background: var(--divider-color, rgba(127,127,127,.25)); margin: 6px 0 26px; }
+      .fbfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: ${GC_ACCENT}; }
+      .fbm { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; }
+      .fbl { position: absolute; top: 19px; font-size: .78em; transform: translateX(-50%); white-space: nowrap; }
+      .fbm.isl { background: var(--warning-color, #ffa600); } .fbl.isl { color: var(--secondary-text-color); }
+      .fbm.res { background: var(--error-color, #db4437); } .fbl.res { color: var(--primary-text-color); font-weight: 600; }
+      table.fbtab { width: 100%; border-collapse: collapse; font-size: .9em; margin-bottom: 6px; }
+      .fbtab th { text-align: left; font-weight: 500; color: var(--secondary-text-color); padding: 4px 0; }
+      .fbtab td { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); padding: 6px 0; vertical-align: top; }
+      .fbtab td small { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .fbtab .n { text-align: right; padding-left: 8px; white-space: nowrap; }
+      .fbok { color: var(--success-color, #2e7d32); font-weight: 600; } .fbbad { color: var(--error-color, #db4437); font-weight: 600; }
+      .fbmuted { color: var(--secondary-text-color); }
       .srow { padding: 6px 0; }
       .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
       input[type="range"] { width: 100%; accent-color: ${GC_ACCENT}; margin: 6px 0 0; }

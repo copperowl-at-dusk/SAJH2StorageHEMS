@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
@@ -60,6 +61,10 @@ class ReserveModel:
         self.manual_written: Optional[datetime] = None
         self._last_try: Optional[datetime] = None
         self._writing = False
+        # Feedback of the inverter: grid state transitions and last seen limits.
+        self._island_since: Optional[datetime] = None
+        self._last_status: Optional[int] = None
+        self._mismatch_logged = False
 
     async def async_setup(self) -> None:
         """Load learned daily loads and the threshold."""
@@ -122,6 +127,7 @@ class ReserveModel:
             await self.hub.async_write_value("ongrid_discharge_depth", self.manual_soc)
             self.manual_error = None
             self.manual_written = dt_util.utcnow()
+            self._log("reserve_set", target=self.manual_soc)
             _LOGGER.info("Backup reserve set by hand: on-grid discharge limit %s %%", self.manual_soc)
         except Exception as err:  # noqa: BLE001 - range rule, verify or transport error
             self.manual_error = str(err) or type(err).__name__
@@ -157,12 +163,109 @@ class ReserveModel:
         d = self.hub.data or {}
         if self.learner.update(dt_util.now().date(), _num(d.get("e_load_today"))):
             self._save()
+        self._watch_grid(d)
+        self._watch_confirm(d)
         # Manual reserve: write again if the inverter value was changed elsewhere (at most every 10 min).
         if self.manual and self.manual_soc is not None and not self._writing:
             cur = _num(d.get("ongrid_discharge_depth"))
             due = self._last_try is None or dt_util.utcnow() - self._last_try >= REWRITE_EVERY
             if cur is not None and abs(cur - self.manual_soc) >= 0.5 and due:
                 self.hass.async_create_task(self.async_apply())
+
+    def _log(self, kind: str, *parts: Any, **data: Any) -> None:
+        """Record an event in the activity log (never raises)."""
+        try:
+            from .activity import SRC_SYSTEM, activity_for
+
+            log = activity_for(self.hass, self.entry.entry_id)
+            if log is not None:
+                log.add(SRC_SYSTEM, kind, *parts, **data)
+        except Exception:  # noqa: BLE001 - the log is an aid only
+            _LOGGER.debug("Activity event not recorded", exc_info=True)
+
+    def _watch_grid(self, d: dict[str, Any]) -> None:
+        """Log the start and end of off-grid operation (inverter state 3 = off-grid)."""
+        try:
+            status = int(d.get("devicestatus_raw"))
+        except (TypeError, ValueError):
+            return
+        prev, self._last_status = self._last_status, status
+        if prev is None or prev == status:
+            return
+        soc = _num(d.get("battery_1_soc"))
+        if status == 3 and prev != 3:
+            self._island_since = dt_util.utcnow()
+            self._log("island_start", soc=soc)
+        elif prev == 3 and status != 3:
+            minutes = round((dt_util.utcnow() - self._island_since).total_seconds() / 60) if self._island_since else None
+            self._island_since = None
+            self._log("island_end", soc=soc, minutes=minutes)
+
+    def _watch_confirm(self, d: dict[str, Any]) -> None:
+        """Log once when the inverter reports another value than the manual reserve."""
+        cur = _num(d.get("ongrid_discharge_depth"))
+        if not self.manual or self.manual_soc is None or cur is None or self._writing:
+            self._mismatch_logged = False
+            return
+        if abs(cur - self.manual_soc) >= 0.5:
+            if not self._mismatch_logged:
+                self._mismatch_logged = True
+                self._log("reserve_mismatch", target=self.manual_soc, actual=cur)
+        else:
+            self._mismatch_logged = False
+
+    def limits_read_at(self) -> Optional[datetime]:
+        """Wall-clock time the limit registers were last read (config group of the hub)."""
+        try:
+            t = getattr(self.hub, "_group_read_at", {}).get("config")
+            if t is None:
+                return None
+            age = self.hass.loop.time() - float(t)
+            return dt_util.utcnow() - timedelta(seconds=max(0.0, age))
+        except Exception:  # noqa: BLE001 - display only
+            return None
+
+    def feedback(self) -> dict[str, Any]:
+        """What the inverter reports back: grid state, app mode, limits (target against actual), backup energy."""
+        d = self.hub.data or {}
+        try:
+            status = int(d.get("devicestatus_raw"))
+        except (TypeError, ValueError):
+            status = None
+        grid = "island" if status == 3 else "grid" if status == 4 else "fault" if status == 5 else "other" if status is not None else None
+        cap = self.capacity()
+        soc = _num(d.get("battery_1_soc"))
+        offgrid = _num(d.get("offgrid_discharge_depth"))
+        available = round(max(0.0, (soc - (offgrid or 0.0)) / 100.0 * cap), 2) if soc is not None and cap else None
+        set_mode, active_mode = d.get("app_mode"), d.get("set_app_mode")
+        rows = []
+        for key, addr in (("ongrid_discharge_depth", "0x3644"), ("offgrid_discharge_depth", "0x3645"),
+                          ("charge_upper_limit", "0x3646"), ("backup_reserve_soc", "0x3651")):
+            actual = _num(d.get(key))
+            target = self.manual_soc if key == "ongrid_discharge_depth" and self.manual else None
+            if target is None:
+                state = "read" if actual is not None else "missing"
+            elif self._writing:
+                state = "pending"
+            elif actual is not None and abs(actual - target) < 0.5:
+                state = "ok"
+            else:
+                state = "mismatch"
+            row = {"key": key, "address": addr, "target": target, "actual": actual, "state": state}
+            if state == "ok" and self.manual_written:
+                row["confirmed"] = self.manual_written.isoformat()
+            if state == "mismatch":
+                row["reason"] = self.manual_error or "changed"
+            rows.append(row)
+        read_at = self.limits_read_at()
+        return {
+            "grid": grid, "status_raw": status, "since": self._island_since.isoformat() if self._island_since else None,
+            "app_mode": set_mode, "app_mode_active": active_mode,
+            "app_mode_differs": set_mode is not None and active_mode is not None and set_mode != active_mode,
+            "soc": soc, "available_kwh": available, "rows": rows,
+            "confirmed": None if not self.manual else all(r["state"] == "ok" for r in rows if r["target"] is not None),
+            "limits_read_at": read_at.isoformat() if read_at else None,
+        }
 
     def fallback_daily(self) -> Optional[float]:
         """Before the first learned days: monthly load ÷ days passed."""
@@ -257,6 +360,7 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "manual_error": self.model.manual_error,
             "manual_written": self.model.manual_written.isoformat() if self.model.manual_written else None,
             "write_allowed": bool(getattr(self.model.hub, "write_enabled", False)),
+            "feedback": self.model.feedback(),
         }
 
 
@@ -358,3 +462,60 @@ class BackupReserveManualNumber(NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Pass the new value to the model (clamped and written there)."""
         await self.model.async_set_manual_soc(value)
+
+
+class BackupConfirmedSensor(CoordinatorEntity, BinarySensorEntity):
+    """Problem while the inverter reports another on-grid discharge limit than the manual reserve."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_reserve_mismatch"
+    _attr_icon = "mdi:battery-alert-variant-outline"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the hub (limits) and the model."""
+        super().__init__(coordinator=model.hub)
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_reserve_mismatch"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Also update when the model changes (write, switch)."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> Optional[bool]:
+        """On = not confirmed (only while the manual reserve is on)."""
+        c = self.model.feedback()["confirmed"]
+        return None if c is None else not c
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Target and actual value."""
+        row = self.model.feedback()["rows"][0]
+        return {"target": row["target"], "actual": row["actual"], "reason": row.get("reason")}
+
+
+class BackupEnergySensor(CoordinatorEntity, SensorEntity):
+    """Energy available in a power cut: (state of charge − off-grid limit) × capacity."""
+
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_device_class = SensorDeviceClass.ENERGY_STORAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_energy"
+    _attr_icon = "mdi:home-battery-outline"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the hub and the model."""
+        super().__init__(coordinator=model.hub)
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_energy"
+        self._attr_device_info = device_info
+
+    @property
+    def native_value(self) -> Optional[float]:
+        """Available backup energy in kWh."""
+        return self.model.feedback()["available_kwh"]

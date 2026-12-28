@@ -228,6 +228,7 @@ SENSORS = {
     "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
+    "backup_energy": ("Backup energy available", "Verfügbare Notstromenergie", "可用备用电能", "利用可能な非常用電力量"),
 }
 # Translated states of text sensors.
 SENSOR_STATES = {
@@ -266,6 +267,7 @@ SENSOR_STATES = {
 BINARY_SENSORS = {
     "island_mode": ("Island mode", "Inselbetrieb", "离网模式", "自立運転"),
     "grid_mode": ("Grid mode", "Netzbetrieb", "并网模式", "系統連系運転"),
+    "backup_reserve_mismatch": ("Backup reserve not confirmed", "Backup-Reserve nicht bestätigt", "备用电量未确认", "バックアップ残量が未確認"),
 }
 SWITCHES = {
     "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),

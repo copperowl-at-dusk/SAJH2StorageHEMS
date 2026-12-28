@@ -2,6 +2,11 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.2.0b3
+- **Inverter feedback** in the grid charging card: grid state (on grid / off grid – power cut) from 0x4004, active app mode 0x4022 (hint when it differs from 0x3647), state-of-charge bar with off-grid limit and reserve, energy available in a power cut, and target against actual of 0x3644, 0x3645, 0x3646 and 0x3651 with confirmation time.
+- New binary sensor *Backup reserve not confirmed* (problem while the inverter reports another value than the manual reserve) and sensor *Backup energy available* (kWh, recorded).
+- Activity log: off-grid started / ended (with duration), backup reserve written – confirmed, backup reserve differs; the overview card shades off-grid operation.
+
 ## 2.2.0b2
 - **Manual backup reserve**: switch *Backup reserve automatic* and number *Backup reserve manual* (on-grid discharge limit 0x3644, 5–95 %); written with the SOC rules and written again at most every 10 min if changed elsewhere; controls in the grid charging card.
 - **Learning progress** in the cards (balance, grid charging, solar shift, solar forecast): one bar per learner with % and amount (days, values, sun positions) – day type 7 days, consumption profile 14, PV profile 7, daily load 14, release offset 14, error statistics 300 values per source, peak power 200 values, shading map by sun positions of the year, drift 365 days. Attribute `learning` on the sensors.

@@ -54,6 +54,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
 
     _LOGGER.debug("Adding %s Ampere Modbus binary sensors", len(entities))
     async_add_entities(entities)
+    # Feedback of the manual backup reserve (problem while the inverter reports another value).
+    reserve = hub_data.get("reserve")
+    if reserve is not None:
+        from .reserve_ha import BackupConfirmedSensor
+
+        async_add_entities([BackupConfirmedSensor(reserve, entry.entry_id, hub_name, device_info)])
 
     return True
 

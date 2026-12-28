@@ -118,11 +118,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
 
     entities.append(InverterClockOffsetSensor(hub, entry.entry_id, hub_name, device_info))
 
-    from .reserve_ha import BackupReserveSensor
+    from .reserve_ha import BackupEnergySensor, BackupReserveSensor
 
     reserve = hub_data.get("reserve")
     if reserve is not None:
         entities.append(BackupReserveSensor(reserve, entry.entry_id, hub_name, device_info))
+        entities.append(BackupEnergySensor(reserve, entry.entry_id, hub_name, device_info))
 
     # Overview: signed energy flows (recorded for the chart) and the activity log.
     from .activity import ActivitySensor, FlowSensor

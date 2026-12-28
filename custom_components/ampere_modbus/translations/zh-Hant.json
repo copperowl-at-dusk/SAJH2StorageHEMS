@@ -389,6 +389,9 @@
       },
       "backup_reserve": {
         "name": "备用电量"
+      },
+      "backup_energy": {
+        "name": "可用备用电能"
       }
     },
     "binary_sensor": {
@@ -397,6 +400,9 @@
       },
       "grid_mode": {
         "name": "并网模式"
+      },
+      "backup_reserve_mismatch": {
+        "name": "备用电量未确认"
       }
     },
     "switch": {

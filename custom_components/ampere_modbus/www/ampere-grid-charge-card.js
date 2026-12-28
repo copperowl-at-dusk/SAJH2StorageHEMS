@@ -327,7 +327,13 @@ class AmpereGridChargeCard extends HTMLElement {
   /** Set one number entity from a slider. */
   _setNumber(key, value) {
     const id = this._attrs?.entities?.[key];
-    if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
+    if (!id) return;
+    // The slider reports the end of a drag more than once (change, pointer up, blur): send each value once.
+    const v = Number(value), now = Date.now(), last = (this._sent ||= {})[key];
+    if (last && last.v === v && now - last.t < 3000) return;
+    this._sent[key] = { v, t: now };
+    this._error = null;
+    this._call("number", "set_value", { entity_id: id, value: v });
   }
 
   /** Switch predictive charging on or off. */

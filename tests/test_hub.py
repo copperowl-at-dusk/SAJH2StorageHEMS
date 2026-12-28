@@ -149,6 +149,46 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             await self.hub.async_write_value("function_word_1", 0)
         self.assertEqual(self.inv.registers[0x366E], 0)
 
+    async def test_quick_repeated_writes_coalesce(self) -> None:
+        """Quick changes of one register: no value lost, only the newest written after the running write."""
+        self.inv.registers.update({0x3644: 20, 0x3645: 10, 0x3646: 100})
+        self.hub.data = {"charge_upper_limit": 100, "ongrid_discharge_depth": 20, "offgrid_discharge_depth": 10}
+        self.hub.write_enabled = True
+        self.hub.WRITE_SETTLE_SECONDS = 0.2
+        written = []
+        orig = self.hub._write_words
+
+        async def spy(address, words):
+            written.append((address, list(words)))
+            await orig(address, words)
+
+        self.hub._write_words = spy
+        t1 = asyncio.ensure_future(self.hub.async_write_value("ongrid_discharge_depth", 30))
+        await asyncio.sleep(0.05)
+        self.assertTrue(self.hub.write_pending("ongrid_discharge_depth"))
+        t2 = asyncio.ensure_future(self.hub.async_write_value("ongrid_discharge_depth", 35))
+        t3 = asyncio.ensure_future(self.hub.async_write_value("ongrid_discharge_depth", 45))
+        r1, r2, r3 = await asyncio.gather(t1, t2, t3)
+        self.assertEqual((r1, r2, r3), (30, 45, 45))
+        self.assertEqual([w for a, w in written if a == 0x3644], [[30], [45]])   # 35 skipped
+        self.assertEqual(self.inv.registers[0x3644], 45)
+        self.assertEqual(self.hub.data["ongrid_discharge_depth"], 45)
+        self.assertFalse(self.hub.write_pending("ongrid_discharge_depth"))
+
+    async def test_queued_write_error_goes_to_its_caller(self) -> None:
+        """An invalid newest value fails for its caller only; the first write still stands."""
+        self.inv.registers.update({0x3644: 20, 0x3645: 10, 0x3646: 100})
+        self.hub.data = {"charge_upper_limit": 100, "ongrid_discharge_depth": 20, "offgrid_discharge_depth": 10}
+        self.hub.write_enabled = True
+        self.hub.WRITE_SETTLE_SECONDS = 0.2
+        t1 = asyncio.ensure_future(self.hub.async_write_value("ongrid_discharge_depth", 30))
+        await asyncio.sleep(0.05)
+        t2 = asyncio.ensure_future(self.hub.async_write_value("ongrid_discharge_depth", 12))   # breaks offgrid + 5
+        self.assertEqual(await t1, 30)
+        with self.assertRaises(Exception):
+            await t2
+        self.assertEqual(self.inv.registers[0x3644], 30)
+
     async def test_write_verify_detects_foreign_overwrite(self) -> None:
         self.inv.registers[0x3647] = 0
         self.hub.write_enabled = True

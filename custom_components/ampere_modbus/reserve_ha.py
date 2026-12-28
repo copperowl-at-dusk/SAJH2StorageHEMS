@@ -230,7 +230,7 @@ class ReserveModel:
     def _watch_confirm(self, d: dict[str, Any]) -> None:
         """Log once when the inverter reports another value than the manual reserve."""
         cur = _num(d.get("ongrid_discharge_depth"))
-        if self._writing or self._dirty:
+        if self._writing or self._dirty or self.hub_pending("ongrid_discharge_depth"):
             return
         if not self.manual or self.manual_soc is None or cur is None:
             self._mismatch_logged = None
@@ -242,6 +242,11 @@ class ReserveModel:
                 self._log("reserve_mismatch", target=self.manual_soc, actual=cur)
         else:
             self._mismatch_logged = None
+
+    def hub_pending(self, key: str) -> bool:
+        """True while the hub writes this register (from any entity or controller)."""
+        fn = getattr(self.hub, "write_pending", None)
+        return bool(fn(key)) if callable(fn) else False
 
     def _mode_stable(self, set_mode: Any) -> bool:
         """True once the set app mode has been the same for more than 6 minutes (one slow read cycle)."""
@@ -275,7 +280,7 @@ class ReserveModel:
             target = self.manual_soc if key == "ongrid_discharge_depth" and self.manual else None
             if target is None:
                 state = "read" if actual is not None else "missing"
-            elif self._writing or self._dirty:
+            elif self._writing or self._dirty or self.hub_pending(key):
                 state = "pending"
             elif actual is not None and abs(actual - target) < 0.5:
                 state = "ok"

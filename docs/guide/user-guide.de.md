@@ -284,6 +284,7 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 - **locked** – werden nie geschrieben (Kommunikation, Schutz, Netzanschlussregeln, Firmware).
 - Schutzregeln: Ladegrenze 0x3646 > Entladegrenze netzparallel 0x3644 + 5 und 0x3644 > Inselgrenze 0x3645 + 5.
 - Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreiben bei geteilten Registern und wird zurückgelesen.
+- Schnelle Änderungen desselben Werts (z. B. ein Regler, der zweimal kurz hintereinander verstellt wird) gehen nicht verloren: Läuft gerade ein Schreibvorgang, wird danach nur der neueste Wert geschrieben. Solange ein Wert geschrieben wird, gilt er nicht als „von einem anderen System geändert“.
 
 ---
 

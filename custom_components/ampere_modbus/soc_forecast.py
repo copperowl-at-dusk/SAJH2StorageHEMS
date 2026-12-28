@@ -26,7 +26,7 @@ never goes above the target state of charge.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
 STEP = timedelta(minutes=15)   # simulation step
@@ -119,6 +119,7 @@ class SimResult:
     first_empty: Optional[datetime] = None                 # first step the battery cannot cover the house
     min_soc: Optional[float] = None
     min_at: Optional[datetime] = None
+    end_kwh: float = 0.0                                   # usable energy left at the end, kWh
 
 
 @dataclass
@@ -157,10 +158,17 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> 
     load_prof = inp.profile.absent_load if inp.absent and inp.profile.absent_load else inp.profile.load
     res = SimResult()
     # Steps start at the current quarter hour; the first step is shortened to "now".
-    t = inp.now.replace(minute=inp.now.minute - inp.now.minute % 15, second=0, microsecond=0)
-    while t < inp.end:
-        t_next = t + STEP
-        hours = (t_next - max(t, inp.now)).total_seconds() / 3600.0
+    # Steps run in UTC (daylight saving changes neither add nor drop an hour);
+    # local time is only used for the hour of day and the reported times.
+    tz = inp.now.tzinfo
+    now_u = inp.now.astimezone(timezone.utc)
+    end_u = inp.end.astimezone(timezone.utc)
+    t_u = now_u.replace(minute=now_u.minute - now_u.minute % 15, second=0, microsecond=0)
+    while t_u < end_u:
+        t_next_u = t_u + STEP
+        t = t_u.astimezone(tz)
+        t_next = t_next_u.astimezone(tz)
+        hours = (t_next_u - max(t_u, now_u)).total_seconds() / 3600.0
         res.times.append(t)
         res.soc.append(round(e / cap * 100.0, 2))
         # Grid charging in this step (never above the target).
@@ -194,8 +202,9 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> 
         soc = e / cap * 100.0
         if res.min_soc is None or soc < res.min_soc:
             res.min_soc, res.min_at = round(soc, 1), t_next
-        t = t_next
+        t_u = t_next_u
     res.soc_end = round(e / cap * 100.0, 1)
+    res.end_kwh = max(0.0, e - floor_e)
     return res
 
 
@@ -220,6 +229,10 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
     Args:
         sim: simulation input.
         candidates: price intervals (start, end, price) that pass their own threshold.
+
+    Energy left in the battery at the end of the known prices is credited at
+    the cheapest known price (its replacement value).  Lost
+    feed-in revenue (PV that no longer fits in the battery) is not valued.
         price_at: grid price in ct/kWh at a moment (None outside the known prices).
         charge_kw: grid charging power.
         min_spread: minimum gain in ct per kWh bought.
@@ -233,25 +246,32 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
     base = simulate(sim)
     step_h = STEP.total_seconds() / 3600.0
     full_step = charge_kw * step_h * eta                     # battery side per full step
+    # Precomputed once: price per step and the steps of each candidate interval.
+    step_price = [price_at(t) for t in base.times]
+    known = sorted(p for p in step_price if p is not None)
+    # Energy left at the end is worth what it would cost to buy again in the cheapest known
+    # interval (replacement value): charging does not lose value near the end of the prices,
+    # but the end alone is no reason to charge.
+    end_price = known[0] if known else 0.0
+    slot_steps = {id(slot): [t for t in base.times if slot.start <= t < slot.end] for slot in candidates}
 
     def charges_for(chosen: list[Any]) -> dict[datetime, float]:
         """Full charging power in every step of the chosen intervals."""
         out: dict[datetime, float] = {}
         for slot in chosen:
-            for t in base.times:
-                if slot.start <= t < slot.end:
-                    out[t] = full_step
+            for t in slot_steps.get(id(slot), ()):
+                out[t] = full_step
         return out
 
     def value(res: SimResult) -> float:
-        """Money (ct) for the grid in this simulation: house energy plus charging energy."""
+        """Money (ct) for the grid in this simulation: house energy plus charging energy,
+        minus the value of the energy left in the battery at the end."""
         total = 0.0
-        for t, u, c in zip(res.times, res.unserved, res.charged):
-            p = price_at(t)
+        for p, u, c in zip(step_price, res.unserved, res.charged):
             if p is None:
                 continue
             total += u * p + (c / eta) * p
-        return total
+        return total - res.end_kwh * eta * end_price
 
     def bought(res: SimResult) -> float:
         """Grid energy bought for charging (kWh)."""

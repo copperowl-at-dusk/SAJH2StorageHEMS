@@ -7,6 +7,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - **Per-interval thresholds** in the grid charging card: stepped "pays off up to" line, intervals below their own threshold marked, criterion at the cheapest coming interval; forecast state of charge with and without the plan.
 - Daily balance stores the hourly consumption profile (survives restarts; re-learn clears it).
 - New plan state *Battery lasts* (`enough`).
+- Hysteresis: a running charge window whose end moves by up to 15 minutes is not rewritten.
 
 ## 2.1.0b1
 - **New card `ampere-overview-card`**: what the battery does now and why; chart of PV, house, battery and grid power with the state of charge over 12/24/48 h; grid charge windows and solar brake phases shaded; totals for the period (charged, of which from the grid, discharged, import, export, PV); event list with reasons.

@@ -201,7 +201,8 @@ def plan(inp: PlanInput) -> PlanResult:
 
     # Target state of charge, lowered by the credited PV forecast.
     target = float(inp.target_soc)
-    if inp.pv_forecast_kwh and inp.pv_credit > 0:
+    # The PV credit lowers the target in target charging only; the forecast contains PV itself.
+    if inp.pv_forecast_kwh and inp.pv_credit > 0 and not (inp.predictive and inp.profile is not None):
         target -= inp.pv_forecast_kwh * inp.pv_credit / 100.0 / inp.capacity_kwh * 100.0
     target = round(max(inp.floor_soc, min(100.0, target)), 1)
     res.target_eff = target

@@ -468,6 +468,15 @@ class GridChargeController:
         # Already written.
         if want == self._applied:
             return
+        # Hysteresis: the same running window with an end moved by at most 15 minutes and
+        # the same power stays as it is (forecast and real state of charge never match exactly).
+        if self._applied and want[0] == self._applied[0] and want[2] == self._applied[2]:
+            try:
+                to_min = lambda hm: int(hm[:2]) * 60 + int(hm[3:5])  # noqa: E731
+                if abs(to_min(want[1]) - to_min(self._applied[1])) <= 15:
+                    return
+            except (TypeError, ValueError):
+                pass
         cap = self.capacity_kwh() or 0
         if not self._applied and cap and self.result.need_kwh < cap * REENGAGE_SOC / 100.0:
             return               # hysteresis: start again only for a noticeable need

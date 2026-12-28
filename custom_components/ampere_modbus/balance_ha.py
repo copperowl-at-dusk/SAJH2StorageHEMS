@@ -266,8 +266,8 @@ class BalanceModel:
         self.info = summary(self.days)
         # Hourly consumption and PV profile for predictive grid charging.
         profile = hourly_profile(list(hours.values()), now.date(), {d.day for d in days if d.absent})
-        if profile is not None:
-            self.profile = profile
+        # No profile (e.g. too few days at home): target charging applies, no stale profile.
+        self.profile = profile
         self.error = None if self.days else msg("bl_no_days")
         if not self.days:
             self._schedule_retry()

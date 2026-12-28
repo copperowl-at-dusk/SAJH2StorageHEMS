@@ -21,7 +21,7 @@ const GC_TEXT = {
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
      st_enough: "Reicht",
-    slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Günstigstes Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Günstigstes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
+    slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
     settings: "Einstellungen",
@@ -51,7 +51,7 @@ const GC_TEXT = {
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
      st_enough: "Lasts",
-    slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Cheapest interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Cheapest interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
+    slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
     settings: "Settings",
@@ -81,7 +81,7 @@ const GC_TEXT = {
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
      st_enough: "充足",
-    slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "最低价时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最低价时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
+    slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
     settings: "设置",
@@ -111,7 +111,7 @@ const GC_TEXT = {
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
      st_enough: "十分",
-    slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "最安区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最安区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
+    slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
     settings: "設定",
@@ -258,13 +258,13 @@ class AmpereGridChargeCard extends HTMLElement {
     if (id) { this._error = null; this._call("number", "set_value", { entity_id: id, value: Number(value) }); }
   }
 
-  /** Turn the control switch on or off. */
   /** Switch predictive charging on or off. */
   _setPredictive(on) {
     const id = this._attrs?.entities?.predictive;
     if (id) { this._error = null; this._call("switch", on ? "turn_on" : "turn_off", { entity_id: id }); }
   }
 
+  /** Turn the control switch on or off. */
   _setActive(on) {
     const id = this._attrs?.entities?.active;
     if (id) { this._error = null; this._call("switch", on ? "turn_on" : "turn_off", { entity_id: id }); }
@@ -511,14 +511,18 @@ class AmpereGridChargeCard extends HTMLElement {
         <small>${gcEsc(!a.predictive ? this._t("predOff") : a.predictive_used ? this._t("predOn") : this._t("predNoProfile"))}</small></span>
         <input type="checkbox" class="toggle ptoggle" ${a.predictive ? "checked" : ""}>
       </label>`;
-    // Criterion at the cheapest coming interval: its price against its own threshold.
+    // Criterion: the next planned interval, else the coming interval closest to paying off
+    // (largest "pays off up to" minus price) – its price against its own threshold.
     let crit = "";
     if (mode !== "off") {
-      const nowMs = Date.now();
-      const fut = (a.prices || []).map(([t, p, , thr]) => ({ t: new Date(t), p: Number(p), thr: mode === "limit" ? Number(a.price_limit) : thr }))
-        .filter((r) => r.t.getTime() + 15 * 60e3 > nowMs && r.thr != null && Number.isFinite(Number(r.thr)));
+      const nowMs = Date.now(), len = (Number(a.interval_minutes) || 60) * 60e3;
+      const fut = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: !!sel,
+        thr: mode === "limit" ? Number(a.price_limit) : thr }))
+        .filter((r) => r.t.getTime() + len > nowMs && r.thr != null && Number.isFinite(Number(r.thr)));
       if (fut.length) {
-        const best = fut.reduce((m, r) => (r.p < m.p ? r : m), fut[0]);
+        const planned = fut.filter((r) => r.sel);
+        const best = planned.length ? planned[0]
+          : fut.reduce((m, r) => (Number(r.thr) - r.p > Number(m.thr) - m.p ? r : m), fut[0]);
         const diff = Number(best.thr) - best.p;
         const day = best.t.toDateString() === new Date().toDateString() ? "" : best.t.toLocaleDateString(this._loc(), { weekday: "short" }) + " ";
         crit = this._t(diff >= 0 ? "crit_ok" : "crit_no", { t: day + this._time(best.t), p: this._num(best.p, 1),

@@ -1,5 +1,5 @@
 # Dashboard „PV Anlage“ für MAG-Ampere-Storage-Pro-Connect
-# Stand: Version 2.2.0b1
+# Stand: Version 2.2.0b2
 # Einfügen: Dashboard öffnen → ⋮ → Bearbeiten → ⋮ → Raw-Konfigurationseditor → alles ersetzen.
 # Die Karten werden von der Integration selbst als Dashboard-Ressourcen eingetragen.
 views:

@@ -1,6 +1,6 @@
 # Development strategy – MAG-Ampere-Storage-Pro-Connect
 
-Status: 2.2.0b1 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.2.0b2 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -16,7 +16,8 @@ Status: 2.2.0b1 (December 2026). This document covers where the integration stan
 | Forecast interface `set_forecast` (PV, dark-doldrums probability) | done (1.8.0b1) |
 | Overview card and activity log (when, how and why the battery charged) | done (2.1.0b1) |
 | Predictive grid charging from a state-of-charge forecast (optional) | done (2.1.0b2), field test open |
-| Part 3 – backup reserve for dark doldrums (writing 0x3644) | **next** – preview only so far |
+| Part 3 – backup reserve for dark doldrums (writing 0x3644) | manual reserve done (2.2.0b2); automatic writing **next** |
+| Learning progress for every learner, user guide DE/EN/ZH with in-app help | done (2.2.0b2) |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
 | §14a EnWG controllable consumption device | planned |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |

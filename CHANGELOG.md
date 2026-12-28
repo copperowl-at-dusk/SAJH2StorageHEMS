@@ -2,6 +2,13 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.2.0b2
+- **Manual backup reserve**: switch *Backup reserve automatic* and number *Backup reserve manual* (on-grid discharge limit 0x3644, 5–95 %); written with the SOC rules and written again at most every 10 min if changed elsewhere; controls in the grid charging card.
+- **Learning progress** in the cards (balance, grid charging, solar shift, solar forecast): one bar per learner with % and amount (days, values, sun positions) – day type 7 days, consumption profile 14, PV profile 7, daily load 14, release offset 14, error statistics 300 values per source, peak power 200 values, shading map by sun positions of the year, drift 365 days. Attribute `learning` on the sensors.
+- **User guide** in German, English and Chinese (`docs/guide/`): block diagram, architecture with inputs and outputs, concept and rules per function, every setting with its effect and expected behaviour, learning progress, troubleshooting. Served by the integration under `/ampere_modbus/help/` and opened by the new **?** button in every card; `tools/build_docs.py` builds diagrams and help pages.
+- Dashboard file: new 4th tab *Solarprognose* with the solar card (48 h history).
+- Chinese and Japanese name of *Solar forecast 24 h* no longer equals *PV forecast 24 h* (自有光伏预测 24 小时 / 独自の太陽光予測 24 時間).
+
 ## 2.2.0b1
 - **Own solar forecast (optional)**, 48 h in 15-minute steps: own requests to Open-Meteo (DWD ICON, irradiance on the module plane), Forecast.Solar public and Solcast hobbyist (optional key), plus Open-Meteo satellite irradiance as measured reference. Guided setup in the options menu (*Connection, plant and grid charging* · *Solar forecast* · *Add Solcast*): the forecast works after the first source; Solcast can be added later – the API key is checked right away and the rooftop is chosen from the account's list. Optionally enters the forecast in the field *PV forecast sensor*.
 - **Forecast against measurement** in the solar card: the day-ahead meta forecast for the past hours as a dashed line over the measured PV, with the deviation of the shown period.
@@ -10,10 +17,6 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - Plant model: Kalman filter for the effective peak power and its drift (measured PV against satellite irradiance), shading map by sun position, snow/outage rejection; own sun position, clear-sky and PV model (no libraries).
 - Hand-over: P50 to the forecast interface (`pv_kw`), cautious P25 for predictive grid charging.
 - New card `ampere-solar-card`; sensors *Solar forecast 24 h* and *Effective peak power*.
-- **Manual backup reserve**: switch *Backup reserve automatic* and number *Backup reserve manual* (on-grid discharge limit 0x3644, 5–95 %); written with the SOC rules and written again at most every 10 min if changed elsewhere; controls in the grid charging card.
-- **Learning progress** in the cards (balance, grid charging, solar shift, solar forecast): one bar per learner with % and amount (days, values, sun positions) – day type 7 days, consumption profile 14, PV profile 7, daily load 14, release offset 14, error statistics 300 values per source, peak power 200 values, shading map by sun positions of the year, drift 365 days. Attribute `learning` on the sensors.
-- **User guide** in German, English and Chinese (`docs/guide/`): block diagram, architecture with inputs and outputs, concept and rules per function, every setting with its effect and expected behaviour, learning progress, troubleshooting. Served by the integration under `/ampere_modbus/help/` and opened by the new **?** button in every card; `tools/build_docs.py` builds diagrams and help pages.
-- Dashboard file: new 4th tab *Solarprognose* with the solar card (48 h history).
 
 ## 2.1.0b2
 - **Predictive grid charging (optional)**: new switch *Grid charging predictive* and number *Grid charging consumption margin*. The planner forecasts the state of charge up to the end of the known prices from the learned hourly consumption (14 days at home, absence days separately), PV (forecast or 7-day mean) and the on-grid discharge limit. Cheap neighbouring intervals are valued as a block in money (avoided grid energy at the later prices − cost − minimum spread per kWh bought). Without a profile, target charging applies.

@@ -2,7 +2,17 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
-## 2.5.0b3 – status and time for every limit
+## 3.0.0 – first stable release
+
+First stable release. It bundles everything since 2.4.0 (betas 2.4.0b1 … 2.5.0b2) and the changes below:
+- whole-system card with sun and moon, dashboard created by the integration, own icon
+- SAJ branding (MAG SAJ H2 Storage Connect), license check and third-party notices
+- main sensors written anew from the SAJ protocol, setup only through the wizard
+- roadmap with EEBUS interface and the remaining independence step (`dev_strategy.md` 3.8, 3.9)
+
+Update from 2.x: entity IDs and history stay the same.
+
+### Status and time for every limit
 
 - Inverter feedback table (grid-charge card): every SOC limit now shows a status with a time, not only the reserve.
   - A limit written through the integration (entity, service or strategy) and confirmed by read-back shows its target, ✓ and the time of the write; a later change on the inverter shows ✗.

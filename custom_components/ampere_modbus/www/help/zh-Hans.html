@@ -18,7 +18,7 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 </style></head><body><main>
 <nav class="lang" aria-label="Language"><a href="de.html" lang="de">Deutsch</a> <a href="en.html" lang="en">English</a> <a href="zh-Hans.html" lang="zh-Hans" aria-current=page>简体中文</a></nav>
 <h1 id="mag-saj-h2-storage-connect-用户手册">MAG SAJ H2 Storage Connect 用户手册</h1>
-<p>版本 2.5.0b2。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
+<p>版本 3.0.0。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
 <h2 id="目录">目录</h2>
 <ol><li><a href="#1-概览">概览</a></li><li><a href="#2-整体系统">整体系统</a></li><li><a href="#3-入门">入门</a></li><li><a href="#4-各功能的概念与规则">各功能的概念与规则</a></li><li><a href="#5-全部设置及其作用">全部设置及其作用</a></li><li><a href="#6-学习进度">学习进度</a></li><li><a href="#7-卡片与仪表板">卡片与仪表板</a></li><li><a href="#8-安全与并行运行">安全与并行运行</a></li><li><a href="#9-故障排除">故障排除</a></li><li><a href="#10-展望">展望</a></li><li><a href="#11-术语">术语</a></li><li><a href="#12-附录-a--现场测试待测项目">附录 A – 现场测试（待测项目）</a></li></ol>
 <hr>
@@ -138,7 +138,7 @@ data:
 <hr>
 <a id="s10"></a><h2 id="10-展望">10. 展望</h2>
 <p>计划中（见 <a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/dev_strategy.md">dev_strategy.md</a>）：</p>
-<ul><li>自动备用电量，根据无风无光和夜间需求自行设置 0x3644。</li><li>光伏预测的残差分析，提示系统性误差；约 60 天数据后加入神经网络（带自己的学习进度）。</li><li>基于风电、光伏和负荷预测，自行预测超出已知 Tibber 电价的日前电价（约至 +48 小时），以便更早发现即将到来的高价时段。</li><li>与控制盒（Steuerbox）的 EEBUS 接口：集成接收电网运营商的功率限制（按 § 14a EnWG 限制用电，按 § 9 EEG 限制上网），带心跳和故障安全模式，并据此限制电网充电和上网功率。在设置向导中配对。</li><li>按德国《能源经济法》第 14a 条（§ 14a EnWG）的可控用电设备，以及混合储能结算（MiSpeL），以取代 EKD HEMS。</li><li>完全独立于原始代码：在 2.5.0b1 现场测试后重写连接管理。</li></ul>
+<ul><li>自动备用电量，根据无风无光和夜间需求自行设置 0x3644。</li><li>光伏预测的残差分析，提示系统性误差；约 60 天数据后加入神经网络（带自己的学习进度）。</li><li>基于风电、光伏和负荷预测，自行预测超出已知 Tibber 电价的日前电价（约至 +48 小时），以便更早发现即将到来的高价时段。</li><li>与控制盒（Steuerbox）的 EEBUS 接口：集成接收电网运营商的功率限制（按 § 14a EnWG 限制用电，按 § 9 EEG 限制上网），带心跳和故障安全模式，并据此限制电网充电和上网功率。在设置向导中配对。</li><li>按德国《能源经济法》第 14a 条（§ 14a EnWG）的可控用电设备，以及混合储能结算（MiSpeL），以取代 EKD HEMS。</li><li>完全独立于原始代码：在 3.0.0 运行测试后重写连接管理。</li></ul>
 <hr>
 <a id="s11"></a><h2 id="11-术语">11. 术语</h2>
 <div class=tw><table><thead><tr><th>术语</th><th>含义</th></tr></thead><tbody><tr><td>SOC</td><td>电池荷电状态，单位 %</td></tr><tr><td>并网放电下限</td><td>电网正常时电池放电到的荷电状态（0x3644）</td></tr><tr><td>离网下限</td><td>停电时电池放电到的荷电状态（0x3645）</td></tr><tr><td>P10 / P25 / P50 / P90</td><td>有 10 / 25 / 50 / 90 % 概率不被超过的预测值</td></tr><tr><td>晴空电量</td><td>无云天空下的光伏电量；误差的衡量基准</td></tr><tr><td>无风无光</td><td>阳光和风都很少的时段</td></tr><tr><td>提前量类别</td><td>预测时刻与目标时刻的间隔：0–6 小时、6–24 小时、24–48 小时</td></tr><tr><td>补足备用电量</td><td>在时限内不论电价从电网充到调高的备用电量</td></tr><tr><td>保持</td><td>电池不放电，家庭用电来自电网（充电时段，功率 1 %）</td></tr><tr><td>高用电</td><td>用电较多的时间（聚会、准备），来自单独的日历</td></tr></tbody></table></div>

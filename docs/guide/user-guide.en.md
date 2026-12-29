@@ -119,6 +119,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - From the moment the reserve is raised, the plan has *Grid charging reserve reached within* hours (default 12 h). In that time it takes the cheapest known intervals.
 - *Grid charging reserve price cap* (0 = no cap) acts as an emergency brake.
 - Reserve charging stops as soon as the reserve is reached. If an interval also pays off for price reasons, it charges up to the target as usual.
+- Once reached, it charges again only when at least 3 % are missing. On the first start or after the update, the existing reserve does not count as raised; only a later raise starts the deadline.
 - Below the reserve the inverter does not discharge. The energy stays in the battery for a grid outage until the reserve is lowered.
 
 **Hold in cheap hours** (switch *Grid charging hold in cheap hours*, predictive mode only):

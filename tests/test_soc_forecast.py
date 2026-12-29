@@ -246,6 +246,16 @@ class ReservePlanTests(unittest.TestCase):
         self.assertFalse(r.reserve_slots)
         self.assertFalse(r.selected)
 
+    def test_small_drift_below_a_reached_reserve_waits(self):
+        """2 % below the reserve: no new window (hysteresis); a running reserve window goes on."""
+        self.assertFalse(gp.plan(self.inp(soc=58.0)).reserve_slots)
+        self.assertTrue(gp.plan(self.inp(soc=58.0, reserve_active=True)).reserve_slots)
+
+    def test_slot_also_paying_off_is_not_reserve_only(self):
+        """A reserve interval below the price limit counts as a price interval (runs on to the target)."""
+        r = gp.plan(self.inp(price_limit=40.0))
+        self.assertEqual(r.block_kind, "price")
+
     def test_mode_off_never_charges(self):
         """Mode off switches reserve charging off too."""
         self.assertFalse(gp.plan(self.inp(mode="off")).selected)
@@ -276,6 +286,27 @@ class HoldPlanTests(unittest.TestCase):
         self.assertEqual(sorted(s.start.hour for s in r.holds), [14, 15, 16])
         self.assertEqual(r.status, "holding")
         self.assertIsNotNone(r.current_hold)
+
+    def test_target_reached_without_hold_is_full(self):
+        """At the target with nothing to hold, the status is "full" (a running window ends)."""
+        vals = [30.0] * 24
+        r = gp.plan(self.inp(slots=prices(NOW, vals)))
+        self.assertEqual(r.status, "full")
+
+    def test_plan_stays_fast_with_quarter_hours_and_calendar(self):
+        """192 quarter hours, holding, reserve and a calendar lookup: well under a second."""
+        import time
+        slots = [gp.PriceSlot(NOW + timedelta(minutes=15 * i), NOW + timedelta(minutes=15 * i + 15),
+                              10.0 + (i % 96) / 4) for i in range(192)]
+        calls = []
+        def load_at(t):
+            calls.append(t)
+            return (False, 1.5 if t.hour in (18, 19) else 1.0)
+        t0 = time.perf_counter()
+        gp.plan(self.inp(slots=slots, target_soc=90.0, reserve_soc=40.0, soc=35.0,
+                         reserve_deadline=NOW + timedelta(hours=12), load_at=load_at))
+        self.assertLess(time.perf_counter() - t0, 1.0)
+        self.assertLessEqual(len(calls), 200)
 
     def test_no_hold_when_off(self):
         """Holding switched off: no hold."""

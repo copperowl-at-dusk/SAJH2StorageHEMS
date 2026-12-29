@@ -49,6 +49,8 @@ FULL_EPSILON_KWH = 0.05
 # Reserve charging: default deadline and the shortest window used when it has passed.
 RESERVE_DEFAULT = timedelta(hours=12)
 RESERVE_MIN = timedelta(hours=2)
+# A reached reserve is charged again only once it is this much below (no on/off at the reserve).
+RESERVE_REENGAGE_SOC = 3.0
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,7 @@ class PlanInput:
     reserve_deadline: Optional[datetime] = None
     reserve_max_price: float = 0.0       # ct/kWh, 0 = no cap
     hold: bool = False                   # holding allowed (predictive mode)
+    reserve_active: bool = False         # a reserve window is running (no hysteresis then)
 
 
 @dataclass
@@ -129,6 +132,7 @@ class PlanResult:
     next_hold: Optional[tuple[datetime, datetime]] = None
     block_kind: Optional[str] = None     # "price" or "reserve" for the running charging block
     priced_slots: list[PriceSlot] = field(default_factory=list)   # chosen because they pay off
+    at_target: bool = False              # the state of charge has reached the target
 
     @property
     def charging_now(self) -> bool:
@@ -252,6 +256,7 @@ def plan(inp: PlanInput) -> PlanResult:
     # Energy missing in the battery; nothing to do if it is (almost) full.
     need = max(0.0, (target - inp.soc) / 100.0 * inp.capacity_kwh)
     res.need_kwh = round(need, 2)
+    res.at_target = need <= FULL_EPSILON_KWH
     if need <= FULL_EPSILON_KWH and not res.reserve_slots and not (inp.predictive and inp.hold):
         res.status = "full"
         return say(msg("gc_full", target=fnum(target, 0)))
@@ -313,6 +318,7 @@ def plan(inp: PlanInput) -> PlanResult:
         energy += part
         cost += part * slot.price / 100.0
     energy_price = energy
+    priced = list(chosen)
     # Reserve intervals not chosen for price: their energy up to the reserve.
     r_left = res.reserve_need_kwh / eta_charge
     for slot in sorted(res.reserve_slots, key=lambda s: (s.price, s.start)):
@@ -326,7 +332,6 @@ def plan(inp: PlanInput) -> PlanResult:
 
     # Results in time order.
     res.selected = sorted(chosen, key=lambda s: s.start)
-    priced = [s for s in chosen if s.start in per_slot and s not in res.reserve_slots]
     if inp.mode == "auto" and priced:
         # Shown threshold = the highest threshold among the intervals chosen for price.
         res.threshold = round(max(per_slot[s.start] for s in priced), 2)
@@ -389,7 +394,9 @@ def select_reserve(inp: PlanInput, future: list[PriceSlot], eta_charge: float
     now = inp.now
     need = max(0.0, (float(inp.reserve_soc) - float(inp.soc)) / 100.0 * float(inp.capacity_kwh))
     until = max(inp.reserve_deadline or now + RESERVE_DEFAULT, now + RESERVE_MIN)
-    if need <= FULL_EPSILON_KWH:
+    # Hysteresis: a small drift below a reached reserve is not charged again at once.
+    small = RESERVE_REENGAGE_SOC / 100.0 * float(inp.capacity_kwh)
+    if need <= FULL_EPSILON_KWH or (not inp.reserve_active and need < small):
         return [], 0.0, until
     pool = [s for s in future if s.start < until
             and (inp.reserve_max_price <= 0 or s.price <= inp.reserve_max_price)]
@@ -457,7 +464,9 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
             cost += grid * slot.price / 100.0
     res.need_kwh = round(sum(charges.values()), 2)
     res.selected = chosen
-    res.priced_slots = [x for x in chosen if x not in res.reserve_slots]
+    # Chosen for price: intervals that pass their own threshold (a reserve interval may too).
+    cand = set(candidates)
+    res.priced_slots = [x for x in chosen if x in cand or x not in res.reserve_slots]
     res.holds = [x for x in prices if any(x.start <= t < x.end for t in held)]
     res.grid_kwh = round(energy, 2)
     res.est_cost_eur = round(cost, 2)
@@ -477,6 +486,10 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
     if res.next_hold:
         a, b = res.next_hold
         hold_note = [" ", msg("gc_hold_next", start=f"{a:%H:%M}", end=f"{b:%H:%M}")]
+    if not chosen and res.at_target and not res.holds:
+        # Target reached and nothing to hold: the same "full" as without forecast (ends a window).
+        res.status = "full"
+        return say(msg("gc_full", target=fnum(inp.target_soc, 0)))
     if not chosen:
         if base.first_empty is None:
             # The battery lasts until the end of the known prices.

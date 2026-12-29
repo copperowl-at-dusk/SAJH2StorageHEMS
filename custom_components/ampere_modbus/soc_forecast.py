@@ -25,7 +25,7 @@ never goes above the target state of charge.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 
@@ -34,6 +34,8 @@ PROFILE_DAYS = 14              # days used for the consumption profile
 PV_DAYS = 7                    # days used for the PV profile (follows the season faster)
 MIN_DAYS = 3                   # fewer complete days: no profile
 MAX_PASSES = 4                 # selection rounds (× 4 blocks at most)
+HOLD_MIN_GAIN_CT = 5.0         # a hold must save at least this much in total …
+HOLD_MIN_GAIN_PER_KWH = 1.0    # … and at least this per kWh taken from the grid (each hold costs writes)
 
 
 @dataclass
@@ -229,6 +231,20 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None,
     return res
 
 
+def _cached(fn: Optional[Callable[[datetime], Any]]) -> Optional[Callable[[datetime], Any]]:
+    """The same function with one lookup per moment (None stays None)."""
+    if fn is None:
+        return None
+    memo: dict[datetime, Any] = {}
+
+    def look(t: datetime) -> Any:
+        """Cached value at ``t``."""
+        if t not in memo:
+            memo[t] = fn(t)
+        return memo[t]
+    return look
+
+
 def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[datetime], Optional[float]],
                       charge_kw: float, min_spread: float, slot_hours: Callable[[Any], float],
                       fixed: Optional[dict[Any, float]] = None, hold_slots: Optional[list[Any]] = None,
@@ -272,6 +288,8 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
         the simulation without and with charging, and the step starts held.
     """
     eta = max(0.5, min(1.0, sim.efficiency)) ** 0.5
+    # The simulation runs many times over the same steps: look up calendar and PV once per moment.
+    sim = replace(sim, load_at=_cached(sim.load_at), pv_at=_cached(sim.pv_at))
     base = simulate(sim)
     step_h = STEP.total_seconds() / 3600.0
     full_step = charge_kw * step_h * eta                     # battery side per full step
@@ -381,7 +399,7 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
         # Energy the house now takes from the grid in these steps instead of from the battery.
         moved = sum(u - u0 for t, u, u0 in zip(res.times, res.unserved, current.unserved) if t in steps)
         gain = cur_value - value(res) - min_spread * max(0.0, moved)
-        if moved > 1e-6 and gain > 1e-6:
+        if moved > 1e-6 and gain >= max(HOLD_MIN_GAIN_CT, HOLD_MIN_GAIN_PER_KWH * moved):
             held |= steps
             current, cur_value = res, value(res)
     charges = {t: c for t, c in zip(current.times, current.charged) if c > 0}

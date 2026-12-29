@@ -114,6 +114,22 @@ def _pv_window(hours: list[Hour]) -> tuple[Optional[datetime], Optional[datetime
     return pv[0].start, pv[-1].start + timedelta(hours=1)
 
 
+def _hours(a: datetime, b: datetime) -> float:
+    """Real hours from a to b (0 if b is not after a); timestamps keep DST right."""
+    return max(0.0, (b.timestamp() - a.timestamp()) / 3600.0)
+
+
+def merge_periods(periods: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    """Overlapping or touching (start, end) periods joined, in time order."""
+    out: list[tuple[datetime, datetime]] = []
+    for a, b in sorted(periods):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
 def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]) -> float:
     """Share of the period a–b covered by absences (0…1); timestamps keep DST right."""
     total = b.timestamp() - a.timestamp()
@@ -141,7 +157,7 @@ def daily_balances(hours: list[Hour], today: date,
     """
     # Group the hours by local day.
     absences = absences or []
-    extras = extras or []
+    extras = merge_periods(extras or [])
     by_day: dict[date, list[Hour]] = {}
     for h in sorted(hours, key=lambda x: x.start):
         by_day.setdefault(h.start.date(), []).append(h)
@@ -177,10 +193,12 @@ def daily_balances(hours: list[Hour], today: date,
         else:
             day0 = hs[0].start.replace(hour=0, minute=0, second=0, microsecond=0)
             absent = _covered(day0, day0 + timedelta(days=1), absences) >= 0.5
-        # Higher demand: at least EXTRA_MIN_HOURS of the calendar day.
+        # Higher demand: an event of at least EXTRA_MIN_HOURS overlaps the day by at least an hour
+        # (an evening across midnight marks both days if each has an hour of it).
         d0 = hs[0].start.replace(hour=0, minute=0, second=0, microsecond=0)
         d1 = d0 + timedelta(days=1)
-        extra = _covered(d0, d1, extras) * (d1.timestamp() - d0.timestamp()) / 3600 >= EXTRA_MIN_HOURS
+        extra = any(_hours(a, b) >= EXTRA_MIN_HOURS and _hours(max(a, d0), min(b, d1)) >= 1.0
+                    for a, b in extras)
         out.append(DayBalance(
             day=d.isoformat(), pv_kwh=round(pv, 2), load_kwh=round(load, 2), surplus_kwh=round(surplus, 2),
             night_kwh=round(night, 2) if night is not None else None,

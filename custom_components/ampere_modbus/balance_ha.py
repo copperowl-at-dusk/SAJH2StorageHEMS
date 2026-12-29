@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .balance import (EXTRA_PRIOR, MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, extra_factor,
+from .balance import (EXTRA_LIMITS, EXTRA_PRIOR, MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, extra_factor,
                       in_periods, stored_days_valid, summary)
 from .const import DOMAIN
 from .soc_forecast import Profile, hourly_profile
@@ -138,7 +138,7 @@ class BalanceModel:
             self.profile = Profile.from_dict(stored.get("profile")) if stored.get("profile") else None
             extra = stored.get("extra") or {}
             factor = float(extra.get("factor", EXTRA_PRIOR))
-            if 0.5 <= factor <= 5.0:
+            if EXTRA_LIMITS[0] <= factor <= EXTRA_LIMITS[1]:
                 self.extra_factor = factor
                 self.extra_hours = max(0.0, float(extra.get("hours") or 0.0))
                 self.extra_events = max(0, int(extra.get("events") or 0))

@@ -119,6 +119,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Ab dem Anheben der Reserve hat die Planung *Netzladen Reserve erreichen in* Stunden Zeit (Standard 12 h). In dieser Zeit nimmt sie die günstigsten bekannten Intervalle.
 - Mit *Netzladen Höchstpreis Reserve* (0 = ohne Grenze) lässt sich eine Notbremse setzen.
 - Das Reserve-Laden stoppt, sobald die Reserve erreicht ist. Lohnt sich ein Intervall zusätzlich wegen des Preises, lädt es wie gewohnt bis zum Ziel.
+- Nach dem Erreichen wird erst wieder nachgeladen, wenn mindestens 3 % fehlen. Beim ersten Start oder nach dem Update gilt die vorhandene Reserve nicht als angehoben; erst ein späteres Anheben startet die Frist.
 - Unterhalb der Reserve entlädt der Wechselrichter nicht. Die Energie bleibt für einen Netzausfall im Speicher, bis die Reserve gesenkt wird.
 
 **Halten in Billigphasen** (Schalter *Netzladen Halten in Billigphasen*, nur vorausschauend):

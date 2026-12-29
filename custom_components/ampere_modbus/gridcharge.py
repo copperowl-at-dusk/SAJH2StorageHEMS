@@ -184,15 +184,20 @@ class GridChargeController:
         level = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
         if level is None or not 0 <= level <= 100:
             return {}
-        if self._reserve_level is None or level > self._reserve_level + 0.5 or self._reserve_since is None:
+        first = self._reserve_level is None
+        if not first and level > self._reserve_level + 0.5:
+            # Raised: the deadline starts now.
             self._reserve_since = now
-            self.hass.async_create_task(self._async_save())
         if self._reserve_level != level:
             self._reserve_level = level
             self.hass.async_create_task(self._async_save())
+        # First sighting (new install or update): the current reserve was not "just raised".
+        if self._reserve_since is None:
+            return {}
         deadline = self._reserve_since + timedelta(hours=float(self.settings["reserve_hours"]))
         return {"reserve_soc": level, "reserve_deadline": deadline,
-                "reserve_max_price": float(self.settings["reserve_max_price"])}
+                "reserve_max_price": float(self.settings["reserve_max_price"]),
+                "reserve_active": self._applied_kind == "reserve"}
 
     # ---------------------------------------------------------- activity log
     def _log(self, kind: str, *parts: Any, **data: Any) -> None:
@@ -543,7 +548,8 @@ class GridChargeController:
         now = dt_util.now()
         await self._async_refresh_prices(now)
         s = self.settings
-        self.result = plan(PlanInput(
+        # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
+        self.result = await self.hass.async_add_executor_job(plan, PlanInput(
             now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
             capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
             charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
@@ -568,10 +574,17 @@ class GridChargeController:
 
         A reserve window ends as soon as the reserve is reached (it would otherwise charge on).
         """
-        if self._applied_kind == "reserve":
-            soc, level = self._soc(), self._reserve_level
-            if soc is not None and level is not None and soc >= level:
+        soc = self._soc()
+        kind = self._applied_kind
+        if kind == "reserve":
+            level = self._reserve_level
+            if not self.settings.get("reserve_charge") or (soc is not None and level is not None and soc >= level):
                 return False
+        elif kind == "hold":
+            if not (self.settings.get("hold") and self.settings.get("predictive")):
+                return False
+        elif soc is not None and soc >= float(self.settings["target_soc"]) and not self.result.current_block:
+            return False         # a price window ends at the target
         return bool(self._applied and self._applied_until and now < self._applied_until
                     and self.result.status not in ("off", "full", "no_data"))
 
@@ -619,8 +632,9 @@ class GridChargeController:
             return
         if self._pause_until and now < self._pause_until:
             return
-        # Already written.
+        # Already written (the reason may change, e.g. from reserve to price).
         if want == self._applied:
+            self._applied_kind = kind
             return
         # Hysteresis: the same running window with an end moved by at most 15 minutes and
         # the same power stays as it is (forecast and real state of charge never match exactly).

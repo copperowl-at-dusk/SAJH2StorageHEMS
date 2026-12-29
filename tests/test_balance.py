@@ -140,6 +140,15 @@ class ExtraDemandTests(unittest.TestCase):
         days = bl.daily_balances(make_days(10), date(2026, 12, 11), extras=ev)
         self.assertFalse(any(d.extra for d in days))
 
+    def test_two_short_events_do_not_mark_but_evening_across_midnight_does(self):
+        """Two 1-hour events are not 2 h of one event; 22:00–01:00 (3 h) marks both days, each has at least an hour of it."""
+        two = [(datetime(2026, 12, 5, 10, tzinfo=TZ), datetime(2026, 12, 5, 11, tzinfo=TZ)),
+               (datetime(2026, 12, 5, 15, tzinfo=TZ), datetime(2026, 12, 5, 16, tzinfo=TZ))]
+        self.assertFalse(any(d.extra for d in bl.daily_balances(make_days(10), date(2026, 12, 11), extras=two)))
+        night = [(datetime(2026, 12, 5, 22, tzinfo=TZ), datetime(2026, 12, 6, 1, tzinfo=TZ))]
+        marked = [d.day for d in bl.daily_balances(make_days(10), date(2026, 12, 11), extras=night) if d.extra]
+        self.assertEqual(marked, ["2026-12-05", "2026-12-06"])
+
     def test_factor_learns_from_real_load(self):
         """Double load during the events → the factor moves from the prior towards 2."""
         hours = make_days(10)

@@ -21,10 +21,12 @@
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
+          "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
+          "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)",
-          "extra_calendar": "Kalender Mehrbedarf (optional, z. B. Feiern)"
+          "extra_calendar": "Kalender Mehrbedarfe (optional)"
         }
       }
     },
@@ -68,10 +70,12 @@
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Expertenregister schreibbar)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
+          "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
+          "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)",
-          "extra_calendar": "Kalender Mehrbedarf (optional, z. B. Feiern)"
+          "extra_calendar": "Kalender Mehrbedarfe (optional)"
         }
       },
       "solar": {
@@ -803,6 +807,10 @@
           "description": "Name des Prognosemodells."
         }
       }
+    },
+    "rebuild_dashboard": {
+      "name": "Dashboard neu aufbauen",
+      "description": "Setzt das Dashboard „PV-Anlage“ auf das Layout dieser Version zurück. Eigene Änderungen gehen verloren. Nur für Administratoren."
     }
   },
   "issues": {
@@ -812,6 +820,9 @@
     }
   },
   "exceptions": {
+    "dashboard_off": {
+      "message": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /ampere-pv)."
+    },
     "write_disabled": {
       "message": "Schreiben ist in den Optionen der Integration deaktiviert."
     },

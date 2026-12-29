@@ -15,7 +15,11 @@ from __future__ import annotations
 import html
 import re
 import shutil
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from house_svg import house_svg  # noqa: E402  (tools/ is not a package)
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "guide"
@@ -31,11 +35,11 @@ L = {  # labels per language
     "de": {
         "c_in": "Eingangsgrößen", "c_learn": "Lernen und Prognose", "c_dec": "Entscheiden", "c_out": "Ausgangsgrößen",
         "f_wx": "Wetterdienste|Einstrahlung W/m², PV kW", "f_ext": "Externes Modell|pv_kw kW, Dunkelflaute 0…1",
-        "f_rec": "Langzeitstatistik|PV, Haus, Batterie, Netz kWh/h", "f_cal": "Kalender|Abwesenheit (Termine)",
+        "f_rec": "Langzeitstatistik|PV, Haus, Batterie, Netz kWh/h", "f_cal": "Kalender|Abwesenheit, Mehrbedarfe",
         "f_tib": "Tibber|Preis je Intervall ct/kWh", "f_live": "Wechselrichter live|SOC %, Leistungen kW, Grenzen %",
         "f_sol": "Solarprognose|P10 … P90 je 15 min (kW)", "f_fi": "Prognose-Schnittstelle|pv_kw, Dunkelflaute",
         "f_bal": "Tagesbilanz|Profil, Tagestyp, Nachtbedarf",
-        "f_gc": "Netzladen|Plan, Schwelle je Intervall", "f_sh": "Solarverschiebung|Bremse, Freigabezeit",
+        "f_gc": "Netzladen|Preis, Reserve füllen, Halten", "f_sh": "Solarverschiebung|Bremse, Freigabezeit",
         "f_res": "Backup-Reserve|Bedarf 12 h, manuell",
         "f_o1": "Ladefenster 7|0x3604 · 0x3647 · 0x365F", "f_o2": "Ladeleistungsgrenze|0x364D (%)",
         "f_o3": "Entladegrenze netzparallel|0x3644 (%)", "f_o4": "Sensoren · Karten|Aktivitätsprotokoll",
@@ -43,7 +47,7 @@ L = {  # labels per language
         "t_flow": "Architektur: Eingangsgrößen → Verarbeitung → Ausgangsgrößen",
         "inv": "Wechselrichter + Batterie|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|Port 502, Unit 2",
         "hub": "Hub|Lesen · Schreiben · Schutzregeln", "tibber": "Tibber|Strompreise", "rec": "Recorder|Langzeitstatistik",
-        "cal": "Kalender|Abwesenheit", "wx": "Open-Meteo · Forecast.Solar|Solcast · Satellit", "ext": "Externes Modell|set_forecast",
+        "cal": "Kalender|Abwesenheit, Mehrbedarfe", "wx": "Open-Meteo · Forecast.Solar|Solcast · Satellit", "ext": "Externes Modell|set_forecast",
         "gc": "Netzladen", "sh": "Solarverschiebung", "bal": "Tagesbilanz", "res": "Backup-Reserve", "sol": "Solarprognose",
         "act": "Aktivitätsprotokoll", "ui": "Karten · Sensoren|Dashboard",
         "i1": "Preise je Intervall (ct/kWh)", "i2": "PV, Haus, Batterie, Netz (kWh/h)", "i3": "Termine (Abwesenheit)",
@@ -57,11 +61,11 @@ L = {  # labels per language
     "en": {
         "c_in": "Inputs", "c_learn": "Learning and forecast", "c_dec": "Decisions", "c_out": "Outputs",
         "f_wx": "Weather services|irradiance W/m², PV kW", "f_ext": "External model|pv_kw kW, dark doldrums 0…1",
-        "f_rec": "Long-term statistics|PV, house, battery, grid kWh/h", "f_cal": "Calendar|absence (events)",
+        "f_rec": "Long-term statistics|PV, house, battery, grid kWh/h", "f_cal": "Calendars|absence, higher demand",
         "f_tib": "Tibber|price per interval ct/kWh", "f_live": "Inverter live|SOC %, power kW, limits %",
         "f_sol": "Solar forecast|P10 … P90 per 15 min (kW)", "f_fi": "Forecast interface|pv_kw, dark doldrums",
         "f_bal": "Daily balance|profile, day type, night need",
-        "f_gc": "Grid charging|plan, threshold per interval", "f_sh": "Solar shift|brake, release time",
+        "f_gc": "Grid charging|price, fill reserve, hold", "f_sh": "Solar shift|brake, release time",
         "f_res": "Backup reserve|need 12 h, manual",
         "f_o1": "Charge window 7|0x3604 · 0x3647 · 0x365F", "f_o2": "Charge power limit|0x364D (%)",
         "f_o3": "On-grid discharge limit|0x3644 (%)", "f_o4": "Sensors · cards|activity log",
@@ -69,7 +73,7 @@ L = {  # labels per language
         "t_flow": "Architecture: inputs → processing → outputs",
         "inv": "Inverter + battery|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|port 502, unit 2",
         "hub": "Hub|read · write · protective rules", "tibber": "Tibber|electricity prices", "rec": "Recorder|long-term statistics",
-        "cal": "Calendar|absence", "wx": "Open-Meteo · Forecast.Solar|Solcast · satellite", "ext": "External model|set_forecast",
+        "cal": "Calendars|absence, higher demand", "wx": "Open-Meteo · Forecast.Solar|Solcast · satellite", "ext": "External model|set_forecast",
         "gc": "Grid charging", "sh": "Solar shift", "bal": "Daily balance", "res": "Backup reserve", "sol": "Solar forecast",
         "act": "Activity log", "ui": "Cards · sensors|dashboard",
         "i1": "price per interval (ct/kWh)", "i2": "PV, house, battery, grid (kWh/h)", "i3": "events (absence)",
@@ -83,11 +87,11 @@ L = {  # labels per language
     "zh-Hans": {
         "c_in": "输入量", "c_learn": "学习与预测", "c_dec": "决策", "c_out": "输出量",
         "f_wx": "气象服务|辐照度 W/m²，光伏 kW", "f_ext": "外部模型|pv_kw kW，无风无光 0…1",
-        "f_rec": "长期统计|光伏、家庭、电池、电网 kWh/h", "f_cal": "日历|外出（日程）",
+        "f_rec": "长期统计|光伏、家庭、电池、电网 kWh/h", "f_cal": "日历|外出、高用电",
         "f_tib": "Tibber|各时段电价 ct/kWh", "f_live": "逆变器实时|SOC %，功率 kW，限值 %",
         "f_sol": "光伏预测|每 15 分钟 P10 … P90（kW）", "f_fi": "预测接口|pv_kw，无风无光",
         "f_bal": "每日平衡|每小时曲线、日类型、夜间需求",
-        "f_gc": "电网充电|计划、各时段阈值", "f_sh": "光伏充电延后|限制、放开时间",
+        "f_gc": "电网充电|电价、补足备用电量、保持", "f_sh": "光伏充电延后|限制、放开时间",
         "f_res": "备用电量|12 小时需求、手动",
         "f_o1": "充电时段 7|0x3604 · 0x3647 · 0x365F", "f_o2": "充电功率上限|0x364D（%）",
         "f_o3": "并网放电下限|0x3644（%）", "f_o4": "传感器 · 卡片|活动日志",
@@ -95,7 +99,7 @@ L = {  # labels per language
         "t_flow": "架构：输入量 → 处理 → 输出量",
         "inv": "逆变器 + 电池|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|端口 502，从站 2",
         "hub": "Hub|读取 · 写入 · 保护规则", "tibber": "Tibber|电价", "rec": "Recorder|长期统计",
-        "cal": "日历|外出", "wx": "Open-Meteo · Forecast.Solar|Solcast · 卫星", "ext": "外部模型|set_forecast",
+        "cal": "日历|外出、高用电", "wx": "Open-Meteo · Forecast.Solar|Solcast · 卫星", "ext": "外部模型|set_forecast",
         "gc": "电网充电", "sh": "光伏充电延后", "bal": "每日平衡", "res": "备用电量", "sol": "光伏预测",
         "act": "活动日志", "ui": "卡片 · 传感器|仪表板",
         "i1": "各时段电价（ct/kWh）", "i2": "光伏、家庭、电池、电网（kWh/h）", "i3": "日程（外出）",
@@ -109,8 +113,13 @@ L = {  # labels per language
 }
 
 
+HOP = 5          # radius of the small arc where an arrow line crosses another one
+BOXES: list[tuple[float, float, float, float]] = []   # boxes of the diagram being drawn (x, y, w, h)
+
+
 def _box(x, y, w, h, text, colour, fill="#ffffff"):
-    """Rounded box with one or two text lines ('|' splits)."""
+    """Rounded box with one or two text lines ('|' splits); remembered for the routing check."""
+    BOXES.append((x, y, w, h))
     lines = text.split("|")
     out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{colour}" stroke-width="2"/>']
     cy = y + h / 2 - (len(lines) - 1) * 9
@@ -122,14 +131,60 @@ def _box(x, y, w, h, text, colour, fill="#ffffff"):
     return "".join(out)
 
 
-def _arrow(x1, y1, x2, y2, label="", both=False, dy=-6):
-    """Straight arrow with optional label above its middle."""
-    m = 'marker-end="url(#a)"' + (' marker-start="url(#a)"' if both else "")
-    out = f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{C_LINE}" stroke-width="1.6" {m}/>'
-    if label:
-        out += (f'<text x="{(x1 + x2) / 2}" y="{(y1 + y2) / 2 + dy}" text-anchor="middle" font-size="11.5" '
-                f'fill="#3b4047">{html.escape(label)}</text>')
-    return out
+def _segments(points):
+    """Consecutive point pairs of a polyline."""
+    return list(zip(points, points[1:]))
+
+
+def _check_route(points):
+    """Fail the build if a line runs through a box (only its first and last point may touch one)."""
+    total = len(points) - 1
+    for n, ((x1, y1), (x2, y2)) in enumerate(_segments(points)):
+        steps = int(max(abs(x2 - x1), abs(y2 - y1)) // 2) or 1
+        for k in range(steps + 1):
+            # Skip the very ends of the whole line: they sit on the box border on purpose.
+            if (n == 0 and k < 2) or (n == total - 1 and k > steps - 2):
+                continue
+            px, py = x1 + (x2 - x1) * k / steps, y1 + (y2 - y1) * k / steps
+            for bx, by, bw, bh in BOXES:
+                if bx + 1 < px < bx + bw - 1 and by + 1 < py < by + bh - 1:
+                    raise SystemExit(f"diagram line {points} runs through box {(bx, by, bw, bh)}")
+
+
+def _edges(edges):
+    """Draw orthogonal arrow lines; where a horizontal part crosses a vertical part of another
+    line, the horizontal one jumps over it with a small arc, so each line can be followed.
+
+    Each edge: (points, both) – points of the polyline, ``both`` adds an arrow head at the start.
+    """
+    verticals = []   # (edge index, x, y_low, y_high)
+    for i, (pts, _both) in enumerate(edges):
+        _check_route(pts)
+        for (x1, y1), (x2, y2) in _segments(pts):
+            if x1 == x2 and y1 != y2:
+                verticals.append((i, x1, min(y1, y2), max(y1, y2)))
+    out = []
+    for i, (pts, both) in enumerate(edges):
+        d = f"M{pts[0][0]},{pts[0][1]}"
+        for (x1, y1), (x2, y2) in _segments(pts):
+            if y1 == y2 and x1 != x2:
+                # Crossings strictly inside this horizontal part, in drawing direction.
+                sign = 1 if x2 > x1 else -1
+                hops = sorted((vx for j, vx, lo, hi in verticals
+                               if j != i and lo < y1 < hi and min(x1, x2) + HOP < vx < max(x1, x2) - HOP),
+                              key=lambda vx: sign * vx)
+                for vx in hops:
+                    sweep = 1 if sign > 0 else 0
+                    d += f" L{vx - sign * HOP},{y1} A{HOP},{HOP} 0 0 {sweep} {vx + sign * HOP},{y1}"
+            d += f" L{x2},{y2}"
+        m = 'marker-end="url(#a)"' + (' marker-start="url(#a)"' if both else "")
+        out.append(f'<path d="{d}" fill="none" stroke="{C_LINE}" stroke-width="1.6" stroke-linejoin="round" {m}/>')
+    return "".join(out)
+
+
+def _dot(x, y):
+    """Junction point of lines that join a common bus."""
+    return f'<circle cx="{x}" cy="{y}" r="3.2" fill="{C_LINE}"/>'
 
 
 def _svg(w, h, title, body, legend):
@@ -145,81 +200,95 @@ def _svg(w, h, title, body, legend):
 
 
 def diagram_blocks(t: dict) -> str:
-    """Block diagram: external systems, hub, functions, inverter, user interface."""
+    """Block diagram: external systems, functions on a common bus to the hub, inverter, user interface."""
+    BOXES.clear()
     b = []
     # Left column: inputs.
-    ins = [("tibber", 70), ("rec", 160), ("cal", 250), ("wx", 340), ("ext", 430)]
-    for k, y in ins:
+    for k, y in (("tibber", 70), ("rec", 160), ("cal", 250), ("wx", 340), ("ext", 430)):
         b.append(_box(24, y, 200, 62, t[k], C_IN, "#eef4fd"))
     # Middle: functions.
     fn = [("gc", 70), ("sh", 140), ("bal", 210), ("res", 280), ("sol", 350), ("act", 420)]
     for k, y in fn:
         b.append(_box(330, y, 190, 48, t[k], C_LOGIC, "#fdf1e6"))
-    # Arrows inputs → functions.
-    b.append(_arrow(224, 101, 330, 94))
-    b.append(_arrow(224, 191, 330, 234))
-    b.append(_arrow(224, 281, 330, 234))
-    b.append(_arrow(224, 371, 330, 374))
-    b.append(_arrow(224, 461, 330, 374))
-    # Hub and inverter on the right.
+    # Right: user interface, hub, Modbus, inverter.
+    b.append(_box(620, 70, 200, 62, t["ui"], C_OUT, "#f1f2f4"))
     b.append(_box(620, 180, 200, 70, t["hub"], C_LOGIC, "#fdf1e6"))
     b.append(_box(620, 300, 200, 62, t["modbus"], C_INV, "#eaf6ee"))
     b.append(_box(620, 410, 200, 70, t["inv"], C_INV, "#eaf6ee"))
-    for _, y in fn:
-        b.append(_arrow(520, y + 24, 620, 215, both=True))
-    b.append(_arrow(720, 250, 720, 300, both=True))
-    b.append(_arrow(720, 362, 720, 410, both=True))
-    # User interface on top right.
-    b.append(_box(620, 70, 200, 62, t["ui"], C_OUT, "#f1f2f4"))
-    b.append(_arrow(720, 180, 720, 132))
+    bus = 570
+    edges = [
+        # Inputs → functions (straight where the boxes overlap, else through a lane).
+        ([(224, 94), (330, 94)], False),                          # Tibber → grid charging
+        ([(224, 216), (330, 216)], False),                        # recorder → daily balance
+        ([(224, 280), (280, 280), (280, 246), (330, 246)], False),  # calendars → daily balance
+        ([(224, 366), (330, 366)], False),                        # weather → solar forecast
+        ([(224, 461), (280, 461), (280, 386), (330, 386)], False),  # external model → solar forecast
+        # Hub ↔ bus, hub → interface, hub ↔ Modbus ↔ inverter.
+        ([(bus, 215), (620, 215)], False),
+        ([(720, 180), (720, 132)], False),
+        ([(720, 250), (720, 300)], True),
+        ([(720, 362), (720, 410)], True),
+    ]
+    # Every function talks to the hub over one common bus.
+    for _k, y in fn:
+        edges.append(([(bus, y + 24), (520, y + 24)], False))
+    b.append(f'<line x1="{bus}" y1="{fn[0][1] + 24}" x2="{bus}" y2="{fn[-1][1] + 24}" stroke="{C_LINE}" stroke-width="1.6"/>')
+    b.append(_edges(edges))
+    b.extend(_dot(bus, y + 24) for _k, y in fn[1:-1])
+    b.append(_dot(bus, 215))
     return _svg(850, 540, t["t_blocks"], "".join(b), t["legend"])
 
 
 def diagram_flow(t: dict) -> str:
-    """Architecture: input quantities → learning and forecast → decisions → output quantities."""
+    """Architecture: input quantities → learning and forecast → decisions → output quantities.
+
+    Lines run in lanes between the columns and through the free bands between the boxes;
+    crossings get a small arc.
+    """
+    BOXES.clear()
     b = []
-    col = {"in": 24, "learn": 300, "dec": 580, "out": 860}
+    col = {"in": 24, "learn": 360, "dec": 680, "out": 1010}
     W = {"in": 230, "learn": 220, "dec": 220, "out": 250}
-    head = [("in", t["c_in"]), ("learn", t["c_learn"]), ("dec", t["c_dec"]), ("out", t["c_out"])]
-    for k, txt in head:
+    for k, txt in (("in", t["c_in"]), ("learn", t["c_learn"]), ("dec", t["c_dec"]), ("out", t["c_out"])):
         b.append(f'<text x="{col[k] + W[k] / 2}" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="#3b4047">{html.escape(txt)}</text>')
-    ins = {"wx": 90, "ext": 170, "rec": 250, "cal": 330, "tib": 410, "live": 490}
-    for k, y in ins.items():
+    for k, y in {"wx": 90, "ext": 170, "rec": 250, "cal": 330, "tib": 410, "live": 490}.items():
         b.append(_box(col["in"], y, W["in"], 62, t["f_" + k], C_IN, "#eef4fd"))
-    learn = {"sol": 100, "fi": 210, "bal": 300}
-    for k, y in learn.items():
+    for k, y in {"sol": 100, "fi": 210, "bal": 300}.items():
         b.append(_box(col["learn"], y, W["learn"], 70, t["f_" + k], C_LOGIC, "#fdf1e6"))
-    dec = {"gc": 150, "sh": 300, "res": 450}
-    for k, y in dec.items():
+    for k, y in {"gc": 150, "sh": 300, "res": 450}.items():
         b.append(_box(col["dec"], y, W["dec"], 70, t["f_" + k], C_LOGIC, "#fdf1e6"))
-    out = {"o1": 150, "o2": 300, "o3": 450, "o4": 560}
-    for k, y in out.items():
+    for k, y in {"o1": 150, "o2": 300, "o3": 450, "o4": 560}.items():
         b.append(_box(col["out"], y, W["out"], 62, t["f_" + k], C_OUT, "#f1f2f4"))
-    xi, xl, xl2, xd, xd2, xo = col["in"] + W["in"], col["learn"], col["learn"] + W["learn"], col["dec"], col["dec"] + W["dec"], col["out"]
-    # inputs → learning
-    b.append(_arrow(xi, 121, xl, 128))            # weather → solar forecast
-    b.append(_arrow(xi, 521, xl, 150))            # live PV → solar forecast
-    b.append(_arrow(xi, 201, xl, 240))            # external model → forecast interface
-    b.append(_arrow(xl + 110, 170, xl + 110, 210))  # solar forecast → forecast interface
-    b.append(_arrow(xi, 281, xl, 330))            # statistics → balance
-    b.append(_arrow(xi, 361, xl, 350))            # calendar → balance
-    # learning → decisions
-    b.append(_arrow(xl2, 240, xd, 175))           # pv_kw → grid charging
-    b.append(_arrow(xl2, 330, xd, 195))           # profile → grid charging
-    b.append(_arrow(xl2, 340, xd, 330))           # day type → shift
-    b.append(_arrow(xl2, 255, xd, 470))           # dark doldrums → reserve
-    b.append(_arrow(xl2, 355, xd, 485))           # night need → reserve
-    # inputs → decisions
-    b.append(_arrow(xi, 441, xd, 205))            # prices → grid charging
-    b.append(_arrow(xi, 531, xd, 500))            # live → reserve
-    b.append(_arrow(xi, 526, xd, 345))            # live → shift
-    # decisions → outputs
-    b.append(_arrow(xd2, 185, xo, 181))
-    b.append(_arrow(xd2, 335, xo, 331))
-    b.append(_arrow(xd2, 485, xo, 481))
-    for y in (205, 355, 505):
-        b.append(_arrow(xd2, y, xo, 585))
-    return _svg(1140, 670, t["t_flow"], "".join(b), t["legend"])
+    xi, xl, xl2 = 254, 360, 580        # right edge of the inputs, left and right edge of the learning column
+    xd, xd2, xo = 680, 900, 1010       # left and right edge of the decisions, left edge of the outputs
+    edges = [
+        # Inputs → learning.
+        ([(xi, 125), (xl, 125)], False),                                    # weather → solar forecast
+        ([(xi, 512), (274, 512), (274, 155), (xl, 155)], False),            # live PV → solar forecast
+        ([(xi, 222), (xl, 222)], False),                                    # external model → forecast interface
+        ([(470, 170), (470, 210)], False),                                  # solar forecast → forecast interface
+        ([(xi, 306), (xl, 306)], False),                                    # statistics → daily balance
+        ([(xi, 350), (xl, 350)], False),                                    # calendars → daily balance
+        # Inputs → decisions, through the free bands of the learning column.
+        ([(xi, 441), (294, 441), (294, 190), (xd, 190)], False),            # prices → grid charging
+        ([(xi, 530), (314, 530), (314, 290), (645, 290), (645, 318), (xd, 318)], False),  # live → solar shift
+        ([(xi, 500), (xd, 500)], False),                                    # live → reserve
+        # Learning → decisions.
+        ([(xl2, 230), (600, 230), (600, 168), (xd, 168)], False),           # pv_kw → grid charging
+        ([(xl2, 315), (615, 315), (615, 212), (xd, 212)], False),           # profile → grid charging
+        ([(xl2, 350), (xd, 350)], False),                                   # day type → solar shift
+        ([(xl2, 255), (630, 255), (630, 470), (xd, 470)], False),           # dark doldrums → reserve
+        ([(xl2, 362), (660, 362), (660, 485), (xd, 485)], False),           # night need → reserve
+        # Decisions → outputs.
+        ([(xd2, 181), (xo, 181)], False),
+        ([(xd2, 331), (xo, 331)], False),
+        ([(xd2, 481), (xo, 481)], False),
+        ([(xd2, 205), (930, 205), (930, 575), (xo, 575)], False),           # all three → sensors and cards
+        ([(xd2, 355), (950, 355), (950, 590), (xo, 590)], False),
+        ([(xd2, 505), (970, 505), (970, 605), (xo, 605)], False),
+    ]
+    b.append(_edges(edges))
+    return _svg(1290, 670, t["t_flow"], "".join(b), t["legend"])
 
 
 # ------------------------------------------------------------------ markdown
@@ -259,7 +328,8 @@ def _safe(target: str) -> str:
 
 def _img(src: str) -> str:
     """Images of the guide live next to the help page."""
-    return _safe(src.rsplit("/", 1)[-1] if src.startswith("../images/diagram-") else src)
+    local = src.startswith(("../images/diagram-", "../images/system-house"))
+    return _safe(src.rsplit("/", 1)[-1] if local else src)
 
 
 def _href(href: str) -> str:
@@ -270,6 +340,25 @@ def _href(href: str) -> str:
     if href.startswith("../../"):
         return "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/" + href[6:]
     return _safe(href)
+
+
+def _list_html(items: list[list]) -> str:
+    """Nested <ul>/<ol> from (indent, ordered, text) items in document order."""
+    html: list[str] = []
+    stack: list[tuple[int, str]] = []        # (indent, tag) of the open lists
+    for indent, ordered, text in items:
+        tag = "ol" if ordered else "ul"
+        while stack and indent < stack[-1][0]:
+            html.append(f"</li></{stack.pop()[1]}>")
+        if not stack or indent > stack[-1][0]:
+            html.append(f"<{tag}>")
+            stack.append((indent, tag))
+        else:
+            html.append("</li>")
+        html.append(f"<li>{_inline(text)}")
+    while stack:
+        html.append(f"</li></{stack.pop()[1]}>")
+    return "".join(html)
 
 
 def slug(text: str) -> str:
@@ -313,16 +402,16 @@ def markdown(md: str) -> str:
             out.append(t + "</tbody></table></div>")
             continue
         if re.match(r"^\s*([-*]|\d+\.) ", line):
-            ordered = bool(re.match(r"^\s*\d+\. ", line))
-            items = []
+            # Items with their indent; deeper indents become nested lists.
+            items: list[list] = []
             while i < len(lines) and (re.match(r"^\s*([-*]|\d+\.) ", lines[i]) or (lines[i].startswith("  ") and items)):
-                if re.match(r"^\s*([-*]|\d+\.) ", lines[i]):
-                    items.append(re.sub(r"^\s*([-*]|\d+\.) ", "", lines[i]))
+                m = re.match(r"^(\s*)([-*]|\d+\.) ", lines[i])
+                if m:
+                    items.append([len(m.group(1)), m.group(2)[0].isdigit(), lines[i][m.end():]])
                 else:
-                    items[-1] += " " + lines[i].strip()
+                    items[-1][2] += " " + lines[i].strip()
                 i += 1
-            tag = "ol" if ordered else "ul"
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>")
+            out.append(_list_html(items))
             continue
         if line.startswith("> "):
             quote = []
@@ -390,6 +479,9 @@ def main() -> None:
             svg = fn(L[lang])
             (IMAGES / f"diagram-{name}.{lang}.svg").write_text(svg, encoding="utf-8")
             shutil.copyfile(IMAGES / f"diagram-{name}.{lang}.svg", HELP / f"diagram-{name}.{lang}.svg")
+        # System picture of the house (also a possible background for a picture-elements card).
+        (IMAGES / f"system-house.{lang}.svg").write_text(house_svg(lang), encoding="utf-8")
+        shutil.copyfile(IMAGES / f"system-house.{lang}.svg", HELP / f"system-house.{lang}.svg")
         src = GUIDE / f"user-guide.{lang}.md"
         if not src.exists():
             continue

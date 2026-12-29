@@ -38,6 +38,7 @@ from .const import (
     DOMAIN,
 )
 from .forecast_ha import ForecastInput, async_register_services
+from .dashboard_setup import async_register_dashboard_service, async_sync_dashboard
 from .gridcharge import GridChargeController
 from .reserve_ha import ReserveModel
 from .balance_ha import BalanceModel
@@ -68,7 +69,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 # Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
 CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js",
-         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js")
+         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js", "ampere-house-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 
@@ -153,6 +154,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     hass.data.setdefault(DOMAIN, {})
     await _async_register_card(hass)
     async_register_services(hass)
+    async_register_dashboard_service(hass)
     return True
 
 
@@ -315,6 +317,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from .legacy import async_check_legacy_options
 
     hass.async_create_task(async_check_legacy_options(hass, entry.entry_id))
+    # Own dashboard "PV-Anlage" (created once, never overwriting changes made by hand).
+    hass.async_create_task(async_sync_dashboard(hass))
 
     return True
 
@@ -368,6 +372,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await _async_shutdown_hub(hub)
 
     _remove_entry_data(hass, entry)
+    # Without a loaded system the dashboard leaves the sidebar (its layout stays saved).
+    await async_sync_dashboard(hass)
 
     return True
 

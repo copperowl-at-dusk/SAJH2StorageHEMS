@@ -1,0 +1,99 @@
+# Dashboard „PV Anlage“ für MAG-Ampere-Storage-Pro-Connect
+# Stand: Version 2.4.0b2
+# Ab 2.4.0b2 legt die Integration dieses Dashboard selbst an (Seitenleiste „PV-Anlage“, /ampere-pv).
+# Von Hand einfügen: Dashboard öffnen → ⋮ → Bearbeiten → ⋮ → Raw-Konfigurationseditor → alles ersetzen.
+# Die Karten werden von der Integration selbst als Dashboard-Ressourcen eingetragen.
+views:
+  - title: Übersicht
+    path: uebersicht
+    icon: mdi:chart-timeline-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:ampere-house-card
+            grid_options:
+              columns: full
+          - type: custom:ampere-overview-card
+            grid_options:
+              columns: full
+  - title: Parametrierung
+    path: parametrierung
+    icon: mdi:tune-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Netzladen
+            icon: mdi:transmission-tower-import
+          - type: custom:ampere-grid-charge-card
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Tagesbilanz
+            icon: mdi:scale-balance
+          - type: custom:ampere-balance-card
+            grid_options:
+              columns: full
+  - title: Solarverschiebung
+    path: solarverschiebung
+    icon: mdi:sun-clock
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Solarverschiebung
+            icon: mdi:sun-clock
+          - type: custom:ampere-shift-card
+            grid_options:
+              columns: full
+  - title: Solarprognose
+    path: solarprognose
+    icon: mdi:solar-power-variant-outline
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Solarprognose
+            icon: mdi:solar-power-variant-outline
+          - type: custom:ampere-solar-card
+            past_hours: 48
+            grid_options:
+              columns: full
+  - title: Wartung
+    path: wartung
+    icon: mdi:battery-heart-variant
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Batteriespeicher
+            icon: mdi:home-battery
+          - type: custom:ampere-battery-card
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: Uhrzeit
+            icon: mdi:clock-outline
+          - type: custom:ampere-clock-card
+            grid_options:
+              columns: full

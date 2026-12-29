@@ -44,10 +44,12 @@ FIELDS = {
     "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
     "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（専門レジスタ書き込み可）"),
     "write_admin_only": ("Writes only by administrators (users without admin rights can only read)", "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)", "仅管理员可写入（非管理员用户只能读取）", "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）"),
+    "dashboard_auto": ("Create dashboard \"PV system\" in the sidebar automatically", "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen", "在侧边栏自动创建“光伏系统”仪表板", "サイドバーにダッシュボード「太陽光システム」を自動作成"),
+    "dashboard_admin_only": ("Show that dashboard to administrators only", "Dieses Dashboard nur Administratoren zeigen", "仅向管理员显示该仪表板", "このダッシュボードを管理者のみに表示"),
     "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
-    "extra_calendar": ("Higher-demand calendar (optional, e.g. parties)", "Kalender Mehrbedarf (optional, z. B. Feiern)", "高用电日历（可选，例如聚会）", "電力増加カレンダー（任意、例：パーティー）"),
+    "extra_calendar": ("Higher-demand calendar (optional)", "Kalender Mehrbedarfe (optional)", "高用电日历（可选）", "電力増加カレンダー（任意）"),
 }
 TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
 OPTIONS_DESC = (
@@ -107,6 +109,13 @@ SERVICE = {
         "外部控制回路：光伏预测和无风无光概率的时间序列（默认 15 分钟，最多两天）。",
         "外側の制御ループ：太陽光予測と暗い凪の確率を時系列で渡します（既定 15 分、最大 2 日）。",
     ),
+}
+SERVICE_REBUILD = {
+    "name": ("Rebuild dashboard", "Dashboard neu aufbauen", "重建仪表板", "ダッシュボードを再構築"),
+    "description": ("Sets the dashboard \"PV system\" back to the layout of this version. Changes made by hand are lost. Administrators only.",
+                    "Setzt das Dashboard „PV-Anlage“ auf das Layout dieser Version zurück. Eigene Änderungen gehen verloren. Nur für Administratoren.",
+                    "将“光伏系统”仪表板恢复为此版本的布局。手动所做的更改将丢失。仅限管理员。",
+                    "ダッシュボード「太陽光システム」をこのバージョンのレイアウトに戻します。手動の変更は失われます。管理者のみ。"),
 }
 SERVICE_FIELDS = {
     "config_entry_id": (("System", "Anlage", "系统", "システム"),
@@ -389,6 +398,8 @@ def build(lang_index: int) -> dict:
         "services": {"set_forecast": {
             "name": pick(SERVICE["name"]), "description": pick(SERVICE["description"]),
             "fields": {k: {"name": pick(n), "description": pick(d)} for k, (n, d) in SERVICE_FIELDS.items()},
+        }, "rebuild_dashboard": {
+            "name": pick(SERVICE_REBUILD["name"]), "description": pick(SERVICE_REBUILD["description"]),
         }},
     }
     # Repair issue for old mode texts (title uses the first variant of the tuple).

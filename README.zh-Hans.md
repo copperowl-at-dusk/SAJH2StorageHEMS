@@ -4,18 +4,20 @@
 
 用于 **Ampere Storage Pro / SAJ H2 / SAJ HS2** 储能混合逆变器的本地 Home Assistant 集成，通过 Modbus TCP 通信——无需云端，不依赖第三方库。
 
+![示意图](docs/images/system-house.zh-Hans.svg)
+
 **一览**
 
 | | |
 |---|---|
 | 读取 | SAJ H2 协议的全部寄存器：光伏、电池/BMS、电网、电量计数器、电表、设置（约 450 个实体，大多数默认停用） |
 | 控制（可选） | 充放电时段、限值、运行模式——在你启用之前写入保持**关闭** |
-| 计划 | 在 Tibber 低电价时从电网充电、将光伏充电延后到中午高峰、为无风无光期预留备用电量 |
-| 学习 | 基于 Home Assistant 长期统计的日能量平衡（夜间需求、光伏余电、日类型），支持外出日历 |
-| 显示 | 五张适用于电脑和手机的仪表盘卡片，四种语言，无障碍（Apple HIG / WCAG AA） |
+| 计划 | 在 Tibber 低电价时从电网充电、补足调高的备用电量、在低价时段保持电量、将光伏充电延后到中午高峰、为无风无光期预留备用电量 |
+| 学习 | 基于 Home Assistant 长期统计的日能量平衡（夜间需求、光伏余电、日类型），支持外出日历和高用电日历；自有光伏预测按准确度为各数据源加权 |
+| 显示 | 八张适用于电脑和手机的仪表盘卡片，四种语言，无障碍（Apple HIG / WCAG AA） |
 | 语言 | 德语、英语、简体中文、日语；其他语言显示英语 |
 
-**用户手册**（系统、设置、预期行为、概念）：[docs/guide/user-guide.zh-Hans.md](docs/guide/user-guide.zh-Hans.md)——在 Home Assistant 中通过每张卡片的 **?** 按钮打开。
+**用户手册**（系统、设置、预期行为、概念）：[docs/guide/user-guide.zh-Hans.md](docs/guide/user-guide.zh-Hans.md)——在 Home Assistant 中通过每张卡片的 **?** 按钮打开。待测的现场测试：[附录 A](docs/guide/user-guide.zh-Hans.md#12-附录-a--现场测试待测项目)。
 
 所有会改变逆变器设置的功能**默认只做计划**：你先看到将会发生什么，信任之后再开启控制。
 
@@ -38,7 +40,7 @@
 
 ## 卡片
 
-完整的仪表盘（四个标签页：总览、参数设置、光伏充电延后、维护）位于 [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml)：打开一个空仪表盘 → ⋮ → *编辑* → ⋮ → *原始配置编辑器*，粘贴内容，并把实体前缀替换为你自己的前缀。截图使用演示数据。
+集成会在侧边栏自动创建自己的仪表盘 **光伏系统**（五个标签页：总览、参数设置、光伏充电延后、光伏预测、维护；最前面是整体系统卡片）。你的修改会保留；操作 `ampere_modbus.rebuild_dashboard` 可恢复原样。同样的布局也在 [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml) 中，可手动粘贴（⋮ → *编辑* → ⋮ → *原始配置编辑器*）。截图使用演示数据。
 
 | 卡片 | 电脑 | 手机 |
 |---|---|---|

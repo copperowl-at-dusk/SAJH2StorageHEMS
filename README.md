@@ -4,18 +4,20 @@
 
 Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** hybrid inverters with battery storage, via Modbus TCP – no cloud, no third-party libraries.
 
+![System picture](docs/images/system-house.en.svg)
+
 **What it does at a glance**
 
 | | |
 |---|---|
 | Reads | all registers of the SAJ H2 protocol: PV, battery/BMS, grid, energy counters, meters, settings (≈ 450 entities, most disabled by default) |
 | Controls (optional) | charge/discharge slots, limits, app mode – writing is **off** until you enable it |
-| Plans | grid charging at cheap Tibber prices, solar charge shifting into the midday peak, backup reserve for dark doldrums |
-| Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with an absence calendar |
-| Shows | five dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
+| Plans | grid charging at cheap Tibber prices, filling a raised reserve, holding the charge in cheap hours, solar charge shifting into the midday peak, backup reserve for dark doldrums |
+| Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with absence and higher-demand calendars; an own solar forecast that weights its sources by accuracy |
+| Shows | eight dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
 | Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
 
-**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card.
+**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card. Open field tests: [Appendix A](docs/guide/user-guide.en.md#12-appendix-a--field-tests-open-tests).
 
 Everything that changes the inverter is **planning-only by default**: you see what would happen first and switch control on when you trust it.
 
@@ -38,7 +40,7 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 
 ## Cards
 
-A complete dashboard with four tabs (overview, settings, solar shift, maintenance) is kept in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): open an empty dashboard → ⋮ → *Edit* → ⋮ → *Raw configuration editor*, paste it and replace the entity prefix with yours. Screenshots use demo data.
+The integration creates its own dashboard **PV system** in the sidebar (five tabs: overview, settings, solar shift, solar forecast, maintenance; the whole-system card first). Changes you make stay; the action `ampere_modbus.rebuild_dashboard` sets it back. The same layout is in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml) for pasting by hand (⋮ → *Edit* → ⋮ → *Raw configuration editor*). Screenshots use demo data.
 
 | Card | Desktop | Phone |
 |---|---|---|

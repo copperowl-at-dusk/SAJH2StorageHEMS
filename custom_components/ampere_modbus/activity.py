@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_PV_NOMINAL_POWER_KW, DEFAULT_PV_NOMINAL_POWER_KW, DOMAIN
 from .flows import signed_flows
 from .i18n import render_all
 
@@ -160,11 +160,19 @@ class ActivitySensor(SensorEntity):
             ids = {}
             for key, unique in (("pv", "flow_pv"), ("battery", "flow_battery"), ("grid", "flow_grid"),
                                 ("house", "flow_house"), ("soc", "battery_1_soc"), ("soc_alt", "batterypercent"),
-                                ("plan", "gridcharge_plan"), ("shift", "shift_status")):
+                                ("plan", "gridcharge_plan"), ("shift", "shift_status"),
+                                ("status", "devicestatus_raw"), ("battery_health", "battery_health")):
                 eid = reg.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{self._entry_id}_{unique}")
                 if eid:
                     ids[key] = eid
             attrs["entities"] = ids
+            # Installed PV power for the house card (share of lit modules).
+            entry = self.hass.config_entries.async_get_entry(self._entry_id)
+            kwp = (entry.data.get(CONF_PV_NOMINAL_POWER_KW) if entry else None) or DEFAULT_PV_NOMINAL_POWER_KW
+            try:
+                attrs["pv_kwp"] = float(kwp)
+            except (TypeError, ValueError):
+                attrs["pv_kwp"] = DEFAULT_PV_NOMINAL_POWER_KW
         return attrs
 
 

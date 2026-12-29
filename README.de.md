@@ -4,18 +4,20 @@
 
 Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pro / SAJ H2 / SAJ HS2** mit Batteriespeicher, über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken.
 
+![Schaubild](docs/images/system-house.de.svg)
+
 **Auf einen Blick**
 
 | | |
 |---|---|
 | Liest | alle Register des SAJ-H2-Protokolls: PV, Batterie/BMS, Netz, Energiezähler, Zähler, Einstellungen (≈ 450 Entitäten, die meisten standardmäßig deaktiviert) |
 | Steuert (optional) | Lade-/Entladefenster, Grenzwerte, Betriebsart – Schreiben ist **aus**, bis du es einschaltest |
-| Plant | Netzladen zu günstigen Tibber-Preisen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
-| Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Abwesenheitskalender |
-| Zeigt | fünf Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
+| Plant | Netzladen zu günstigen Tibber-Preisen, Füllen einer angehobenen Reserve, Halten der Ladung in Billigphasen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
+| Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Kalendern für Abwesenheit und Mehrbedarf; eine eigene Solarprognose, die ihre Quellen nach Genauigkeit gewichtet |
+| Zeigt | acht Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
 | Sprachen | Deutsch, Englisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
 
-**Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte.
+**Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte. Offene Feldtests: [Anhang A](docs/guide/user-guide.de.md#12-anhang-a--feldtests-offene-tests).
 
 Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du siehst zuerst, was passieren würde, und schaltest die Steuerung ein, wenn du ihr vertraust.
 
@@ -38,7 +40,7 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 
 ## Karten
 
-Ein vollständiges Dashboard mit vier Reitern (Übersicht, Parametrierung, Solarverschiebung, Wartung) liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): leeres Dashboard öffnen → ⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*, einfügen und den Entitäten-Präfix durch deinen ersetzen. Die Screenshots zeigen Demodaten.
+Die Integration legt ihr eigenes Dashboard **PV-Anlage** in der Seitenleiste an (fünf Reiter: Übersicht, Parametrierung, Solarverschiebung, Solarprognose, Wartung; vorn die Gesamtsystem-Karte). Eigene Änderungen bleiben; die Aktion `ampere_modbus.rebuild_dashboard` setzt es zurück. Dasselbe Layout liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml) zum Einfügen von Hand (⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*). Die Screenshots zeigen Demodaten.
 
 | Karte | PC | Handy |
 |---|---|---|
@@ -99,7 +101,7 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
-| Kalender Mehrbedarf | Kalender, dessen Termine Zeiten mit mehr Verbrauch markieren (Feiern, Vorbereitung); der Mehrbedarf wird gelernt | – |
+| Kalender Mehrbedarfe | Kalender, dessen Termine Zeiten mit mehr Verbrauch markieren (Feiern, Vorbereitung); der Mehrbedarf wird gelernt | – |
 
 Die Solarprognose hat eigene Schritte im Optionsmenü (siehe unten).
 

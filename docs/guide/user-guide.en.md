@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.4.0b1. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.4.0b2. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -16,6 +16,7 @@ Version 2.4.0b1. This guide describes the whole system: what it does, how it dec
 9. [Troubleshooting](#9-troubleshooting)
 10. [Outlook](#10-outlook)
 11. [Terms](#11-terms)
+12. [Appendix A – Field tests (open tests)](#12-appendix-a--field-tests-open-tests)
 
 ---
 
@@ -25,9 +26,9 @@ Version 2.4.0b1. This guide describes the whole system: what it does, how it dec
 |---|---|
 | What is it? | A local Home Assistant integration for Ampere Storage Pro / SAJ H2 / SAJ HS2 hybrid inverters with a battery. It talks to the inverter directly over Modbus TCP – no cloud, no third-party libraries. |
 | What does it read? | All registers of the SAJ H2 protocol: PV, battery, grid, meters, settings (about 450 entities, most of them disabled by default). |
-| What does it decide? | **Grid charging** at cheap prices, **solar shift** into the midday peak, **backup reserve** for power cuts. |
-| What does it learn? | Daily balance and consumption profile from the long-term statistics, the quality of each solar forecast source, the effective peak power of your PV plant, the best moment for the solar shift. |
-| What does it write? | Only five things, and only if you allow it: charge window 7 (grid charging), charge power limit 0x364D (solar shift), on-grid discharge limit 0x3644 (manual reserve), the clock, and registers you change yourself. |
+| What does it decide? | **Grid charging** at cheap prices, **filling the reserve** after it was raised, **holding** the charge in cheap hours, **solar shift** into the midday peak, **backup reserve** for power cuts. |
+| What does it learn? | Daily balance and consumption profile from the long-term statistics, the extra demand of parties and their preparation from the calendar, the quality of each solar forecast source, the effective peak power of your PV plant, the best moment for the solar shift. |
+| What does it write? | Only five things, and only if you allow it: charge window 7 (grid charging, filling the reserve and holding), charge power limit 0x364D (solar shift), on-grid discharge limit 0x3644 (manual reserve), the clock, and registers you change yourself. |
 | Default? | **Writing is off.** Every control plans first and shows what it would do. |
 
 **The essentials in three sentences:** The integration collects prices, weather forecasts and the measured behaviour of your house, learns from them and decides when the battery is charged, slowed down or saved. Every decision is listed with its reason in the activity log and in the cards. Writing must be allowed explicitly; without it you only see the plan.
@@ -35,6 +36,10 @@ Version 2.4.0b1. This guide describes the whole system: what it does, how it dec
 ---
 
 ## 2. The whole system
+
+![System picture: house with PV array, battery and Home Assistant](../images/system-house.en.svg)
+
+How it all fits together: the PV array on the roof delivers direct current (DC) to the inverter in the basement. It charges and discharges the battery and supplies the house through the meter and the grid connection; surplus goes to the grid. Home Assistant runs on a Raspberry Pi and talks to the inverter over the home network (LAN) by Modbus TCP; prices and weather forecasts come from the internet.
 
 ### 2.1 Block diagram
 
@@ -69,12 +74,14 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 | Hourly consumption profile | mean house load and PV per hour of day | daily balance | predictive charging |
 | Day type | surplus · tight · deficit · dark doldrums | daily balance | solar shift |
 | Night need | load from PV end to the next PV start | daily balance | backup reserve |
+| Higher-demand factor | how much more the house uses during higher-demand events | daily balance | predictive charging |
+| Reserve deadline | time by which a raised reserve should be reached | grid charging | grid charging |
 
 **Outputs**
 
 | Output | Register | Written by | Condition |
 |---|---|---|---|
-| Charge window 7 (start, end, weekday, power), mask, app mode, operation outside the windows | 0x3604, 0x3647, 0x365F and window 7 | grid charging | *Allow writing* + switch *Grid charging control* |
+| Charge window 7 (start, end, weekday, power), mask, app mode, operation outside the windows | 0x3604, 0x3647, 0x365F and window 7 | grid charging (also filling the reserve; holding at 1 % power) | *Allow writing* + switch *Grid charging control* |
 | Battery charge power limit | 0x364D | solar shift | *Allow writing* + switch *Solar shift control* |
 | On-grid discharge limit | 0x3644 | backup reserve (manual) | *Allow writing* + *Backup reserve automatic* off |
 | Clock | time registers | button *Sync inverter time* | *Allow writing* |
@@ -86,10 +93,11 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` as *Integration*, install, restart Home Assistant.
 2. **Set up**: Settings → Devices & services → *Add integration* → MAG-Ampere-Storage-Pro-Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
-3. **Dashboard**: paste [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) into the raw configuration editor of an empty dashboard. Tabs: Übersicht (overview) · Parametrierung (settings) · Solarverschiebung (solar shift) · Solarprognose (solar forecast) · Wartung (maintenance).
+3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
-5. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
-6. **Solar forecast** (optional): *Configure* → *Solar forecast* → switch on, enter tilt and azimuth, choose a source. Add Solcast later in its own step.
+5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
+6. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
+7. **Solar forecast** (optional): *Configure* → *Solar forecast* → switch on, enter tilt and azimuth, choose a source. Add Solcast later in its own step.
 
 ---
 
@@ -125,7 +133,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 **Hold in cheap hours** (switch *Grid charging hold in cheap hours*, predictive mode only):
 - In cheap intervals the battery can keep its charge; the house then runs on the grid.
 - It holds only if the forecast shows that the energy replaces dearer grid power later (minus the minimum spread per kWh). If the battery lasts anyway, it does not hold.
-- How: charge window 7 at 1 % power. The window ends in the inverter by itself, even if Home Assistant fails.
+- How: charge window 7 at 1 % power. The window ends in the inverter at the written time, even if Home Assistant fails.
 - PV surplus during a hold interval is counted as not stored, to stay on the safe side.
 
 **Expected behaviour:**
@@ -173,9 +181,11 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 **By hand:** switch *Backup reserve automatic* off, set *Backup reserve manual* (5–95 %, the card shows the kWh). The integration writes 0x3644 and checks the protective rules (value > off-grid limit + 5 and < charge limit − 5). If another system changes the value, it writes again after 10 min, with doubling intervals up to 6 h if it keeps changing.
 
+**Fill the reserve:** if the new reserve is above the state of charge, grid charging charges the missing energy from the grid by the deadline (switch *Grid charging fill reserve*, see 4.1). The inverter itself does not charge below 0x3644, except in app mode Backup.
+
 **Expected behaviour:** back on *automatic*, the last written value stays in the inverter. Without *Allow writing* the card says "Writing is off".
 
-**Inverter feedback** (grid charging card, below the reserve): on grid or off grid (power cut, from the inverter state 0x4004, every 15 s), the active app mode (0x4022, with a hint when it differs from the set 0x3647), a bar with state of charge, off-grid limit and reserve, and the energy available in a power cut ((state of charge − off-grid limit) × capacity). Below it target and actual of 0x3644, 0x3645, 0x3646 and 0x3651 (read every 5 min, read back right after each write): ✓ with time = written and confirmed, ✗ = the inverter reports another value (with reason), "read" = no target. Plus the binary sensor *Backup reserve not confirmed* (problem while target ≠ actual), the sensor *Backup energy available* and activity-log events (off-grid started and ended with duration, reserve written, reserve differs); the overview card shades off-grid operation in its chart.
+**Inverter feedback** (grid charging card, below the reserve): on grid or off grid (power cut, from the inverter state 0x4004, every 15 s), the active app mode (0x4022, with a hint when it differs from the set 0x3647), a bar with state of charge, off-grid limit and reserve, and the energy available in a power cut ((state of charge − off-grid limit) × capacity). Below it target and actual of 0x3644, 0x3645, 0x3646 and 0x3651 (read every 5 min, read back right after each write): ✓ with time = written and confirmed, ✗ = the inverter reports another value (with reason), "read" = no target. Plus the binary sensor *Backup reserve not confirmed* (problem while target ≠ actual), the sensor *Backup energy available* and activity-log events (“Power cut – off-grid operation”, “Grid back” with duration, reserve written, reserve differs); the overview card shades off-grid operation in its chart.
 
 ### 4.5 Solar forecast
 
@@ -194,7 +204,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 ### 4.6 Activity log and overview
 
-Every decision is logged with its reason (7 days, survives restarts): grid charging started, changed, ended; daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded.
+Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded.
 
 ### 4.7 Clock and battery health
 
@@ -244,6 +254,8 @@ The options open as a menu with three parts; each is saved on its own.
 | Absence calendar | events mark absence | – |
 | Higher-demand calendar | events mark times with more consumption (parties, preparation) | – |
 | PV feed-in limit, base load, flexible load, max storage charge power, clipping safety reserve | stored, no effect yet (for later control features) | – |
+
+Both calendars are **optional**. Without a calendar, with an emptied field, or when a linked calendar is missing, everything runs as normal: there is then no absence and no higher demand, and the daily balance card shows “Calendar … not found”. Emptying the field in the options removes the link.
 
 **Solar forecast**
 
@@ -338,10 +350,17 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 ## 7. Cards and dashboard
 
+**Dashboard "PV system".** The integration creates it on the first start and adds it to the sidebar. Two options under *Configure*:
+- **Create dashboard "PV system" in the sidebar automatically** (on): off takes it out of the sidebar; the layout stays saved.
+- **Show that dashboard to administrators only** (off). With several systems it applies as soon as one has it on.
+
+If you change the dashboard yourself (move cards, add tabs), it stays that way, also after updates. As long as you change nothing, an update brings the new layout. The action **Rebuild dashboard** (`ampere_modbus.rebuild_dashboard`, administrators only) sets it back to the layout of the installed version on purpose. It does not appear in the list under Settings → Dashboards, because the integration manages it. If you pasted the dashboard by hand earlier, delete the old one or switch the option off.
+
 | Card | Content |
 |---|---|
+| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
 | `ampere-overview-card` | what the battery does now and why, power over time, totals, events |
-| `ampere-grid-charge-card` | prices, thresholds, plan, state-of-charge forecast, backup reserve with switch, learning progress |
+| `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
 | `ampere-shift-card` | daily decision, brake, release, history, learning progress |
 | `ampere-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
 | `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress |
@@ -360,7 +379,7 @@ Every card finds its sensor itself and follows the language of your profile. The
 - **Restart and reload**: stop, unload and reload wait for a running step and then restore (brake, charge window).
 - **Answers of the forecast providers** are checked for size and plausibility; a late Modbus answer is never taken as the answer to the next request.
 - The integration detects changes by others for grid charging and switches that control off; the manual reserve writes again at most every 10 min. The solar shift only checks 0x364D before braking (if it is already lower, it does not brake that day).
-- When Home Assistant stops, grid charging and the solar shift restore what they changed; the manual reserve keeps its value on purpose.
+- When Home Assistant stops, grid charging and the solar shift restore what they changed; the manual reserve keeps its value on purpose. Charge and hold windows apply to today's weekday only and end in the inverter at the written time, even if Home Assistant fails. Mask and app mode then stay set; if Home Assistant stays down longer, the window applies again on the same weekday next week. On the next start the integration restores them.
 - **Network:** Modbus TCP has no login. Put the inverter in its own network segment and never expose port 502 to the internet.
 - **Privacy:** the Home Assistant location only goes to the forecast providers; the Solcast key stays in the options.
 
@@ -379,6 +398,9 @@ Every card finds its sensor itself and follows the language of your profile. The
 | Solar forecast shows nothing | switch the forecast on in the options and choose a source |
 | Daily balance stays at "learning" | needs the recorder and 3 complete days |
 | Backup reserve not written | protective rule broken (the message names the limits) or writing off |
+| A raised reserve is not charged | mode *Off*, switch *Grid charging fill reserve* or *Grid charging control* off, price cap too low, less than 3 % missing, or the reserve was already this high before the update (only a new raise starts the deadline) |
+| The battery never holds | predictive mode only; it holds only for a gain of at least 5 ct, i.e. when dearer hours follow and the battery would not last otherwise |
+| Higher demand has no effect | calendar linked in the options? effect only in predictive mode and only during the event (the 2 h only decide whether the day stays out of the normal profile) |
 
 Detailed logs: in `configuration.yaml` under `logger:` add `custom_components.ampere_modbus: debug`.
 
@@ -405,3 +427,306 @@ Planned (see [dev_strategy.md](../../dev_strategy.md)):
 | Clear-sky energy | PV energy under a cloudless sky; the yardstick for errors |
 | Dark doldrums | a period with little sun and wind |
 | Lead class | distance between forecast and target time: 0–6 h, 6–24 h, 24–48 h |
+| Fill the reserve | grid charging up to a raised reserve, whatever the price, by the deadline |
+| Hold | the battery does not discharge, the house runs on the grid (charge window at 1 % power) |
+| Higher demand | a time with more consumption (party, preparation), from its own calendar |
+
+---
+
+## 12. Appendix A – Field tests (open tests)
+
+Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on the real plant. They show whether each concept works on the inverter as designed. The simulator and unit tests have passed.
+
+**How to report a result:** test ID, “passed” or “failed”, the time, and for any deviation a screenshot of the card or the activity log.
+
+**Preparation for all tests:**
+- *Allow writing* on, *Grid charging control* on, KiwiGrid/EKD HEMS off.
+- Grid charging card and overview card open in the dashboard.
+- The registers are under Parameters: *Charge slots enable mask* (0x3604), *App mode* (0x3647), *Mode outside time slots* (0x365F), *On-grid discharge limit* (0x3644), *Battery charge power limit* (0x364D).
+
+### 12.1 Overview
+
+| ID | Test | Priority | Status |
+|---|---|---|---|
+| FT-01 | Operation after the update to 2.4.0b1 or later | high | open |
+| FT-02 | Writes only by administrators | medium | open |
+| FT-03 | Inverter clock | low | open |
+| FT-04 | Grid charging: set and restore the window | high | open |
+| FT-05 | Grid charging: end at the target state of charge | high | open |
+| FT-06 | Grid charging: Home Assistant restart inside the window | high | open |
+| FT-07 | Grid charging: another system overwrites | medium | open |
+| FT-08 | Predictive: forecast against reality | medium | open |
+| FT-09 | Write the reserve by hand and confirm it | high | open |
+| FT-10 | Fill the reserve: find and start the window | high | partly passed (window found, 29 Dec) |
+| FT-11 | Fill the reserve: stop at the reached reserve | high | open |
+| FT-12 | Reserve: no discharge below it, recharge from 3 % | high | open |
+| FT-13 | Fill the reserve: deadline and price cap | medium | open |
+| FT-14 | Fill the reserve: switching off ends the window | medium | open |
+| FT-15 | Read app mode and backup reserve 0x3651 | medium | open |
+| FT-16 | Hold: no discharge in the 1 % window | high | open |
+| FT-17 | Hold: PV surplus while holding | medium | open |
+| FT-18 | Hold: switching off ends the window | medium | open |
+| FT-19 | Solar shift: reference of the 0x364D percentage | high | open |
+| FT-20 | Solar shift: release and restart | medium | open |
+| FT-21 | Absence applies only to the event time | medium | open |
+| FT-22 | Higher-demand calendar: forecast and learning | medium | open |
+| FT-23 | Learning progress after a restart | medium | open |
+| FT-24 | Solar forecast: sources, measurement, weights | medium | open |
+| FT-25 | Detect island mode (safe procedure only) | low | open |
+| FT-26 | Whole-system card: values and flow direction | medium | open |
+| FT-27 | Dashboard "PV system" is created automatically | high | open |
+
+### 12.2 Basics
+
+**FT-01 Operation after the update to 2.4.0b1 or later**
+- Goal: the update lost nothing.
+- Steps:
+  1. Install the update and restart Home Assistant.
+  2. After 5 min, look at the cards, the activity log and the log.
+- Expected:
+  - All cards show values, learning progress as before, no `ampere_modbus` error in the log.
+  - New entities: the switches *Grid charging fill reserve* and *Grid charging hold in cheap hours*, and the numbers *Grid charging reserve reached within* and *Grid charging reserve price cap*.
+- Where to look: Settings → Devices & services → device; Settings → System → Logs.
+
+**FT-02 Writes only by administrators**
+- Goal: a user without admin rights cannot write to the inverter; automations can.
+- Precondition: a test user without admin rights; the option *Writes only by administrators* is on.
+- Steps:
+  1. Log in as the test user and move *Grid charging target state of charge*.
+  2. As admin, create an automation that sets the same value, and trigger it.
+- Expected:
+  - Step 1 is refused with “Only administrators may …” and the value stays.
+  - Step 2 works.
+- Where to look: message in the UI, value of the entity.
+
+**FT-03 Inverter clock**
+- Goal: charge windows use the right clock.
+- Steps: open the clock card; if it is off by more than 1 min, press *Sync inverter time*.
+- Expected: after syncing, the offset is below 10 s.
+- Where to look: clock card.
+
+### 12.3 Grid charging
+
+**FT-04 Grid charging: set and restore the window**
+- Goal: charge window 7 is written correctly and fully restored at the end.
+- Precondition: mode *Price limit*, with the limit just above the next cheap interval. Write down 0x3604, 0x3647 and 0x365F before you start.
+- Steps: wait for the start of the planned block, then for its end.
+- Expected:
+  - At the start: bit 6 set in 0x3604, 0x3647 = 1 (time of use), 0x365F = 1, and the battery charges at the set power (± 10 %).
+  - At the end: bit 6 cleared, and 0x3647 and 0x365F back to the values you wrote down.
+  - The log shows “started” and “ended” with a reason.
+- Where to look: Parameters, overview card (battery power), activity log.
+
+**FT-05 Grid charging: end at the target state of charge**
+- Goal: the window ends as soon as the target is reached, before its planned end, also in predictive mode.
+- Precondition: the target state of charge is about 10 % above the current state, the block is longer than needed, and *Grid charging PV credit* is 0 (otherwise a lower target applies).
+- Steps: let it charge until the target is reached. Do this once with and once without *Grid charging predictive*.
+- Expected: a few minutes after the target is reached, the window ends and the registers are restored. The card shows “Target reached”; in predictive mode it may also show “Lasts” or “Holding” if a hold is planned afterwards.
+- Where to look: grid charging card, activity log (end with the plan text “Battery has reached the target of … % …”).
+
+**FT-06 Grid charging: Home Assistant restart inside the window**
+- Goal: a restart leaves no setting behind.
+- Steps: restart Home Assistant while a charge window is running.
+- Expected:
+  - On stop, bit 6, 0x3647 and 0x365F are restored.
+  - After the start, the plan sets the window again if it still applies.
+- Where to look: Parameters right after the restart; the log shows the end with “Home Assistant is stopping”.
+
+**FT-07 Grid charging: another system overwrites**
+- Goal: outside changes are detected and the control steps back.
+- Steps: while a window is running, set the entity *App mode* (0x3647) to 0 by hand.
+- Expected: within a minute the card says “Another system overwrote …” and *Grid charging control* goes off.
+- Where to look: grid charging card, activity log.
+
+**FT-08 Predictive: forecast against reality**
+- Goal: the state-of-charge forecast is useful.
+- Steps: at 20:00, save a screenshot of the forecast curve. At 07:00 the next morning, note the real state of charge.
+- Expected: at 07:00 the difference is below 10 percentage points. If it is larger, please report it, and say whether the evening was unusual (guests, sauna, EV).
+- Where to look: grid charging card (state-of-charge forecast), overview card.
+
+### 12.4 Reserve
+
+**FT-09 Write the reserve by hand and confirm it**
+- Goal: 0x3644 is written and confirmed by the inverter.
+- Steps: switch *Backup reserve automatic* off, set *Backup reserve manual* to a new value, then change it again soon after.
+- Expected:
+  - Within 1 min the feedback shows ✓ with a time, for the last value you chose.
+  - No “another system” message appears.
+- Where to look: grid charging card, inverter feedback section.
+
+**FT-10 Fill the reserve: find and start the window**
+- Goal: after you raise the reserve, the battery charges the missing energy by the deadline, whatever the price.
+- Precondition: mode *Price limit* or *Automatic*; *Grid charging fill reserve* on.
+- Steps: raise the reserve to about 15 % above the current state of charge, and wait for the orange block to start.
+- Expected:
+  - At once: the card shows “Reserve … %: … kWh missing, charged by …”, and orange intervals.
+  - At the start of the block: charge window 7 is active and the battery charges.
+- Status: window found on 29 Dec. The start on the inverter is still open.
+- Where to look: grid charging card, Parameters, overview card.
+
+**FT-11 Fill the reserve: stop at the reached reserve**
+- Goal: the reserve window ends as soon as the reserve is reached.
+- Steps: let FT-10 run until the state of charge reaches the reserve.
+- Expected:
+  - Within 2 min the window ends, even before its planned end.
+  - The registers are restored, and the log shows “ended”.
+  - Exception: an interval that also pays off for price keeps charging up to the target; the card then shows it in blue.
+- Where to look: grid charging card, activity log.
+
+**FT-12 Reserve: no discharge below it, recharge from 3 %**
+- Goal: the battery does not discharge below the reserve, and there is no constant recharging.
+- Steps: after FT-11, watch one evening and one night.
+- Expected:
+  - The state of charge does not fall below the reserve. A small drop from self-consumption of about 1–2 % at most is fine.
+  - A new reserve window appears only once at least 3 % are missing.
+- Where to look: overview card (state of charge over 24 h), activity log.
+
+**FT-13 Fill the reserve: deadline and price cap**
+- Goal: the deadline and the price cap work.
+- Steps:
+  1. Set *Grid charging reserve reached within* to 2 h and raise the reserve.
+  2. Then set *Grid charging reserve price cap* below the lowest known price and raise the reserve again.
+- Expected:
+  - Step 1: all blocks start within the next 2 h (the last one may end a little later).
+  - Step 2: no block, and the card says “… no interval … below the price cap …”.
+  - Afterwards, set both values back (12 h, 0).
+- Where to look: grid charging card.
+
+**FT-14 Fill the reserve: switching off ends the window**
+- Goal: switching *Grid charging fill reserve* off ends a running reserve window.
+- Steps: switch it off while an orange block is running.
+- Expected: within 2 min the window has ended and the registers are restored.
+- Where to look: grid charging card, activity log.
+
+**FT-15 Read app mode and backup reserve 0x3651**
+- Goal: the feedback shows the real app mode. This tells us whether 0x4022 behaves as the protocol says.
+- Precondition: no charge or hold window is active (otherwise grid charging reports “another system”).
+- Steps: set the entity *App mode* (0x3647) to *Backup* for a moment, then set it back after at least 12 min (the hint needs more than 6 min without change, and 0x4022 is read every 5 min). Note: in Backup mode the battery charges from the grid at once.
+- Expected:
+  - The feedback shows app mode Backup and the value of 0x3651.
+  - If the active app mode differs from 0x3647, a hint appears. Afterwards everything is as before.
+- Where to look: grid charging card, feedback section.
+
+### 12.5 Hold in cheap hours
+
+**FT-16 Hold: no discharge in the 1 % window**
+- Goal: in the hold window (charge window 7 at 1 % power) the SAJ does not discharge, and the house runs on the grid.
+- Precondition: mode *Price limit* or *Automatic*, *Grid charging predictive* on and *Grid charging hold in cheap hours* on. A day when power is cheap now and clearly dearer later, and the battery would otherwise run empty before the dear hours.
+- Steps: wait until the card shows “Holding the charge until …”, then watch for 30 min.
+- Expected:
+  - Charge window 7 is active at 1 %.
+  - Battery power is close to 0; at most a small charge of about 1 % of the rated power.
+  - The house load comes from the grid, and the state of charge stays constant.
+- Where to look: overview card (battery and grid power), Parameters.
+
+**FT-17 Hold: PV surplus while holding**
+- Goal: find out where PV surplus goes during a hold window: into the battery or to the grid.
+- Precondition: as FT-16, but in daytime with sun. You can also create a short hold window by hand under Parameters: window 7, 1 %.
+- Expected: this is open; the plan assumes “to the grid” to stay on the safe side. Please report battery power, feed-in and PV power.
+- Where to look: overview card.
+
+**FT-18 Hold: switching off ends the window**
+- Goal: switching *Grid charging hold in cheap hours* or *Grid charging predictive* off ends a running hold window.
+- Steps: switch one of them off while holding.
+- Expected: within 2 min the window has ended and the registers are restored.
+- Where to look: grid charging card, activity log.
+
+### 12.6 Solar shift
+
+**FT-19 Solar shift: reference of the 0x364D percentage**
+- Goal: find out which rated value the percentage of 0x364D refers to.
+- Precondition: a sunny morning with day type *Surplus*; *Solar shift control* on; brake power 1 kW.
+- Steps: while the brake is active, read the battery charge power for 10 min.
+- Expected: charge power is about 1 kW (± 0.2 kW). If not, report the measured power and the value of 0x364D.
+- Where to look: solar shift card, overview card.
+
+**FT-20 Solar shift: release and restart**
+- Goal: release, restore and restart work.
+- Steps:
+  1. Wait for the release at the planned time.
+  2. On another day, restart Home Assistant while the brake is active.
+- Expected:
+  - Step 1: at the release time, 0x364D is back at the saved value.
+  - Step 2: on stop, 0x364D is restored; after the start, the shift brakes again if that still fits.
+- Where to look: solar shift card, activity log.
+
+### 12.7 Calendars and learning
+
+**FT-21 Absence applies only to the event time**
+- Goal: an absence from tomorrow does not change today's forecast.
+- Precondition: absence calendar linked; *Grid charging predictive* on; at least 2 absence days learned (otherwise there is no absence profile yet and the curve does not change).
+- Steps: create an event from 08:00 tomorrow, and look at the state-of-charge forecast after 1 h.
+- Expected: the curve is unchanged until 08:00 tomorrow and falls more slowly from then on.
+- Where to look: grid charging card (state-of-charge forecast).
+
+**FT-22 Higher-demand calendar: forecast and learning**
+- Goal: higher demand affects the forecast and is learned.
+- Precondition: calendar “Higher demand” linked in the options.
+- Steps:
+  1. Enter an event for a real party or its preparation, at least 2 h long.
+  2. Look at the state-of-charge forecast before the event.
+  3. Check the learning progress the day after.
+- Expected:
+  - Step 2: during the event the curve falls faster, by +30 % at the start.
+  - Step 3: the learning bar *Higher demand (calendar)* shows the hours of the event, and the factor (`extra_factor`) is plausible, between 0.8 and 4.
+- Where to look: grid charging card, daily balance card (learning progress, counts the hours of all events up to 24 h); the factor is the attribute `extra_factor` of the sensor *Daily balance* (Developer tools → States).
+
+**FT-23 Learning progress after a restart**
+- Goal: no learning progress is lost.
+- Steps: take a screenshot of all learning bars, restart Home Assistant, and compare again after 5 min.
+- Expected: every bar is at least as far as before.
+- Where to look: all cards with learning progress.
+
+### 12.8 Solar forecast
+
+**FT-24 Solar forecast: sources, measurement, weights**
+- Goal: the sources run, and the meta forecast gets better over time.
+- Steps: take a screenshot of the solar forecast card after 3 days and after 14 days.
+- Expected:
+  - All configured sources are green or yellow.
+  - On clear days the day-ahead forecast is within 20 % of the measurement.
+  - After 14 days the sources have different weights.
+- Where to look: solar forecast card.
+
+### 12.9 Whole-system card
+
+**FT-26 Whole-system card: values and flow direction**
+- Goal: the card shows the right values, and the energy lines move in the right direction.
+- Precondition: card `custom:ampere-house-card` on the dashboard (overview tab).
+- Steps: look at it at three times: in daytime with sun, in the evening while discharging, and during grid charging.
+- Expected:
+  - PV, state of charge, battery, meter and house load match the overview card.
+  - The lines move from the PV to the inverter, towards the battery while charging and away from it while discharging.
+  - When exporting, the grid line moves towards the pylon; when importing, towards the house. Lines without flow are faded.
+  - Tapping a device opens its details.
+  - The fill level in the battery symbol matches the state of charge (green, amber below 30 %, red below 15 %).
+  - The share of bright PV modules is about PV power ÷ installed power (with 8 kWp and 4 kW about half).
+  - The ring on the inverter is green on grid, blue in island mode, red on a fault, amber otherwise; the ring on the battery follows the battery health.
+  - The house connection shows "grid-connected". Without Tibber prices the internet line turns red and the label shows "Tibber: no prices".
+  - The sun rises on the left, stands at the top at noon and sets on the right, in line with sunrise and sunset at your location. When the moon is above the horizon it is shown with its current phase (waxing = lit on the right). At night stars appear.
+- Where to look: whole-system card, overview card, a moon calendar (e.g. a weather app).
+
+**FT-27 Dashboard "PV system" is created automatically**
+- Goal: the dashboard comes by itself, and your own changes are kept.
+- Steps:
+  1. Install the update and restart Home Assistant.
+  2. Open "PV system" in the sidebar.
+  3. Change something small (e.g. move a card), save, restart Home Assistant.
+  4. Optional: under *Configure* switch on "Show that dashboard to administrators only" and check with a user without admin rights.
+- Expected:
+  - "PV system" is in the sidebar, with five tabs and the whole-system card first.
+  - The change from step 3 is still there after the restart.
+  - With "administrators only" a normal user does not see the dashboard.
+  - The action "Rebuild dashboard" (Developer tools → Actions) brings back the shipped layout.
+- Where to look: sidebar, log (entries "Dashboard ampere-pv …").
+
+### 12.10 Backup power (optional)
+
+**FT-25 Detect island mode**
+- Goal: a grid outage is detected and logged.
+- **Safety:** test only with a safe procedure, for example the next planned outage or a test by the electrician. Do not work on the house connection yourself.
+- Expected:
+  - The log shows “Power cut – off-grid operation” and then “Grid back” with its duration.
+  - The overview card marks the time, and the available backup energy matches the state of charge.
+  - In the whole-system card the house connection shows "island mode", the inverter ring is blue and the grid line is grey ("grid disconnected").
+- Where to look: activity log, overview card, grid charging card.

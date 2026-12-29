@@ -21,10 +21,12 @@
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
+          "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
+          "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）",
-          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
+          "extra_calendar": "電力増加カレンダー（任意）"
         }
       }
     },
@@ -68,10 +70,12 @@
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
+          "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
+          "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）",
-          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
+          "extra_calendar": "電力増加カレンダー（任意）"
         }
       },
       "solar": {
@@ -803,6 +807,10 @@
           "description": "予測モデルの名前。"
         }
       }
+    },
+    "rebuild_dashboard": {
+      "name": "ダッシュボードを再構築",
+      "description": "ダッシュボード「太陽光システム」をこのバージョンのレイアウトに戻します。手動の変更は失われます。管理者のみ。"
     }
   },
   "issues": {
@@ -812,6 +820,9 @@
     }
   },
   "exceptions": {
+    "dashboard_off": {
+      "message": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /ampere-pv を使用しています）。"
+    },
     "write_disabled": {
       "message": "統合のオプションで書き込みが無効になっています。"
     },

@@ -96,8 +96,13 @@ These services are requested at run time; no data of theirs is part of this repo
 
 - **Open-Meteo**: weather data by [Open-Meteo.com](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The integration processes the data (conversion to PV power, correction, weighting). The free API is for non-commercial use.
 - **Deutscher Wetterdienst (DWD)**: origin of the ICON model data provided by Open-Meteo, modified.
-- **Forecast.Solar**: PV forecast by [Forecast.Solar](https://forecast.solar/).
+- **EUMETSAT** (satellite radiation via Open-Meteo, SAF products under CC BY 4.0): contains modified EUMETSAT data.
+- **Forecast.Solar**: PV forecast by [Forecast.Solar](https://forecast.solar/). Its terms ask apps to show this link; the solar card shows it while the source is in use.
 - **Solcast** (optional, own account): PV forecast by [Solcast](https://solcast.com/). The home user terms allow non-commercial home use only and no sharing of the data with third parties.
+
+## Icon
+
+The integration icon in `custom_components/ampere_modbus/brand/` (house with PV roof and battery) is an own drawing for this project, under the MIT License of this repository; the SVG sources are in `tools/brand/`. It uses no logo of another company.
 
 ## Names
 

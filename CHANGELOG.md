@@ -2,6 +2,10 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.1.1 – dashboards keep their scroll position
+
+- All cards keep the view steady when they rebuild after an operation or new data: the scroll position (page and scrolling containers), the card height until the new content has settled (1.5 s) and the focus on the control that had it. Before, a card could shrink for a moment (for example while history loads) and the page jumped up.
+
 ## 3.1.0 – browse earlier periods in the overview chart
 
 - Overview card: ◀ / ▶ move the chart by one period (12, 24 or 48 h), a date field jumps to a day (shown as at least 24 h), "Now" returns to the live view. The event list follows the shown period.
@@ -9,7 +13,6 @@ All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (
 - An earlier period is loaded once; the live view refreshes every 5 minutes as before.
 - The same navigation in the battery card (SOH and temperature trend, steps of the trend period, default 30 days) and in the grid-charge card (backup reserve and dark-doldrums history, steps of `history_hours`, default 48 h; earlier periods show measured values only, without forecast).
 - Solar card: day-by-day navigation through the last 30 days (the archive of the integration): measured power, the day-ahead meta forecast of that day and the single providers, with the forecast-against-measured comparison. New read-only WebSocket command `ampere_modbus/solar_history` (at most 7 days per request).
-- All cards keep the view steady when they rebuild after an operation or new data: the scroll position (page and scrolling containers), the card height until the new content has settled (1.5 s) and the focus on the control that had it. Before, a card could shrink for a moment (for example while history loads) and the page jumped up.
 
 ## 3.0.0 – first stable release
 

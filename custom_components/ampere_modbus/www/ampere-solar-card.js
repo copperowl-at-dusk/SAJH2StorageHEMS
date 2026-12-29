@@ -19,6 +19,7 @@ const SO_TEXT = {
     pick_desc: "Zeigt die eigene Solarprognose mit Bandbreite, Quellen, Genauigkeit und gelernter Spitzenleistung",
     title: "Solarprognose", today: "Heute", tomorrow: "Morgen", next24: "Nächste 24 h", now: "Jetzt",
     meta: "Metaprognose (P50)", fc_past: "Prognose dazu (vom Vortag)", cmp: "Letzte {h} h: Prognose {f} kWh · gemessen {m} kWh · Abweichung {d} %", band: "Bandbreite P10–P90", measured: "gemessen",
+cmp_per: "Zeitraum: Prognose {f} kWh · gemessen {m} kWh · Abweichung {d} %", nav_back: "Früher", nav_fwd: "Später", nav_live: "Jetzt", nav_date: "Datum", nav_keep: "Gespeichert sind die letzten {n} Tage.", nav_none: "Für diesen Zeitraum sind keine Werte gespeichert (die Integration hebt {n} Tage auf).", nav_note: "Frühere Prognosen: Tageswerte vom Vortag; Einstrahlung mit dem heutigen Anlagenmodell umgerechnet.",
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellit",
     quality: "Genauigkeit der Quellen", lead: "Vorlauf", error: "Fehler", factor: "Faktor", weight: "Gewicht", samples: "Werte",
     plant: "Anlage (gelernt)", kwp: "Wirksame Spitzenleistung", nominal: "Nennwert {v} kWp", drift: "Trend {v} %/Jahr",
@@ -33,6 +34,7 @@ const SO_TEXT = {
     pick_desc: "Show the own solar forecast with band, sources, accuracy and learned peak power",
     title: "Solar forecast", today: "Today", tomorrow: "Tomorrow", next24: "Next 24 h", now: "Now",
     meta: "Meta forecast (P50)", fc_past: "Forecast for it (day ahead)", cmp: "Last {h} h: forecast {f} kWh · measured {m} kWh · deviation {d} %", band: "Band P10–P90", measured: "measured",
+cmp_per: "Period: forecast {f} kWh · measured {m} kWh · deviation {d} %", nav_back: "Earlier", nav_fwd: "Later", nav_live: "Now", nav_date: "Date", nav_keep: "The last {n} days are stored.", nav_none: "No values are stored for this period (the integration keeps {n} days).", nav_note: "Earlier forecasts: day-ahead values; irradiance converted with today's plant model.",
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "Satellite",
     quality: "Accuracy of the sources", lead: "Lead", error: "Error", factor: "Factor", weight: "Weight", samples: "Samples",
     plant: "Plant (learned)", kwp: "Effective peak power", nominal: "Nominal {v} kWp", drift: "Trend {v} %/year",
@@ -47,6 +49,7 @@ const SO_TEXT = {
     pick_desc: "显示自有光伏预测，含区间、数据源、准确度和学习到的峰值功率",
     title: "光伏预测", today: "今天", tomorrow: "明天", next24: "未来 24 小时", now: "当前",
     meta: "综合预测（P50）", fc_past: "对应预测（前一天）", cmp: "过去 {h} 小时：预测 {f} kWh · 实测 {m} kWh · 偏差 {d} %", band: "区间 P10–P90", measured: "实测",
+cmp_per: "该时段：预测 {f} kWh · 实测 {m} kWh · 偏差 {d} %", nav_back: "更早", nav_fwd: "更晚", nav_live: "现在", nav_date: "日期", nav_keep: "保存最近 {n} 天的数据。", nav_none: "该时段没有保存的数据（集成保留 {n} 天）。", nav_note: "较早的预测：前一天的预测值；辐照度按当前的电站模型换算。",
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "卫星",
     quality: "数据源准确度", lead: "提前量", error: "误差", factor: "系数", weight: "权重", samples: "样本",
     plant: "电站（学习值）", kwp: "有效峰值功率", nominal: "额定 {v} kWp", drift: "趋势 {v} %/年",
@@ -61,6 +64,7 @@ const SO_TEXT = {
     pick_desc: "独自の太陽光予測を幅、ソース、精度、学習したピーク出力とともに表示",
     title: "太陽光予測", today: "今日", tomorrow: "明日", next24: "今後 24 時間", now: "現在",
     meta: "統合予測（P50）", fc_past: "対応する予測（前日）", cmp: "直近 {h} 時間：予測 {f} kWh · 実測 {m} kWh · 差 {d} %", band: "幅 P10–P90", measured: "実測",
+cmp_per: "期間：予測 {f} kWh · 実測 {m} kWh · 差 {d} %", nav_back: "前へ", nav_fwd: "次へ", nav_live: "現在", nav_date: "日付", nav_keep: "直近 {n} 日分を保存しています。", nav_none: "この期間の値は保存されていません（保存期間は {n} 日）。", nav_note: "過去の予測：前日の予測値。日射量は現在の設備モデルで換算。",
     open_meteo: "Open-Meteo DWD ICON", solcast: "Solcast", forecast_solar: "Forecast.Solar", satellite: "衛星",
     quality: "ソースの精度", lead: "先行時間", error: "誤差", factor: "係数", weight: "重み", samples: "件数",
     plant: "設備（学習値）", kwp: "実効ピーク出力", nominal: "定格 {v} kWp", drift: "傾向 {v} %/年",
@@ -130,6 +134,7 @@ class AmpereSolarCard extends HTMLElement {
   /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { past_hours: 24, ...(config || {}) };
+    this._end = null;   // end of the shown earlier day in ms; null = live
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
 
@@ -187,22 +192,24 @@ class AmpereSolarCard extends HTMLElement {
   }
 
   /** Chart: band and P50 (future), sources (thin), measured (past), now line. */
-  _chart(a) {
-    const now = Date.now();
+  _chart(a, win) {
+    const live = !win;
+    const now = live ? Date.now() : win.t1;
+    const from = live ? now - this._config.past_hours * 3600e3 : win.t0;
     const series = (a.series || []).map(([t, p10, p50, p90]) => ({ t: new Date(t).getTime(), p10, p50, p90 }));
     const meas = (a.measured || []).map(([t, v]) => ({ t: new Date(t).getTime(), v }))
-      .filter((p) => p.t >= now - this._config.past_hours * 3600e3);
+      .filter((p) => p.t >= from && p.t < now);
     // Past forecast against measurement: same quarters, so the deviation is fair.
     const past = (a.forecast_past || []).map(([t, v]) => ({ t: new Date(t).getTime(), v }))
-      .filter((p) => p.t >= now - this._config.past_hours * 3600e3);
+      .filter((p) => p.t >= from && p.t < now);
     const mByT = new Map(meas.map((p) => [p.t, p.v]));
     let fSum = 0, mSum = 0;
     for (const p of past) if (mByT.has(p.t)) { fSum += p.v / 4; mSum += mByT.get(p.t) / 4; }
     const cmp = past.length && mSum > 0.05
-      ? `<div class="cmp">${soEsc(this._t("cmp", { h: this._config.past_hours, f: this._num(fSum, 1), m: this._num(mSum, 1), d: (fSum >= mSum ? "+" : "") + this._num((fSum - mSum) / mSum * 100, 0) }))}</div>` : "";
-    if (!series.length && !meas.length) return `<div class="nodata">${soEsc(this._t("no_data"))}</div>`;
-    const t0 = Math.min(now - this._config.past_hours * 3600e3, ...meas.map((p) => p.t));
-    const t1 = Math.max(now + 3600e3, ...series.map((p) => p.t + 900e3));
+      ? `<div class="cmp">${soEsc(this._t(live ? "cmp" : "cmp_per", { h: this._config.past_hours, f: this._num(fSum, 1), m: this._num(mSum, 1), d: (fSum >= mSum ? "+" : "") + this._num((fSum - mSum) / mSum * 100, 0) }))}</div>` : "";
+    if (!series.length && !meas.length) return `<div class="nodata">${soEsc(this._t(live ? "no_data" : "nav_none", { n: win?.keep ?? 30 }))}</div>`;
+    const t0 = live ? Math.min(from, ...meas.map((p) => p.t)) : from;
+    const t1 = live ? Math.max(now + 3600e3, ...series.map((p) => p.t + 900e3)) : now;
     const host = this.clientWidth || 600;
     const W = Math.max(280, Math.round(host - 36)), H = host >= 700 ? 230 : 200, L = 34, R = 8, T = 10, B = 22;
     const usable = (n) => !a.status || ["green", "yellow"].includes(a.status[n]?.state);
@@ -217,7 +224,7 @@ class AmpereSolarCard extends HTMLElement {
     const bandPath = series.length
       ? `${line(series, (p) => p.p90)}L${series.slice().reverse().map((p) => `${mid(p.t).toFixed(1)},${y(p.p10).toFixed(1)}`).join("L")}Z` : "";
     const srcLines = Object.entries(srcs).map(([name, pts]) => {
-      const pp = pts.map(([t, v]) => ({ t: new Date(t).getTime(), v })).filter((p) => p.t >= now - 900e3);
+      const pp = pts.map(([t, v]) => ({ t: new Date(t).getTime(), v })).filter((p) => (live ? p.t >= now - 900e3 : p.t >= t0 && p.t < t1));
       return pp.length ? `<path class="src" style="stroke:${SO_SRC_COLOR[name] || "gray"}" d="${line(pp, (p) => p.v)}"/>` : "";
     }).join("");
     // Ticks every 6 h, day names at midnight.
@@ -236,8 +243,8 @@ class AmpereSolarCard extends HTMLElement {
       <path class="meas" d="${line(meas, (p) => p.v)}"/>
       ${past.length ? `<path class="pastfc" d="${line(past, (p) => p.v)}"/>` : ""}
       <path class="p50" d="${line(series, (p) => p.p50)}"/>
-      <line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}"/></svg>
-      <div class="legend"><span><i class="sw p50"></i>${soEsc(this._t("meta"))}</span><span><i class="sw band"></i>${soEsc(this._t("band"))}</span>
+      ${live ? `<line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}"/>` : ""}</svg>
+      <div class="legend">${live ? `<span><i class="sw p50"></i>${soEsc(this._t("meta"))}</span><span><i class="sw band"></i>${soEsc(this._t("band"))}</span>` : ""}
         <span><i class="sw meas"></i>${soEsc(this._t("measured"))}</span>
         ${past.length ? `<span><i class="sw pastfc"></i>${soEsc(this._t("fc_past"))}</span>` : ""}
         ${Object.keys(srcs).map((n) => `<span><i class="sw" style="background:${SO_SRC_COLOR[n] || "gray"}"></i>${soEsc(this._t(n))}</span>`).join("")}</div>${cmp}`;
@@ -313,7 +320,8 @@ class AmpereSolarCard extends HTMLElement {
           <div class="kpi"><span>${soEsc(this._t("tomorrow"))}</span><b>${soEsc(this._num(a.tomorrow_kwh, 1))}</b><small>kWh</small></div>
           <div class="kpi"><span>${soEsc(this._t("next24"))}</span><b>${soEsc(this._num(st.state, 1))}</b><small>kWh</small></div>
         </div>
-        <div class="chart">${this._chart(a)}</div>
+        ${this._nav()}
+        <div class="chart">${this._end == null ? this._chart(a) : this._histChart(a)}</div>
         ${this._status(a)}
         ${this._quality(a)}
         <div class="sec plant"><div class="rtitle">${soEsc(this._t("plant"))}</div>
@@ -323,6 +331,56 @@ class AmpereSolarCard extends HTMLElement {
         ${soLearn(a.learning, this._lang(), soEsc, (v, d) => this._num(v, d))}
       </ha-card>${this._style()}`;
     this._rendered = true;
+    this._bindNav();
+  }
+
+  /** Earlier day: measured values and the forecasts of that time, fetched once from the integration. */
+  _histChart(a) {
+    const t1 = this._end, t0 = t1 - 864e5;
+    const k = `${this._entityId()}|${t1}`;
+    if (this._hKey !== k) {
+      this._hKey = k; this._hData = null;
+      this._hass.callWS({ type: "ampere_modbus/solar_history", entity_id: this._entityId(),
+        start: new Date(t0).toISOString(), end: new Date(t1).toISOString() })
+        .then((r) => { if (this._hKey === k) { this._hData = r || {}; this._render(); } })
+        .catch(() => { if (this._hKey === k) { this._hData = { error: true }; this._render(); } });
+    }
+    const h = this._hData;
+    if (!h) return `<div class="nodata">…</div>`;
+    const win = { t0, t1, keep: h.keep_days ?? 30 };
+    return this._chart({ measured: h.measured, forecast_past: h.forecast_past, sources: h.sources, status: a.status }, win)
+      + `<div class="hint">${soEsc(this._t("nav_note"))}</div>`;
+  }
+
+  /** Day navigation: earlier, date, later, now (the integration keeps 30 days). */
+  _nav() {
+    const live = this._end == null;
+    const keep = 30;
+    const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const shown = live ? Date.now() : this._end - 1;
+    const btn = (c, k, sym, dis) => `<button class="tnb so-${c}" type="button" aria-label="${soEsc(this._t(k))}" title="${soEsc(this._t(k))}"${dis ? " disabled" : ""}>${sym}</button>`;
+    const fmt = (t) => new Date(t).toLocaleDateString(this._loc(), { weekday: "long", day: "numeric", month: "long" });
+    return `<div class="tnav">${btn("back", "nav_back", "◀", false)}
+        <input class="tnd so-date" type="date" aria-label="${soEsc(this._t("nav_date"))}" min="${day(Date.now() - keep * 864e5)}" max="${day(Date.now())}" value="${day(shown)}">
+        ${btn("fwd", "nav_fwd", "▶", live)}${live ? "" : `<button class="tnb so-live" type="button">${soEsc(this._t("nav_live"))}</button>`}
+        <span class="tper">${live ? soEsc(this._t("nav_keep", { n: keep })) : soEsc(fmt(this._end - 1))}</span></div>`;
+  }
+
+  /** Wire the day navigation: a whole local day per step. */
+  _bindNav() {
+    const r = this.shadowRoot;
+    const midnight = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const go = (end) => { this._end = end == null || end > Date.now() ? null : end; this._render(); };
+    // Live: one step back shows yesterday; from an earlier day, the day before or after it.
+    const cur = () => this._end ?? midnight(Date.now()) + 864e5;
+    const shift = (n) => { const d = new Date(cur()); d.setDate(d.getDate() + n); return d.getTime(); };
+    r.querySelector(".so-back")?.addEventListener("click", () => go(this._end == null ? midnight(Date.now()) : shift(-1)));
+    r.querySelector(".so-fwd")?.addEventListener("click", () => go(shift(1)));
+    r.querySelector(".so-live")?.addEventListener("click", () => go(null));
+    r.querySelector(".so-date")?.addEventListener("change", (ev) => {
+      const [y, m, d] = String(ev.target.value || "").split("-").map(Number);
+      if (y && m && d) go(new Date(y, m - 1, d + 1).getTime());
+    });
   }
 
   /** CSS (theme variables, container queries, accessibility layer). */
@@ -371,6 +429,14 @@ class AmpereSolarCard extends HTMLElement {
       thead th { color: var(--secondary-text-color); font-weight: 500; }
       td small { display: block; color: var(--secondary-text-color); font-size: .85em; }
       .hint { color: var(--secondary-text-color); font-size: .85em; margin-top: 6px; line-height: 1.35; }
+      .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 18px 0; }
+      .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;
+        border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
+      .tnb:disabled { opacity: .35; cursor: default; }
+      .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
+        background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+      .tper { font-size: 12px; color: var(--secondary-text-color); }
       .kpi.wide { display: inline-block; min-width: 200px; }
       ul.lights { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
       .srow { display: flex; gap: 10px; align-items: flex-start; }
@@ -379,7 +445,7 @@ class AmpereSolarCard extends HTMLElement {
       .light.green { background: var(--success-color, #43a047); } .light.yellow { background: var(--warning-color, #ffa600); }
       .light.red { background: var(--error-color, #db4437); } .light.off { background: var(--disabled-text-color, #9e9e9e); }
       .nodata, .notfound { padding: 12px 0; color: var(--secondary-text-color); } .notfound { padding: 16px; }
-      @container (max-width: 380px) { .head, .kpis, .chart, .sec { padding-left: 14px; padding-right: 14px; } }
+      @container (max-width: 380px) { .head, .kpis, .tnav, .chart, .sec { padding-left: 14px; padding-right: 14px; } }
       /* Accessibility layer (Apple HIG / WCAG AA): dark text on the amber header, labels ≥ 4.5:1. */
       @supports (color: color-mix(in srgb, red, blue)) {
         :host { --amp-label: color-mix(in srgb, var(--secondary-text-color, #727272) 78%, var(--primary-text-color, #212121)); }

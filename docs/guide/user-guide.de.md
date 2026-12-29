@@ -204,7 +204,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 ### 4.6 Aktivitätsprotokoll und Übersicht
 
-Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen.
+Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen. Mit ◀ und ▶ oder dem Datumsfeld lassen sich frühere Zeiträume ansehen; ältere Tage ohne Detailwerte erscheinen als Stundenwerte aus der Langzeitstatistik. Dasselbe gilt für den SOH-/Temperaturverlauf der Batteriekarte und den Reserve-/Dunkelflaute-Verlauf der Netzladekarte. In der Solarkarte geht das tageweise für die letzten 30 Tage, mit Messung gegen die damalige Prognose.
 
 ### 4.7 Uhrzeit und Batteriezustand
 

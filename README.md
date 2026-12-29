@@ -294,6 +294,6 @@ Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`
 
 ## License and credits
 
-[MIT License](LICENSE). Based on [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); the SOC protective rules follow the community documentation of [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
+[MIT License](LICENSE); notices of the works used and data sources: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Based on [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); the SOC protective rules follow the community documentation of [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
 
 This is a custom integration, not an official product of Home Assistant, SAJ, Ampere or EKD. Writing to an inverter can change how your plant operates – use it at your own risk and keep writing disabled until you understand the effect.

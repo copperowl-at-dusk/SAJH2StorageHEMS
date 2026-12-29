@@ -1,6 +1,6 @@
 # Development strategy – MAG-Ampere-Storage-Pro-Connect
 
-Status: 2.4.0b2 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.4.0b3 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 

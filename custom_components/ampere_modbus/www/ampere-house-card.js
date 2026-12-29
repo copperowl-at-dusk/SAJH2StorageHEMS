@@ -95,8 +95,9 @@ const HC_SPOTS = {
   net: { x: 1040, y: 214, box: [940, 90, 200, 110], key: "plan" },
 };
 
-/* ---- Sky: position of sun and moon and the moon phase (low precision, after the formulas of V. Agafonkin's
-   SunCalc, written anew here; good to about a degree, plenty for a picture). ---- */
+/* ---- Sky: position of sun and moon and the moon phase (low precision, good to about a degree).
+   Adapted from SunCalc, Copyright (c) 2026, Volodymyr Agafonkin, BSD-2-Clause;
+   full notice in THIRD_PARTY_NOTICES.md. ---- */
 const HC_RAD = Math.PI / 180, HC_E = HC_RAD * 23.4397;
 const hcDays = (date) => date.valueOf() / 86400000 - 0.5 + 2440588 - 2451545;
 const hcRa = (l, b) => Math.atan2(Math.sin(l) * Math.cos(HC_E) - Math.tan(b) * Math.sin(HC_E), Math.cos(l));

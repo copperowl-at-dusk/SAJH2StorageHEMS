@@ -2,6 +2,12 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.4.0b3 – licence notices
+- `LICENSE`: the copyright line of dboeni, whose project this integration started from, is back next to the current one.
+- New `THIRD_PARTY_NOTICES.md`: notices for dboeni, stanus74 (Holger Freier) and SunCalc (Volodymyr Agafonkin), and the data sources. Both files are now also part of the installed integration.
+- Solar card: credit line with links to Open-Meteo and CC BY 4.0 while its data is used.
+- No change to control, entities or settings.
+
 ## 2.4.0b2 – documentation, field tests and the whole-system card
 - User guide (DE/EN/ZH) and in-app help brought up to date with 2.4.0b1: summary, inputs and outputs, first steps with calendars, reserve filling in the reserve chapter, card colours, troubleshooting for reserve, holding and higher demand, new terms.
 - New **Appendix A – field tests**: 25 open tests (FT-01 … FT-25) with goal, preconditions, steps, expected result and where to look; results are reported by test ID.

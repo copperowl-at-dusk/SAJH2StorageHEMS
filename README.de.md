@@ -294,6 +294,6 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 ## Lizenz und Dank
 
-[MIT-Lizenz](LICENSE). Basiert auf [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); die SOC-Schutzregeln folgen der Community-Dokumentation von [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
+[MIT-Lizenz](LICENSE); Hinweise zu verwendeten Werken und Datenquellen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Basiert auf [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); die SOC-Schutzregeln folgen der Community-Dokumentation von [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
 
 Dies ist eine Community-Integration, kein offizielles Produkt von Home Assistant, SAJ, Ampere oder EKD. Schreiben auf einen Wechselrichter kann den Betrieb deiner Anlage verändern – Nutzung auf eigene Verantwortung; Schreiben erst einschalten, wenn die Wirkung klar ist.

@@ -10,11 +10,12 @@
  *   past_hours: 24                              # measured history shown
  */
 
-const SO_VERSION = "1.0.0";
+const SO_VERSION = "1.0.1";
 
 // UI texts per card language.
 const SO_TEXT = {
   de: {
+    credit: "Wetterdaten: {l} (DWD ICON, Satellit), verarbeitet · {c}",
     pick_desc: "Zeigt die eigene Solarprognose mit Bandbreite, Quellen, Genauigkeit und gelernter Spitzenleistung",
     title: "Solarprognose", today: "Heute", tomorrow: "Morgen", next24: "Nächste 24 h", now: "Jetzt",
     meta: "Metaprognose (P50)", fc_past: "Prognose dazu (vom Vortag)", cmp: "Letzte {h} h: Prognose {f} kWh · gemessen {m} kWh · Abweichung {d} %", band: "Bandbreite P10–P90", measured: "gemessen",
@@ -28,6 +29,7 @@ const SO_TEXT = {
     hint: "Fett: Gewicht in der Metaprognose. Darunter der Fehler in % der Klarhimmel-Energie und der gelernte Korrekturfaktor.", no_data: "Noch keine Prognosedaten – der erste Abruf läuft.",
   },
   en: {
+    credit: "Weather data by {l} (DWD ICON, satellite), processed · {c}",
     pick_desc: "Show the own solar forecast with band, sources, accuracy and learned peak power",
     title: "Solar forecast", today: "Today", tomorrow: "Tomorrow", next24: "Next 24 h", now: "Now",
     meta: "Meta forecast (P50)", fc_past: "Forecast for it (day ahead)", cmp: "Last {h} h: forecast {f} kWh · measured {m} kWh · deviation {d} %", band: "Band P10–P90", measured: "measured",
@@ -41,6 +43,7 @@ const SO_TEXT = {
     hint: "Bold: weight in the meta forecast. Below: the error in % of the clear-sky energy and the learned correction factor.", no_data: "No forecast data yet – the first request is running.",
   },
   zh: {
+    credit: "天气数据：{l}（DWD ICON、卫星），经处理 · {c}",
     pick_desc: "显示自有光伏预测，含区间、数据源、准确度和学习到的峰值功率",
     title: "光伏预测", today: "今天", tomorrow: "明天", next24: "未来 24 小时", now: "当前",
     meta: "综合预测（P50）", fc_past: "对应预测（前一天）", cmp: "过去 {h} 小时：预测 {f} kWh · 实测 {m} kWh · 偏差 {d} %", band: "区间 P10–P90", measured: "实测",
@@ -54,6 +57,7 @@ const SO_TEXT = {
     hint: "粗体：在综合预测中的权重。下方：误差（占晴空电量的百分比）和学习到的校正系数。", no_data: "尚无预测数据——首次获取正在进行。",
   },
   ja: {
+    credit: "気象データ：{l}（DWD ICON、衛星）、加工済み · {c}",
     pick_desc: "独自の太陽光予測を幅、ソース、精度、学習したピーク出力とともに表示",
     title: "太陽光予測", today: "今日", tomorrow: "明日", next24: "今後 24 時間", now: "現在",
     meta: "統合予測（P50）", fc_past: "対応する予測（前日）", cmp: "直近 {h} 時間：予測 {f} kWh · 実測 {m} kWh · 差 {d} %", band: "幅 P10–P90", measured: "実測",
@@ -256,6 +260,15 @@ class AmpereSolarCard extends HTMLElement {
       <table><thead>${head}</thead><tbody>${rows}</tbody></table><div class="hint">${soEsc(this._t("hint"))}</div></div>`;
   }
 
+  /** Credit required by CC BY 4.0 while Open-Meteo data is in use: link to the source and to the licence. */
+  _credit(st) {
+    if (!["open_meteo", "satellite"].some((n) => st[n] && st[n].state !== "off")) return "";
+    const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+    return `<div class="hint credit">${soEsc(this._t("credit"))
+      .replace("{l}", link("https://open-meteo.com/", "Open-Meteo.com"))
+      .replace("{c}", link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"))}</div>`;
+  }
+
   /** Traffic lights of the sources: green up to date, yellow not up to date (used), red not reachable (not used). */
   _status(a) {
     const st = a.status || {};
@@ -269,7 +282,7 @@ class AmpereSolarCard extends HTMLElement {
         <span><b>${soEsc(this._t(n))}</b><small>${soEsc(this._t("st_" + s.state))}${s.state !== "off" ? " · " + soEsc(when) : ""}${soEsc(err)}</small></span></li>`;
     }).join("");
     const more = names.some((n) => st[n].state === "off") ? `<div class="hint">${soEsc(this._t("setup"))}</div>` : "";
-    return `<div class="sec"><div class="rtitle">${soEsc(this._t("sources"))}</div><ul class="lights">${rows}</ul>${more}</div>`;
+    return `<div class="sec"><div class="rtitle">${soEsc(this._t("sources"))}</div><ul class="lights">${rows}</ul>${more}${this._credit(st)}</div>`;
   }
 
   /** Render the whole card. */
@@ -308,6 +321,7 @@ class AmpereSolarCard extends HTMLElement {
   _style() {
     return `<style>
       :host { display: block; container-type: inline-size; }
+      .credit { margin-top: 8px; } .credit a { color: inherit; text-decoration: underline; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
       a.help span { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;

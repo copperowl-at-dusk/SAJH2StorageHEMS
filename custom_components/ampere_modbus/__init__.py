@@ -23,6 +23,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import (
     CONF_ABSENCE_CALENDAR,
+    CONF_EXTRA_CALENDAR,
     CONF_SOLAR_ENABLED,
     CONF_EXPERT_WRITE,
     CONF_EXTENDED_READ,
@@ -254,7 +255,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception:  # the solar forecast is optional
             _LOGGER.warning("Solar forecast could not be set up.", exc_info=True)
 
-    balance = BalanceModel(hass, entry.entry_id, entry.data.get(CONF_ABSENCE_CALENDAR))
+    balance = BalanceModel(hass, entry.entry_id, entry.data.get(CONF_ABSENCE_CALENDAR),
+                           entry.data.get(CONF_EXTRA_CALENDAR))
     try:
         await balance.async_setup()
         hass.data[DOMAIN][entry.entry_id]["balance"] = balance

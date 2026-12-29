@@ -223,6 +223,36 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "预测：本次充电将替代之后更贵的电网用电。",
         "ja": "予測：この充電は後のより高い系統電力を置き換えます。",
     },
+    "gc_why_reserve": {
+        "de": "um die Reserve von {soc} % bis {until} Uhr zu erreichen (günstigste bekannte Intervalle)",
+        "en": "to reach the reserve of {soc} % by {until} (cheapest known intervals)",
+        "zh-Hans": "以便在 {until} 前达到 {soc}% 的备用电量（选用已知最便宜的时段）",
+        "ja": "{until} までに予備容量 {soc}% に達するため（既知の最も安い区間）",
+    },
+    "gc_reserve": {
+        "de": "Reserve {soc} %: {kwh} kWh fehlen, sie werden bis {until} Uhr in den günstigsten Intervallen geladen.",
+        "en": "Reserve {soc} %: {kwh} kWh missing, charged by {until} in the cheapest intervals.",
+        "zh-Hans": "备用电量 {soc}%：缺少 {kwh} kWh，将在 {until} 前于最便宜的时段充入。",
+        "ja": "予備容量 {soc}%：{kwh} kWh 不足しており、{until} までに最も安い区間で充電します。",
+    },
+    "gc_reserve_wait": {
+        "de": "Reserve {soc} %: {kwh} kWh fehlen, aber bis {until} Uhr liegt kein Intervall unter dem Höchstpreis von {limit} ct/kWh.",
+        "en": "Reserve {soc} %: {kwh} kWh missing, but no interval up to {until} is below the price cap of {limit} ct/kWh.",
+        "zh-Hans": "备用电量 {soc}%：缺少 {kwh} kWh，但在 {until} 前没有低于 {limit} 欧分/kWh 价格上限的时段。",
+        "ja": "予備容量 {soc}%：{kwh} kWh 不足していますが、{until} までに上限価格 {limit} ct/kWh 以下の区間がありません。",
+    },
+    "gc_hold": {
+        "de": "Hält die Ladung bis {end} Uhr: Netzstrom ist jetzt günstig, der Speicher wird für die teureren Stunden aufgehoben.",
+        "en": "Holding the charge until {end}: grid power is cheap now, the battery is kept for the dearer hours.",
+        "zh-Hans": "保持电量至 {end}：当前电网电价便宜，电池电量留给之后更贵的时段。",
+        "ja": "{end} まで充電量を保持：今は系統電力が安いため、蓄電池は後の高い時間帯に取っておきます。",
+    },
+    "gc_hold_next": {
+        "de": "Nächstes Halten {start}–{end} Uhr.",
+        "en": "Next hold {start}–{end}.",
+        "zh-Hans": "下次保持 {start}–{end}。",
+        "ja": "次回の保持 {start}–{end}。",
+    },
     "gc_pred_no_profile": {
         "de": "(Vorausschauend: noch kein Verbrauchsprofil – es gilt das Ziel-Laden.)",
         "en": "(Predictive: no consumption profile yet – target charging applies.)",

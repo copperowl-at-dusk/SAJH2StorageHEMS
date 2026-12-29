@@ -99,6 +99,7 @@ Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-P
 | Tibber home | nickname of the Tibber home (empty = first home) | – |
 | PV forecast sensor | optional sensor in kWh (e.g. remaining today) | – |
 | Absence calendar | calendar whose events mark absences | – |
+| Higher-demand calendar | calendar whose events mark times with more consumption (parties, preparation); the extra factor is learned | – |
 
 The solar forecast has its own steps in the options menu (see below).
 
@@ -128,6 +129,10 @@ Charges the battery from the grid when electricity is cheap (prices from the Tib
 - it sees when the battery would run empty and how much would then be bought from the grid;
 - neighbouring cheap intervals are valued as a block: a block is charged only if the grid energy it avoids later, at the later prices, is worth more than its cost plus the minimum spread per kWh bought (in *Price limit* mode without spread). Energy left at the end of the known prices counts at the cheapest known price. The target state of charge stays the upper limit; a running window whose end moves by up to 15 minutes is not rewritten.
 - Without a learned profile (fewer than 3 complete days) target charging applies and the card says so. The card shows the forecast state of charge with and without the plan and the time the battery would be empty.
+
+**Fill the reserve** (switch *Grid charging fill reserve*, on by default): when the reserve (0x3644) is raised above the state of charge, the missing energy is charged in the cheapest known intervals within *reserve reached within* hours (default 12 h), whatever the price; optional price cap. The window ends as soon as the reserve is reached.
+
+**Hold in cheap hours** (switch *Grid charging hold in cheap hours*, predictive mode, on by default): in cheap intervals the battery keeps its charge and the house runs on the grid, but only if the forecast shows that the stored energy then replaces dearer grid power later. Written as charge window 7 at 1 % power, so it ends in the inverter by itself.
 
 **Traceable thresholds**: each interval has its own "pays off up to" price (75th percentile of the prices *after* it × efficiency − spread). The card draws it as a stepped line, marks intervals below their own threshold and states the criterion at the cheapest coming interval, e.g. "Interval 03:30: 18.5 ct – pays off up to 23.4 ct, 4.9 ct to spare" (the next planned interval, else the one closest to paying off).
 

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from .control_entity import hub_and_device
-from .gridcharge_entities import GridChargeActiveSwitch, GridChargePredictiveSwitch, controller_for
+from .gridcharge_entities import (FLAGS, GridChargeActiveSwitch, GridChargeFlagSwitch,
+                                  GridChargePredictiveSwitch, controller_for)
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
@@ -13,7 +14,8 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if hub is None or ctl is None:
         return False
     async_add_entities([GridChargeActiveSwitch(ctl, entry.entry_id, name, device_info),
-                        GridChargePredictiveSwitch(ctl, entry.entry_id, name, device_info)])
+                        GridChargePredictiveSwitch(ctl, entry.entry_id, name, device_info),
+                        *(GridChargeFlagSwitch(ctl, entry.entry_id, name, device_info, k, icon) for k, icon in FLAGS)])
     sc = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("shift")
     if sc is not None:
         from .shift_ha import ShiftActiveSwitch

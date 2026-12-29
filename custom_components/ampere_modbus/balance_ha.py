@@ -20,7 +20,8 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .balance import MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, stored_days_valid, summary
+from .balance import (EXTRA_PRIOR, MAX_KWH_PER_HOUR, DayBalance, Hour, daily_balances, extra_factor,
+                      in_periods, stored_days_valid, summary)
 from .const import DOMAIN
 from .soc_forecast import Profile, hourly_profile
 from .i18n import language_of, msg, render, render_all, t
@@ -46,12 +47,18 @@ RETRY = timedelta(minutes=5)
 class BalanceModel:
     """Daily balances of the last weeks plus the absence calendar."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str, calendar: Optional[str] = None) -> None:
+    def __init__(self, hass: HomeAssistant, entry_id: str, calendar: Optional[str] = None,
+                 extra_calendar: Optional[str] = None) -> None:
         """Keep references; data is read in async_refresh."""
         self.hass = hass
         self.entry_id = entry_id
         self.calendar = calendar or None
+        self.extra_calendar = extra_calendar or None
         self.absences: list[tuple[datetime, datetime]] = []
+        self.extras: list[tuple[datetime, datetime]] = []   # periods of higher demand
+        self.extra_factor: float = EXTRA_PRIOR               # learned consumption factor in those periods
+        self.extra_hours: float = 0.0                        # observed hours behind the factor
+        self.extra_events: int = 0                           # observed periods behind the factor
         self.calendar_error: Optional[list] = None
         self.days: list[DayBalance] = []
         self.info: dict[str, Any] = summary([])
@@ -72,9 +79,18 @@ class BalanceModel:
 
         p = self.profile
         home = p.days if p else 0
-        return [L.item("day_type", min(self.info.get("window_days") or 0, L.DAY_TYPE_DAYS), L.DAY_TYPE_DAYS),
-                L.item("load_profile", min(home, L.LOAD_PROFILE_DAYS), L.LOAD_PROFILE_DAYS),
-                L.item("pv_profile", min(home + (p.absent_days if p else 0), L.PV_PROFILE_DAYS), L.PV_PROFILE_DAYS)]
+        items = [L.item("day_type", min(self.info.get("window_days") or 0, L.DAY_TYPE_DAYS), L.DAY_TYPE_DAYS),
+                 L.item("load_profile", min(home, L.LOAD_PROFILE_DAYS), L.LOAD_PROFILE_DAYS),
+                 L.item("pv_profile", min(home + (p.absent_days if p else 0), L.PV_PROFILE_DAYS), L.PV_PROFILE_DAYS)]
+        if self.extra_calendar:
+            items.append(L.item("extra_demand", min(self.extra_hours, L.EXTRA_HOURS), L.EXTRA_HOURS, "h"))
+        return items
+
+    def load_at(self, moment: datetime) -> tuple[bool, float]:
+        """Calendar at a moment for the forecast: (absent, factor on consumption)."""
+        absent = in_periods(moment, self.absences) if self.calendar else False
+        factor = self.extra_factor if self.extra_calendar and in_periods(moment, self.extras) else 1.0
+        return absent, factor
 
     @property
     def lang(self) -> str:
@@ -88,6 +104,12 @@ class BalanceModel:
             # Update "absent now" as soon as the calendar changes.
             self._unsubs.append(async_track_state_change_event(
                 self.hass, [self.calendar], lambda _e: self._notify()))
+        if self.extra_calendar:
+            # A new or changed higher-demand event is read again soon (not only at the full hour).
+            async def _changed(_e) -> None:
+                """Calendar changed: read the events again."""
+                await self._async_reload_calendars()
+            self._unsubs.append(async_track_state_change_event(self.hass, [self.extra_calendar], _changed))
         # Every hour shortly after the full hour, when the statistics are written.
         self._unsubs.append(async_track_time_change(self.hass, self._async_refresh_cb, minute=7, second=0))
         # Once one minute after Home Assistant has started.
@@ -114,6 +136,12 @@ class BalanceModel:
             self.relearned = stored.get("relearned")
             # Consumption profile for predictive grid charging (optional in older stores).
             self.profile = Profile.from_dict(stored.get("profile")) if stored.get("profile") else None
+            extra = stored.get("extra") or {}
+            factor = float(extra.get("factor", EXTRA_PRIOR))
+            if 0.5 <= factor <= 5.0:
+                self.extra_factor = factor
+                self.extra_hours = max(0.0, float(extra.get("hours") or 0.0))
+                self.extra_events = max(0, int(extra.get("events") or 0))
             if not stored_days_valid(days, dt_util.now().date()):
                 raise ValueError("implausible stored days")
         except Exception as err:  # noqa: BLE001 - any broken store means: learn again
@@ -135,6 +163,7 @@ class BalanceModel:
             "updated": self.updated.isoformat() if self.updated else None,
             "relearned": self.relearned,
             "profile": self.profile.as_dict() if self.profile else None,
+            "extra": {"factor": self.extra_factor, "hours": self.extra_hours, "events": self.extra_events},
         })
 
     def _mark_relearned(self, how: str) -> None:
@@ -152,6 +181,7 @@ class BalanceModel:
         _LOGGER.info("Daily balance: re-learning from the statistics (%s)", how)
         self.days, self.info, self.error, self.updated = [], summary([]), None, None
         self.profile = None
+        self.extra_factor, self.extra_hours, self.extra_events = EXTRA_PRIOR, 0.0, 0
         self._mark_relearned(how)
         await self._store.async_remove()
         self._notify()
@@ -262,10 +292,10 @@ class BalanceModel:
                         hour.bad = True          # counter jump / misreading: do not use this day
                     else:
                         setattr(hour, field, float(value))
-        # Absences from the past weeks up to two weeks ahead.
+        # Absences and higher-demand periods from the past weeks up to two weeks ahead.
         await self._async_load_absences(start, now + timedelta(days=14))
         # Build the days and the summary.
-        days = daily_balances(list(hours.values()), now.date(), self.absences)
+        days = daily_balances(list(hours.values()), now.date(), self.absences, self.extras)
         if not days and self.days:
             # Statistics not ready yet (e.g. right after a restart): keep the stored days.
             _LOGGER.debug("Daily balance: no days in the statistics yet, keeping %s stored days", len(self.days))
@@ -275,9 +305,14 @@ class BalanceModel:
         self.days = days
         self.info = summary(self.days)
         # Hourly consumption and PV profile for predictive grid charging.
-        profile = hourly_profile(list(hours.values()), now.date(), {d.day for d in days if d.absent})
+        profile = hourly_profile(list(hours.values()), now.date(), {d.day for d in days if d.absent},
+                                 {d.day for d in days if d.extra})
         # No profile (e.g. too few days at home): target charging applies, no stale profile.
         self.profile = profile
+        # How much more the house uses in higher-demand periods (against the normal profile).
+        if self.extra_calendar and profile is not None:
+            self.extra_factor, self.extra_hours, self.extra_events = extra_factor(
+                list(hours.values()), profile.load, self.extras, now)
         self.error = None if self.days else msg("bl_no_days")
         if not self.days:
             self._schedule_retry()
@@ -286,27 +321,46 @@ class BalanceModel:
         self._notify()
 
     async def _async_load_absences(self, start: datetime, end: datetime) -> None:
-        """Events of the absence calendar (action calendar.get_events)."""
-        self.absences, self.calendar_error = [], None
-        if not self.calendar:
+        """Events of the absence and the higher-demand calendar (action calendar.get_events)."""
+        self.calendar_error = None
+        self._calendar_span = (start, end)
+        self.absences = await self._async_events(self.calendar, start, end)
+        self.extras = await self._async_events(self.extra_calendar, start, end)
+
+    async def _async_reload_calendars(self) -> None:
+        """Read the calendars again for the last span (after a change) and update the forecast."""
+        span = getattr(self, "_calendar_span", None)
+        if span is None:
             return
-        if self.hass.states.get(self.calendar) is None:
-            self.calendar_error = msg("bl_calendar_missing", entity=self.calendar)
-            return
+        await self._async_load_absences(span[0], max(span[1], dt_util.now() + timedelta(days=14)))
+        self._notify()
+
+    async def _async_events(self, calendar: Optional[str], start: datetime, end: datetime
+                            ) -> list[tuple[datetime, datetime]]:
+        """(start, end) of all events of one calendar; problems go to calendar_error."""
+        out: list[tuple[datetime, datetime]] = []
+        if not calendar:
+            return out
+        if self.hass.states.get(calendar) is None:
+            self.calendar_error = msg("bl_calendar_missing", entity=calendar)
+            return out
         try:
             resp = await self.hass.services.async_call(
                 "calendar", "get_events",
-                {"entity_id": self.calendar, "start_date_time": start.isoformat(), "end_date_time": end.isoformat()},
+                {"entity_id": calendar, "start_date_time": start.isoformat(), "end_date_time": end.isoformat()},
                 blocking=True, return_response=True,
             )
         except Exception as err:
             self.calendar_error = msg("bl_calendar_failed", error=str(err))
-            return
-        # Keep every event with a valid start and end.
-        for event in (resp or {}).get(self.calendar, {}).get("events", []):
+            return out
+        # Keep every event with a valid start and end (at most 500 per calendar).
+        for event in ((resp or {}).get(calendar, {}).get("events", []) or [])[:500]:
+            if not isinstance(event, dict):
+                continue
             a, b = _parse_event_time(event.get("start")), _parse_event_time(event.get("end"))
             if a and b and b > a:
-                self.absences.append((a, b))
+                out.append((a, b))
+        return out
 
     def absent_now(self) -> Optional[bool]:
         """True while a calendar event is running (None without calendar)."""
@@ -388,6 +442,12 @@ class BalanceModelSensor(_BalanceSensor):
             "absence_calendar": self.model.calendar,
             "absent_now": self.model.absent_now(),
             "absences_known": len(self.model.absences),
+            "extra_calendar": self.model.extra_calendar,
+            "extra_now": in_periods(dt_util.now(), self.model.extras) if self.model.extra_calendar else None,
+            "extras_known": len(self.model.extras),
+            "extra_factor": self.model.extra_factor if self.model.extra_calendar else None,
+            "extra_hours": self.model.extra_hours,
+            "extra_events": self.model.extra_events,
             "relearned": self.model.relearned,
             "calendar_error": render(self.model.lang, self.model.calendar_error) if self.model.calendar_error else None,
             "calendar_errors": render_all(self.model.calendar_error) if self.model.calendar_error else None,

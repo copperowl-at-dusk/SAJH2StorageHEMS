@@ -23,7 +23,8 @@
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
-          "absence_calendar": "外出日历（可选）"
+          "absence_calendar": "外出日历（可选）",
+          "extra_calendar": "高用电日历（可选，例如聚会）"
         }
       }
     },
@@ -69,7 +70,8 @@
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
-          "absence_calendar": "外出日历（可选）"
+          "absence_calendar": "外出日历（可选）",
+          "extra_calendar": "高用电日历（可选，例如聚会）"
         }
       },
       "solar": {
@@ -329,7 +331,8 @@
           "waiting": "等待低价",
           "enough": "电量充足",
           "planned": "已计划",
-          "charging": "正在电网充电"
+          "charging": "正在电网充电",
+          "holding": "保持电量"
         }
       },
       "forecast_pv": {
@@ -417,6 +420,12 @@
       },
       "gridcharge_predictive": {
         "name": "电网充电预测模式"
+      },
+      "gridcharge_reserve_charge": {
+        "name": "电网充电补足备用电量"
+      },
+      "gridcharge_hold": {
+        "name": "低价时段保持电量"
       },
       "backup_reserve_auto": {
         "name": "备用电量自动"
@@ -547,6 +556,12 @@
       },
       "gridcharge_pred_margin": {
         "name": "电网充电用电余量"
+      },
+      "gridcharge_reserve_hours": {
+        "name": "电网充电达到备用电量时限"
+      },
+      "gridcharge_reserve_max_price": {
+        "name": "电网充电备用电量价格上限"
       },
       "shift_brake_kw": {
         "name": "光伏充电延后限制功率"

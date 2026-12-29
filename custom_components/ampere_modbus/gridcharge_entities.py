@@ -35,6 +35,8 @@ NUMBERS = (
     ("pv_credit", "%", 0.0, 100.0, 5.0, "mdi:solar-power"),
     ("price_offset", "ct/kWh", -20.0, 40.0, 0.1, "mdi:plus-minus-variant"),
     ("pred_margin", "%", 0.0, 50.0, 5.0, "mdi:chart-bell-curve-cumulative"),
+    ("reserve_hours", "h", 1.0, 48.0, 1.0, "mdi:timer-sand"),
+    ("reserve_max_price", "ct/kWh", 0.0, 100.0, 0.5, "mdi:cash-lock"),
 )
 
 
@@ -140,6 +142,32 @@ class GridChargePredictiveSwitch(_Base, SwitchEntity):
         await self._set("predictive", False)
 
 
+class GridChargeFlagSwitch(_Base, SwitchEntity):
+    """On/off setting of grid charging: reserve charging or holding the charge."""
+
+    def __init__(self, ctl, entry_id, platform_name, device_info, key: str, icon: str) -> None:
+        """Set up the entity for one boolean setting."""
+        super().__init__(ctl, entry_id, platform_name, device_info, key, icon)
+        self._key = key
+
+    @property
+    def is_on(self) -> bool:
+        """True while the setting is on."""
+        return bool(self.ctl.settings.get(self._key))
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Switch the setting on."""
+        await self._set(self._key, True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Switch the setting off."""
+        await self._set(self._key, False)
+
+
+# Boolean settings shown as switches: key, icon.
+FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"))
+
+
 class GridChargeNumber(_Base, NumberEntity):
     """One numeric grid charging setting."""
 
@@ -202,6 +230,7 @@ class GridChargePlanSensor(_Base, SensorEntity):
             ids = {}
             # Own settings entities.
             for key, domain in (("mode", "select"), ("active", "switch"), ("predictive", "switch"),
+                                *((f[0], "switch") for f in FLAGS),
                                 *((n[0], "number") for n in NUMBERS)):
                 eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_gridcharge_{key}")
                 if eid:

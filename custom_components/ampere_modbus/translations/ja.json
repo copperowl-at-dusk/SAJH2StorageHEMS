@@ -23,7 +23,8 @@
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
-          "absence_calendar": "不在カレンダー（任意）"
+          "absence_calendar": "不在カレンダー（任意）",
+          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
         }
       }
     },
@@ -69,7 +70,8 @@
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
-          "absence_calendar": "不在カレンダー（任意）"
+          "absence_calendar": "不在カレンダー（任意）",
+          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
         }
       },
       "solar": {
@@ -329,7 +331,8 @@
           "waiting": "安い価格を待機中",
           "enough": "蓄電池で足りる",
           "planned": "計画済み",
-          "charging": "系統から充電中"
+          "charging": "系統から充電中",
+          "holding": "充電量を保持中"
         }
       },
       "forecast_pv": {
@@ -417,6 +420,12 @@
       },
       "gridcharge_predictive": {
         "name": "系統充電の予測モード"
+      },
+      "gridcharge_reserve_charge": {
+        "name": "系統充電で予備容量を充電"
+      },
+      "gridcharge_hold": {
+        "name": "安い時間帯に充電量を保持"
       },
       "backup_reserve_auto": {
         "name": "バックアップ残量の自動設定"
@@ -547,6 +556,12 @@
       },
       "gridcharge_pred_margin": {
         "name": "系統充電の消費マージン"
+      },
+      "gridcharge_reserve_hours": {
+        "name": "予備容量に達するまでの時間"
+      },
+      "gridcharge_reserve_max_price": {
+        "name": "予備容量充電の上限価格"
       },
       "shift_brake_kw": {
         "name": "太陽光充電シフトの抑制電力"

@@ -23,6 +23,7 @@ SOURCE_SAMPLES = 300       # daylight quarters per source and lead class (error 
 PLANT_SAMPLES = 200        # clear-sky quarters for the effective peak power
 DRIFT_DAYS = 365           # span for the drift of the peak power
 SHADING_MIN = 5            # samples per sun-position cell before it is used
+EXTRA_HOURS = 24           # hours inside higher-demand periods for the learned factor
 
 
 def item(name: str, have: Optional[float], need: float, unit: str = "days") -> dict[str, Any]:

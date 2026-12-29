@@ -99,6 +99,7 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
+| Kalender Mehrbedarf | Kalender, dessen Termine Zeiten mit mehr Verbrauch markieren (Feiern, Vorbereitung); der Mehrbedarf wird gelernt | – |
 
 Die Solarprognose hat eigene Schritte im Optionsmenü (siehe unten).
 
@@ -128,6 +129,10 @@ Lädt den Speicher aus dem Netz, wenn Strom günstig ist (Preise aus der Tibber-
 - sie sieht, wann der Speicher leer würde und wie viel dann aus dem Netz käme;
 - benachbarte günstige Intervalle werden als Block bewertet: Geladen wird nur, wenn der später vermiedene Netzbezug zu den späteren Preisen mehr wert ist als die Ladekosten plus Mindestabstand je gekaufter kWh (im Modus *Preisgrenze* ohne Mindestabstand). Energie, die am Ende der bekannten Preise im Speicher bleibt, zählt zum günstigsten bekannten Preis. Der Ziel-Ladezustand bleibt die Obergrenze; ein laufendes Fenster, dessen Ende sich um bis zu 15 Minuten verschiebt, wird nicht neu geschrieben.
 - Ohne gelerntes Profil (weniger als 3 vollständige Tage) gilt das Ziel-Laden, die Karte sagt das. Die Karte zeigt den vorhergesagten Ladezustand mit und ohne Plan und den Zeitpunkt, an dem der Speicher leer wäre.
+
+**Reserve füllen** (Schalter *Netzladen Reserve füllen*, Standard an): Wird die Reserve (0x3644) über den Ladezustand angehoben, lädt die Planung die fehlende Energie innerhalb von *Reserve erreichen in* Stunden (Standard 12 h) in den günstigsten bekannten Intervallen, unabhängig vom Preis; optional mit Höchstpreis. Das Fenster endet, sobald die Reserve erreicht ist.
+
+**Halten in Billigphasen** (Schalter *Netzladen Halten in Billigphasen*, vorausschauend, Standard an): In günstigen Intervallen behält der Speicher seine Ladung und das Haus läuft über das Netz, aber nur, wenn die Vorhersage zeigt, dass die Energie später teureren Netzstrom ersetzt. Umsetzung als Ladefenster 7 mit 1 % Leistung; es endet im Wechselrichter von selbst.
 
 **Nachvollziehbare Schwellen**: Jedes Intervall hat seine eigene „lohnt bis“-Grenze (75-%-Quantil der Preise *danach* × Wirkungsgrad − Mindestabstand). Die Karte zeichnet sie als Stufenlinie, markiert Intervalle unter ihrer eigenen Schwelle und nennt das Kriterium am günstigsten kommenden Intervall, z. B. „Intervall 03:30: 18,5 ct – lohnt bis 23,4 ct, also 4,9 ct Vorteil“ (das nächste geplante Intervall, sonst das, dem am wenigsten fehlt).
 

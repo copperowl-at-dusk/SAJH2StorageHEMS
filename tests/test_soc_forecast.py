@@ -177,5 +177,115 @@ class PredictivePlanTests(unittest.TestCase):
         self.assertTrue(all(isinstance(v, float) for v in r.slot_thresholds.values()))
 
 
+class CalendarPerStepTests(unittest.TestCase):
+    """Absence and higher demand apply only to the steps they cover."""
+
+    def sim(self, **kw):
+        prof = sf.Profile(load=[1.0] * 24, pv=[0.0] * 24, days=7, absent_load=[0.1] * 24, absent_days=3)
+        d = dict(now=NOW, end=NOW + timedelta(hours=24), soc=60.0, capacity_kwh=20.0, floor_soc=10.0,
+                 target_soc=90.0, profile=prof, efficiency=0.9, margin=0.0)
+        d.update(kw)
+        return sf.SimInput(**d)
+
+    def test_extra_demand_empties_earlier(self):
+        """Double consumption from 18:00 brings the empty battery forward."""
+        base = sf.simulate(self.sim())
+        party = sf.simulate(self.sim(load_at=lambda t: (False, 2.0 if t >= NOW.replace(hour=18) else 1.0)))
+        self.assertLess(party.first_empty, base.first_empty)
+
+    def test_absence_only_where_it_applies(self):
+        """An absence starting tomorrow does not change today; a global flag would."""
+        tomorrow = (NOW + timedelta(days=1)).replace(hour=0)
+        later = sf.simulate(self.sim(load_at=lambda t: (t >= tomorrow, 1.0)))
+        now_away = sf.simulate(self.sim(absent=True))
+        self.assertIsNotNone(later.first_empty)
+        self.assertIsNone(now_away.first_empty)
+
+    def test_hold_keeps_energy_and_house_runs_on_grid(self):
+        """Holding steps: no discharge, the house load counts as grid energy."""
+        steps = {NOW + timedelta(minutes=15 * i) for i in range(8)}
+        r = sf.simulate(self.sim(), holds=steps)
+        self.assertAlmostEqual(r.soc[8], 60.0, places=1)
+        self.assertAlmostEqual(sum(r.unserved[:8]), 2.0, places=2)
+
+
+class ReservePlanTests(unittest.TestCase):
+    """Reserve charging after the reserve was raised."""
+
+    def inp(self, **kw):
+        d = dict(now=NOW, slots=night_cheap(), mode="limit", price_limit=5.0, soc=30.0, capacity_kwh=20.0,
+                 target_soc=90.0, charge_kw=3.0, efficiency=0.9, reserve_soc=60.0,
+                 reserve_deadline=NOW + timedelta(hours=12))
+        d.update(kw)
+        return gp.PlanInput(**d)
+
+    def test_charges_reserve_whatever_the_price(self):
+        """No interval is below the price limit, the reserve is charged anyway (now, the cheapest in 12 h)."""
+        r = gp.plan(self.inp())
+        self.assertAlmostEqual(r.reserve_need_kwh, 6.0, places=1)
+        self.assertEqual(r.status, "charging")
+        self.assertEqual(r.block_kind, "reserve")
+        self.assertEqual([s.start.hour for s in r.selected], [14, 15, 16])
+        self.assertIn("reach the reserve of 60 %", r.message)
+
+    def test_later_deadline_takes_the_cheap_night(self):
+        """With 18 h the cheap night hours are inside the window."""
+        r = gp.plan(self.inp(reserve_deadline=NOW + timedelta(hours=18)))
+        self.assertEqual(sorted(s.start.hour for s in r.selected), [2, 3, 4])
+        self.assertEqual(r.status, "planned")
+
+    def test_price_cap(self):
+        """A cap below all prices: nothing is charged and the text says why."""
+        r = gp.plan(self.inp(reserve_max_price=20.0))
+        self.assertFalse(r.selected)
+        self.assertTrue(any(isinstance(p, list) and p[0] == "gc_reserve_wait" for p in r.parts))
+
+    def test_reached_reserve_needs_nothing(self):
+        """At or above the reserve no reserve interval is chosen."""
+        r = gp.plan(self.inp(soc=61.0))
+        self.assertFalse(r.reserve_slots)
+        self.assertFalse(r.selected)
+
+    def test_mode_off_never_charges(self):
+        """Mode off switches reserve charging off too."""
+        self.assertFalse(gp.plan(self.inp(mode="off")).selected)
+
+    def test_predictive_reaches_the_reserve(self):
+        """Predictive: the reserve intervals are charged and the forecast reaches the reserve."""
+        r = gp.plan(self.inp(mode="auto", predictive=True, profile=flat(), discharge_floor=60.0,
+                             reserve_deadline=NOW + timedelta(hours=18)))
+        self.assertEqual(sorted({s.start.hour for s in r.reserve_slots}), [2, 3, 4])
+        self.assertGreaterEqual(max(v for _, v in r.soc_forecast), 59.0)
+
+
+class HoldPlanTests(unittest.TestCase):
+    """Holding the charge in cheap intervals (predictive mode)."""
+
+    def inp(self, **kw):
+        # Cheap now (10 ct, 14–17), dear evening and night (40 ct).
+        vals = [10.0 if i < 3 else 40.0 for i in range(24)]
+        d = dict(now=NOW, slots=prices(NOW, vals), mode="auto", soc=60.0, capacity_kwh=20.0, target_soc=60.0,
+                 charge_kw=3.0, min_spread=5.0, efficiency=0.9, predictive=True, profile=flat(),
+                 discharge_floor=10.0, margin=0.1, hold=True)
+        d.update(kw)
+        return gp.PlanInput(**d)
+
+    def test_holds_in_the_cheap_hours(self):
+        """The battery would run empty in the dear night: it holds while the grid is cheap."""
+        r = gp.plan(self.inp())
+        self.assertEqual(sorted(s.start.hour for s in r.holds), [14, 15, 16])
+        self.assertEqual(r.status, "holding")
+        self.assertIsNotNone(r.current_hold)
+
+    def test_no_hold_when_off(self):
+        """Holding switched off: no hold."""
+        self.assertFalse(gp.plan(self.inp(hold=False)).holds)
+
+    def test_no_hold_when_the_battery_lasts(self):
+        """Enough energy for the whole horizon: holding saves nothing."""
+        r = gp.plan(self.inp(soc=95.0, target_soc=95.0, profile=flat(load=0.2)))
+        self.assertFalse(r.holds)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -68,26 +68,30 @@ class Profile:
             return None
 
 
-def hourly_profile(hours: list[Any], today: date, absent_days: Optional[set[str]] = None) -> Optional[Profile]:
+def hourly_profile(hours: list[Any], today: date, absent_days: Optional[set[str]] = None,
+                   skip_days: Optional[set[str]] = None) -> Optional[Profile]:
     """Consumption and PV profile per hour of day from complete past days.
 
     Args:
         hours: ``balance.Hour`` records of the last weeks (load and pv in kWh).
         today: local date; today is not complete and is skipped.
         absent_days: ISO dates of absence days (from the daily balances).
+        skip_days: ISO dates left out of the consumption profiles (higher-demand days).
 
     Returns:
         The profile, or None with fewer than MIN_DAYS complete days at home.
     """
     absent_days = absent_days or set()
+    skip_days = skip_days or set()
     by_day: dict[date, list[Any]] = {}
     for h in hours:
         by_day.setdefault(h.start.date(), []).append(h)
     # Complete, undisturbed days only (the same rule as the daily balance).
     good = sorted(d for d, hs in by_day.items()
                   if d < today and sum(1 for h in hs if h.has_energy) >= 20 and not any(h.bad for h in hs))
-    home = [d for d in good if d.isoformat() not in absent_days][-PROFILE_DAYS:]
-    away = [d for d in good if d.isoformat() in absent_days][-PROFILE_DAYS:]
+    usual = [d for d in good if d.isoformat() not in skip_days]
+    home = [d for d in usual if d.isoformat() not in absent_days][-PROFILE_DAYS:]
+    away = [d for d in usual if d.isoformat() in absent_days][-PROFILE_DAYS:]
     if len(home) < MIN_DAYS:
         return None
 
@@ -137,14 +141,23 @@ class SimInput:
     margin: float = 0.10            # safety margin on consumption
     absent: bool = False
     pv_at: Optional[Callable[[datetime], Optional[float]]] = None   # PV forecast in kW
+    # Calendar per moment: (absent, factor on consumption). Replaces ``absent`` when given,
+    # so an absence or a party on another day only changes the steps it covers.
+    load_at: Optional[Callable[[datetime], tuple[bool, float]]] = None
 
 
-def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> SimResult:
+def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None,
+             caps: Optional[dict[datetime, float]] = None,
+             holds: Optional[set[datetime]] = None) -> SimResult:
     """Simulate the battery from ``now`` to ``end``.
 
     Args:
         inp: battery, profile and forecast.
         charges: battery-side energy (kWh) added by grid charging, per step start.
+        caps: per step start, the state of charge (%) grid charging stops at in that step
+            (reserve charging stops at the reserve); default the target.
+        holds: step starts in which the battery holds its charge: the house runs on the
+            grid and PV surplus is not stored (a charge window at minimal power).
 
     Returns:
         State of charge per step, unserved house energy per step and summary values.
@@ -155,7 +168,9 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> 
     e = inp.soc / 100.0 * cap
     floor_e = inp.floor_soc / 100.0 * cap
     target_e = max(floor_e, inp.target_soc / 100.0 * cap)
-    load_prof = inp.profile.absent_load if inp.absent and inp.profile.absent_load else inp.profile.load
+    caps = caps or {}
+    holds = holds or set()
+    away_prof = inp.profile.absent_load or inp.profile.load
     res = SimResult()
     # Steps start at the current quarter hour; the first step is shortened to "now".
     # Steps run in UTC (daylight saving changes neither add nor drop an hour);
@@ -174,19 +189,25 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> 
         # Grid charging in this step (never above the target).
         add = charges.get(t, 0.0)
         got = 0.0
-        if add > 0 and e < target_e:
-            got = min(target_e, e + add * hours / (STEP.total_seconds() / 3600.0)) - e
+        stop_e = max(floor_e, caps[t] / 100.0 * cap) if t in caps else target_e
+        if add > 0 and e < stop_e:
+            got = min(stop_e, e + add * hours / (STEP.total_seconds() / 3600.0)) - e
             e += got
         res.charged.append(round(got, 4))
         # House and PV in this step.
-        load = load_prof[t.hour] * (1.0 + inp.margin) * hours
+        absent, factor = inp.load_at(t) if inp.load_at else (inp.absent, 1.0)
+        prof = away_prof if absent else inp.profile.load
+        load = prof[t.hour] * max(0.0, factor) * (1.0 + inp.margin) * hours
         pv_kw = inp.pv_at(t) if inp.pv_at else None
         pv = (pv_kw if pv_kw is not None else inp.profile.pv[t.hour]) * hours
         net = load - pv
         unserved = 0.0
-        if add > 0 and net > 0:
-            # While charging from the grid the house is supplied from the grid, not the battery.
+        held = t in holds and add <= 0
+        if (add > 0 or held) and net > 0:
+            # While charging from the grid (or holding) the house is supplied from the grid.
             unserved = net
+        elif held:
+            pass      # holding: PV surplus is not stored (counted conservatively as lost)
         elif net > 0:
             # The battery covers the rest of the house down to its floor.
             avail = max(0.0, e - floor_e) * eta
@@ -209,8 +230,9 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None) -> 
 
 
 def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[datetime], Optional[float]],
-                      charge_kw: float, min_spread: float, slot_hours: Callable[[Any], float]
-                      ) -> tuple[dict[datetime, float], SimResult, SimResult]:
+                      charge_kw: float, min_spread: float, slot_hours: Callable[[Any], float],
+                      fixed: Optional[dict[Any, float]] = None, hold_slots: Optional[list[Any]] = None,
+                      ) -> tuple[dict[datetime, float], SimResult, SimResult, set[datetime]]:
     """Choose the intervals for grid charging from the forecast.
 
     The charger runs at full power in a chosen interval (the battery stops at
@@ -238,9 +260,16 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
         min_spread: minimum gain in ct per kWh bought.
         slot_hours: remaining hours of an interval.
 
+        fixed: intervals that must charge anyway (reserve charging), each with the
+            state of charge it stops at; the choice above builds on them.
+        hold_slots: intervals in which holding the charge may pay off (no discharge,
+            the house runs on the grid). After the charging choice they are tried
+            cheapest first and kept if they save money: the stored energy is then used
+            in later, dearer intervals instead.
+
     Returns:
-        Battery-side charging energy per step start (for the chosen intervals),
-        the simulation without and with charging.
+        Battery-side charging energy per step start (chosen and fixed intervals),
+        the simulation without and with charging, and the step starts held.
     """
     eta = max(0.5, min(1.0, sim.efficiency)) ** 0.5
     base = simulate(sim)
@@ -253,15 +282,28 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
     # interval (replacement value): charging does not lose value near the end of the prices,
     # but the end alone is no reason to charge.
     end_price = known[0] if known else 0.0
-    slot_steps = {id(slot): [t for t in base.times if slot.start <= t < slot.end] for slot in candidates}
+    fixed = fixed or {}
+    every = list(candidates) + list(fixed) + list(hold_slots or [])
+    slot_steps = {id(slot): [t for t in base.times if slot.start <= t < slot.end] for slot in every}
+    # Reserve steps stop at the reserve, unless the interval is also chosen for price reasons.
+    fixed_caps = {t: soc for slot, soc in fixed.items() for t in slot_steps.get(id(slot), ())}
 
     def charges_for(chosen: list[Any]) -> dict[datetime, float]:
-        """Full charging power in every step of the chosen intervals."""
+        """Full charging power in every step of the chosen and the fixed intervals."""
         out: dict[datetime, float] = {}
-        for slot in chosen:
+        for slot in list(fixed) + list(chosen):
             for t in slot_steps.get(id(slot), ()):
                 out[t] = full_step
         return out
+
+    def caps_for(chosen: list[Any]) -> dict[datetime, float]:
+        """Stop levels of the reserve steps that are not also chosen for price."""
+        own = {t for slot in chosen for t in slot_steps.get(id(slot), ())}
+        return {t: v for t, v in fixed_caps.items() if t not in own}
+
+    def sim_with(chosen: list[Any], held: Optional[set[datetime]] = None) -> SimResult:
+        """Simulation with the chosen and fixed charging and the held steps."""
+        return simulate(sim, charges_for(chosen), caps_for(chosen), held)
 
     def value(res: SimResult) -> float:
         """Money (ct) for the grid in this simulation: house energy plus charging energy,
@@ -286,7 +328,8 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
             runs.append([slot])
 
     chosen: list[Any] = []
-    current, cur_value, cur_bought = base, value(base), 0.0
+    current = sim_with([]) if fixed else base
+    cur_value, cur_bought = value(current), bought(current)
     for _ in range(MAX_PASSES * 4):
         best = None
         for run in runs:
@@ -298,7 +341,7 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
             lo = hi = i
             while True:
                 block = [x for x in run[lo:hi + 1] if x not in chosen]
-                res = simulate(sim, charges_for(chosen + block))
+                res = sim_with(chosen + block)
                 extra = bought(res) - cur_bought
                 gain = cur_value - value(res) - min_spread * max(0.0, extra)
                 if extra > 1e-6 and (best is None or gain > best[0]):
@@ -317,5 +360,29 @@ def select_predictive(sim: SimInput, candidates: list[Any], price_at: Callable[[
         chosen += best[1]
         current = best[2]
         cur_value, cur_bought = value(current), bought(current)
+    # Holding: cheapest first, each interval once; kept only if it saves money (minus the spread
+    # per kWh moved to the grid). Without a later shortage holding never pays: the energy left at
+    # the end is only worth the cheapest known price.
+    # A grown block may contain intervals that do not charge at all (the battery is at the target):
+    # only intervals that really charge are written as charge windows, so only they stay chosen.
+    really = {t for t, c in zip(current.times, current.charged) if c > 1e-6}
+    kept = [x for x in chosen if any(t in really for t in slot_steps.get(id(x), ()))]
+    if len(kept) != len(chosen):
+        chosen = kept
+        current = sim_with(chosen)
+        cur_value = value(current)
+    held: set[datetime] = set()
+    busy = {t for t, c in charges_for(chosen).items() if c > 0}
+    for slot in sorted(hold_slots or [], key=lambda x: (x.price, x.start)):
+        steps = {t for t in slot_steps.get(id(slot), ()) if t not in busy}
+        if not steps:
+            continue
+        res = sim_with(chosen, held | steps)
+        # Energy the house now takes from the grid in these steps instead of from the battery.
+        moved = sum(u - u0 for t, u, u0 in zip(res.times, res.unserved, current.unserved) if t in steps)
+        gain = cur_value - value(res) - min_spread * max(0.0, moved)
+        if moved > 1e-6 and gain > 1e-6:
+            held |= steps
+            current, cur_value = res, value(res)
     charges = {t: c for t, c in zip(current.times, current.charged) if c > 0}
-    return charges, base, current
+    return charges, base, current, held

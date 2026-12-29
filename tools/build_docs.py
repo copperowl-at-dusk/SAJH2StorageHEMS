@@ -272,6 +272,25 @@ def _href(href: str) -> str:
     return _safe(href)
 
 
+def _list_html(items: list[list]) -> str:
+    """Nested <ul>/<ol> from (indent, ordered, text) items in document order."""
+    html: list[str] = []
+    stack: list[tuple[int, str]] = []        # (indent, tag) of the open lists
+    for indent, ordered, text in items:
+        tag = "ol" if ordered else "ul"
+        while stack and indent < stack[-1][0]:
+            html.append(f"</li></{stack.pop()[1]}>")
+        if not stack or indent > stack[-1][0]:
+            html.append(f"<{tag}>")
+            stack.append((indent, tag))
+        else:
+            html.append("</li>")
+        html.append(f"<li>{_inline(text)}")
+    while stack:
+        html.append(f"</li></{stack.pop()[1]}>")
+    return "".join(html)
+
+
 def slug(text: str) -> str:
     """GitHub-style anchor of a heading."""
     s = re.sub(r"<[^>]+>", "", text).strip().lower()
@@ -313,16 +332,16 @@ def markdown(md: str) -> str:
             out.append(t + "</tbody></table></div>")
             continue
         if re.match(r"^\s*([-*]|\d+\.) ", line):
-            ordered = bool(re.match(r"^\s*\d+\. ", line))
-            items = []
+            # Items with their indent; deeper indents become nested lists.
+            items: list[list] = []
             while i < len(lines) and (re.match(r"^\s*([-*]|\d+\.) ", lines[i]) or (lines[i].startswith("  ") and items)):
-                if re.match(r"^\s*([-*]|\d+\.) ", lines[i]):
-                    items.append(re.sub(r"^\s*([-*]|\d+\.) ", "", lines[i]))
+                m = re.match(r"^(\s*)([-*]|\d+\.) ", lines[i])
+                if m:
+                    items.append([len(m.group(1)), m.group(2)[0].isdigit(), lines[i][m.end():]])
                 else:
-                    items[-1] += " " + lines[i].strip()
+                    items[-1][2] += " " + lines[i].strip()
                 i += 1
-            tag = "ol" if ordered else "ul"
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline(x)}</li>" for x in items) + f"</{tag}>")
+            out.append(_list_html(items))
             continue
         if line.startswith("> "):
             quote = []

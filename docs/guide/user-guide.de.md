@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch MAG-Ampere-Storage-Pro-Connect
 
-Stand: Version 2.4.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 2.4.0b2. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -16,6 +16,7 @@ Stand: Version 2.4.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut,
 9. [Fehlersuche](#9-fehlersuche)
 10. [Ausblick](#10-ausblick)
 11. [Begriffe](#11-begriffe)
+12. [Anhang A – Feldtests (offene Tests)](#12-anhang-a--feldtests-offene-tests)
 
 ---
 
@@ -25,9 +26,9 @@ Stand: Version 2.4.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut,
 |---|---|
 | Was ist das? | Eine lokale Home-Assistant-Integration für Hybrid-Wechselrichter Ampere Storage Pro / SAJ H2 / SAJ HS2 mit Batteriespeicher. Sie spricht direkt per Modbus TCP mit dem Wechselrichter – ohne Cloud und ohne Fremdbibliotheken. |
 | Was liest sie? | Alle Register des SAJ-H2-Protokolls: PV, Batterie, Netz, Zähler, Einstellungen (rund 450 Entitäten, die meisten standardmäßig aus). |
-| Was entscheidet sie? | **Netzladen** zu günstigen Strompreisen, **Solarverschiebung** in die Mittagsspitze, **Backup-Reserve** für Stromausfälle. |
-| Was lernt sie? | Tagesbilanz und Verbrauchsprofil aus der Langzeitstatistik, die Güte jeder Solarprognose-Quelle, die wirksame Spitzenleistung deiner PV-Anlage, den besten Zeitpunkt für die Solarverschiebung. |
-| Was schreibt sie? | Nur fünf Dinge, und nur wenn du es erlaubst: Ladefenster 7 (Netzladen), Ladeleistungsgrenze 0x364D (Solarverschiebung), Entladegrenze netzparallel 0x3644 (manuelle Reserve), die Uhrzeit, und Register, die du selbst änderst. |
+| Was entscheidet sie? | **Netzladen** zu günstigen Strompreisen, **Reserve füllen** nach dem Anheben der Reserve, **Halten** der Ladung in Billigphasen, **Solarverschiebung** in die Mittagsspitze, **Backup-Reserve** für Stromausfälle. |
+| Was lernt sie? | Tagesbilanz und Verbrauchsprofil aus der Langzeitstatistik, den Mehrbedarf bei Feiern und ihrer Vorbereitung aus dem Kalender, die Güte jeder Solarprognose-Quelle, die wirksame Spitzenleistung deiner PV-Anlage, den besten Zeitpunkt für die Solarverschiebung. |
+| Was schreibt sie? | Nur fünf Dinge, und nur wenn du es erlaubst: Ladefenster 7 (Netzladen, Reserve füllen und Halten), Ladeleistungsgrenze 0x364D (Solarverschiebung), Entladegrenze netzparallel 0x3644 (manuelle Reserve), die Uhrzeit, und Register, die du selbst änderst. |
 | Was ist voreingestellt? | **Schreiben ist aus.** Jede Steuerung plant zuerst nur und zeigt, was sie tun würde. |
 
 **Das Wichtigste in drei Sätzen:** Die Integration sammelt Preise, Wetterprognosen und das gemessene Verhalten deines Hauses, lernt daraus und entscheidet, wann der Speicher geladen, gebremst oder geschont wird. Jede Entscheidung steht mit Begründung im Aktivitätsprotokoll und in den Karten. Schreiben musst du ausdrücklich erlauben; ohne Erlaubnis siehst du nur die Planung.
@@ -69,12 +70,14 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 | Verbrauchsprofil je Stunde | mittlerer Hausverbrauch und PV je Tagesstunde | Tagesbilanz | vorausschauendes Laden |
 | Tagestyp | Überschuss · knapp · Defizit · Dunkelflaute | Tagesbilanz | Solarverschiebung |
 | Nachtbedarf | Verbrauch vom PV-Ende bis zum nächsten PV-Beginn | Tagesbilanz | Backup-Reserve |
+| Mehrbedarfsfaktor | wie viel mehr das Haus in Mehrbedarfs-Terminen braucht | Tagesbilanz | vorausschauendes Laden |
+| Frist der Reserve | Zeitpunkt, bis zu dem eine angehobene Reserve erreicht sein soll | Netzladen | Netzladen |
 
 **Ausgangsgrößen**
 
 | Ausgang | Register | Wer schreibt | Bedingung |
 |---|---|---|---|
-| Ladefenster 7 (Start, Ende, Wochentag, Leistung), Maske, Betriebsart, Betrieb außerhalb der Fenster | 0x3604, 0x3647, 0x365F und Fenster 7 | Netzladen | *Schreiben erlauben* + Schalter *Netzladen Steuerung* |
+| Ladefenster 7 (Start, Ende, Wochentag, Leistung), Maske, Betriebsart, Betrieb außerhalb der Fenster | 0x3604, 0x3647, 0x365F und Fenster 7 | Netzladen (auch Reserve füllen; Halten mit 1 % Leistung) | *Schreiben erlauben* + Schalter *Netzladen Steuerung* |
 | Ladeleistungsgrenze Batterie | 0x364D | Solarverschiebung | *Schreiben erlauben* + Schalter *Solarverschiebung Steuerung* |
 | Entladegrenze netzparallel | 0x3644 | Backup-Reserve (manuell) | *Schreiben erlauben* + *Backup-Reserve automatisch* aus |
 | Uhrzeit | Zeitregister | Knopf *Uhrzeit synchronisieren* | *Schreiben erlauben* |
@@ -88,8 +91,9 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → MAG-Ampere-Storage-Pro-Connect. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
 3. **Dashboard**: Inhalt von [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards einfügen. Reiter: Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
-5. **Einschalten**: Erst das KiwiGrid-/EKD-HEMS abschalten, dann unter *Konfigurieren* → *Verbindung, Anlage und Netzladen* **Schreiben erlauben** setzen und die gewünschte Steuerung einschalten.
-6. **Solarprognose** (optional): *Konfigurieren* → *Solarprognose* → einschalten, Neigung und Ausrichtung eintragen, eine Quelle wählen. Solcast später im eigenen Schritt.
+5. **Kalender** (optional): In Home Assistant zwei lokale Kalender anlegen, z. B. „Abwesenheit“ und „Mehrbedarf“, und unter *Konfigurieren* verknüpfen.
+6. **Einschalten**: Erst das KiwiGrid-/EKD-HEMS abschalten, dann unter *Konfigurieren* → *Verbindung, Anlage und Netzladen* **Schreiben erlauben** setzen und die gewünschte Steuerung einschalten.
+7. **Solarprognose** (optional): *Konfigurieren* → *Solarprognose* → einschalten, Neigung und Ausrichtung eintragen, eine Quelle wählen. Solcast später im eigenen Schritt.
 
 ---
 
@@ -125,7 +129,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 **Halten in Billigphasen** (Schalter *Netzladen Halten in Billigphasen*, nur vorausschauend):
 - In günstigen Intervallen kann der Speicher seine Ladung aufheben; das Haus läuft dann über das Netz.
 - Gehalten wird nur, wenn die Vorhersage zeigt, dass die Energie später teureren Netzstrom ersetzt (abzüglich Mindestabstand je kWh). Reicht der Speicher ohnehin, wird nicht gehalten.
-- Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter von selbst, auch wenn Home Assistant ausfällt.
+- Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter zur geschriebenen Uhrzeit, auch wenn Home Assistant ausfällt.
 - PV-Überschuss in einem Halte-Intervall rechnet die Planung vorsichtig als nicht gespeichert.
 
 **Erwartetes Verhalten:**
@@ -173,9 +177,11 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 **Von Hand:** Schalter *Backup-Reserve automatisch* aus, Regler *Backup-Reserve manuell* setzen (5–95 %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 und prüft die Schutzregeln (Wert > Inselgrenze + 5 und < Ladegrenze − 5). Ändert ein anderes System den Wert, schreibt sie nach 10 min neu, bei weiteren Änderungen in doppelt so langen Abständen bis 6 h.
 
+**Reserve füllen:** Liegt die neue Reserve über dem Ladezustand, lädt das Netzladen die fehlende Energie bis zur Frist aus dem Netz (Schalter *Netzladen Reserve füllen*, siehe 4.1). Der Wechselrichter selbst lädt unterhalb von 0x3644 nicht nach, außer in der Betriebsart Backup.
+
 **Erwartetes Verhalten:** Zurück auf *automatisch* bleibt der zuletzt geschriebene Wert im Wechselrichter stehen. Ohne *Schreiben erlauben* zeigt die Karte „Schreiben ist ausgeschaltet“.
 
-**Rückmeldung des Wechselrichters** (Netzladen-Karte, unter der Reserve): Netzbetrieb oder Inselbetrieb (Stromausfall, aus dem Betriebszustand 0x4004, alle 15 s), die aktive Betriebsart (0x4022, mit Hinweis, wenn sie von der eingestellten 0x3647 abweicht), ein Balken mit Ladezustand, Inselgrenze und Reserve sowie die bei Stromausfall verfügbare Energie ((Ladezustand − Inselgrenze) × Kapazität). Darunter Soll und Ist von 0x3644, 0x3645, 0x3646 und 0x3651 (alle 5 min gelesen, nach jedem Schreiben sofort zurückgelesen): ✓ mit Uhrzeit = geschrieben und bestätigt, ✗ = der Wechselrichter meldet einen anderen Wert (mit Grund), „gelesen“ = ohne Sollvorgabe. Dazu der Binärsensor *Backup-Reserve nicht bestätigt* (Problem, solange Soll ≠ Ist), der Sensor *Verfügbare Notstromenergie* und Ereignisse im Aktivitätsprotokoll (Inselbetrieb begonnen und beendet mit Dauer, Reserve geschrieben, Reserve abweichend); die Übersichtskarte hinterlegt den Inselbetrieb im Diagramm.
+**Rückmeldung des Wechselrichters** (Netzladen-Karte, unter der Reserve): Netzbetrieb oder Inselbetrieb (Stromausfall, aus dem Betriebszustand 0x4004, alle 15 s), die aktive Betriebsart (0x4022, mit Hinweis, wenn sie von der eingestellten 0x3647 abweicht), ein Balken mit Ladezustand, Inselgrenze und Reserve sowie die bei Stromausfall verfügbare Energie ((Ladezustand − Inselgrenze) × Kapazität). Darunter Soll und Ist von 0x3644, 0x3645, 0x3646 und 0x3651 (alle 5 min gelesen, nach jedem Schreiben sofort zurückgelesen): ✓ mit Uhrzeit = geschrieben und bestätigt, ✗ = der Wechselrichter meldet einen anderen Wert (mit Grund), „gelesen“ = ohne Sollvorgabe. Dazu der Binärsensor *Backup-Reserve nicht bestätigt* (Problem, solange Soll ≠ Ist), der Sensor *Verfügbare Notstromenergie* und Ereignisse im Aktivitätsprotokoll („Stromausfall – Inselbetrieb“, „Netz wieder da“ mit Dauer, Reserve geschrieben, Reserve abweichend); die Übersichtskarte hinterlegt den Inselbetrieb im Diagramm.
 
 ### 4.5 Solarprognose
 
@@ -194,7 +200,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 ### 4.6 Aktivitätsprotokoll und Übersicht
 
-Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet, angepasst, beendet; Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen.
+Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen.
 
 ### 4.7 Uhrzeit und Batteriezustand
 
@@ -341,7 +347,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 | Karte | Inhalt |
 |---|---|
 | `ampere-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
-| `ampere-grid-charge-card` | Preise, Schwellen, Plan, Ladezustandsprognose, Backup-Reserve mit Schalter, Lernstand |
+| `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
 | `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
 | `ampere-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
 | `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand |
@@ -360,7 +366,7 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 - **Neustart und Neuladen**: Stopp, Entladen und Neuladen warten auf einen laufenden Schritt und stellen dann zurück (Bremse, Ladefenster).
 - **Antworten der Prognoseanbieter** werden auf Größe und Plausibilität geprüft; eine verspätete Modbus-Antwort wird nicht als Antwort auf die nächste Anfrage genommen.
 - Die Integration erkennt fremde Änderungen beim Netzladen und schaltet die Steuerung ab; die manuelle Reserve schreibt höchstens alle 10 min neu. Die Solarverschiebung prüft 0x364D nur vor dem Bremsen (ist der Wert schon niedriger, bremst sie an dem Tag nicht).
-- Beim Beenden von Home Assistant stellen Netzladen und Solarverschiebung zurück, was sie geändert haben; die manuelle Reserve behält ihren Wert absichtlich.
+- Beim Beenden von Home Assistant stellen Netzladen und Solarverschiebung zurück, was sie geändert haben; die manuelle Reserve behält ihren Wert absichtlich. Lade- und Haltefenster gelten nur für den heutigen Wochentag und enden im Wechselrichter zur geschriebenen Uhrzeit, auch wenn Home Assistant ausfällt. Maske und Betriebsart bleiben dann gesetzt; bleibt Home Assistant länger aus, gilt das Fenster am gleichen Wochentag der nächsten Woche wieder. Beim nächsten Start stellt die Integration zurück.
 - **Netzwerk:** Modbus TCP kennt keine Anmeldung. Den Wechselrichter in ein eigenes Netzsegment stellen, Port 502 nie ins Internet freigeben.
 - **Datenschutz:** Der Standort von Home Assistant geht nur an die Prognoseanbieter; der Solcast-Schlüssel bleibt in den Optionen.
 
@@ -379,6 +385,9 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 | Solarprognose zeigt nichts | Prognose in den Optionen einschalten und eine Quelle wählen |
 | Tagesbilanz bleibt bei „Lernt“ | braucht den Recorder und 3 vollständige Tage |
 | Backup-Reserve nicht geschrieben | Schutzregel verletzt (Meldung nennt die Grenzen) oder Schreiben aus |
+| Angehobene Reserve wird nicht geladen | Modus *Aus*, Schalter *Netzladen Reserve füllen* oder *Netzladen Steuerung* aus, Höchstpreis zu niedrig, weniger als 3 % fehlen, oder die Reserve stand schon vor dem Update so hoch (erst ein neues Anheben startet die Frist) |
+| Speicher hält nie | nur im vorausschauenden Modus; gehalten wird nur bei einem Vorteil von mindestens 5 ct, also wenn später teurere Stunden kommen und der Speicher sonst nicht reicht |
+| Mehrbedarf wirkt nicht | Kalender in den Optionen verknüpft? Wirkung nur im vorausschauenden Modus und nur in der Terminzeit (die 2 h entscheiden nur, ob der Tag aus dem normalen Profil herausbleibt) |
 
 Ausführliche Logs: in `configuration.yaml` unter `logger:` `custom_components.ampere_modbus: debug`.
 
@@ -405,3 +414,271 @@ Geplant (siehe [dev_strategy.md](../../dev_strategy.md)):
 | Klarhimmel-Energie | PV-Energie bei wolkenlosem Himmel; Maßstab für Fehler |
 | Dunkelflaute | Zeit mit wenig Sonne und Wind |
 | Vorlaufklasse | Abstand zwischen Prognose und Zielzeit: 0–6 h, 6–24 h, 24–48 h |
+| Reserve füllen | Netzladen bis zur angehobenen Reserve, unabhängig vom Preis, bis zur Frist |
+| Halten | Der Speicher entlädt nicht, das Haus läuft über das Netz (Ladefenster mit 1 % Leistung) |
+| Mehrbedarf | Zeit mit erhöhtem Verbrauch (Feier, Vorbereitung), aus einem eigenen Kalender |
+
+---
+
+## 12. Anhang A – Feldtests (offene Tests)
+
+Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der echten Anlage machen. Sie zeigen, ob jedes Konzept auch am Wechselrichter so wirkt, wie es geplant ist. Simulator und Unit-Tests sind bestanden.
+
+**So meldest du ein Ergebnis:** Test-ID, „bestanden“ oder „nicht bestanden“, die Uhrzeit und bei Abweichungen einen Screenshot der Karte oder des Aktivitätsprotokolls.
+
+**Vorbereitung für alle Tests:**
+- *Schreiben erlauben* ist an, *Netzladen Steuerung* ist an, das KiwiGrid-/EKD-HEMS ist aus.
+- Im Dashboard sind die Netzladen-Karte und die Übersichtskarte offen.
+- Die Register sieht man in der Parametrierung: *Ladefenster Freigabemaske* (0x3604), *Betriebsart* (0x3647), *Betrieb außerhalb der Zeitfenster* (0x365F), *Entladegrenze netzparallel* (0x3644), *Batterie-Ladeleistungsgrenze* (0x364D).
+
+### 12.1 Übersicht
+
+| ID | Test | Priorität | Stand |
+|---|---|---|---|
+| FT-01 | Betrieb nach dem Update auf 2.4.0b1 oder neuer | hoch | offen |
+| FT-02 | Schreiben nur durch Administratoren | mittel | offen |
+| FT-03 | Uhrzeit des Wechselrichters | niedrig | offen |
+| FT-04 | Netzladen: Fenster setzen und zurückstellen | hoch | offen |
+| FT-05 | Netzladen: Ende beim Ziel-Ladezustand | hoch | offen |
+| FT-06 | Netzladen: Neustart von Home Assistant im Fenster | hoch | offen |
+| FT-07 | Netzladen: anderes System überschreibt | mittel | offen |
+| FT-08 | Vorausschauend: Vorhersage gegen Wirklichkeit | mittel | offen |
+| FT-09 | Reserve von Hand schreiben und bestätigen | hoch | offen |
+| FT-10 | Reserve füllen: Fenster finden und starten | hoch | teilweise bestanden (Fenster gefunden, 29.12.) |
+| FT-11 | Reserve füllen: Stopp bei erreichter Reserve | hoch | offen |
+| FT-12 | Reserve: keine Entladung darunter, Nachladen ab 3 % | hoch | offen |
+| FT-13 | Reserve füllen: Frist und Höchstpreis | mittel | offen |
+| FT-14 | Reserve füllen: Ausschalten beendet das Fenster | mittel | offen |
+| FT-15 | Betriebsart und Backup-Reserve 0x3651 ablesen | mittel | offen |
+| FT-16 | Halten: keine Entladung im 1-%-Fenster | hoch | offen |
+| FT-17 | Halten: PV-Überschuss während des Haltens | mittel | offen |
+| FT-18 | Halten: Ausschalten beendet das Fenster | mittel | offen |
+| FT-19 | Solarverschiebung: Bezug der Prozentangabe 0x364D | hoch | offen |
+| FT-20 | Solarverschiebung: Freigabe und Neustart | mittel | offen |
+| FT-21 | Abwesenheit gilt nur für die Terminzeit | mittel | offen |
+| FT-22 | Kalender Mehrbedarf: Vorhersage und Lernen | mittel | offen |
+| FT-23 | Lernstände nach Neustart | mittel | offen |
+| FT-24 | Solarprognose: Quellen, Messung, Gewichte | mittel | offen |
+| FT-25 | Inselbetrieb erkennen (nur mit sicherem Verfahren) | niedrig | offen |
+
+### 12.2 Grundlagen
+
+**FT-01 Betrieb nach dem Update auf 2.4.0b1 oder neuer**
+- Ziel: Das Update hat nichts verloren.
+- Schritte:
+  1. Update installieren und Home Assistant neu starten.
+  2. Nach 5 min Karten, Protokoll und Log ansehen.
+- Erwartet:
+  - Alle Karten zeigen Werte, die Lernstände sind wie vorher, im Log steht kein Fehler von `ampere_modbus`.
+  - Neu da sind die Schalter *Netzladen Reserve füllen* und *Netzladen Halten in Billigphasen* sowie die Zahlen *Netzladen Reserve erreichen in* und *Netzladen Höchstpreis Reserve*.
+- Ablesen: Einstellungen → Geräte & Dienste → Gerät; Einstellungen → System → Protokolle.
+
+**FT-02 Schreiben nur durch Administratoren**
+- Ziel: Ein Nutzer ohne Admin-Rechte kann nichts in den Wechselrichter schreiben, Automationen schon.
+- Voraussetzung: ein Testnutzer ohne Admin-Rechte; die Option *Schreiben nur durch Administratoren* ist an.
+- Schritte:
+  1. Mit dem Testnutzer anmelden und den Regler *Netzladen Ziel-Ladezustand* verstellen.
+  2. Als Admin eine Automation anlegen, die denselben Wert setzt, und sie auslösen.
+- Erwartet:
+  - Schritt 1 wird mit „Nur Administratoren dürfen …“ abgelehnt, der Wert bleibt.
+  - Schritt 2 wirkt.
+- Ablesen: Meldung in der Oberfläche, Wert der Entität.
+
+**FT-03 Uhrzeit des Wechselrichters**
+- Ziel: Ladefenster nutzen die richtige Uhr.
+- Schritte: Die Uhrzeit-Karte öffnen; bei mehr als 1 min Abweichung *Uhrzeit synchronisieren* drücken.
+- Erwartet: Nach dem Synchronisieren liegt die Abweichung unter 10 s.
+- Ablesen: Uhrzeit-Karte.
+
+### 12.3 Netzladen
+
+**FT-04 Netzladen: Fenster setzen und zurückstellen**
+- Ziel: Ladefenster 7 wird richtig geschrieben und am Ende vollständig zurückgestellt.
+- Voraussetzung: Modus *Preisgrenze*; die Grenze liegt knapp über dem nächsten günstigen Intervall. Die Werte von 0x3604, 0x3647 und 0x365F vorher notieren.
+- Schritte: Den Beginn des geplanten Blocks abwarten, dann sein Ende.
+- Erwartet:
+  - Zu Beginn: Bit 6 in 0x3604 gesetzt, 0x3647 = 1 (Zeitsteuerung), 0x365F = 1, und die Batterie lädt mit der eingestellten Leistung (± 10 %).
+  - Am Ende: Bit 6 gelöscht, 0x3647 und 0x365F wieder wie notiert.
+  - Im Protokoll stehen „Netzladen gestartet“ und „beendet“ mit Grund.
+- Ablesen: Parametrierung, Übersichtskarte (Batterieleistung), Aktivitätsprotokoll.
+
+**FT-05 Netzladen: Ende beim Ziel-Ladezustand**
+- Ziel: Das Fenster endet, sobald das Ziel erreicht ist, auch vor seinem geplanten Ende und auch im vorausschauenden Modus.
+- Voraussetzung: Ziel-Ladezustand etwa 10 % über dem aktuellen Stand; der Block ist länger, als zum Laden nötig; *Netzladen PV-Anrechnung* auf 0 (sonst gilt ein niedrigeres Ziel).
+- Schritte: Laden lassen, bis das Ziel erreicht ist. Einmal mit und einmal ohne *Netzladen vorausschauend*.
+- Erwartet: Wenige Minuten nach dem Erreichen des Ziels endet das Fenster, und die Register sind zurückgestellt. Die Karte zeigt „Ziel erreicht“; im vorausschauenden Modus kann sie auch „Reicht“ oder „Hält“ zeigen, wenn danach ein Halten geplant ist.
+- Ablesen: Netzladen-Karte, Aktivitätsprotokoll (Ende mit dem Plantext „Speicher hat das Ziel von … % erreicht …“).
+
+**FT-06 Netzladen: Neustart von Home Assistant im Fenster**
+- Ziel: Ein Neustart lässt keine Einstellung hängen.
+- Schritte: Während ein Ladefenster läuft, Home Assistant neu starten.
+- Erwartet:
+  - Beim Stopp werden Bit 6, 0x3647 und 0x365F zurückgestellt.
+  - Nach dem Start setzt die Planung das Fenster neu, wenn es noch gilt.
+- Ablesen: Parametrierung gleich nach dem Neustart; das Protokoll zeigt das Ende mit „Home Assistant wird beendet“.
+
+**FT-07 Netzladen: anderes System überschreibt**
+- Ziel: Eingriffe von außen werden erkannt, und die Steuerung zieht sich zurück.
+- Schritte: Während ein Fenster läuft, die Entität *Betriebsart* (0x3647) von Hand auf 0 stellen.
+- Erwartet: Innerhalb einer Minute meldet die Karte „Ein anderes System hat … überschrieben“, und *Netzladen Steuerung* geht aus.
+- Ablesen: Netzladen-Karte, Aktivitätsprotokoll.
+
+**FT-08 Vorausschauend: Vorhersage gegen Wirklichkeit**
+- Ziel: Die Ladezustandsprognose ist brauchbar.
+- Schritte: Abends um 20 Uhr die vorhergesagte Kurve notieren (Screenshot), morgens um 7 Uhr den echten Ladezustand.
+- Erwartet: Die Abweichung um 7 Uhr ist kleiner als 10 Prozentpunkte. Bei mehr bitte melden, mit dem Hinweis, ob der Abend ungewöhnlich war (Gäste, Sauna, E-Auto).
+- Ablesen: Netzladen-Karte (Ladezustandsprognose), Übersichtskarte.
+
+### 12.4 Reserve
+
+**FT-09 Reserve von Hand schreiben und bestätigen**
+- Ziel: 0x3644 wird geschrieben, und der Wechselrichter bestätigt den Wert.
+- Schritte: *Backup-Reserve automatisch* aus, *Backup-Reserve manuell* auf einen neuen Wert stellen, kurz danach noch einmal ändern.
+- Erwartet:
+  - In der Rückmeldung steht nach höchstens 1 min ✓ mit Uhrzeit, und zwar für den zuletzt gewählten Wert.
+  - Es erscheint keine Meldung „anderes System“.
+- Ablesen: Netzladen-Karte, Abschnitt Rückmeldung des Wechselrichters.
+
+**FT-10 Reserve füllen: Fenster finden und starten**
+- Ziel: Nach dem Anheben der Reserve lädt der Speicher die fehlende Energie bis zur Frist, unabhängig vom Preis.
+- Voraussetzung: Modus *Preisgrenze* oder *Automatisch*, *Netzladen Reserve füllen* an.
+- Schritte: Die Reserve auf etwa 15 % über den aktuellen Ladezustand anheben und den Beginn des orangefarbenen Blocks abwarten.
+- Erwartet:
+  - Sofort: Die Karte zeigt „Reserve … %: … kWh fehlen, sie werden bis … Uhr … geladen“ und orangefarbene Intervalle.
+  - Zu Beginn des Blocks: Ladefenster 7 aktiv, die Batterie lädt.
+- Stand: Am 29.12. ist das Fenster gefunden worden. Offen ist noch der Start am Wechselrichter.
+- Ablesen: Netzladen-Karte, Parametrierung, Übersichtskarte.
+
+**FT-11 Reserve füllen: Stopp bei erreichter Reserve**
+- Ziel: Das Reserve-Fenster endet, sobald die Reserve erreicht ist.
+- Schritte: FT-10 weiterlaufen lassen, bis der Ladezustand die Reserve erreicht.
+- Erwartet:
+  - Innerhalb von 2 min endet das Fenster, auch wenn seine geplante Endzeit noch nicht erreicht ist.
+  - Die Register sind zurückgestellt, im Protokoll steht „beendet“.
+  - Ausnahme: Ein Intervall, das sich auch wegen des Preises lohnt, lädt weiter bis zum Ziel. Die Karte zeigt es dann blau.
+- Ablesen: Netzladen-Karte, Aktivitätsprotokoll.
+
+**FT-12 Reserve: keine Entladung darunter, Nachladen ab 3 %**
+- Ziel: Unterhalb der Reserve entlädt der Speicher nicht, und es gibt kein ständiges Nachladen.
+- Schritte: Nach FT-11 einen Abend und eine Nacht beobachten.
+- Erwartet:
+  - Der Ladezustand fällt nicht unter die Reserve. Erlaubt ist ein kleines Absinken durch Eigenverbrauch, höchstens etwa 1–2 %.
+  - Ein neues Reserve-Fenster gibt es erst, wenn mindestens 3 % fehlen.
+- Ablesen: Übersichtskarte (Ladezustand über 24 h), Aktivitätsprotokoll.
+
+**FT-13 Reserve füllen: Frist und Höchstpreis**
+- Ziel: Frist und Höchstpreis wirken.
+- Schritte:
+  1. *Netzladen Reserve erreichen in* auf 2 h stellen, dann die Reserve anheben.
+  2. Danach *Netzladen Höchstpreis Reserve* unter den niedrigsten bekannten Preis stellen und die Reserve noch einmal anheben.
+- Erwartet:
+  - 1: Alle Blöcke beginnen innerhalb der nächsten 2 h (der letzte darf etwas darüber hinaus enden).
+  - 2: Kein Block, und die Karte meldet „… kein Intervall unter dem Höchstpreis …“.
+  - Danach beide Werte zurückstellen (12 h, 0).
+- Ablesen: Netzladen-Karte.
+
+**FT-14 Reserve füllen: Ausschalten beendet das Fenster**
+- Ziel: Wer *Netzladen Reserve füllen* ausschaltet, beendet ein laufendes Reserve-Fenster.
+- Schritte: Während ein orangefarbener Block läuft, den Schalter ausschalten.
+- Erwartet: Innerhalb von 2 min ist das Fenster beendet, und die Register sind zurückgestellt.
+- Ablesen: Netzladen-Karte, Aktivitätsprotokoll.
+
+**FT-15 Betriebsart und Backup-Reserve 0x3651 ablesen**
+- Ziel: Die Rückmeldung zeigt die echte Betriebsart. Damit klären wir, ob 0x4022 so arbeitet wie im Protokoll beschrieben.
+- Voraussetzung: kein Lade- oder Haltefenster aktiv (sonst meldet das Netzladen „anderes System“).
+- Schritte: Die Entität *Betriebsart* (0x3647) kurz auf *Backup* stellen und frühestens nach 12 min wieder zurück (der Hinweis braucht mehr als 6 min ohne Änderung, 0x4022 wird alle 5 min gelesen). Achtung: Im Backup-Modus lädt der Speicher sofort aus dem Netz.
+- Erwartet:
+  - Die Rückmeldung zeigt die Betriebsart Backup und den Wert von 0x3651.
+  - Weicht die aktive Betriebsart von 0x3647 ab, erscheint ein Hinweis. Danach ist wieder alles wie vorher.
+- Ablesen: Netzladen-Karte, Abschnitt Rückmeldung.
+
+### 12.5 Halten in Billigphasen
+
+**FT-16 Halten: keine Entladung im 1-%-Fenster**
+- Ziel: Im Haltefenster (Ladefenster 7 mit 1 % Leistung) entlädt der SAJ nicht, und das Haus läuft über das Netz.
+- Voraussetzung: Modus *Preisgrenze* oder *Automatisch*, *Netzladen vorausschauend* an, *Netzladen Halten in Billigphasen* an. Ein Tag, an dem Strom jetzt günstig und später deutlich teurer ist, und an dem der Speicher sonst vor den teuren Stunden leer würde.
+- Schritte: Warten, bis die Karte „Hält die Ladung bis …“ zeigt, und 30 min beobachten.
+- Erwartet:
+  - Ladefenster 7 ist mit 1 % aktiv.
+  - Die Batterieleistung liegt nahe 0; höchstens eine kleine Ladung um 1 % der Nennleistung ist erlaubt.
+  - Der Hausverbrauch kommt aus dem Netz, der Ladezustand bleibt konstant.
+- Ablesen: Übersichtskarte (Batterie- und Netzleistung), Parametrierung.
+
+**FT-17 Halten: PV-Überschuss während des Haltens**
+- Ziel: Klären, wohin PV-Überschuss im Haltefenster geht: in die Batterie oder ins Netz.
+- Voraussetzung: wie FT-16, aber tagsüber mit Sonne. Das geht auch künstlich, mit einem kurzen Haltefenster per Hand über die Parametrierung: Fenster 7, 1 %.
+- Erwartet: Das ist offen, die Planung rechnet vorsichtig mit „geht ins Netz“. Bitte melden: Batterieleistung, Einspeisung, PV-Leistung.
+- Ablesen: Übersichtskarte.
+
+**FT-18 Halten: Ausschalten beendet das Fenster**
+- Ziel: Wer *Netzladen Halten in Billigphasen* oder *Netzladen vorausschauend* ausschaltet, beendet ein laufendes Haltefenster.
+- Schritte: Während des Haltens einen der beiden Schalter ausschalten.
+- Erwartet: Innerhalb von 2 min ist das Fenster beendet, und die Register sind zurückgestellt.
+- Ablesen: Netzladen-Karte, Aktivitätsprotokoll.
+
+### 12.6 Solarverschiebung
+
+**FT-19 Solarverschiebung: Bezug der Prozentangabe 0x364D**
+- Ziel: Klären, auf welche Nennleistung sich die Prozentangabe von 0x364D bezieht.
+- Voraussetzung: ein sonniger Vormittag mit Tagestyp *Überschuss*, *Solarverschiebung Steuerung* an, Bremsleistung 1 kW.
+- Schritte: Während die Bremse aktiv ist, die Batterieladeleistung 10 min lang ablesen.
+- Erwartet: Die Ladeleistung liegt bei etwa 1 kW (± 0,2 kW). Wenn nicht, den Messwert und den Wert von 0x364D melden.
+- Ablesen: Solarverschiebungs-Karte, Übersichtskarte.
+
+**FT-20 Solarverschiebung: Freigabe und Neustart**
+- Ziel: Freigabe, Zurückstellen und Neustart funktionieren.
+- Schritte:
+  1. Die Freigabe zur geplanten Zeit abwarten.
+  2. An einem anderen Tag während der Bremse Home Assistant neu starten.
+- Erwartet:
+  - 1: Zur Freigabezeit steht 0x364D wieder auf dem gesicherten Wert.
+  - 2: Beim Stopp wird 0x364D zurückgestellt; nach dem Start bremst die Verschiebung wieder, wenn es noch passt.
+- Ablesen: Solarverschiebungs-Karte, Aktivitätsprotokoll.
+
+### 12.7 Kalender und Lernen
+
+**FT-21 Abwesenheit gilt nur für die Terminzeit**
+- Ziel: Eine Abwesenheit ab morgen ändert die Vorhersage für heute nicht.
+- Voraussetzung: Abwesenheitskalender verknüpft, *Netzladen vorausschauend* an, mindestens 2 Abwesenheitstage gelernt (sonst gibt es noch kein Abwesenheitsprofil, und die Kurve ändert sich nicht).
+- Schritte: Einen Termin ab morgen 8 Uhr anlegen, nach 1 h die Ladezustandsprognose ansehen.
+- Erwartet: Bis morgen 8 Uhr bleibt die Kurve unverändert; ab 8 Uhr fällt sie flacher.
+- Ablesen: Netzladen-Karte (Ladezustandsprognose).
+
+**FT-22 Kalender Mehrbedarf: Vorhersage und Lernen**
+- Ziel: Mehrbedarf wirkt in der Vorhersage und wird gelernt.
+- Voraussetzung: Kalender „Mehrbedarf“ in den Optionen verknüpft.
+- Schritte:
+  1. Einen Termin für eine echte Feier oder Vorbereitung eintragen, mindestens 2 h.
+  2. Vor dem Termin die Ladezustandsprognose ansehen.
+  3. Am Tag danach den Lernstand prüfen.
+- Erwartet:
+  - 2: In der Terminzeit fällt die Kurve steiler, zu Beginn mit +30 %.
+  - 3: Der Lernbalken *Mehrbedarf (Kalender)* zeigt die Stunden des Termins, und der Faktor (`extra_factor`) liegt plausibel zwischen 0,8 und 4.
+- Ablesen: Netzladen-Karte, Tagesbilanz-Karte (Lernstand, zählt die Stunden aller Termine bis 24 h); den Faktor zeigt das Attribut `extra_factor` des Sensors *Tagesbilanz* (Entwicklerwerkzeuge → Zustände).
+
+**FT-23 Lernstände nach Neustart**
+- Ziel: Kein Lernstand geht verloren.
+- Schritte: Alle Lernbalken notieren (Screenshot), Home Assistant neu starten, nach 5 min wieder vergleichen.
+- Erwartet: Alle Balken sind mindestens so weit wie vorher.
+- Ablesen: alle Karten mit Lernstand.
+
+### 12.8 Solarprognose
+
+**FT-24 Solarprognose: Quellen, Messung, Gewichte**
+- Ziel: Die Quellen laufen, und die Metaprognose wird mit der Zeit besser.
+- Schritte: Nach 3 Tagen und nach 14 Tagen jeweils einen Screenshot der Solarprognose-Karte machen.
+- Erwartet:
+  - Alle eingerichteten Quellen sind grün oder gelb.
+  - Die Tagesprognose liegt an klaren Tagen höchstens 20 % neben der Messung.
+  - Nach 14 Tagen haben die Quellen unterschiedliche Gewichte.
+- Ablesen: Solarprognose-Karte.
+
+### 12.9 Notstrom (optional)
+
+**FT-25 Inselbetrieb erkennen**
+- Ziel: Ein Netzausfall wird erkannt und protokolliert.
+- **Sicherheit:** Nur mit einem sicheren Verfahren testen, zum Beispiel beim nächsten geplanten Netzausfall oder bei einem Test durch die Elektrofachkraft. Keine Eingriffe am Hausanschluss selbst vornehmen.
+- Erwartet:
+  - Im Protokoll steht „Stromausfall – Inselbetrieb“, danach „Netz wieder da“ mit Dauer.
+  - Die Übersichtskarte hinterlegt die Zeit, und die verfügbare Notstromenergie passt zum Ladezustand.
+- Ablesen: Aktivitätsprotokoll, Übersichtskarte, Netzladen-Karte.

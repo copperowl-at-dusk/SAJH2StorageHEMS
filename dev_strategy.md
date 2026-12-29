@@ -1,6 +1,6 @@
 # Development strategy – MAG-Ampere-Storage-Pro-Connect
 
-Status: 2.4.0b1 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.4.0b2 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -10,14 +10,18 @@ Status: 2.4.0b1 (December 2026). This document covers where the integration stan
 | Coexistence with an existing KiwiGrid/EKD HEMS (shared Modbus TCP, minimal writes) | done, must stay intact |
 | Part 1 – grid charging by price (Tibber, plan / price limit / automatic) | done (1.8.0b1) |
 | Part 2a – learned daily balance (night need, solar surplus, day type, absences) | done (1.9.0b1) |
-| Part 2b – self-adapting solar charge shifting to the midday peak | done (1.9.0b3), field check of 0x364D open |
+| Part 2b – self-adapting solar charge shifting to the midday peak | done (1.9.0b3), field test FT-19 (0x364D) open |
 | Learning survives restarts, manual and automatic re-learn | done (1.9.0b6) |
 | Multilingual UI (en/de/zh-Hans/ja), accessibility (Apple HIG, WCAG AA) | done (1.9.0b4–b5) |
 | Forecast interface `set_forecast` (PV, dark-doldrums probability) | done (1.8.0b1) |
 | Overview card and activity log (when, how and why the battery charged) | done (2.1.0b1) |
-| Predictive grid charging from a state-of-charge forecast (optional) | done (2.1.0b2), field test open |
+| Predictive grid charging from a state-of-charge forecast (optional) | done (2.1.0b2), field test FT-08 open |
 | Part 3 – backup reserve for dark doldrums (writing 0x3644) | manual reserve done (2.2.0b2); automatic writing **next** |
 | Learning progress for every learner, user guide DE/EN/ZH with in-app help | done (2.2.0b2) |
+| Inverter feedback (grid/island, app mode, written limits confirmed) | done (2.2.0b3) |
+| Hardening (safe restore, backoff, write budget, admin-only writes, input checks) | done (2.3.0b1) |
+| Fill a raised reserve, hold the charge in cheap hours, higher-demand calendar | done (2.4.0b1), field tests FT-10 … FT-18, FT-22 open |
+| Own price forecast beyond the known prices (+48 h) | planned (3.4) |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
 | §14a EnWG controllable consumption device | planned |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |
@@ -65,6 +69,8 @@ During dark doldrums, the battery keeps enough energy to supply the house for at
 - the migration check and the field test pass
 
 ### 3.2 Field checks
+
+The full catalogue of open field tests (FT-01 … FT-25) with steps and expected results is in [Appendix A of the user guide](docs/guide/user-guide.en.md#12-appendix-a--field-tests-open-tests). Results are reported by test ID.
 
 **Solar shift brake (0x364D)**
 - Find out which rated value the percentage refers to.

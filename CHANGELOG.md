@@ -2,6 +2,12 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.4.0b2 – documentation and field tests
+- User guide (DE/EN/ZH) and in-app help brought up to date with 2.4.0b1: summary, inputs and outputs, first steps with calendars, reserve filling in the reserve chapter, card colours, troubleshooting for reserve, holding and higher demand, new terms.
+- New **Appendix A – field tests**: 25 open tests (FT-01 … FT-25) with goal, preconditions, steps, expected result and where to look; results are reported by test ID.
+- README (all languages): summary table updated (seven cards, reserve filling, holding, calendars, solar forecast), link to the field tests. Roadmap status updated.
+- No change to the program logic.
+
 ## 2.4.0b1 – reserve charging, holding, higher-demand calendar
 - **Fill the reserve**: when the reserve (on-grid discharge limit 0x3644) is raised above the state of charge, the missing energy is charged from the grid in the cheapest known intervals within *Grid charging reserve reached within* hours (default 12 h, counted from the raise), whatever the price.
   - Optional price cap *Grid charging reserve price cap* (0 = none).

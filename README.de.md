@@ -10,12 +10,12 @@ Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pr
 |---|---|
 | Liest | alle Register des SAJ-H2-Protokolls: PV, Batterie/BMS, Netz, Energiezähler, Zähler, Einstellungen (≈ 450 Entitäten, die meisten standardmäßig deaktiviert) |
 | Steuert (optional) | Lade-/Entladefenster, Grenzwerte, Betriebsart – Schreiben ist **aus**, bis du es einschaltest |
-| Plant | Netzladen zu günstigen Tibber-Preisen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
-| Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Abwesenheitskalender |
-| Zeigt | fünf Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
+| Plant | Netzladen zu günstigen Tibber-Preisen, Füllen einer angehobenen Reserve, Halten der Ladung in Billigphasen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
+| Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Kalendern für Abwesenheit und Mehrbedarf; eine eigene Solarprognose, die ihre Quellen nach Genauigkeit gewichtet |
+| Zeigt | sieben Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
 | Sprachen | Deutsch, Englisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
 
-**Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte.
+**Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte. Offene Feldtests: [Anhang A](docs/guide/user-guide.de.md#12-anhang-a--feldtests-offene-tests).
 
 Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du siehst zuerst, was passieren würde, und schaltest die Steuerung ein, wenn du ihr vertraust.
 

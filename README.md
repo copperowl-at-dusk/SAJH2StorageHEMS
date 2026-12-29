@@ -10,12 +10,12 @@ Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** h
 |---|---|
 | Reads | all registers of the SAJ H2 protocol: PV, battery/BMS, grid, energy counters, meters, settings (≈ 450 entities, most disabled by default) |
 | Controls (optional) | charge/discharge slots, limits, app mode – writing is **off** until you enable it |
-| Plans | grid charging at cheap Tibber prices, solar charge shifting into the midday peak, backup reserve for dark doldrums |
-| Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with an absence calendar |
-| Shows | five dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
+| Plans | grid charging at cheap Tibber prices, filling a raised reserve, holding the charge in cheap hours, solar charge shifting into the midday peak, backup reserve for dark doldrums |
+| Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with absence and higher-demand calendars; an own solar forecast that weights its sources by accuracy |
+| Shows | seven dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
 | Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
 
-**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card.
+**User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card. Open field tests: [Appendix A](docs/guide/user-guide.en.md#12-appendix-a--field-tests-open-tests).
 
 Everything that changes the inverter is **planning-only by default**: you see what would happen first and switch control on when you trust it.
 

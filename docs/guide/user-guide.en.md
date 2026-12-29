@@ -204,7 +204,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 ### 4.6 Activity log and overview
 
-Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card.
+Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card. The solar card does this day by day for the last 30 days, measured against the forecast of that time.
 
 ### 4.7 Clock and battery health
 

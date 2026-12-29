@@ -612,6 +612,38 @@ class SolarForecast:
         out.append(L.item("drift", min(max(0.0, days), L.DRIFT_DAYS), L.DRIFT_DAYS))
         return out
 
+    def history(self, start: datetime, end: datetime) -> dict[str, Any]:
+        """Measured power and what the forecasts said for an earlier period (kW per quarter, local ISO times).
+
+        Covers the archive (KEEP_DAYS). Forecasts are the day-ahead values (6–24 h lead), else the
+        short-term ones, as in the live chart; irradiance sources are converted with today's plant model.
+        """
+        local = lambda k: from_key(k).astimezone(dt_util.DEFAULT_TIME_ZONE).isoformat()  # noqa: E731
+        ks, ke = key(start), key(end)
+        inside = lambda k: ks <= k < ke  # noqa: E731
+        measured = [[local(k), round(v * 4, 3)] for k, v in sorted(self.measured.items()) if inside(k)]
+
+        def pick(name: str, k: int):
+            a = self.archive.get(name) or [{}, {}]
+            return a[1].get(k) or a[0].get(k)
+
+        keys = sorted({k for c in self.archive["meta"][:2] for k in c if inside(k)})
+        past = [[local(k), round(float(pick("meta", k)[0]) * 4, 3)] for k in keys if pick("meta", k) is not None]
+        sources = {}
+        for name in src.SOURCES:
+            if not self._active(name):
+                continue
+            pts = []
+            for k in sorted({k for c in self.archive[name][:2] for k in c if inside(k)}):
+                v = pick(name, k)
+                e = self._energy(name, v[0] if v else None, from_key(k))
+                if e is not None:
+                    pts.append([local(k), round(e * 4, 3)])
+            sources[name] = pts
+        oldest = min(self.measured) if self.measured else None
+        return {"measured": measured, "forecast_past": past, "sources": sources,
+                "oldest": local(oldest) if oldest is not None else None, "keep_days": KEEP_DAYS}
+
     def _active(self, name: str) -> bool:
         """Source switched on (Solcast: key and site entered)."""
         return bool(self.use.get(name))
@@ -740,3 +772,33 @@ class SolarPeakPowerSensor(SensorEntity):
         drift = f.drift_per_year
         return {"sigma_kwp": round(f.k_sigma, 3), "drift_pct_per_year": round(drift, 2) if drift is not None else None,
                 "samples": f.n, "rejected": f.rejected, "nominal_kwp": self.ctl.plant.kwp_nominal}
+
+
+def async_register_ws(hass) -> None:
+    """WebSocket command for the solar card: an earlier period from the archive (read only)."""
+    from homeassistant.components import websocket_api
+    from homeassistant.core import callback
+    import voluptuous as vol
+    from homeassistant.helpers import entity_registry as er
+
+    if hass.data.get(f"{DOMAIN}_solar_ws"):
+        return
+    hass.data[f"{DOMAIN}_solar_ws"] = True
+
+    @websocket_api.websocket_command({
+        vol.Required("type"): f"{DOMAIN}/solar_history",
+        vol.Required("entity_id"): str,
+        vol.Required("start"): str,
+        vol.Required("end"): str,
+    })
+    @callback
+    def ws_history(hass, connection, msg) -> None:
+        ent = er.async_get(hass).async_get(msg["entity_id"])
+        solar = (hass.data.get(DOMAIN, {}).get(ent.config_entry_id) or {}).get("solar") if ent else None
+        start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
+        if solar is None or start is None or end is None or end <= start or end - start > timedelta(days=7):
+            connection.send_error(msg["id"], "invalid", "unknown solar sensor or invalid period")
+            return
+        connection.send_result(msg["id"], solar.history(start, end))
+
+    websocket_api.async_register_command(hass, ws_history)

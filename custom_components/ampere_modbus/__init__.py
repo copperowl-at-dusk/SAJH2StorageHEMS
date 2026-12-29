@@ -242,6 +242,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         try:
             await solar.async_setup()
             hass.data[DOMAIN][entry.entry_id]["solar"] = solar
+            from .solar_ha import async_register_ws
+            async_register_ws(hass)
         except Exception:  # the solar forecast is optional
             _LOGGER.warning("Solar forecast could not be set up.", exc_info=True)
 

@@ -8,6 +8,7 @@ All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (
 - Periods without detailed history (recorder purge, 10 days by default) are drawn from hourly means of the long-term statistics, with a note.
 - An earlier period is loaded once; the live view refreshes every 5 minutes as before.
 - The same navigation in the battery card (SOH and temperature trend, steps of the trend period, default 30 days) and in the grid-charge card (backup reserve and dark-doldrums history, steps of `history_hours`, default 48 h; earlier periods show measured values only, without forecast).
+- Solar card: day-by-day navigation through the last 30 days (the archive of the integration): measured power, the day-ahead meta forecast of that day and the single providers, with the forecast-against-measured comparison. New read-only WebSocket command `ampere_modbus/solar_history` (at most 7 days per request).
 
 ## 3.0.0 – first stable release
 

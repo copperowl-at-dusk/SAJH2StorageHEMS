@@ -981,6 +981,46 @@ class AmpereGridChargeCard extends HTMLElement {
   }
 }
 
+
+// Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
+// content has settled, focus back on the control that had it. Shared by all cards of the integration.
+window.__ampereKeepView ||= (proto, name) => {
+  const orig = proto[name];
+  if (typeof orig !== "function" || orig.__ampKept) return;
+  const wrapped = function (...args) {
+    const root = this.shadowRoot;
+    // Scroll positions of the page and of every scrolling container above the card (also across shadow roots).
+    const boxes = [];
+    for (let n = this; n; n = n.parentNode || n.host) if (n.nodeType === 1 && n.scrollTop) boxes.push([n, n.scrollTop]);
+    const sx = window.scrollX, sy = window.scrollY;
+    // The control with the focus, found again by tag, classes, data and position.
+    let focus = null;
+    const act = root?.activeElement;
+    if (act) {
+      const sel = act.tagName.toLowerCase() + [...act.classList].map((c) => "." + CSS.escape(c)).join("")
+        + [...act.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
+      focus = [sel, [...root.querySelectorAll(sel)].indexOf(act)];
+    }
+    const h = this.offsetHeight;
+    if (h) this.style.minHeight = `${h}px`;
+    const out = orig.apply(this, args);
+    const restore = () => {
+      for (const [n, t] of boxes) if (n.scrollTop !== t) n.scrollTop = t;
+      if (window.scrollX !== sx || window.scrollY !== sy) window.scrollTo(sx, sy);
+    };
+    restore();
+    if (focus && root && !root.activeElement) root.querySelectorAll(focus[0])[focus[1]]?.focus({ preventScroll: true });
+    requestAnimationFrame(restore);
+    // Release the height once new data had time to arrive; a real change in size then follows smoothly.
+    clearTimeout(this.__ampHold);
+    this.__ampHold = setTimeout(() => { this.style.minHeight = ""; }, 1500);
+    return out;
+  };
+  wrapped.__ampKept = true;
+  proto[name] = wrapped;
+};
+window.__ampereKeepView(AmpereGridChargeCard.prototype, "_render");
+
 if (!customElements.get("ampere-grid-charge-card")) customElements.define("ampere-grid-charge-card", AmpereGridChargeCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ampere-grid-charge-card")) {

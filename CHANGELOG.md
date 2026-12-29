@@ -2,6 +2,13 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.5.0b3 – status and time for every limit
+
+- Inverter feedback table (grid-charge card): every SOC limit now shows a status with a time, not only the reserve.
+  - A limit written through the integration (entity, service or strategy) and confirmed by read-back shows its target, ✓ and the time of the write; a later change on the inverter shows ✗.
+  - A limit that was only read shows "read" with the time of the last read.
+- The "reserve confirmed" sensor still looks at the reserve (0x3644) only.
+
 ## 2.5.0b2 – setup only through the wizard
 - **Setup only through the wizard.** The YAML configuration is removed: it was validated but never set anything up, so a YAML entry did nothing. A leftover entry in `configuration.yaml` now shows a repair issue with a link to the setup wizard. Existing installations are not affected.
 - New host check in the setup wizard after RFC 1123: IP address or host name, at most 253 characters, a trailing dot is allowed. A dotted number that is not a valid IP address (typo such as 192.168.1.256) is now refused.

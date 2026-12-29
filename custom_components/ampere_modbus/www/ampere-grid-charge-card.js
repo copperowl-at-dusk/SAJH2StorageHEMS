@@ -532,7 +532,8 @@ class AmpereGridChargeCard extends HTMLElement {
     const st = (r) => {
       if (r.state === "ok") return `<span class="fbok">✓ ${r.confirmed ? gcEsc(this._time(r.confirmed)) : ""}</span>`;
       if (r.state === "mismatch") return `<span class="fbbad">✗ ${gcEsc(this._t("fb_mismatch"))}</span>`;
-      return `<span class="fbmuted">${gcEsc(this._t({ pending: "fb_pending", missing: "fb_missing" }[r.state] || "fb_read"))}</span>`;
+      const when = r.state === "read" && r.read_at ? ` ${gcEsc(this._time(r.read_at))}` : "";
+      return `<span class="fbmuted">${gcEsc(this._t({ pending: "fb_pending", missing: "fb_missing" }[r.state] || "fb_read"))}${when}</span>`;
     };
     const why = rows.filter((r) => r.state === "mismatch").map((r) => r.reason === "changed" ? this._t("fb_changed")
       : r.reason === "not_written" ? this._t("fb_not_written")

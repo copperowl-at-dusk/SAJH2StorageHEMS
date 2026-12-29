@@ -2,6 +2,12 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.1.0 – browse earlier periods in the overview chart
+
+- Overview card: ◀ / ▶ move the chart by one period (12, 24 or 48 h), a date field jumps to a day (shown as at least 24 h), "Now" returns to the live view. The event list follows the shown period.
+- Periods without detailed history (recorder purge, 10 days by default) are drawn from hourly means of the long-term statistics, with a note.
+- An earlier period is loaded once; the live view refreshes every 5 minutes as before.
+
 ## 3.0.0 – first stable release
 
 First stable release. It bundles everything since 2.4.0 (betas 2.4.0b1 … 2.5.0b2) and the changes below:

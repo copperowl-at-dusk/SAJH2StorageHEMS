@@ -114,6 +114,7 @@ The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max stor
 The card `ampere-overview-card` puts everything on one screen:
 - **Now**: what the battery does (charging from the grid or from solar, discharging, idle) and the current reasoning of grid charging and solar shifting.
 - **Chart (12 / 24 / 48 h)**: PV, house, battery (+ charge / − discharge) and grid (+ import / − export) in kW, the state of charge below. Grid charge windows and solar brake phases are shaded, decisions are marked. Hover or tap shows the values and the active reason at that time.
+- **Earlier periods**: ◀ and ▶ move by one period, the date field jumps to a day, "Now" returns to the live view. For periods without detailed values (Home Assistant keeps them for 10 days by default) the card shows hourly values from the long-term statistics.
 - **Totals for the period**: charged (with the estimated share from the grid), discharged, import, export, PV production.
 - **Events with reasons**: every decision is recorded in an activity log (7 days, survives restarts): grid charging started, adjusted or ended (price, threshold, missing energy), the daily solar-shift decision, brake and release with the reason, learning steps, another system taking over, problems, restarts and re-learning.
 

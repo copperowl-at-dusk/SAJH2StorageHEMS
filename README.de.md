@@ -114,6 +114,7 @@ Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max.
 Die Karte `ampere-overview-card` zeigt alles auf einem Blick:
 - **Jetzt**: was der Speicher tut (lädt aus dem Netz oder mit Solarstrom, entlädt, ruht) und die aktuelle Begründung von Netzladen und Solarverschiebung.
 - **Diagramm (12 / 24 / 48 h)**: PV, Haus, Batterie (+ Laden / − Entladen) und Netz (+ Bezug / − Einspeisung) in kW, darunter der Ladezustand. Netzladefenster und Bremsphasen der Solarverschiebung sind hinterlegt, Entscheidungen markiert. Antippen oder Überfahren zeigt die Werte und den gerade gültigen Grund.
+- **Frühere Zeiträume**: ◀ und ▶ blättern um einen Zeitraum, das Datumsfeld springt zu einem Tag, „Jetzt“ zurück zur Live-Ansicht. Für Zeiträume ohne Detailwerte (Home Assistant hält sie standardmäßig 10 Tage) zeigt die Karte Stundenwerte aus der Langzeitstatistik.
 - **Summen für den Zeitraum**: geladen (mit geschätztem Anteil aus dem Netz), entladen, Bezug, Einspeisung, PV-Erzeugung.
 - **Ereignisse mit Begründung**: Jede Entscheidung landet in einem Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet, angepasst oder beendet (Preis, Schwelle, fehlende Energie), Tagesentscheidung der Solarverschiebung, Bremse und Freigabe mit Grund, Lernschritte, Übernahme durch ein anderes System, Probleme, Neustarts und Neu-Anlernen.
 

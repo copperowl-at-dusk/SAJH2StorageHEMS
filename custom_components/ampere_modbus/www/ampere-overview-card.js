@@ -8,9 +8,12 @@
  *   title: Overview
  *   hours: 24                            # initial period: 12, 24 or 48
  *   events: 8                            # events shown before "Show all"
+ *
+ * Earlier periods: arrows, date field and "Now" below the period buttons. Periods without
+ * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.0.0";
+const OV_VERSION = "1.1.0";
 const OV_RANGES = [12, 24, 48];
 
 // UI texts per card language; reasons from the backend arrive in every language.
@@ -44,6 +47,7 @@ const OV_TEXT = {
     stop_unload: "Integration neu geladen", stop_other: "beendet",
     stop_override: "anderes System hat übernommen", stop_off: "Steuerung ausgeschaltet",
     hist_error: "Verlaufsdaten konnten nicht geladen werden.",
+    nav_back: "Früher", nav_fwd: "Später", nav_live: "Jetzt", nav_date: "Datum", nav_hourly: "Stundenwerte aus der Langzeitstatistik (Detailwerte für diesen Zeitraum nicht mehr gespeichert)",
     how_manual: "von Hand", how_auto: "automatisch",
   },
   en: {
@@ -75,6 +79,7 @@ const OV_TEXT = {
     stop_unload: "integration reloaded", stop_other: "ended",
     stop_override: "another system took over", stop_off: "control switched off",
     hist_error: "History could not be loaded.",
+    nav_back: "Earlier", nav_fwd: "Later", nav_live: "Now", nav_date: "Date", nav_hourly: "Hourly values from long-term statistics (detailed values for this period are no longer stored)",
     how_manual: "manual", how_auto: "automatic",
   },
   zh: {
@@ -106,6 +111,7 @@ const OV_TEXT = {
     stop_unload: "集成已重新加载", stop_other: "已结束",
     stop_override: "其他系统已接管", stop_off: "控制已关闭",
     hist_error: "无法加载历史数据。",
+    nav_back: "更早", nav_fwd: "更晚", nav_live: "现在", nav_date: "日期", nav_hourly: "来自长期统计的小时值（该时段的详细数据已不再保存）",
     how_manual: "手动", how_auto: "自动",
   },
   ja: {
@@ -137,6 +143,7 @@ const OV_TEXT = {
     stop_unload: "統合を再読み込み", stop_other: "終了",
     stop_override: "別のシステムが制御を引き継ぎました", stop_off: "制御をオフにしました",
     hist_error: "履歴を読み込めませんでした。",
+    nav_back: "前へ", nav_fwd: "次へ", nav_live: "現在", nav_date: "日付", nav_hourly: "長期統計の1時間値（この期間の詳細値はもう保存されていません）",
     how_manual: "手動", how_auto: "自動",
   },
 };
@@ -247,6 +254,7 @@ class AmpereOverviewCard extends HTMLElement {
     this._hours = OV_RANGES.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
     this._hist = null;
     this._histAt = 0;
+    this._end = null;      // end of the shown period in ms; null = live up to now
     this._showAll = false;
     this._hover = null;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -337,10 +345,11 @@ class AmpereOverviewCard extends HTMLElement {
   _maybeFetch(ids) {
     const list = ["pv", "house", "battery", "grid", "soc"].map((k) => k === "soc" ? (ids.soc || ids.soc_alt) : ids[k]).filter(Boolean);
     if (!list.length || !this._hass?.callWS || this._busy) return;
-    const key = list.join() + "|" + this._hours;
-    if (this._histKey === key && Date.now() - this._histAt < 5 * 60e3) return;
+    const key = list.join() + "|" + this._hours + "|" + (this._end ?? "live");
+    // Live: refresh every 5 minutes; an earlier period does not change and is loaded once.
+    if (this._histKey === key && (this._end != null || Date.now() - this._histAt < 5 * 60e3)) return;
     this._busy = true;
-    const end = new Date(), start = new Date(end.getTime() - this._hours * 3600e3);
+    const end = new Date(this._t1()), start = new Date(end.getTime() - this._hours * 3600e3);
     this._hass.callWS({
       type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
       entity_ids: list, minimal_response: true, no_attributes: true, significant_changes_only: false,
@@ -350,22 +359,52 @@ class AmpereOverviewCard extends HTMLElement {
         out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
           .filter((p) => p.t > 0).sort((a, b) => a.t - b.t);
       }
-      this._hist = out; this._histKey = key; this._histAt = Date.now(); this._histError = false;
+      // Detailed history purged (recorder keeps 10 days by default): hourly means from long-term statistics.
+      if (list.every((id2) => !out[id2].length)) return this._fetchStats(list, start, end).then((st) => ({ out: st, hourly: true }));
+      return { out, hourly: false };
+    }).then(({ out, hourly }) => {
+      this._hist = out; this._hourly = hourly; this._histKey = key; this._histAt = Date.now(); this._histError = false;
     }).catch(() => { this._histAt = Date.now(); this._histKey = key; this._histError = true; })
       .finally(() => { this._busy = false; this._render(); });
   }
 
+  /** Hourly mean values of the long-term statistics, in the same shape as the history. */
+  _fetchStats(list, start, end) {
+    return this._hass.callWS({
+      type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      statistic_ids: list, period: "hour", types: ["mean"],
+    }).then((res) => {
+      const out = {};
+      for (const id of list) {
+        // "start" is in ms (newer Home Assistant) or an ISO text; the value stands for the middle of the hour.
+        out[id] = (res?.[id] || []).map((p) => ({ t: (typeof p.start === "number" ? p.start : Date.parse(p.start)) + 1800e3, v: Number(p.mean) }))
+          .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+      }
+      return out;
+    });
+  }
+
+  /** End of the shown period in ms: the chosen time or now. */
+  _t1() { return this._end ?? Date.now(); }
+
+  /** Move the shown period: back or forward by one period, to a day, or back to live. */
+  _goto(end) {
+    this._end = end == null || end >= Date.now() - 60e3 ? null : end;
+    this._showAll = false;
+    this._render();
+  }
+
   /** Bucketed series for the chart period: {pv, house, battery, grid, soc, t0, t1, step}. */
   _series(ids) {
-    const t1 = Date.now(), t0 = t1 - this._hours * 3600e3;
+    const t1 = this._t1(), t0 = t1 - this._hours * 3600e3;
     // One bucket per ~3 px, at least one minute.
     const step = Math.max(60e3, Math.round((t1 - t0) / 300 / 60e3) * 60e3);
     const out = { t0, t1, step, empty: true };
     for (const k of ["pv", "house", "battery", "grid", "soc"]) {
       const id = k === "soc" ? (ids.soc || ids.soc_alt) : ids[k];
       const pts = (this._hist?.[id] || []).slice();
-      // The live value closes the series up to now.
-      const live = this._val(id);
+      // The live value closes the series up to now (only in the live view).
+      const live = this._end == null ? this._val(id) : null;
       if (live != null) pts.push({ t: t1 - 1, v: live });
       out[k] = ovBucket(pts, t0, t1, step);
       out.raw = out.raw || {};
@@ -559,6 +598,22 @@ class AmpereOverviewCard extends HTMLElement {
     };
   }
 
+  /** Period navigation: earlier, date, later, now; and the shown period when it is not live. */
+  _nav(s) {
+    const live = this._end == null;
+    const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const fmt = (t) => new Date(t).toLocaleString(this._loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const btn = (cls, label, sym, dis) => `<button class="b nb ${cls}" type="button" aria-label="${ovEsc(this._t(label))}" title="${ovEsc(this._t(label))}"${dis ? " disabled" : ""}>${sym}</button>`;
+    return `<div class="nav">
+        ${btn("nav-back", "nav_back", "◀", false)}
+        <input class="nav-date" type="date" aria-label="${ovEsc(this._t("nav_date"))}" max="${day(Date.now())}" value="${day(s.t1 - 1)}">
+        ${btn("nav-fwd", "nav_fwd", "▶", live)}
+        ${live ? "" : `<button class="b nb nav-live" type="button">${ovEsc(this._t("nav_live"))}</button>`}
+      </div>
+      ${live ? "" : `<div class="period">${ovEsc(fmt(s.t0))} – ${ovEsc(fmt(s.t1))}</div>`}
+      ${this._hourly && !s.empty ? `<div class="period">${ovEsc(this._t("nav_hourly"))}</div>` : ""}`;
+  }
+
   // ------------------------------------------------------------------ render
   _render() {
     if (!this._hass || !this._config) return;
@@ -593,7 +648,7 @@ class AmpereOverviewCard extends HTMLElement {
     const tot = this._totals(s);
     const sum = (k, v, sub) => `<div class="sum"><span>${ovEsc(this._t(k))}</span><b>${ovEsc(this._num(v, 1))}</b><small>kWh</small>${sub || ""}</div>`;
     // Event list, newest first, within the period.
-    const inRange = events.filter((e) => e.ts >= now - this._hours * 3600e3).reverse();
+    const inRange = events.filter((e) => e.ts >= s.t0 && e.ts <= s.t1).reverse();
     const limit = this._showAll ? inRange.length : Number(this._config.events) || 8;
     let lastDay = "";
     const items = inRange.slice(0, limit).map((e) => {
@@ -620,6 +675,7 @@ class AmpereOverviewCard extends HTMLElement {
           <div class="kpi"><span>${ovEsc(this._t("soc"))}</span><b>${ovEsc(this._num(socV, 0))}</b><small>%</small></div>
         </div>
         <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
+        ${this._nav(s)}
         <div class="chart">${s.empty ? `<div class="nodata">${ovEsc(this._t(this._histError ? "hist_error" : "no_hist"))}</div>` : this._chart(s, bands, events)}</div>
         ${s.empty ? "" : `<div class="sums">
           ${sum("sum_charged", tot.charged, `<em>${ovEsc(this._t("sum_from_grid"))} ${ovEsc(this._num(tot.fromGrid, 1))}</em>`)}
@@ -641,6 +697,16 @@ class AmpereOverviewCard extends HTMLElement {
       this._hours = Number(b.dataset.h);
       this._render();
     }));
+    root.querySelector(".nav-back")?.addEventListener("click", () => this._goto(this._t1() - this._hours * 3600e3));
+    root.querySelector(".nav-fwd")?.addEventListener("click", () => this._goto(this._t1() + this._hours * 3600e3));
+    root.querySelector(".nav-live")?.addEventListener("click", () => this._goto(null));
+    root.querySelector(".nav-date")?.addEventListener("change", (ev) => {
+      const [y, m, d] = String(ev.target.value || "").split("-").map(Number);
+      if (!y || !m || !d) return;
+      // A day is shown whole: at least 24 h, ending at midnight after the chosen day.
+      if (this._hours < 24) this._hours = 24;
+      this._goto(new Date(y, m - 1, d + 1).getTime());
+    });
     root.querySelector(".more")?.addEventListener("click", () => { this._showAll = !this._showAll; this._render(); });
     // Hover or tap on the chart: vertical line and tooltip with the values at that time.
     const svg = root.querySelector(".chartwrap svg"), tip = root.querySelector(".tip");
@@ -690,6 +756,12 @@ class AmpereOverviewCard extends HTMLElement {
       .kpi b, .sum b { font-size: 1.2em; } .kpi small, .sum small { color: var(--secondary-text-color); margin-left: 3px; }
       .sum em { display: block; font-style: normal; font-size: .8em; color: var(--secondary-text-color); }
       .segs { display: flex; gap: 6px; padding: 8px 18px 0; max-width: 360px; }
+      .nav { display: flex; gap: 6px; align-items: center; padding: 8px 18px 0; flex-wrap: wrap; }
+      .nb { min-width: 44px; padding: 0 10px; margin-top: 0; }
+      .nb:disabled { opacity: .35; cursor: default; }
+      .nav-date { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color);
+        background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); color-scheme: light dark; }
+      .period { padding: 4px 18px 0; font-size: 12px; color: var(--secondary-text-color); }
       .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
              color: var(--primary-text-color); padding: 6px; border-radius: 10px; font: inherit; cursor: pointer; }
       .seg.on { background: ${OV_ACCENT}; border-color: ${OV_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
@@ -749,7 +821,7 @@ class AmpereOverviewCard extends HTMLElement {
         .sums { grid-template-columns: repeat(5, 1fr); }
       }
       @container (max-width: 380px) {
-        .head, .kpis, .segs, .chart, .sums, .evsec { padding-left: 14px; padding-right: 14px; }
+        .head, .kpis, .segs, .nav, .period, .chart, .sums, .evsec { padding-left: 14px; padding-right: 14px; }
       }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
@@ -770,7 +842,7 @@ class AmpereOverviewCard extends HTMLElement {
       /* Sizes apply in every browser. */
       .tick { font-size: 11px; }
       .seg, .b { min-height: 44px; }
-      .seg:focus-visible, .b:focus-visible { outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
+      .seg:focus-visible, .b:focus-visible, .nav-date:focus-visible { outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { transition: none !important; animation: none !important; }
       }

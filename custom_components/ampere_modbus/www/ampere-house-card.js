@@ -22,6 +22,9 @@ const HC_TEXT = {
     pick_desc: "Haus mit PV, Speicher und Home Assistant – Live-Werte und Energiefluss",
     title: "Gesamtsystem", charge: "lädt", discharge: "entlädt", idle: "Ruhe", import: "Bezug", export: "Einspeisung",
     offline: "keine Verbindung", online: "verbunden", ac: "AC",
+    st_grid: "Netzbetrieb", st_island: "Inselbetrieb", st_fault: "Störung", st_wait: "Standby", st_unknown: "unbekannt",
+    conn_grid: "netzgekoppelt", conn_island: "Inselbetrieb", grid_cut: "Netz getrennt",
+    tib_ok: "Tibber: Preise aktuell", tib_bad: "Tibber: keine Preise",
     notFound: "Kein Aktivitätsprotokoll-Sensor gefunden. Bitte Integration ab Version 2.4.0b2 verwenden.",
     noPicture: "Schaubild nicht geladen – Integration ab Version 2.4.0b2 nötig.",
     summary: "PV {pv}, Speicher {soc} ({bat}), Netz {grid}, Haus {house}",
@@ -30,6 +33,9 @@ const HC_TEXT = {
     pick_desc: "House with PV, battery and Home Assistant – live values and energy flow",
     title: "Whole system", charge: "charging", discharge: "discharging", idle: "idle", import: "import", export: "export",
     offline: "no connection", online: "connected", ac: "AC",
+    st_grid: "on grid", st_island: "island mode", st_fault: "fault", st_wait: "standby", st_unknown: "unknown",
+    conn_grid: "grid-connected", conn_island: "island mode", grid_cut: "grid disconnected",
+    tib_ok: "Tibber: prices current", tib_bad: "Tibber: no prices",
     notFound: "No activity log sensor found. Use integration 2.4.0b2 or newer.",
     noPicture: "System picture not loaded – integration 2.4.0b2 or newer needed.",
     summary: "PV {pv}, battery {soc} ({bat}), grid {grid}, house {house}",
@@ -38,6 +44,9 @@ const HC_TEXT = {
     pick_desc: "带光伏、储能和 Home Assistant 的房屋——实时数值与能量流",
     title: "整体系统", charge: "充电", discharge: "放电", idle: "静置", import: "购电", export: "馈网",
     offline: "无连接", online: "已连接", ac: "交流",
+    st_grid: "并网运行", st_island: "离网运行", st_fault: "故障", st_wait: "待机", st_unknown: "未知",
+    conn_grid: "并网", conn_island: "离网运行", grid_cut: "电网已断开",
+    tib_ok: "Tibber：电价最新", tib_bad: "Tibber：无电价",
     notFound: "未找到活动日志传感器。请使用集成 2.4.0b2 或更新版本。",
     noPicture: "示意图未加载——需要集成 2.4.0b2 或更新版本。",
     summary: "光伏 {pv}，电池 {soc}（{bat}），电网 {grid}，家庭 {house}",
@@ -46,6 +55,9 @@ const HC_TEXT = {
     pick_desc: "太陽光・蓄電池・Home Assistant のある家 – ライブ値とエネルギーの流れ",
     title: "システム全体", charge: "充電中", discharge: "放電中", idle: "待機", import: "買電", export: "売電",
     offline: "接続なし", online: "接続中", ac: "AC",
+    st_grid: "系統連系", st_island: "自立運転", st_fault: "故障", st_wait: "待機", st_unknown: "不明",
+    conn_grid: "系統連系", conn_island: "自立運転", grid_cut: "系統切り離し",
+    tib_ok: "Tibber：価格は最新", tib_bad: "Tibber：価格なし",
     notFound: "アクティビティログのセンサーが見つかりません。統合 2.4.0b2 以降を使用してください。",
     noPicture: "システム図を読み込めません – 統合 2.4.0b2 以降が必要です。",
     summary: "太陽光 {pv}、蓄電池 {soc}（{bat}）、系統 {grid}、家 {house}",
@@ -80,7 +92,58 @@ const HC_SPOTS = {
   load: { x: 730, y: 571, box: [680, 480, 100, 100], key: "house" },
   grid: { x: 1080, y: 392, box: [1030, 400, 100, 240], key: "grid" },
   ha: { box: [778, 680, 92, 100], key: "activity" },          // tap only: opens the activity log
+  net: { x: 1040, y: 214, box: [940, 90, 200, 110], key: "plan" },
 };
+
+/* ---- Sky: position of sun and moon and the moon phase (low precision, after the formulas of V. Agafonkin's
+   SunCalc, written anew here; good to about a degree, plenty for a picture). ---- */
+const HC_RAD = Math.PI / 180, HC_E = HC_RAD * 23.4397;
+const hcDays = (date) => date.valueOf() / 86400000 - 0.5 + 2440588 - 2451545;
+const hcRa = (l, b) => Math.atan2(Math.sin(l) * Math.cos(HC_E) - Math.tan(b) * Math.sin(HC_E), Math.cos(l));
+const hcDec = (l, b) => Math.asin(Math.sin(b) * Math.cos(HC_E) + Math.cos(b) * Math.sin(HC_E) * Math.sin(l));
+function hcSunCoords(d) {
+  const m = HC_RAD * (357.5291 + 0.98560028 * d);
+  const c = HC_RAD * (1.9148 * Math.sin(m) + 0.02 * Math.sin(2 * m) + 0.0003 * Math.sin(3 * m));
+  const l = m + c + HC_RAD * 102.9372 + Math.PI;
+  return { ra: hcRa(l, 0), dec: hcDec(l, 0) };
+}
+function hcMoonCoords(d) {
+  const l0 = HC_RAD * (218.316 + 13.176396 * d), m = HC_RAD * (134.963 + 13.064993 * d), f = HC_RAD * (93.272 + 13.22935 * d);
+  const l = l0 + HC_RAD * 6.289 * Math.sin(m), b = HC_RAD * 5.128 * Math.sin(f);
+  return { ra: hcRa(l, b), dec: hcDec(l, b), dist: 385001 - 20905 * Math.cos(m) };
+}
+/** Where a body stands on the picture's sky: share of its way from rising (0) to setting (1) and its height
+ *  relative to today's highest point (1 = culmination, below 0 = under the horizon). */
+function hcSkyPlace(c, d, lat, lon, h0) {
+  const phi = HC_RAD * lat;
+  let ha = HC_RAD * (280.16 + 360.9856235 * d) + HC_RAD * lon - c.ra;          // hour angle
+  ha = Math.atan2(Math.sin(ha), Math.cos(ha));                                 // -π … π, 0 = due south
+  const alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(ha));
+  const top = Math.asin(Math.min(1, Math.cos(phi - c.dec)));                    // height at culmination
+  const cosH0 = (Math.sin(h0) - Math.sin(phi) * Math.sin(c.dec)) / (Math.cos(phi) * Math.cos(c.dec));
+  const half = cosH0 <= -1 ? Math.PI : cosH0 >= 1 ? 0.0001 : Math.acos(cosH0); // half the time above the horizon
+  return { alt, share: (ha + half) / (2 * half), height: (Math.sin(alt) - Math.sin(h0)) / Math.max(0.05, Math.sin(top) - Math.sin(h0)) };
+}
+/** Sun and moon for a moment and a place: places on the sky, sun height in degrees, moon phase (0 new, 0.5 full). */
+function hcSky(date, lat, lon) {
+  const d = hcDays(date), s = hcSunCoords(d), m = hcMoonCoords(d);
+  const sun = hcSkyPlace(s, d, lat, lon, -0.833 * HC_RAD), moon = hcSkyPlace(m, d, lat, lon, 0.133 * HC_RAD);
+  const phi = Math.acos(Math.sin(s.dec) * Math.sin(m.dec) + Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra));
+  const inc = Math.atan2(149598000 * Math.sin(phi), m.dist - 149598000 * Math.cos(phi));
+  const angle = Math.atan2(Math.cos(s.dec) * Math.sin(s.ra - m.ra),
+    Math.sin(s.dec) * Math.cos(m.dec) - Math.cos(s.dec) * Math.sin(m.dec) * Math.cos(s.ra - m.ra));
+  return { sun, moon, sunAlt: sun.alt / HC_RAD, phase: 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI };
+}
+/** Path of the lit part of the moon, radius r, phase p (0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter).
+ *  Seen from the northern half of the earth the waxing moon is lit on the right; ``south`` mirrors it. */
+function hcMoonPath(r, p, south) {
+  const k = Math.cos(2 * Math.PI * p), rx = Math.abs(k) * r, waxing = (p % 1) < 0.5;
+  let right = waxing !== !!south;                                               // lit limb on the right?
+  // Outer half circle on the lit side, back along the terminator (an ellipse with half width |k|·r).
+  const outer = right ? 1 : 0;
+  const term = right ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0);
+  return `M0,${-r} A${r},${r} 0 0 ${outer} 0,${r} A${rx.toFixed(2)},${r} 0 0 ${term} 0,${-r} Z`;
+}
 
 class AmpereHouseCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
@@ -96,6 +159,16 @@ class AmpereHouseCard extends HTMLElement {
   getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
   /** Home Assistant pushes a new state object: build once, then update only values and lines. */
+  /** Move sun and moon once a minute, also when no state changes. */
+  connectedCallback() {
+    if (!this._tick) this._tick = setInterval(() => { if (this._hass && this._built) this._sky(); }, 60000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._tick);
+    this._tick = null;
+  }
+
   set hass(hass) {
     this._hass = hass;
     const lang = this._lang();
@@ -171,7 +244,7 @@ class AmpereHouseCard extends HTMLElement {
       r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
       over.appendChild(r);
     }
-    for (const name of ["pv", "inv", "bat", "meter", "load", "grid"]) {
+    for (const name of ["pv", "inv", "bat", "meter", "load", "grid", "net"]) {
       const g = document.createElementNS(ns, "g");
       g.setAttribute("id", `val-${name}`);
       g.setAttribute("class", "val");
@@ -237,11 +310,82 @@ class AmpereHouseCard extends HTMLElement {
     if (on) el.style.animationDuration = `${Math.max(0.5, 2.6 - Math.log10(Math.abs(w)) * 0.55).toFixed(2)}s`;
   }
 
+  /** Colour of a status ring (inverter or battery); ``blink`` lets it pulse. */
+  _ring(id, colour, blink) {
+    const el = this.shadowRoot.getElementById(id);
+    if (!el) return;
+    el.setAttribute("stroke", colour);
+    el.classList.toggle("pulse", !!blink);
+  }
+
+  /** Fill level of the battery symbol from the state of charge (green, amber below 30 %, red below 15 %). */
+  _fill(soc) {
+    const el = this.shadowRoot.getElementById("bat-fill");
+    if (!el) return;
+    const top = Number(el.dataset.top), full = Number(el.dataset.h);
+    const share = soc === null ? 0 : Math.max(0, Math.min(100, soc)) / 100;
+    el.setAttribute("y", (top + full * (1 - share)).toFixed(1));
+    el.setAttribute("height", (full * share).toFixed(1));
+    el.setAttribute("fill", soc === null ? "#bdbdbd" : soc < 15 ? "#e53935" : soc < 30 ? "#f9a825" : "#43a047");
+  }
+
+  /** PV modules lit in proportion to PV power / installed power: bright glass with a glint, the rest dark. */
+  _modules(pv) {
+    const kwp = Number(this._hass.states[this._activityId()]?.attributes?.pv_kwp) || 0;
+    const mods = [...this.shadowRoot.querySelectorAll('[id^="pv-"]')];
+    if (!mods.length) return;
+    const lit = kwp > 0 && pv !== null ? Math.max(0, Math.min(1, pv / (kwp * 1000))) * mods.length : 0;
+    mods.forEach((el, i) => {
+      const n = Number(el.id.slice(3));
+      const part = Math.max(0, Math.min(1, lit - n));            // 1 = fully lit, between 0 and 1 for the last one
+      el.setAttribute("fill", part >= 0.5 ? "url(#pvlit)" : "url(#pvg)");
+      const g = this.shadowRoot.getElementById(`pvs-${n}`);
+      if (g) g.setAttribute("opacity", (0.6 * part).toFixed(2));
+    });
+  }
+
+  /** Sky after the clock and the place set in Home Assistant: the sun walks from sunrise (left horizon) over its
+   *  highest point to sunset (right horizon), the moon likewise with its current phase; day, dusk and night sky. */
+  _sky() {
+    const root = this.shadowRoot;
+    const num = (v, d) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : d);
+    const lat = num(this._hass.config?.latitude, 51), lon = num(this._hass.config?.longitude, 10);
+    const now = this._now ? this._now() : new Date();
+    const sky = hcSky(now, lat, lon);
+    // Picture: horizon at y 640, highest point at y 66 (above the PV labels), from x 70 (rising) to x 1130 (setting).
+    const place = (p) => [70 + Math.max(-0.05, Math.min(1.05, p.share)) * 1060, 640 + 10 - Math.max(-0.25, Math.min(1, p.height)) * (640 + 10 - 66)];
+    const sunG = root.getElementById("sun-g"), moonG = root.getElementById("moon-g");
+    const [sx, sy] = place(sky.sun);
+    const sunUp = sky.sun.height > -0.1 && sky.sun.share > -0.05 && sky.sun.share < 1.05;
+    if (sunG) { sunG.setAttribute("transform", `translate(${sx.toFixed(1)},${sy.toFixed(1)}) scale(.8)`); sunG.setAttribute("opacity", sunUp ? "1" : "0"); }
+    // Light beams from the sun onto the roof while the sun stands clearly above the horizon.
+    root.querySelectorAll(".beam").forEach((el) => {
+      el.setAttribute("x1", (sx + 40).toFixed(1)); el.setAttribute("y1", (sy + 24).toFixed(1));
+      el.setAttribute("opacity", sky.sunAlt > 3 ? ".85" : "0");
+    });
+    const night = sky.sunAlt < -6, dusk = !night && sky.sunAlt < 4;
+    const bg = root.getElementById("sky-bg");
+    if (bg) bg.setAttribute("fill", night ? "url(#skynight)" : dusk ? "url(#skydusk)" : "url(#sky)");
+    const stars = root.getElementById("stars");
+    if (stars) stars.setAttribute("opacity", night ? "1" : dusk ? ".35" : "0");
+    if (moonG) {
+      const [mx, my] = place(sky.moon);
+      const moonUp = sky.moon.height > -0.1 && sky.moon.share > -0.05 && sky.moon.share < 1.05;
+      moonG.setAttribute("transform", `translate(${mx.toFixed(1)},${my.toFixed(1)})`);
+      moonG.setAttribute("opacity", moonUp ? (night ? "1" : ".75") : "0");
+      const lit = root.getElementById("moon-lit"), disc = root.getElementById("moon-disc");
+      if (lit) lit.setAttribute("d", hcMoonPath(26, sky.phase, lat < 0));
+      if (disc) disc.setAttribute("opacity", night ? ".55" : ".12");
+      moonG.dataset.phase = sky.phase.toFixed(3);
+    }
+  }
+
   /** Update values, line movement, connection state and plan text. */
   _update() {
     if (!this.shadowRoot || !this._built) return;
     const ids = this._ids();
     const conn = this.shadowRoot.getElementById("conn");
+    const root0 = this.shadowRoot.getElementById("stage") || this.shadowRoot.host;
     if (!ids.activity) {
       this.shadowRoot.getElementById("plan").innerHTML = `<div class="err">${hcEsc(this._t("notFound"))}</div>`;
       return;
@@ -253,24 +397,47 @@ class AmpereHouseCard extends HTMLElement {
     // Values.
     this._pill("pv", [this._kw(pv)], pv && pv >= HC_IDLE_W ? "sun" : "");
     // Arrow: ↓ towards the meter (inverter delivers), ↑ from the meter (grid charging).
-    this._pill("inv", [`${this._t("ac")} ${ac !== null && ac <= -HC_IDLE_W ? "↑" : ac !== null && ac >= HC_IDLE_W ? "↓" : ""} ${this._kw(ac)}`.replace(/\s+/g, " ")]);
+    const raw = this._val(ids.status);
+    const invState = !online ? "off" : raw === null ? "unknown" : raw === 4 || raw === 2 ? "grid" : raw === 3 ? "island" : raw === 5 ? "fault" : "wait";
+    const invWord = { grid: this._t("st_grid"), island: this._t("st_island"), fault: this._t("st_fault"), wait: this._t("st_wait"), unknown: this._t("st_unknown"), off: this._t("offline") }[invState];
+    this._pill("inv", [`${this._t("ac")} ${ac !== null && ac <= -HC_IDLE_W ? "↑" : ac !== null && ac >= HC_IDLE_W ? "↓" : ""} ${this._kw(ac)}`.replace(/\s+/g, " "), invWord]);
+    this._ring("inv-ring", { grid: "#43a047", island: "#1e6fd9", fault: "#e53935", wait: "#f9a825", unknown: "#9e9e9e", off: "#9e9e9e" }[invState], invState === "island" || invState === "fault");
     const batState = bat === null ? "" : bat >= HC_IDLE_W ? this._t("charge") : bat <= -HC_IDLE_W ? this._t("discharge") : this._t("idle");
     this._pill("bat", [`${soc === null ? "–" : Math.round(soc)} %`, `${batState} ${bat !== null && Math.abs(bat) >= HC_IDLE_W ? this._kw(bat) : ""}`.trim()], "ok");
+    const health = this._hass.states[ids.battery_health]?.state;
+    const batColour = !online ? "#9e9e9e" : health === "fault" ? "#e53935" : health === "warning" ? "#f9a825" : health === "ok" ? "#43a047" : "#9e9e9e";
+    this._ring("bat-ring", batColour, online && bat !== null && Math.abs(bat) >= HC_IDLE_W);
+    this._fill(soc);
     const gridWord = grid === null ? "" : grid >= HC_IDLE_W ? this._t("import") : grid <= -HC_IDLE_W ? this._t("export") : "";
-    this._pill("meter", [this._kw(grid), gridWord].filter(Boolean));
+    // House connection: coupled to the grid, or island mode (inverter feeds the house alone, grid separated).
+    const island = online && raw === 3;
+    this._pill("meter", [this._kw(grid), island ? this._t("conn_island") : online ? this._t("conn_grid") : ""].filter(Boolean),
+      island ? "info" : online ? "ok" : "");
+    root0.classList.toggle("island", island);
     this._pill("load", [this._kw(house)]);
-    this._pill("grid", [gridWord ? `${gridWord} ${this._kw(grid)}` : this._kw(grid)]);
+    // The pylon is right of the house: export flows right (→), import flows left (←).
+    const gridText = grid !== null && grid <= -HC_IDLE_W ? `${gridWord} ${this._kw(grid)} →`
+      : grid !== null && grid >= HC_IDLE_W ? `← ${gridWord} ${this._kw(grid)}` : this._kw(grid);
+    this._pill("grid", [island ? this._t("grid_cut") : gridText], island ? "" : grid !== null && grid <= -HC_IDLE_W ? "ok" : grid !== null && grid >= HC_IDLE_W ? "imp" : "");
+    this._modules(pv);
+    this._sky();
     // Energy lines in the drawing direction = positive flow.
     this._line("ln-pv", pv, online);
     this._line("ln-bat", bat, online);
     this._line("ln-ac", ac, online);
     this._line("ln-load", house, online);
-    this._line("ln-grid", grid === null ? null : -grid, online);   // drawn meter → grid: export is positive
+    this._line("ln-grid", grid === null || island ? null : -grid, online && !island);   // drawn meter → grid: export is positive
+    const gl = this.shadowRoot.getElementById("ln-grid");
+    if (gl) gl.classList.toggle("cut", island);
     // Data lines move slowly while the inverter answers.
-    for (const id of ["ln-modbus", "ln-pi", "ln-net"]) {
+    // Data lines: Modbus while the inverter answers, LAN of the Pi always (the card runs), internet while prices come in.
+    const plan0 = this._hass.states[ids.plan];
+    const priceOk = plan0 ? plan0.attributes?.price_ok !== false && plan0.state !== "no_prices" : false;
+    for (const [id, ok] of [["ln-modbus", online], ["ln-pi", true], ["ln-net", priceOk]]) {
       const el = this.shadowRoot.getElementById(id);
-      if (el) { el.classList.add("data"); el.classList.toggle("live", online); el.classList.toggle("down", !online); }
+      if (el) { el.classList.add("data"); el.classList.toggle("live", ok); el.classList.toggle("down", !ok); }
     }
+    this._pill("net", [priceOk ? this._t("tib_ok") : this._t("tib_bad")], priceOk ? "info" : "imp");
     conn.textContent = online ? this._t("online") : this._t("offline");
     conn.className = `pill ${online ? "on" : "off"}`;
     // Plan text of grid charging in the viewer's language.
@@ -309,6 +476,12 @@ class AmpereHouseCard extends HTMLElement {
       .val text { font: 600 14.5px Roboto, Arial, "Noto Sans SC", sans-serif; fill: #1d1f22; }
       .val.sun rect { stroke: #e07a1f; stroke-opacity: 1; }
       .val.ok rect { stroke: #1b7f3a; stroke-opacity: 1; }
+      .ln.cut { stroke: #9e9e9e !important; stroke-dasharray: 2 10; opacity: .6; }
+      .val.imp rect { stroke: #e53935; stroke-opacity: 1; }
+      .val.info rect { stroke: #1e6fd9; stroke-opacity: 1; }
+      .pulse { animation: hc-pulse 2s ease-in-out infinite; }
+      @keyframes hc-pulse { 50% { stroke-opacity: .35; } }
+      [id^="pvs-"], [id^="pv-"], #sky-bg, #stars, #moon-g, #bat-fill { transition: opacity .8s, fill .8s, y .8s, height .8s; }
       .val { pointer-events: none; }
       /* Energy lines: moving dashes in the flow direction; idle lines fade. */
       .ln { transition: opacity .4s; }
@@ -320,7 +493,7 @@ class AmpereHouseCard extends HTMLElement {
       @keyframes hc-flow { to { stroke-dashoffset: -27; } }   /* one period of the 16 11 dashes */
       @keyframes hc-data { to { stroke-dashoffset: -30; } }   /* two periods of the 9 6 dashes */
       @media (prefers-reduced-motion: reduce) {
-        .ln.flow, .data.live { animation: none; }
+        .ln.flow, .data.live, .pulse { animation: none; }
       }
     </style>`;
   }

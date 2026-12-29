@@ -74,23 +74,37 @@ def house_svg(lang: str) -> str:
         '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6fb"/><stop offset="1" stop-color="#eef6fd"/></linearGradient>'
         '<linearGradient id="earth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9a07e"/><stop offset="1" stop-color="#8f7556"/></linearGradient>'
         '<linearGradient id="pvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f4f86"/><stop offset="1" stop-color="#1b3263"/></linearGradient>'
+        # Lit module (reflecting the sun) and the night sky, used by the house card.
+        '<linearGradient id="pvlit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fb6f0"/><stop offset=".55" stop-color="#4a78c4"/><stop offset="1" stop-color="#2d5299"/></linearGradient>'
+        '<linearGradient id="skynight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16213e"/><stop offset="1" stop-color="#3a4a72"/></linearGradient>'
+        '<linearGradient id="skydusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f86"/><stop offset=".65" stop-color="#e59a6a"/><stop offset="1" stop-color="#f7c98f"/></linearGradient>'
         '<radialGradient id="sun"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ffc21a"/></radialGradient>'
         '<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#7b6347" stroke-width="2" opacity=".35"/></pattern>'
         '</defs>')
-    add(f'<rect width="{W}" height="{GROUND}" fill="url(#sky)"/>')
+    add(f'<rect id="sky-bg" width="{W}" height="{GROUND}" fill="url(#sky)"/>')
+    # Stars (night only, the house card shows them).
+    add('<g id="stars" opacity="0">' + "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#ffffff"/>' for x, y, r in (
+        (260, 70, 1.8), (320, 120, 1.2), (90, 230, 1.5), (470, 60, 1.8), (700, 90, 1.3), (880, 60, 1.6), (980, 260, 1.2),
+        (1150, 90, 1.7), (60, 80, 1.3), (560, 40, 1.1), (1110, 330, 1.4), (200, 330, 1.1))) + '</g>')
+    # Sun with rays, drawn around (0, 0) and moved to its place: here top left, in the house card along its real path.
+    # Sun and moon come before the ground, so they set behind the horizon.
+    sx, sy = 150, 140
+    add(f'<g id="sun-g" transform="translate({sx},{sy})">')
+    for k in range(12):
+        a = k * math.pi / 6
+        add(f'<line x1="{52 * math.cos(a):.1f}" y1="{52 * math.sin(a):.1f}" x2="{74 * math.cos(a):.1f}" y2="{74 * math.sin(a):.1f}" stroke="#ffb300" stroke-width="5" stroke-linecap="round"/>')
+    add('<circle cx="0" cy="0" r="42" fill="url(#sun)" stroke="#f5a400" stroke-width="2"/>')
+    add('</g>')
+    # Moon: dark disc plus the lit part (the house card draws the phase); hidden in the static picture.
+    add('<g id="moon-g" opacity="0" transform="translate(1000,120)">'
+        '<circle id="moon-disc" cx="0" cy="0" r="26" fill="#3a4152" opacity=".55"/>'
+        '<path id="moon-lit" d="M0,-26 A26,26 0 1 1 0,26 A26,26 0 1 1 0,-26 Z" fill="#f4f1d0"/></g>')
     add(f'<rect y="{GROUND}" width="{W}" height="{H - GROUND}" fill="url(#earth)"/><rect y="{GROUND}" width="{W}" height="{H - GROUND}" fill="url(#hatch)"/>')
     add(f'<rect y="{GROUND - 8}" width="{W}" height="10" fill="#7cb342"/>')
     add(f'<text class="ttl" x="24" y="40" font-size="22" font-weight="700" fill="#1d1f22">{esc(T["title"])}</text>')
-
-    # Sun with rays (top left)
-    sx, sy = 150, 140
-    for k in range(12):
-        a = k * math.pi / 6
-        add(f'<line x1="{sx + 52 * math.cos(a):.1f}" y1="{sy + 52 * math.sin(a):.1f}" x2="{sx + 74 * math.cos(a):.1f}" y2="{sy + 74 * math.sin(a):.1f}" stroke="#ffb300" stroke-width="5" stroke-linecap="round"/>')
-    add(f'<circle cx="{sx}" cy="{sy}" r="42" fill="url(#sun)" stroke="#f5a400" stroke-width="2"/>')
-    # Light beams onto the roof
-    for ex, ey in ((405, 205), (455, 250), (520, 190)):
-        add(f'<line x1="{sx + 60}" y1="{sy + 30}" x2="{ex}" y2="{ey}" stroke="#ffb300" stroke-width="2.5" stroke-dasharray="3 8" stroke-linecap="round" opacity=".85"/>')
+    # Light beams from the sun onto the roof (the house card moves their start with the sun).
+    for k, (ex, ey) in enumerate(((405, 205), (455, 250), (520, 190))):
+        add(f'<line class="beam" id="beam-{k}" x1="{sx + 60}" y1="{sy + 30}" x2="{ex}" y2="{ey}" stroke="#ffb300" stroke-width="2.5" stroke-dasharray="3 8" stroke-linecap="round" opacity=".85"/>')
 
     # Internet cloud (top right)
     cx, cy = 1040, 150
@@ -120,7 +134,12 @@ def house_svg(lang: str) -> str:
             ua, ub = u0 + (u1 - u0) * c / cols + .006, u0 + (u1 - u0) * (c + 1) / cols - .006
             va, vb = v0 + (v1 - v0) * r / rows + .02, v0 + (v1 - v0) * (r + 1) / rows - .02
             pts = [roof_pt(ua, va), roof_pt(ub, va), roof_pt(ub, vb), roof_pt(ua, vb)]
-            add('<polygon points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts) + '" fill="url(#pvg)" stroke="#c9d6ea" stroke-width="1.6"/>')
+            n = c * rows + r          # numbered column by column, left to right (the card lights them in this order)
+            add(f'<polygon id="pv-{n}" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts) + '" fill="url(#pvg)" stroke="#c9d6ea" stroke-width="1.6"/>')
+            # Glint of the sun on the glass (shown by the house card in proportion to the PV power).
+            du = ub - ua
+            glint = [roof_pt(ua + du * .22, vb), roof_pt(ua + du * .48, vb), roof_pt(ua + du * .30, va), roof_pt(ua + du * .04, va)]
+            add(f'<polygon id="pvs-{n}" class="glint" points="' + " ".join(f"{x:.1f},{y:.1f}" for x, y in glint) + '" fill="#ffffff" opacity=".18"/>')
             # cell grid
             for k in (1, 2):
                 p1, p2 = roof_pt(ua + (ub - ua) * k / 3, va), roof_pt(ua + (ub - ua) * k / 3, vb)
@@ -151,12 +170,20 @@ def house_svg(lang: str) -> str:
         label(x + w / 2, y + h - 26, text, 13)
 
     def inv_icon(x, y, w, h):
-        add(f'<rect x="{x + w / 2 - 22}" y="{y + 14}" width="44" height="30" rx="4" fill="#ffffff" stroke="#1b7f3a" stroke-width="1.6"/>'
-            f'<path d="M{x + w / 2 - 15},{y + 29} q7,-12 15,0 t15,0" fill="none" stroke="#1b7f3a" stroke-width="2"/>')
+        # Status ring like the LED ring on the inverter front; the house card colours it.
+        cx_, cy_ = x + w / 2, y + 36
+        add(f'<circle cx="{cx_}" cy="{cy_}" r="26" fill="#ffffff" stroke="#d7dbe0" stroke-width="2"/>'
+            f'<circle id="inv-ring" cx="{cx_}" cy="{cy_}" r="26" fill="none" stroke="#43a047" stroke-width="5"/>'
+            f'<path d="M{cx_ - 14},{cy_} q7,-12 14,0 t14,0" fill="none" stroke="#1b7f3a" stroke-width="2.4" stroke-linecap="round"/>')
     def bat_icon(x, y, w, h):
-        for k in range(3):   # three modules, leaving room for a live value under them
-            yy = y + 10 + k * 15
-            add(f'<rect x="{x + 18}" y="{yy}" width="{w - 36}" height="12" rx="3" fill="#7fcf8f" stroke="#1b7f3a" stroke-width="1.3"/>')
+        # Status ring as on the inverter, with a battery inside whose fill shows the state of charge.
+        cx_, cy_ = x + w / 2, y + 36
+        add(f'<circle cx="{cx_}" cy="{cy_}" r="26" fill="#ffffff" stroke="#d7dbe0" stroke-width="2"/>'
+            f'<circle id="bat-ring" cx="{cx_}" cy="{cy_}" r="26" fill="none" stroke="#43a047" stroke-width="5"/>'
+            f'<rect x="{cx_ - 10}" y="{cy_ - 15}" width="20" height="32" rx="3" fill="#ffffff" stroke="#1b7f3a" stroke-width="1.8"/>'
+            f'<rect x="{cx_ - 4}" y="{cy_ - 19}" width="8" height="4" rx="1" fill="#1b7f3a"/>'
+            f'<rect id="bat-fill" x="{cx_ - 7}" y="{cy_ - 12 + 26 * .3:.1f}" width="14" height="{26 * .7:.1f}" rx="2" fill="#43a047" '
+            f'data-top="{cy_ - 12}" data-h="26"/>')
     def meter_icon(x, y, w, h):
         add(f'<circle cx="{x + w / 2}" cy="{y + 32}" r="18" fill="#ffffff" stroke="#5a5f66" stroke-width="1.6"/>'
             f'<rect x="{x + w / 2 - 12}" y="{y + 26}" width="24" height="9" fill="#e9ecef" stroke="#5a5f66" stroke-width="1"/>')

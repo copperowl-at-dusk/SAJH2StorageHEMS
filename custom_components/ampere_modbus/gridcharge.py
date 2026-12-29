@@ -865,4 +865,6 @@ class GridChargeController:
             "next_hold": blk(r.next_hold),
             "block_kind": r.block_kind,
             "applied_kind": self._applied_kind,
+            # Price connection for the house card: prices known and the last fetch without error.
+            "price_ok": self._price_error is None and bool(self.slots),
         }

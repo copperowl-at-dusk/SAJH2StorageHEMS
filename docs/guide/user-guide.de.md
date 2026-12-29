@@ -352,7 +352,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 | Karte | Inhalt |
 |---|---|
-| `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Tippen öffnet die Details |
+| `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
 | `ampere-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
 | `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
 | `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
@@ -692,7 +692,12 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Die Linien laufen von der PV zum Wechselrichter, beim Laden zur Batterie und beim Entladen von ihr weg.
   - Bei Einspeisung läuft die Netzlinie zum Strommast, bei Bezug zum Haus. Leitungen ohne Fluss sind blass.
   - Tippen auf ein Gerät öffnet seine Details.
-- Ablesen: Gesamtsystem-Karte, Übersichtskarte.
+  - Der Füllstand im Speichersymbol passt zum Ladezustand (grün, unter 30 % gelb, unter 15 % rot).
+  - Der Anteil heller PV-Felder entspricht ungefähr PV-Leistung ÷ installierter Leistung (bei 8 kWp und 4 kW also etwa die Hälfte).
+  - Der Ring am Wechselrichter ist im Netzbetrieb grün, im Inselbetrieb blau, bei Störung rot, sonst gelb; der Ring am Speicher folgt dem Batteriezustand.
+  - Am Hausanschluss steht „netzgekoppelt“. Fehlen die Tibber-Preise, wird die Internetleitung rot und das Schild zeigt „Tibber: keine Preise“.
+  - Die Sonne geht links auf, steht mittags oben und geht rechts unter, passend zu Sonnenauf- und -untergang am Standort. Der Mond steht, wenn er über dem Horizont ist, mit seiner aktuellen Phase am Himmel (zunehmend rechts beleuchtet). Nachts erscheinen Sterne.
+- Ablesen: Gesamtsystem-Karte, Übersichtskarte, Mondkalender (z. B. Wetter-App).
 
 ### 12.10 Notstrom (optional)
 
@@ -702,4 +707,5 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 - Erwartet:
   - Im Protokoll steht „Stromausfall – Inselbetrieb“, danach „Netz wieder da“ mit Dauer.
   - Die Übersichtskarte hinterlegt die Zeit, und die verfügbare Notstromenergie passt zum Ladezustand.
+  - In der Gesamtsystem-Karte steht am Hausanschluss „Inselbetrieb“, der Ring am Wechselrichter ist blau, und die Netzleitung ist grau („Netz getrennt“).
 - Ablesen: Aktivitätsprotokoll, Übersichtskarte, Netzladen-Karte.

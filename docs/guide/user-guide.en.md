@@ -352,7 +352,7 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 | Card | Content |
 |---|---|
-| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, tap opens the details |
+| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
 | `ampere-overview-card` | what the battery does now and why, power over time, totals, events |
 | `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
 | `ampere-shift-card` | daily decision, brake, release, history, learning progress |
@@ -692,7 +692,12 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - The lines move from the PV to the inverter, towards the battery while charging and away from it while discharging.
   - When exporting, the grid line moves towards the pylon; when importing, towards the house. Lines without flow are faded.
   - Tapping a device opens its details.
-- Where to look: whole-system card, overview card.
+  - The fill level in the battery symbol matches the state of charge (green, amber below 30 %, red below 15 %).
+  - The share of bright PV modules is about PV power ÷ installed power (with 8 kWp and 4 kW about half).
+  - The ring on the inverter is green on grid, blue in island mode, red on a fault, amber otherwise; the ring on the battery follows the battery health.
+  - The house connection shows "grid-connected". Without Tibber prices the internet line turns red and the label shows "Tibber: no prices".
+  - The sun rises on the left, stands at the top at noon and sets on the right, in line with sunrise and sunset at your location. When the moon is above the horizon it is shown with its current phase (waxing = lit on the right). At night stars appear.
+- Where to look: whole-system card, overview card, a moon calendar (e.g. a weather app).
 
 ### 12.10 Backup power (optional)
 
@@ -702,4 +707,5 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
 - Expected:
   - The log shows “Power cut – off-grid operation” and then “Grid back” with its duration.
   - The overview card marks the time, and the available backup energy matches the state of charge.
+  - In the whole-system card the house connection shows "island mode", the inverter ring is blue and the grid line is grey ("grid disconnected").
 - Where to look: activity log, overview card, grid charging card.

@@ -40,7 +40,7 @@ Alles, was den Wechselrichter verändert, **plant standardmäßig nur**: Du sieh
 
 ## Karten
 
-Ein vollständiges Dashboard mit vier Reitern (Übersicht, Parametrierung, Solarverschiebung, Wartung) liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): leeres Dashboard öffnen → ⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*, einfügen und den Entitäten-Präfix durch deinen ersetzen. Die Screenshots zeigen Demodaten.
+Die Integration legt ihr eigenes Dashboard **PV-Anlage** in der Seitenleiste an (fünf Reiter: Übersicht, Parametrierung, Solarverschiebung, Solarprognose, Wartung; vorn die Gesamtsystem-Karte). Eigene Änderungen bleiben; die Aktion `ampere_modbus.rebuild_dashboard` setzt es zurück. Dasselbe Layout liegt in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml) zum Einfügen von Hand (⋮ → *Bearbeiten* → ⋮ → *Raw-Konfigurationseditor*). Die Screenshots zeigen Demodaten.
 
 | Karte | PC | Handy |
 |---|---|---|

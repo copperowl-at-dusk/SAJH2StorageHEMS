@@ -93,7 +93,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration*, installieren, Home Assistant neu starten.
 2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → MAG-Ampere-Storage-Pro-Connect. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
-3. **Dashboard**: Inhalt von [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards einfügen. Reiter: Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung.
+3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/ampere-pv`) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
 5. **Kalender** (optional): In Home Assistant zwei lokale Kalender anlegen, z. B. „Abwesenheit“ und „Mehrbedarf“, und unter *Konfigurieren* verknüpfen.
 6. **Einschalten**: Erst das KiwiGrid-/EKD-HEMS abschalten, dann unter *Konfigurieren* → *Verbindung, Anlage und Netzladen* **Schreiben erlauben** setzen und die gewünschte Steuerung einschalten.
@@ -350,6 +350,12 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 ## 7. Karten und Dashboard
 
+**Dashboard „PV-Anlage“.** Die Integration legt es beim ersten Start selbst an und trägt es in die Seitenleiste ein. Dafür gibt es zwei Optionen unter *Konfigurieren*:
+- **Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen** (an): aus nimmt es aus der Seitenleiste; das Layout bleibt gespeichert.
+- **Dieses Dashboard nur Administratoren zeigen** (aus). Bei mehreren Anlagen gilt es, sobald es bei einer an ist.
+
+Änderst du das Dashboard selbst (Karten verschieben, Reiter ergänzen), bleibt es so, auch nach Updates. Solange du nichts änderst, übernimmt es bei einem Update das neue Layout. Die Aktion **Dashboard neu aufbauen** (`ampere_modbus.rebuild_dashboard`, nur Administratoren) setzt es bewusst auf das Layout der installierten Version zurück. Es erscheint nicht in der Liste unter Einstellungen → Dashboards, weil die Integration es selbst verwaltet. Hast du das Dashboard früher von Hand eingefügt, kannst du das alte löschen oder die Option ausschalten.
+
 | Karte | Inhalt |
 |---|---|
 | `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
@@ -468,6 +474,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 | FT-24 | Solarprognose: Quellen, Messung, Gewichte | mittel | offen |
 | FT-25 | Inselbetrieb erkennen (nur mit sicherem Verfahren) | niedrig | offen |
 | FT-26 | Gesamtsystem-Karte: Werte und Flussrichtung | mittel | offen |
+| FT-27 | Dashboard „PV-Anlage“ wird automatisch angelegt | hoch | offen |
 
 ### 12.2 Grundlagen
 
@@ -698,6 +705,20 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Am Hausanschluss steht „netzgekoppelt“. Fehlen die Tibber-Preise, wird die Internetleitung rot und das Schild zeigt „Tibber: keine Preise“.
   - Die Sonne geht links auf, steht mittags oben und geht rechts unter, passend zu Sonnenauf- und -untergang am Standort. Der Mond steht, wenn er über dem Horizont ist, mit seiner aktuellen Phase am Himmel (zunehmend rechts beleuchtet). Nachts erscheinen Sterne.
 - Ablesen: Gesamtsystem-Karte, Übersichtskarte, Mondkalender (z. B. Wetter-App).
+
+**FT-27 Dashboard „PV-Anlage“ wird automatisch angelegt**
+- Ziel: Das Dashboard kommt von selbst, und eigene Änderungen bleiben erhalten.
+- Schritte:
+  1. Update einspielen und Home Assistant neu starten.
+  2. In der Seitenleiste „PV-Anlage“ öffnen.
+  3. Eine Kleinigkeit ändern (z. B. eine Karte verschieben), speichern, Home Assistant neu starten.
+  4. Optional: Unter *Konfigurieren* „Dieses Dashboard nur Administratoren zeigen“ einschalten und mit einem Benutzer ohne Admin-Rechte nachsehen.
+- Erwartet:
+  - „PV-Anlage“ steht in der Seitenleiste, mit fünf Reitern und der Gesamtsystem-Karte vorn.
+  - Die Änderung aus Schritt 3 ist nach dem Neustart noch da.
+  - Mit „nur Administratoren“ sieht ein normaler Benutzer das Dashboard nicht.
+  - Die Aktion „Dashboard neu aufbauen“ (Entwicklerwerkzeuge → Aktionen) stellt das Auslieferungslayout wieder her.
+- Ablesen: Seitenleiste, Protokoll (Einträge „Dashboard ampere-pv …“).
 
 ### 12.10 Notstrom (optional)
 

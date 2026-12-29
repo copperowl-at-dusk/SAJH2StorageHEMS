@@ -21,6 +21,8 @@
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
+          "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
+          "dashboard_admin_only": "仅向管理员显示该仪表板",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）",
@@ -68,6 +70,8 @@
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（可写专家寄存器）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
+          "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
+          "dashboard_admin_only": "仅向管理员显示该仪表板",
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）",
@@ -803,6 +807,10 @@
           "description": "预测模型的名称。"
         }
       }
+    },
+    "rebuild_dashboard": {
+      "name": "重建仪表板",
+      "description": "将“光伏系统”仪表板恢复为此版本的布局。手动所做的更改将丢失。仅限管理员。"
     }
   },
   "issues": {
@@ -812,6 +820,9 @@
     }
   },
   "exceptions": {
+    "dashboard_off": {
+      "message": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /ampere-pv）。"
+    },
     "write_disabled": {
       "message": "集成选项中已禁用写入。"
     },

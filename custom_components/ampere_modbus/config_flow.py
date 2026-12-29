@@ -21,6 +21,10 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_WRITE_ADMIN_ONLY,
+    CONF_DASHBOARD,
+    CONF_DASHBOARD_ADMIN,
+    DEFAULT_DASHBOARD,
+    DEFAULT_DASHBOARD_ADMIN,
     DEFAULT_WRITE_ADMIN_ONLY,
     CONF_UNIT,
     DEFAULT_NAME,
@@ -179,6 +183,15 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_WRITE_ADMIN_ONLY,
                 default=defaults.get(CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY),
             ): cv.boolean,
+            # Own dashboard "PV-Anlage" in the sidebar (created and kept up to date by the integration)
+            vol.Optional(
+                CONF_DASHBOARD,
+                default=defaults.get(CONF_DASHBOARD, DEFAULT_DASHBOARD),
+            ): cv.boolean,
+            vol.Optional(
+                CONF_DASHBOARD_ADMIN,
+                default=defaults.get(CONF_DASHBOARD_ADMIN, DEFAULT_DASHBOARD_ADMIN),
+            ): cv.boolean,
 
             # Grid charging (prices from the Tibber integration, optional PV forecast)
             vol.Optional(
@@ -260,6 +273,8 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         (CONF_WRITE_ENABLED, DEFAULT_WRITE_ENABLED),
         (CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
         (CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY),
+        (CONF_DASHBOARD, DEFAULT_DASHBOARD),
+        (CONF_DASHBOARD_ADMIN, DEFAULT_DASHBOARD_ADMIN),
     ):
         normalized[key] = bool(normalized.get(key, default))
 

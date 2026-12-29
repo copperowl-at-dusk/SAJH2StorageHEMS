@@ -92,6 +92,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "充电功率上限已被外部修改为 {pct} %——保留该值，限制已结束。",
         "ja": "充電電力の上限が外部で {pct} % に変更されました。この値を維持し、抑制を終了しました。",
     },
+    "dashboard_off": {
+        "de": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /ampere-pv).",
+        "en": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /ampere-pv).",
+        "zh-Hans": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /ampere-pv）。",
+        "ja": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /ampere-pv を使用しています）。",
+    },
     "admin_only": {
         "de": "Nur Administratoren dürfen Einstellungen ändern, die in den Wechselrichter schreiben (Option „Schreiben nur durch Administratoren“).",
         "en": "Only administrators may change settings that write to the inverter (option \"Writes only by administrators\").",
@@ -528,7 +534,7 @@ def t(language: str, key: str, /, **params: Any) -> str:
 # Texts that are also raised as errors; tools/build_translations.py copies them
 # into the "exceptions" section so the frontend shows them in the viewer's language.
 EXCEPTION_KEYS = (
-    "write_disabled", "invalid_value", "modbus_write_error", "expert_only", "register_locked",
+    "dashboard_off", "write_disabled", "invalid_value", "modbus_write_error", "expert_only", "register_locked",
     "comm_paused", "admin_only", "value_not_finite", "write_budget", "verify_failed", "soc_rule_upper", "soc_rule_ongrid", "clock_read_failed",
     "fc_start_missing", "fc_start_tz", "fc_start_future", "fc_step", "fc_list", "fc_too_many",
     "fc_not_number", "fc_range", "fc_nothing", "fc_no_system",

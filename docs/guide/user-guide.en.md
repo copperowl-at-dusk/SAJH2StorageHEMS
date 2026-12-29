@@ -93,7 +93,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` as *Integration*, install, restart Home Assistant.
 2. **Set up**: Settings → Devices & services → *Add integration* → MAG-Ampere-Storage-Pro-Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
-3. **Dashboard**: paste [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) into the raw configuration editor of an empty dashboard. Tabs: Übersicht (overview) · Parametrierung (settings) · Solarverschiebung (solar shift) · Solarprognose (solar forecast) · Wartung (maintenance).
+3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
 6. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
@@ -350,6 +350,12 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 ## 7. Cards and dashboard
 
+**Dashboard "PV system".** The integration creates it on the first start and adds it to the sidebar. Two options under *Configure*:
+- **Create dashboard "PV system" in the sidebar automatically** (on): off takes it out of the sidebar; the layout stays saved.
+- **Show that dashboard to administrators only** (off). With several systems it applies as soon as one has it on.
+
+If you change the dashboard yourself (move cards, add tabs), it stays that way, also after updates. As long as you change nothing, an update brings the new layout. The action **Rebuild dashboard** (`ampere_modbus.rebuild_dashboard`, administrators only) sets it back to the layout of the installed version on purpose. It does not appear in the list under Settings → Dashboards, because the integration manages it. If you pasted the dashboard by hand earlier, delete the old one or switch the option off.
+
 | Card | Content |
 |---|---|
 | `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
@@ -468,6 +474,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
 | FT-24 | Solar forecast: sources, measurement, weights | medium | open |
 | FT-25 | Detect island mode (safe procedure only) | low | open |
 | FT-26 | Whole-system card: values and flow direction | medium | open |
+| FT-27 | Dashboard "PV system" is created automatically | high | open |
 
 ### 12.2 Basics
 
@@ -698,6 +705,20 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - The house connection shows "grid-connected". Without Tibber prices the internet line turns red and the label shows "Tibber: no prices".
   - The sun rises on the left, stands at the top at noon and sets on the right, in line with sunrise and sunset at your location. When the moon is above the horizon it is shown with its current phase (waxing = lit on the right). At night stars appear.
 - Where to look: whole-system card, overview card, a moon calendar (e.g. a weather app).
+
+**FT-27 Dashboard "PV system" is created automatically**
+- Goal: the dashboard comes by itself, and your own changes are kept.
+- Steps:
+  1. Install the update and restart Home Assistant.
+  2. Open "PV system" in the sidebar.
+  3. Change something small (e.g. move a card), save, restart Home Assistant.
+  4. Optional: under *Configure* switch on "Show that dashboard to administrators only" and check with a user without admin rights.
+- Expected:
+  - "PV system" is in the sidebar, with five tabs and the whole-system card first.
+  - The change from step 3 is still there after the restart.
+  - With "administrators only" a normal user does not see the dashboard.
+  - The action "Rebuild dashboard" (Developer tools → Actions) brings back the shipped layout.
+- Where to look: sidebar, log (entries "Dashboard ampere-pv …").
 
 ### 12.10 Backup power (optional)
 

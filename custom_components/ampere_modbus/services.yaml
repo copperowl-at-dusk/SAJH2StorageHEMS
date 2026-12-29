@@ -34,3 +34,5 @@ set_forecast:
       example: "Prognosemodell v1"
       selector:
         text:
+
+rebuild_dashboard:

@@ -21,6 +21,8 @@
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (expert registers writable)",
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
+          "dashboard_auto": "Create dashboard \"PV system\" in the sidebar automatically",
+          "dashboard_admin_only": "Show that dashboard to administrators only",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)",
@@ -68,6 +70,8 @@
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (expert registers writable)",
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
+          "dashboard_auto": "Create dashboard \"PV system\" in the sidebar automatically",
+          "dashboard_admin_only": "Show that dashboard to administrators only",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)",
@@ -803,6 +807,10 @@
           "description": "Name of the forecast model."
         }
       }
+    },
+    "rebuild_dashboard": {
+      "name": "Rebuild dashboard",
+      "description": "Sets the dashboard \"PV system\" back to the layout of this version. Changes made by hand are lost. Administrators only."
     }
   },
   "issues": {
@@ -812,6 +820,9 @@
     }
   },
   "exceptions": {
+    "dashboard_off": {
+      "message": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /ampere-pv)."
+    },
     "write_disabled": {
       "message": "Writing is disabled in the integration options."
     },

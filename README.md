@@ -40,7 +40,7 @@ Everything that changes the inverter is **planning-only by default**: you see wh
 
 ## Cards
 
-A complete dashboard with four tabs (overview, settings, solar shift, maintenance) is kept in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml): open an empty dashboard → ⋮ → *Edit* → ⋮ → *Raw configuration editor*, paste it and replace the entity prefix with yours. Screenshots use demo data.
+The integration creates its own dashboard **PV system** in the sidebar (five tabs: overview, settings, solar shift, solar forecast, maintenance; the whole-system card first). Changes you make stay; the action `ampere_modbus.rebuild_dashboard` sets it back. The same layout is in [`dashboards/pv-anlage.yaml`](dashboards/pv-anlage.yaml) for pasting by hand (⋮ → *Edit* → ⋮ → *Raw configuration editor*). Screenshots use demo data.
 
 | Card | Desktop | Phone |
 |---|---|---|

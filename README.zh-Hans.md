@@ -294,6 +294,6 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 ## 许可与致谢
 
-[MIT 许可证](LICENSE)。基于 [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus)；SOC 保护规则参考了 [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus) 的社区文档。
+[MIT 许可证](LICENSE)；所用作品和数据来源的声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。基于 [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus)；SOC 保护规则参考了 [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus) 的社区文档。
 
 这是一个社区集成，并非 Home Assistant、SAJ、Ampere 或 EKD 的官方产品。写入逆变器可能会改变电站的运行方式——请自行承担风险，在理解其影响之前请保持写入关闭。

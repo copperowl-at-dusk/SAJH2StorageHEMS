@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.4.0b2. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.4.0b3. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)

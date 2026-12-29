@@ -2,7 +2,7 @@
 
 # User guide MAG SAJ H2 Storage Connect
 
-Version 2.5.0b2. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.0.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -412,7 +412,9 @@ Planned (see [dev_strategy.md](../../dev_strategy.md)):
 - Automatic backup reserve that sets 0x3644 itself from dark doldrums and night need.
 - Residual-error analysis of the solar forecast with hints on systematic errors; a neural network after about 60 days of data (with its own learning progress).
 - Own day-ahead price forecast beyond the known Tibber prices (up to about +48 h), based on wind, solar and load forecasts. This lets the plan see expensive hours earlier.
+- EEBUS interface to the control box: the integration receives the power limits of the grid operator (consumption under § 14a EnWG, feed-in under § 9 EEG) with heartbeat and failsafe and caps grid charging and feed-in accordingly. Pairing in the setup wizard.
 - Controllable consumers under § 14a EnWG and mixed-storage billing (MiSpeL) to replace the EKD HEMS.
+- Full independence from the original code: write the connection handling anew, after the runtime test of 3.0.0.
 
 ---
 

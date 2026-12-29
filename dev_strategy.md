@@ -1,6 +1,6 @@
 # Development strategy – MAG SAJ H2 Storage Connect
 
-Status: 2.5.0b2 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 3.0.0, first stable release (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -21,9 +21,14 @@ Status: 2.5.0b2 (December 2026). This document covers where the integration stan
 | Inverter feedback (grid/island, app mode, written limits confirmed) | done (2.2.0b3) |
 | Hardening (safe restore, backoff, write budget, admin-only writes, input checks) | done (2.3.0b1) |
 | Fill a raised reserve, hold the charge in cheap hours, higher-demand calendar | done (2.4.0b1), field tests FT-10 … FT-18, FT-22 open |
+| Whole-system card, own dashboard created by the integration, own icon | done (2.4.0b2–b4) |
+| Main sensors written anew from the SAJ protocol (independent of the original dboeni code) | done (2.5.0b1); setup only through the wizard, host check (2.5.0b2) |
+| Status and time for every SOC limit in the inverter feedback | done (3.0.0) |
+| Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), first development step after the runtime test of 3.0.0 |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
-| §14a EnWG controllable consumption device | planned |
+| §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
+| EEBUS interface (control box: LPC/LPP, heartbeat, failsafe) | planned (3.8); test counterpart ControlBox-Emulation |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |
 | Replacement of the KiwiGrid/EKD HEMS | goal |
 
@@ -128,7 +133,7 @@ The day-ahead auction closes at 12:00 CET and publishes around 13:00. So prices 
 Since 2024 the grid operator may temporarily reduce the grid draw of controllable consumption devices (including batteries charging from the grid), but not below a guaranteed minimum power. The integration must react to this correctly.
 
 **Steps**
-1. Receive a control signal: control box, smart meter gateway or a Home Assistant entity.
+1. Receive a control signal: control box through EEBUS (3.8), smart meter gateway or a Home Assistant entity.
 2. Cap the grid-side charge power of the battery to the permitted minimum while the signal is active.
 3. Record every control event: start, end and effective power, as evidence.
 4. Give §14a priority over price- and solar-based strategies.
@@ -152,6 +157,58 @@ When Parts 3, §14a and MiSpeL are field-proven, the integration takes over all 
 - the reserve
 
 After that, the old HEMS can be switched off. Until then, coexistence (principle 4) stays mandatory.
+
+### 3.8 EEBUS interface (control box)
+
+**Goal**
+The integration acts as the EEBUS counterpart of a control box (Steuerbox). It receives the limits of the grid operator and turns them into limits for the battery: consumption limits (§14a EnWG) and production limits (§9 EEG).
+
+**How it works**
+- **Role:** controllable system with the use cases LPC (limitation of power consumption) and LPP (limitation of power production).
+- **Stack:** SHIP (TLS, discovery in the local network, WebSocket) and SPINE (data model), written in pure Python without third-party libraries, like the Modbus client.
+- **Sign conventions:**
+  - consumption limit positive in W
+  - production limit negative or 0
+  - failsafe value of the production limit positive
+- **Heartbeat and failsafe:**
+  - heartbeat at most every 60 s
+  - failsafe after 120 s without heartbeat; it lasts 2–24 h
+  - after a failsafe, the device needs a heartbeat first, then a new limit
+- **Pairing:** in the setup wizard (SKI, trust both sides), no YAML.
+- **Effect on the battery:** grid charge power is capped while a consumption limit is active (with the guaranteed minimum power of §14a). Feed-in is capped while a production limit is active. Every event goes into the activity log as evidence.
+
+**Steps**
+1. SHIP connection, pairing in the wizard, heartbeat.
+2. LPC: receive limits, failsafe, effect on grid charging.
+3. LPP: production limit, effect on feed-in (0x365A/0x3650).
+4. Tests against the own reference control box (ControlBox-Emulation) and, if available, against a real control box.
+
+**Rules**
+- No texts, schemas, examples or test tables from the EEBUS documents go into the public repository; only own code and references to document, version and section.
+- §14a and EEBUS limits have priority over price and solar strategies.
+
+### 3.9 Independence from the original code (dboeni)
+
+**Status (3.0.0):** 47 distinct short lines are still the same as in the original integration (15 of them imports). Main sensors, status and fault texts, read functions, YAML schema, host check and class names are written anew.
+
+**What remains**
+
+| Part | Where | Plan |
+|---|---|---|
+| Connection handling (close, reconnect, locks, error message) | `hub.py` | write anew after the runtime test of 3.0.0 (see steps below), with the same before/after check (snapshot, migration check), coexistence with other Modbus clients must stay intact |
+| Home Assistant patterns (imports, `async_show_form`, `super().__init__`, …) | everywhere | stay: the same in every integration |
+| Domain `ampere_modbus` | everywhere | stays: a change would break every installation. The own icon (`brand/`) replaces the brands icon from Home Assistant 2026.3 |
+| Sensor keys (`batterypercent`, `dailypvgeneration`, …) | sensors | stay: entity IDs and history depend on them; technical identifiers |
+| Credit (`LICENSE`, `THIRD_PARTY_NOTICES.md`, README) | docs | stays: earlier versions contain the code; credit for the start |
+
+**Steps for `hub.py` (next development session)**
+1. Record the behaviour of 3.0.0 at runtime: reconnects, timeouts, read errors, coexistence with the KiwiGrid/EKD HEMS (log and field tests).
+2. Write the connection layer anew in its own module: one connection object with open, close, reconnect with backoff, one lock for reads and writes, own error texts in `i18n`.
+3. `hub.py` keeps only scheduling, read steps and writes; it calls the new connection layer.
+4. Check before and after: snapshot (all entities and values), migration check (entity IDs, history), write tests, 24 h runtime next to the HEMS.
+5. Measure the overlap with the original again; update `THIRD_PARTY_NOTICES.md` and this section.
+
+**Done when** only imports, Home Assistant patterns, the domain and the sensor keys are left in common.
 
 ## 4. Release process
 

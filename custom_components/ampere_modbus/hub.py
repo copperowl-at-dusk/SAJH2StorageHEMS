@@ -165,6 +165,8 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
         _t0 = time.monotonic()
         # Recent write times per register (write budget) and the registers already warned about.
         self._write_times: dict[str, list[float]] = {}
+        # Last write per register that the inverter confirmed by read-back: key -> (UTC time, value).
+        self.confirmed_writes: dict[str, tuple[datetime, Any]] = {}
         self._budget_warned: set[str] = set()
         # Writes in progress per register key (coalescing, see async_write_value).
         self._write_active: set[str] = set()
@@ -777,6 +779,7 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
                 for i, w in enumerate(back):
                     self._raw_words[reg.address + i] = w
                 new_value = decode_reg(reg, back)
+                self.confirmed_writes[key] = (datetime.now(timezone.utc).replace(microsecond=0), new_value)
                 data = dict(self.data or {})
                 data[key] = new_value
                 # update the partner field in the same register (weekdays/power)

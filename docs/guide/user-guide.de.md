@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch MAG SAJ H2 Storage Connect
 
-Stand: Version 2.5.0b2. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.0.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -412,7 +412,9 @@ Geplant (siehe [dev_strategy.md](../../dev_strategy.md)):
 - Automatische Backup-Reserve, die 0x3644 aus Dunkelflaute und Nachtbedarf selbst setzt.
 - Restfehler-Analyse der Solarprognose mit Hinweisen auf systematische Fehler; ein neuronales Netz nach etwa 60 Tagen Daten (mit eigenem Lernstand).
 - Eigene Börsenpreis-Prognose über die bekannten Tibber-Preise hinaus (bis etwa +48 h) aus Wind-, Solar- und Lastprognosen. So erkennt die Planung drohende teure Stunden früher.
+- EEBUS-Schnittstelle zur Steuerbox: Die Integration empfängt Leistungsgrenzen des Netzbetreibers (Bezug nach § 14a EnWG, Einspeisung nach § 9 EEG) mit Heartbeat und Failsafe und begrenzt danach Netzladen und Einspeisung. Kopplung im Einrichtungsassistenten.
 - Steuerbare Verbrauchseinrichtungen nach § 14a EnWG und Abrechnung gemischter Speicher (MiSpeL) als Ablösung des EKD-HEMS.
+- Vollständige Unabhängigkeit vom ursprünglichen Code: die Verbindungsverwaltung neu schreiben, nach dem Laufzeittest von 3.0.0.
 
 ---
 

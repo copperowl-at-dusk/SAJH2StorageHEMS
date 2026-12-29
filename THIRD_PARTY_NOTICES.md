@@ -1,6 +1,6 @@
 # Third-party notices
 
-MAG-Ampere-Storage-Pro-Connect is published under the [MIT License](LICENSE). It contains or is derived from the works below. Their notices must stay with every copy.
+MAG SAJ H2 Storage Connect is published under the [MIT License](LICENSE). It contains or is derived from the works below. Their notices must stay with every copy.
 
 ## home-assistant-ampere-storage-pro-modbus (dboeni)
 
@@ -104,6 +104,9 @@ These services are requested at run time; no data of theirs is part of this repo
 
 The integration icon in `custom_components/ampere_modbus/brand/` (house with PV roof and battery) is an own drawing for this project, under the MIT License of this repository; the SVG sources are in `tools/brand/`. It uses no logo of another company.
 
-## Names
+## Names and hardware
 
-SAJ, Ampere, EKD, KiwiGrid, Tibber, Home Assistant and other names belong to their owners. They are used only to describe compatibility. This project is not affiliated with them.
+- **SAJ** – Guangzhou Sanjing Electric Co., Ltd., Guangzhou, China – makes the H2 hybrid inverters, the B2 high-voltage batteries and the HS2 all-in-one system this integration talks to.
+- **Ampere.StoragePro** (also written Ampere Storage Pro) is a storage system sold by **Energiekonzepte Deutschland GmbH (EKD)**, Leipzig; its datasheets name **AMPERE German Electric Innovation GmbH**, Taucha. Insolvency proceedings over EKD were opened on 1 December 2026 (Amtsgericht Leipzig), and EKD has ceased business. According to community reports and matching datasheet values, the version with an SAJ H2 inverter and B2 battery works with this integration; no EKD datasheet names SAJ. The older **Ampere.Storage** (made by SolarMax) is different hardware and is not supported. The datasheet values of the newer Ampere.StoragePro E3 do not match H2 and B2; check its type plate.
+
+SAJ, Ampere, Ampere.StoragePro, EKD, KiwiGrid, Tibber, Home Assistant and other names belong to their owners. They are used only to describe compatibility. This project is not affiliated with, endorsed by or supported by any of them.

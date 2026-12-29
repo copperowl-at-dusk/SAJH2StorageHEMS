@@ -1,8 +1,8 @@
 **English** · [Deutsch](user-guide.de.md) · [简体中文](user-guide.zh-Hans.md)
 
-# User guide MAG-Ampere-Storage-Pro-Connect
+# User guide MAG SAJ H2 Storage Connect
 
-Version 2.4.0b4. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.4.0b5. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -24,7 +24,7 @@ Version 2.4.0b4. This guide describes the whole system: what it does, how it dec
 
 | Question | Answer |
 |---|---|
-| What is it? | A local Home Assistant integration for Ampere Storage Pro / SAJ H2 / SAJ HS2 hybrid inverters with a battery. It talks to the inverter directly over Modbus TCP – no cloud, no third-party libraries. |
+| What is it? | A local Home Assistant integration for SAJ H2 hybrid inverters with the SAJ high-voltage battery B2 and the SAJ all-in-one system HS2. It also works with the Ampere.StoragePro (Ampere Storage Pro) storage system in the version with an SAJ inverter; it was sold by Energiekonzepte Deutschland (EKD), which ceased business after insolvency proceedings were opened on 1 December 2026. The older Ampere.Storage (SolarMax) does not fit. It talks to the inverter directly over Modbus TCP – no cloud, no third-party libraries. |
 | What does it read? | All registers of the SAJ H2 protocol: PV, battery, grid, meters, settings (about 450 entities, most of them disabled by default). |
 | What does it decide? | **Grid charging** at cheap prices, **filling the reserve** after it was raised, **holding** the charge in cheap hours, **solar shift** into the midday peak, **backup reserve** for power cuts. |
 | What does it learn? | Daily balance and consumption profile from the long-term statistics, the extra demand of parties and their preparation from the calendar, the quality of each solar forecast source, the effective peak power of your PV plant, the best moment for the solar shift. |
@@ -91,8 +91,8 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 ## 3. Getting started
 
-1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` as *Integration*, install, restart Home Assistant.
-2. **Set up**: Settings → Devices & services → *Add integration* → MAG-Ampere-Storage-Pro-Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
+1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect` as *Integration*, install, restart Home Assistant.
+2. **Set up**: Settings → Devices & services → *Add integration* → MAG SAJ H2 Storage Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
 3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
@@ -239,7 +239,7 @@ The options open as a menu with three parts; each is saved on its own.
 
 | Setting | Effect | Default |
 |---|---|---|
-| Name | device name and prefix of the entity names | Ampere.StoragePro |
+| Name | device name and prefix of the entity names | SAJ H2 |
 | IP address, Modbus TCP port, unit ID | connection to the inverter | –, 502, 2 |
 | Polling interval | seconds between two polls; shorter = faster but more load | 15 s |
 | Battery nominal capacity | used when the inverter reports no capacity | 16 kWh |

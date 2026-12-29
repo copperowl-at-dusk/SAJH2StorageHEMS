@@ -1,4 +1,4 @@
-"""The Ampere Storage Pro Modbus integration (MAG-Ampere-Storage-Pro-Connect).
+"""The SAJ H2 Modbus integration (MAG SAJ H2 Storage Connect).
 
 Setup order per config entry: hub (Modbus polling) → forecast input → daily
 balance → backup reserve → grid charging → solar shift → entity platforms.
@@ -150,7 +150,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Set up the Ampere Storage Pro Modbus component."""
+    """Set up the SAJ H2 Modbus component."""
     hass.data.setdefault(DOMAIN, {})
     await _async_register_card(hass)
     async_register_services(hass)
@@ -167,7 +167,7 @@ def _clamp_int(value, default: int, lo: int, hi: int) -> int:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up an Ampere Storage Pro Modbus config entry."""
+    """Set up an SAJ H2 Modbus config entry."""
     hass.data.setdefault(DOMAIN, {})
 
     # Connection settings from the config entry.
@@ -332,7 +332,7 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload an Ampere Storage Pro Modbus config entry."""
+    """Unload an SAJ H2 Modbus config entry."""
     hub = _get_hub(hass, entry)
     # Controllers first: they restore inverter values they changed (needs the hub).
     shift = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shift")
@@ -379,7 +379,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle removal of an Ampere Storage Pro Modbus config entry.
+    """Handle removal of an SAJ H2 Modbus config entry.
 
     This is called when the config entry is removed from Home Assistant.
     It makes sure that the Modbus hub is shut down and stale runtime data is

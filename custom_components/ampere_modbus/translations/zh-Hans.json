@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "AmpereStorage.Pro 设置",
+        "title": "SAJ H2 储能设置",
         "data": {
           "host": "IP 地址",
           "name": "名称",
@@ -41,7 +41,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "AmpereStorage.Pro 设置",
+        "title": "SAJ H2 储能设置",
         "description": "选择要设置的内容。每部分单独保存，因此可以逐个添加预测数据源。",
         "menu_options": {
           "general": "连接、电站和电网充电",

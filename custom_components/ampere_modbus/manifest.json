@@ -1,6 +1,6 @@
 {
   "domain": "ampere_modbus",
-  "name": "MAG-Ampere-Storage-Pro-Connect",
+  "name": "MAG SAJ H2 Storage Connect",
   "after_dependencies": [
     "recorder"
   ],
@@ -12,10 +12,10 @@
     "frontend",
     "http"
   ],
-  "documentation": "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/docs/guide/user-guide.en.md",
+  "documentation": "https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/docs/guide/user-guide.en.md",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/issues",
+  "issue_tracker": "https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/issues",
   "requirements": [],
-  "version": "2.4.0b4"
+  "version": "2.4.0b5"
 }

@@ -45,7 +45,7 @@ L = {  # labels per language
         "f_o3": "Entladegrenze netzparallel|0x3644 (%)", "f_o4": "Sensoren · Karten|Aktivitätsprotokoll",
         "t_blocks": "Blockschaltbild: Was mit wem spricht",
         "t_flow": "Architektur: Eingangsgrößen → Verarbeitung → Ausgangsgrößen",
-        "inv": "Wechselrichter + Batterie|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|Port 502, Unit 2",
+        "inv": "Wechselrichter + Batterie|SAJ H2 + B2", "modbus": "Modbus TCP|Port 502, Unit 2",
         "hub": "Hub|Lesen · Schreiben · Schutzregeln", "tibber": "Tibber|Strompreise", "rec": "Recorder|Langzeitstatistik",
         "cal": "Kalender|Abwesenheit, Mehrbedarfe", "wx": "Open-Meteo · Forecast.Solar|Solcast · Satellit", "ext": "Externes Modell|set_forecast",
         "gc": "Netzladen", "sh": "Solarverschiebung", "bal": "Tagesbilanz", "res": "Backup-Reserve", "sol": "Solarprognose",
@@ -71,7 +71,7 @@ L = {  # labels per language
         "f_o3": "On-grid discharge limit|0x3644 (%)", "f_o4": "Sensors · cards|activity log",
         "t_blocks": "Block diagram: who talks to whom",
         "t_flow": "Architecture: inputs → processing → outputs",
-        "inv": "Inverter + battery|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|port 502, unit 2",
+        "inv": "Inverter + battery|SAJ H2 + B2", "modbus": "Modbus TCP|port 502, unit 2",
         "hub": "Hub|read · write · protective rules", "tibber": "Tibber|electricity prices", "rec": "Recorder|long-term statistics",
         "cal": "Calendars|absence, higher demand", "wx": "Open-Meteo · Forecast.Solar|Solcast · satellite", "ext": "External model|set_forecast",
         "gc": "Grid charging", "sh": "Solar shift", "bal": "Daily balance", "res": "Backup reserve", "sol": "Solar forecast",
@@ -97,7 +97,7 @@ L = {  # labels per language
         "f_o3": "并网放电下限|0x3644（%）", "f_o4": "传感器 · 卡片|活动日志",
         "t_blocks": "系统框图：谁与谁通信",
         "t_flow": "架构：输入量 → 处理 → 输出量",
-        "inv": "逆变器 + 电池|SAJ H2 / Ampere Storage Pro", "modbus": "Modbus TCP|端口 502，从站 2",
+        "inv": "逆变器 + 电池|SAJ H2 + B2", "modbus": "Modbus TCP|端口 502，从站 2",
         "hub": "Hub|读取 · 写入 · 保护规则", "tibber": "Tibber|电价", "rec": "Recorder|长期统计",
         "cal": "日历|外出、高用电", "wx": "Open-Meteo · Forecast.Solar|Solcast · 卫星", "ext": "外部模型|set_forecast",
         "gc": "电网充电", "sh": "光伏充电延后", "bal": "每日平衡", "res": "备用电量", "sol": "光伏预测",
@@ -338,7 +338,7 @@ def _href(href: str) -> str:
     if m:
         return f"{m.group(1)}.html{m.group(2) or ''}"
     if href.startswith("../../"):
-        return "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/" + href[6:]
+        return "https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/" + href[6:]
     return _safe(href)
 
 

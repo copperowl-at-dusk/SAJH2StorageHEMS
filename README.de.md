@@ -1,8 +1,8 @@
 [English](README.md) · **Deutsch** · [简体中文](README.zh-Hans.md)
 
-# MAG-Ampere-Storage-Pro-Connect
+# MAG SAJ H2 Storage Connect
 
-Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pro / SAJ H2 / SAJ HS2** mit Batteriespeicher, über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken.
+Lokale Home-Assistant-Integration für **SAJ-Hybrid-Wechselrichter der Serie H2** mit SAJ-Hochvoltakku **B2** und das SAJ-All-in-One-System **HS2** (gleiche Akkumodule), über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken. Sie funktioniert auch mit dem Speicher **Ampere.StoragePro (Ampere Storage Pro)** in der Ausführung mit SAJ-Wechselrichter. Verkauft hat ihn Energiekonzepte Deutschland (EKD, Leipzig); EKD hat nach Eröffnung des Insolvenzverfahrens am 1. Dezember 2026 den Geschäftsbetrieb eingestellt. Die Integration läuft lokal und braucht keinen Dienst des Anbieters.
 
 ![Schaubild](docs/images/system-house.de.svg)
 
@@ -68,15 +68,16 @@ title: Netzladen                       #           ampere-balance-card, ampere-b
 ## Voraussetzungen
 
 - Home Assistant 2025.1 oder neuer (Testumgebung 2026.2; im täglichen Einsatz auf der aktuellen Version).
-- Wechselrichter Ampere Storage Pro / SAJ H2 oder HS2, per Modbus TCP erreichbar (Port 502, Unit-ID meist 2) – direkt oder über das SAJ-Kommunikationsmodul.
+- SAJ-Wechselrichter H2 oder HS2 (auch im Ampere.StoragePro), per Modbus TCP erreichbar (Port 502, Unit-ID meist 2) – direkt oder über das SAJ-Kommunikationsmodul.
+- Nicht jeder Ampere-Speicher ist SAJ-Technik: Der ältere **Ampere.Storage** (Hersteller SolarMax) wird nicht unterstützt. Beim neueren Ampere.StoragePro E3 passen die Datenblattwerte nicht zu H2 und B2; hier auf dem Typenschild prüfen, ob ein SAJ-Wechselrichter verbaut ist.
 - Optional: die **Tibber**-Integration (Preise fürs Netzladen), ein Kalender für Abwesenheiten (z. B. *Lokaler Kalender*), ein PV-Prognose-Sensor oder ein eigenes Prognosemodell.
 - Keine Python-Pakete: Modbus-Client und gesamte Logik nutzen nur die Python-Standardbibliothek.
 
 ## Installation
 
 **Marketplace (früher HACS)**
-1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration* hinzufügen.
-2. *MAG-Ampere-Storage-Pro-Connect* installieren (für Betas beim Herunterladen die Beta-Version wählen).
+1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect` als *Integration* hinzufügen.
+2. *MAG SAJ H2 Storage Connect* installieren (für Betas beim Herunterladen die Beta-Version wählen).
 3. Home Assistant neu starten.
 
 **Manuell**: `custom_components/ampere_modbus` nach `<config>/custom_components/ampere_modbus` kopieren und neu starten.
@@ -85,11 +86,11 @@ Nach einem Update den Browser einmal neu laden und in den Einstellungen der Comp
 
 ## Einrichtung
 
-Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampere-Storage-Pro-Connect**. Dieselben Felder gibt es später unter *Konfigurieren*.
+Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG SAJ H2 Storage Connect**. Dieselben Felder gibt es später unter *Konfigurieren*.
 
 | Feld | Bedeutung | Standard |
 |---|---|---|
-| Name | Gerätename, Präfix der Entitätsnamen | Ampere.StoragePro |
+| Name | Gerätename, Präfix der Entitätsnamen | SAJ H2 |
 | IP-Adresse, Modbus-TCP-Port, Unit-ID | Verbindung zum Wechselrichter | –, 502, 2 |
 | Abfrageintervall | Sekunden zwischen zwei Abfragen | 15 |
 | Batteriekapazität, Wechselrichterleistung | genutzt, wenn der Wechselrichter sie nicht meldet (Kapazität aus Spannung × Ah, Nennleistung) | 16 kWh, 6 kW |
@@ -296,4 +297,4 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 [MIT-Lizenz](LICENSE); Hinweise zu verwendeten Werken und Datenquellen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Basiert auf [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); die SOC-Schutzregeln folgen der Community-Dokumentation von [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
 
-Dies ist eine Community-Integration, kein offizielles Produkt von Home Assistant, SAJ, Ampere oder EKD. Schreiben auf einen Wechselrichter kann den Betrieb deiner Anlage verändern – Nutzung auf eigene Verantwortung; Schreiben erst einschalten, wenn die Wirkung klar ist.
+Dies ist eine Community-Integration, kein offizielles Produkt von Home Assistant, SAJ, Ampere German Electric Innovation oder Energiekonzepte Deutschland (EKD). Schreiben auf einen Wechselrichter kann den Betrieb deiner Anlage verändern – Nutzung auf eigene Verantwortung; Schreiben erst einschalten, wenn die Wirkung klar ist.

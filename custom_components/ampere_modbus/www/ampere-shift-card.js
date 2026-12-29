@@ -1,6 +1,6 @@
 /*
  * Ampere Shift Card – solar charge shifting (midday peak instead of morning)
- * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
+ * Part of MAG SAJ H2 Storage Connect. No third-party libraries.
  *
  * Configuration (all optional):
  *   type: custom:ampere-shift-card

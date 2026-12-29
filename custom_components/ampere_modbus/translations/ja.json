@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "AmpereStorage.Pro の設定",
+        "title": "SAJ H2 蓄電システムの設定",
         "data": {
           "host": "IP アドレス",
           "name": "名前",
@@ -41,7 +41,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "AmpereStorage.Pro の設定",
+        "title": "SAJ H2 蓄電システムの設定",
         "description": "設定する項目を選んでください。各項目は個別に保存されるため、予測ソースを 1 つずつ追加できます。",
         "menu_options": {
           "general": "接続・設備・系統充電",

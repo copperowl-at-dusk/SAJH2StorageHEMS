@@ -29,7 +29,7 @@ DEFAULT_WRITE_ENABLED = False
 DEFAULT_EXPERT_WRITE = False
 DEFAULT_EXTENDED_READ = True
 
-DEFAULT_NAME = "Ampere.StoragePro"
+DEFAULT_NAME = "SAJ H2"   # new set-ups only; existing entities keep their names
 DEFAULT_SCAN_INTERVAL = 15
 DEFAULT_PORT = 502
 DEFAULT_UNIT = 2

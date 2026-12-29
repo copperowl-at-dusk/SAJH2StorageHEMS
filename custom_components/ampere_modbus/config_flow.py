@@ -294,7 +294,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
 
 
 class AmpereModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Ampere Storage Pro Modbus config flow."""
+    """SAJ H2 Modbus config flow."""
 
     VERSION = 1
 

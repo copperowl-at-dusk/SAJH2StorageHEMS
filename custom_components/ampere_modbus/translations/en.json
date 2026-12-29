@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "AmpereStorage.Pro setup",
+        "title": "SAJ H2 storage setup",
         "data": {
           "host": "IP address",
           "name": "Name",
@@ -41,7 +41,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "AmpereStorage.Pro setup",
+        "title": "SAJ H2 storage setup",
         "description": "Choose what to set up. Each part is saved on its own, so you can add the forecast sources one at a time.",
         "menu_options": {
           "general": "Connection, plant and grid charging",

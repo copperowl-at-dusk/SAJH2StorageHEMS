@@ -4,7 +4,7 @@ MAG SAJ H2 Storage Connect is published under the [MIT License](LICENSE). It con
 
 ## home-assistant-ampere-storage-pro-modbus (dboeni)
 
-The integration started from this project; parts of it remain, mainly in `const.py`, `sensor.py` and `hub.py`.
+The integration started from this project. Since version 2.5.0 the main sensors, the status and fault tables and the read functions are written anew from the SAJ protocol (`core_values.py`); what remains in common are generic Home Assistant patterns and the sensor keys, which stay unchanged so that existing installations keep their entity IDs and history. The notice below stays for the earlier versions that contain its code, and as credit for the start.
 Source: https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus
 
 ```

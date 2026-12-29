@@ -87,7 +87,8 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         await self.inv.stop()
 
     async def test_battery_health_block(self) -> None:
-        data = await self.hub.read_modbus_battery_health_data()
+        core = importlib.import_module("ampere_modbus.core_values")
+        data = await self.hub.read_core_step((core.BMS,))
         self.assertEqual(data["battery_module_count"], 1)
         self.assertEqual(data["battery_1_soc"], 85.5)
         self.assertEqual(data["battery_1_soh"], 98.0)

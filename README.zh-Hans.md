@@ -223,7 +223,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 - **不会频繁写入**：出错后，电网充电、光伏充电延后和备用电量先等待 5 分钟，之后加倍，最长 2 小时；违反保护规则的数值只有在发生变化后才会重试。另有写入预算：每个寄存器每小时最多 20 次、每天最多 150 次。恢复原设置（关闭充电时段、恢复原模式和充电功率）永远不会被写入预算阻止。
 - **重启与重新加载**：停止、卸载和重新加载会等待正在运行的步骤，然后恢复（限制、充电时段）。
 - **预测提供方的响应** 会检查大小和合理性；迟到的 Modbus 响应不会被当作下一次请求的响应。
-- 经过验证的读取块与 1.6 版完全相同；扩展块按周期分批并限制时长，因此并行运行的 HEMS 仍能使用 Modbus。
+- 主要数值的已验证读取块保持自 1.6 版以来的地址和长度；扩展块按周期分批并限制时长，因此并行运行的 HEMS 仍能使用 Modbus。
 - 在 Home Assistant 停止或集成卸载时，控制器会恢复自己更改过的值；期间被其他系统更改过的值保持不变。
 - 荷电状态限值遵守两条保护规则：充电上限 > 并网放电下限 + 5，且并网放电下限 > 离网下限 + 5。
 
@@ -269,6 +269,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | 模块 | 作用 |
 |---|---|
 | `modbus_tcp.py` | 自研 Modbus TCP 客户端（功能码 0x03、0x06、0x10） |
+| `core_values.py` | 主要数值：读取块、换算、按 SAJ 协议的状态与故障文本（纯逻辑） |
 | `registers.py` | 寄存器表、读取块、编码/解码、SOC 规则 |
 | `hub.py` | DataUpdateCoordinator：轮询、分批扩展读取块、所有写入 |
 | `gridcharge_plan.py` · `gridcharge.py` | 电网充电计划（纯逻辑）· HA 中的控制器 |
@@ -283,7 +284,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | `legacy.py` | 升级检查旧模式文本（修复提示） |
 | `www/*.js` | 五张卡片（无第三方代码） |
 
-纯逻辑模块（`*_plan.py`、`shift.py`、`balance.py`、`reserve.py`、`forecast.py`、`registers.py`、`modbus_tcp.py`）不导入 Home Assistant，直接进行单元测试。`custom_components/` 中的代码注释为英文：每个函数都有文档字符串，每个逻辑步骤都有注释。
+纯逻辑模块（`*_plan.py`、`shift.py`、`balance.py`、`reserve.py`、`forecast.py`、`registers.py`、`core_values.py`、`modbus_tcp.py`）不导入 Home Assistant，直接进行单元测试。`custom_components/` 中的代码注释为英文：每个函数都有文档字符串，每个逻辑步骤都有注释。
 
 **测试**
 - `python -m unittest discover -s tests`——122 个单元测试，使用模拟逆变器，无需 Home Assistant。

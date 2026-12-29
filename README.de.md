@@ -223,7 +223,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 - **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.
 - **Neustart und Neuladen**: Stopp, Entladen und Neuladen warten auf einen laufenden Schritt und stellen dann zurück (Bremse, Ladefenster).
 - **Antworten der Prognoseanbieter** werden auf Größe und Plausibilität geprüft; eine verspätete Modbus-Antwort wird nicht als Antwort auf die nächste Anfrage genommen.
-- Die bewährten Leseblöcke laufen genau wie in Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
+- Die bewährten Leseblöcke der Hauptwerte haben dieselben Adressen und Längen wie seit Version 1.6; erweiterte Blöcke werden je Zyklus gestaffelt und zeitlich begrenzt, sodass ein paralleles HEMS seinen Modbus-Platz behält.
 - Steuerungen stellen beim Beenden von Home Assistant oder Entladen der Integration zurück, was sie geändert haben; Werte, die zwischenzeitlich ein anderes System geändert hat, bleiben unangetastet.
 - Für die Ladegrenzen gelten zwei Schutzregeln: Ladegrenze > Entladegrenze netzparallel + 5, und Entladegrenze netzparallel > Inselgrenze + 5.
 
@@ -270,6 +270,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 |---|---|
 | `modbus_tcp.py` | eigener Modbus-TCP-Client (Funktionen 0x03, 0x06, 0x10) |
 | `registers.py` | Registertabelle, Leseblöcke, Kodieren/Dekodieren, SOC-Regeln |
+| `core_values.py` | Hauptwerte: Leseblöcke, Umrechnung, Status- und Fehlertexte nach SAJ-Protokoll (reine Logik) |
 | `hub.py` | DataUpdateCoordinator: Abfrage, gestaffelte Erweiterungsblöcke, alle Schreibvorgänge |
 | `gridcharge_plan.py` · `gridcharge.py` | Netzlade-Planer (reine Logik) · Steuerung in HA |
 | `soc_forecast.py` | Ladezustandsprognose und Blockauswahl für vorausschauendes Laden (reine Logik) |
@@ -283,7 +284,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `legacy.py` | Update-Prüfung auf alte Modus-Texte (Reparatur-Hinweis) |
 | `www/*.js` | die fünf Karten (ohne Fremdcode) |
 
-Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
+Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `core_values.py`, `modbus_tcp.py`) importieren nichts aus Home Assistant und werden direkt getestet. Codekommentare in `custom_components/` sind englisch: ein Docstring je Funktion und ein Kommentar je logischem Schritt.
 
 **Tests**
 - `python -m unittest discover -s tests` – 122 Unit-Tests mit simuliertem Wechselrichter, ohne Home Assistant.

@@ -2,6 +2,16 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.5.0b1 – main sensors written anew from the SAJ protocol
+- New `core_values.py`: one table of the main values (device information, status, battery, PV strings, flows, energy counters, BMS summary) with their registers, types, scales and rounding, and one converter for all of them. It replaces the hand-written read functions in `hub.py`, which came from the original integration by dboeni. A test keeps the table in line with `registers.py`.
+- `sensor.py` and `binary_sensor.py` describe the main sensors in a compact table instead of 70 single blocks; the old text tables in `const.py` are gone.
+- Unchanged: all entity IDs, names, units, device and state classes, all numeric values and their types, the device status texts, the read blocks (same start addresses and lengths as before, coexistence with other Modbus clients) and their order. Checked in Home Assistant 2026.2 with randomized register values (366 entities identical) and with an update from 2.4.0b5 on the same configuration (468 entities, history continues).
+- Changed texts (display only; nothing in the integration compares them, but check your own automations if they compare these states):
+  - Flow texts follow the protocol wording: "PV energy flow" / "PV no output", "No battery energy flow", "No grid energy flow" ("Battery charge", "Grid input" etc. stay).
+  - The device error lists the fault code names of the SAJ protocol, section 4.6 (e.g. "TVoltHighFault", "Master Relay Error"), master-2 faults in ascending bit order. Bit 16 of the display word is named "TVoltLowFault" (the protocol writes "SVoltLowFault" twice).
+- Device information: the manufacturer is now "SAJ".
+- The remaining overlap with the original code is about 60 short lines: imports and Home Assistant patterns, plus the basic structure of the connection handling in `hub.py` (closing and reconnecting), the YAML schema and the host check of the setup dialog. The dboeni notice stays in `LICENSE` and `THIRD_PARTY_NOTICES.md` for earlier versions and as credit.
+
 ## 2.4.0b5 – aligned with the SAJ hardware
 - New name **MAG SAJ H2 Storage Connect** (Home Assistant, Marketplace, docs). The repository moves to `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`; GitHub forwards the old address.
 - Descriptions name the actual hardware first: SAJ H2 hybrid inverters with the SAJ B2 battery and the HS2 all-in-one system; it also works with the Ampere.StoragePro (Ampere Storage Pro) in the version with an SAJ inverter, sold by Energiekonzepte Deutschland (EKD), which ceased business after insolvency proceedings were opened on 1 December 2026. New compatibility note: the older Ampere.Storage (SolarMax) is not supported; the newer Ampere.StoragePro E3 does not match H2/B2 in its datasheet values, so check its type plate.

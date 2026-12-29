@@ -1,6 +1,6 @@
 # Development strategy – MAG SAJ H2 Storage Connect
 
-Status: 2.4.0b5 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.5.0b1 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 

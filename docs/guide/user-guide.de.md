@@ -1,8 +1,8 @@
 [English](user-guide.en.md) · **Deutsch** · [简体中文](user-guide.zh-Hans.md)
 
-# Benutzerhandbuch MAG-Ampere-Storage-Pro-Connect
+# Benutzerhandbuch MAG SAJ H2 Storage Connect
 
-Stand: Version 2.4.0b4. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 2.4.0b5. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -24,7 +24,7 @@ Stand: Version 2.4.0b4. Dieses Handbuch beschreibt das Gesamtsystem: was es tut,
 
 | Frage | Antwort |
 |---|---|
-| Was ist das? | Eine lokale Home-Assistant-Integration für Hybrid-Wechselrichter Ampere Storage Pro / SAJ H2 / SAJ HS2 mit Batteriespeicher. Sie spricht direkt per Modbus TCP mit dem Wechselrichter – ohne Cloud und ohne Fremdbibliotheken. |
+| Was ist das? | Eine lokale Home-Assistant-Integration für SAJ-Hybrid-Wechselrichter H2 mit SAJ-Hochvoltakku B2 und das SAJ-All-in-One-System HS2. Sie funktioniert auch mit dem Speicher Ampere.StoragePro (Ampere Storage Pro) in der Ausführung mit SAJ-Wechselrichter; verkauft hat ihn Energiekonzepte Deutschland (EKD), die nach Eröffnung des Insolvenzverfahrens am 1. Dezember 2026 den Geschäftsbetrieb eingestellt hat. Der ältere Ampere.Storage (SolarMax) passt nicht. Sie spricht direkt per Modbus TCP mit dem Wechselrichter – ohne Cloud und ohne Fremdbibliotheken. |
 | Was liest sie? | Alle Register des SAJ-H2-Protokolls: PV, Batterie, Netz, Zähler, Einstellungen (rund 450 Entitäten, die meisten standardmäßig aus). |
 | Was entscheidet sie? | **Netzladen** zu günstigen Strompreisen, **Reserve füllen** nach dem Anheben der Reserve, **Halten** der Ladung in Billigphasen, **Solarverschiebung** in die Mittagsspitze, **Backup-Reserve** für Stromausfälle. |
 | Was lernt sie? | Tagesbilanz und Verbrauchsprofil aus der Langzeitstatistik, den Mehrbedarf bei Feiern und ihrer Vorbereitung aus dem Kalender, die Güte jeder Solarprognose-Quelle, die wirksame Spitzenleistung deiner PV-Anlage, den besten Zeitpunkt für die Solarverschiebung. |
@@ -91,8 +91,8 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 ## 3. Erste Schritte
 
-1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration*, installieren, Home Assistant neu starten.
-2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → MAG-Ampere-Storage-Pro-Connect. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
+1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect` als *Integration*, installieren, Home Assistant neu starten.
+2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → MAG SAJ H2 Storage Connect. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
 3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/ampere-pv`) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
 5. **Kalender** (optional): In Home Assistant zwei lokale Kalender anlegen, z. B. „Abwesenheit“ und „Mehrbedarf“, und unter *Konfigurieren* verknüpfen.
@@ -239,7 +239,7 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 
 | Einstellung | Wirkung | Standard |
 |---|---|---|
-| Name | Gerätename und Präfix der Entitätsnamen | Ampere.StoragePro |
+| Name | Gerätename und Präfix der Entitätsnamen | SAJ H2 |
 | IP-Adresse, Modbus-TCP-Port, Unit-ID | Verbindung zum Wechselrichter | –, 502, 2 |
 | Abfrageintervall | Sekunden zwischen zwei Abfragen; kürzer = schneller, aber mehr Last | 15 s |
 | Batterie-Nennkapazität | genutzt, wenn der Wechselrichter keine Kapazität meldet | 16 kWh |

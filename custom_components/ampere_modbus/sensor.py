@@ -159,7 +159,7 @@ def _remove_unreported_module_entities(hass, entry_id: str, module_count: int) -
 
 
 class AmpereSensor(CoordinatorEntity, SensorEntity):
-    """Representation of an Ampere Storage Pro Modbus sensor."""
+    """Representation of an SAJ H2 Modbus sensor."""
 
     entity_description: "AmpereModbusSensorEntityDescription"
 

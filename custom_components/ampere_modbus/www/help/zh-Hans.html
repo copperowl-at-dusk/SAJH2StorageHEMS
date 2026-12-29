@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MAG-Ampere-Storage-Pro-Connect 用户手册</title>
+<title>MAG SAJ H2 Storage Connect 用户手册</title>
 <style>
 :root { color-scheme: light dark; --fg:#1d1f22; --bg:#ffffff; --muted:#555b63; --line:#d9dce1; --accent:#0b6bcb; --code:#f2f4f7; }
 @media (prefers-color-scheme: dark) { :root { --fg:#e6e8eb; --bg:#16181b; --muted:#a6acb4; --line:#33373d; --accent:#6cb2ff; --code:#23262b; } }
@@ -17,13 +17,13 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style></head><body><main>
 <nav class="lang" aria-label="Language"><a href="de.html" lang="de">Deutsch</a> <a href="en.html" lang="en">English</a> <a href="zh-Hans.html" lang="zh-Hans" aria-current=page>简体中文</a></nav>
-<h1 id="mag-ampere-storage-pro-connect-用户手册">MAG-Ampere-Storage-Pro-Connect 用户手册</h1>
-<p>版本 2.4.0b4。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
+<h1 id="mag-saj-h2-storage-connect-用户手册">MAG SAJ H2 Storage Connect 用户手册</h1>
+<p>版本 2.4.0b5。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
 <h2 id="目录">目录</h2>
 <ol><li><a href="#1-概览">概览</a></li><li><a href="#2-整体系统">整体系统</a></li><li><a href="#3-入门">入门</a></li><li><a href="#4-各功能的概念与规则">各功能的概念与规则</a></li><li><a href="#5-全部设置及其作用">全部设置及其作用</a></li><li><a href="#6-学习进度">学习进度</a></li><li><a href="#7-卡片与仪表板">卡片与仪表板</a></li><li><a href="#8-安全与并行运行">安全与并行运行</a></li><li><a href="#9-故障排除">故障排除</a></li><li><a href="#10-展望">展望</a></li><li><a href="#11-术语">术语</a></li><li><a href="#12-附录-a--现场测试待测项目">附录 A – 现场测试（待测项目）</a></li></ol>
 <hr>
 <a id="s1"></a><h2 id="1-概览">1. 概览</h2>
-<div class=tw><table><thead><tr><th>问题</th><th>回答</th></tr></thead><tbody><tr><td>这是什么？</td><td>一个本地运行的 Home Assistant 集成，适用于带电池的 Ampere Storage Pro / SAJ H2 / SAJ HS2 混合逆变器。它通过 Modbus TCP 直接与逆变器通信——无需云端，也不使用第三方库。</td></tr><tr><td>读取什么？</td><td>SAJ H2 协议的全部寄存器：光伏、电池、电网、电表、设置（约 450 个实体，大多数默认停用）。</td></tr><tr><td>决定什么？</td><td>低电价时 <b>电网充电</b>，调高备用电量后 <b>补足备用电量</b>，在低价时段 <b>保持电量</b>，<b>光伏充电延后</b> 以吸收中午峰值，为停电保留 <b>备用电量</b>。</td></tr><tr><td>学习什么？</td><td>从长期统计中学习每日平衡和用电曲线，从日历中学习聚会及其准备时的额外用电，学习每个光伏预测数据源的准确度、光伏电站的有效峰值功率，以及光伏充电延后的最佳时间。</td></tr><tr><td>写入什么？</td><td>只有五项，且仅在你允许时写入：充电时段 7（电网充电、补足备用电量和保持电量）、充电功率上限 0x364D（光伏充电延后）、并网放电下限 0x3644（手动备用电量）、时钟，以及你自己修改的寄存器。</td></tr><tr><td>默认设置？</td><td><b>写入默认关闭。</b> 每项控制都先只做计划，并显示它将会做什么。</td></tr></tbody></table></div>
+<div class=tw><table><thead><tr><th>问题</th><th>回答</th></tr></thead><tbody><tr><td>这是什么？</td><td>一个本地运行的 Home Assistant 集成，适用于配 SAJ 高压电池 B2 的 SAJ H2 混合逆变器和 SAJ 一体机 HS2。也适用于配 SAJ 逆变器的 Ampere.StoragePro（Ampere Storage Pro）储能系统；该产品由 Energiekonzepte Deutschland（EKD）销售，EKD 在 2026 年 12 月 1 日破产程序启动后已停止经营。较早的 Ampere.Storage（SolarMax）不适用。它通过 Modbus TCP 直接与逆变器通信——无需云端，也不使用第三方库。</td></tr><tr><td>读取什么？</td><td>SAJ H2 协议的全部寄存器：光伏、电池、电网、电表、设置（约 450 个实体，大多数默认停用）。</td></tr><tr><td>决定什么？</td><td>低电价时 <b>电网充电</b>，调高备用电量后 <b>补足备用电量</b>，在低价时段 <b>保持电量</b>，<b>光伏充电延后</b> 以吸收中午峰值，为停电保留 <b>备用电量</b>。</td></tr><tr><td>学习什么？</td><td>从长期统计中学习每日平衡和用电曲线，从日历中学习聚会及其准备时的额外用电，学习每个光伏预测数据源的准确度、光伏电站的有效峰值功率，以及光伏充电延后的最佳时间。</td></tr><tr><td>写入什么？</td><td>只有五项，且仅在你允许时写入：充电时段 7（电网充电、补足备用电量和保持电量）、充电功率上限 0x364D（光伏充电延后）、并网放电下限 0x3644（手动备用电量）、时钟，以及你自己修改的寄存器。</td></tr><tr><td>默认设置？</td><td><b>写入默认关闭。</b> 每项控制都先只做计划，并显示它将会做什么。</td></tr></tbody></table></div>
 <p><b>三句话要点：</b> 集成收集电价、天气预报和家庭的实测行为，从中学习，并决定何时为电池充电、限制充电或保留电量。每个决策都带着原因记录在活动日志和卡片中。写入必须明确允许；未允许时只显示计划。</p>
 <hr>
 <a id="s2"></a><h2 id="2-整体系统">2. 整体系统</h2>
@@ -42,7 +42,7 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 <div class=tw><table><thead><tr><th>输出</th><th>寄存器</th><th>写入者</th><th>条件</th></tr></thead><tbody><tr><td>充电时段 7（开始、结束、星期、功率）、掩码、工作模式、时段外运行方式</td><td>0x3604、0x3647、0x365F 及时段 7</td><td>电网充电（含补足备用电量；保持电量时功率 1 %）</td><td><i>允许写入</i> + 开关 <i>电网充电控制</i></td></tr><tr><td>电池充电功率上限</td><td>0x364D</td><td>光伏充电延后</td><td><i>允许写入</i> + 开关 <i>光伏充电延后控制</i></td></tr><tr><td>并网放电下限</td><td>0x3644</td><td>备用电量（手动）</td><td><i>允许写入</i> + 关闭 <i>备用电量自动</i></td></tr><tr><td>时钟</td><td>时间寄存器</td><td>按钮 <i>同步时间</i></td><td><i>允许写入</i></td></tr><tr><td>传感器、卡片、活动日志</td><td>–</td><td>全部</td><td>始终</td></tr></tbody></table></div>
 <hr>
 <a id="s3"></a><h2 id="3-入门">3. 入门</h2>
-<ol><li><b>安装</b>：通过 Marketplace（原 HACS）添加自定义仓库 <code>https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect</code>，类型为 <i>集成</i>，安装后重启 Home Assistant。</li><li><b>设置</b>：设置 → 设备与服务 → <i>添加集成</i> → MAG-Ampere-Storage-Pro-Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。</li><li><b>仪表板</b>：自动创建。设置完成后，侧边栏会出现 <b>光伏系统</b>（地址 <code>/ampere-pv</code>），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见<a href="#7-卡片与仪表板">第 7 章</a>。也可以照旧手动将 <a href="https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/dashboards/pv-anlage.yaml"><code>dashboards/pv-anlage.yaml</code></a> 粘贴到空仪表板的原始配置编辑器中。</li><li><b>观察</b>：先让它只做几天计划。卡片会显示将会发生什么以及原因。</li><li><b>日历</b>（可选）：在 Home Assistant 中创建两个本地日历，例如“外出”和“高用电”，并在 <i>配置</i> 中关联。</li><li><b>开启</b>：先关闭 KiwiGrid/EKD HEMS，然后在 <i>配置</i> → <i>连接、电站和电网充电</i> 中开启 <b>允许写入</b>，并打开所需的控制。</li><li><b>光伏预测</b>（可选）：<i>配置</i> → <i>光伏预测</i> → 开启，填写倾角和方位角，选择一个数据源。Solcast 可稍后在单独步骤中添加。</li></ol>
+<ol><li><b>安装</b>：通过 Marketplace（原 HACS）添加自定义仓库 <code>https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect</code>，类型为 <i>集成</i>，安装后重启 Home Assistant。</li><li><b>设置</b>：设置 → 设备与服务 → <i>添加集成</i> → MAG SAJ H2 Storage Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。</li><li><b>仪表板</b>：自动创建。设置完成后，侧边栏会出现 <b>光伏系统</b>（地址 <code>/ampere-pv</code>），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见<a href="#7-卡片与仪表板">第 7 章</a>。也可以照旧手动将 <a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/dashboards/pv-anlage.yaml"><code>dashboards/pv-anlage.yaml</code></a> 粘贴到空仪表板的原始配置编辑器中。</li><li><b>观察</b>：先让它只做几天计划。卡片会显示将会发生什么以及原因。</li><li><b>日历</b>（可选）：在 Home Assistant 中创建两个本地日历，例如“外出”和“高用电”，并在 <i>配置</i> 中关联。</li><li><b>开启</b>：先关闭 KiwiGrid/EKD HEMS，然后在 <i>配置</i> → <i>连接、电站和电网充电</i> 中开启 <b>允许写入</b>，并打开所需的控制。</li><li><b>光伏预测</b>（可选）：<i>配置</i> → <i>光伏预测</i> → 开启，填写倾角和方位角，选择一个数据源。Solcast 可稍后在单独步骤中添加。</li></ol>
 <hr>
 <a id="s4"></a><h2 id="4-各功能的概念与规则">4. 各功能的概念与规则</h2>
 <a id="s4-1"></a><h3 id="41-按电价电网充电">4.1 按电价电网充电</h3>
@@ -100,7 +100,7 @@ data:
 <a id="s5-1"></a><h3 id="51-集成选项配置">5.1 集成选项（配置）</h3>
 <p>选项以菜单形式打开，分三部分，每部分单独保存。</p>
 <p><b>连接、电站和电网充电</b></p>
-<div class=tw><table><thead><tr><th>设置</th><th>作用</th><th>默认</th></tr></thead><tbody><tr><td>名称</td><td>设备名称和实体名称前缀</td><td>Ampere.StoragePro</td></tr><tr><td>IP 地址、Modbus TCP 端口、从站地址</td><td>与逆变器的连接</td><td>–、502、2</td></tr><tr><td>轮询间隔</td><td>两次轮询之间的秒数；越短越快，但负载越大</td><td>15 秒</td></tr><tr><td>电池额定容量</td><td>逆变器未报告容量时使用</td><td>16 kWh</td></tr><tr><td>逆变器额定功率</td><td>将百分比功率限值换算为 kW</td><td>6 kW</td></tr><tr><td>光伏额定功率</td><td>光伏充电延后馈网上限的基准，也是光伏预测的初始值</td><td>8 kW</td></tr><tr><td>读取全部寄存器</td><td>扩展寄存器表，分批读取，兼容 KiwiGrid</td><td>开</td></tr><tr><td><b>允许写入</b></td><td>可写入运行寄存器；关闭时一切只做计划</td><td><b>关</b></td></tr><tr><td>专家模式</td><td>专家寄存器也可写入</td><td>关</td></tr><tr><td><b>仅管理员可写入</b></td><td>非管理员用户可以查看全部内容，但不能修改任何会写入逆变器的设置；自动化不受影响</td><td><b>开</b></td></tr><tr><td>Tibber 家庭</td><td>家庭昵称（留空 = 第一个）</td><td>–</td></tr><tr><td>光伏预测传感器</td><td>没有时间序列时作为 24 小时光伏总量的备用</td><td>–</td></tr><tr><td>外出日历</td><td>日程标记外出</td><td>–</td></tr><tr><td>高用电日历</td><td>日程标记用电较多的时间（聚会、准备）</td><td>–</td></tr><tr><td>光伏馈网上限、基础负荷、柔性负荷、储能最大充电功率、限发安全余量</td><td>已保存，暂无作用（留给以后的控制功能）</td><td>–</td></tr></tbody></table></div>
+<div class=tw><table><thead><tr><th>设置</th><th>作用</th><th>默认</th></tr></thead><tbody><tr><td>名称</td><td>设备名称和实体名称前缀</td><td>SAJ H2</td></tr><tr><td>IP 地址、Modbus TCP 端口、从站地址</td><td>与逆变器的连接</td><td>–、502、2</td></tr><tr><td>轮询间隔</td><td>两次轮询之间的秒数；越短越快，但负载越大</td><td>15 秒</td></tr><tr><td>电池额定容量</td><td>逆变器未报告容量时使用</td><td>16 kWh</td></tr><tr><td>逆变器额定功率</td><td>将百分比功率限值换算为 kW</td><td>6 kW</td></tr><tr><td>光伏额定功率</td><td>光伏充电延后馈网上限的基准，也是光伏预测的初始值</td><td>8 kW</td></tr><tr><td>读取全部寄存器</td><td>扩展寄存器表，分批读取，兼容 KiwiGrid</td><td>开</td></tr><tr><td><b>允许写入</b></td><td>可写入运行寄存器；关闭时一切只做计划</td><td><b>关</b></td></tr><tr><td>专家模式</td><td>专家寄存器也可写入</td><td>关</td></tr><tr><td><b>仅管理员可写入</b></td><td>非管理员用户可以查看全部内容，但不能修改任何会写入逆变器的设置；自动化不受影响</td><td><b>开</b></td></tr><tr><td>Tibber 家庭</td><td>家庭昵称（留空 = 第一个）</td><td>–</td></tr><tr><td>光伏预测传感器</td><td>没有时间序列时作为 24 小时光伏总量的备用</td><td>–</td></tr><tr><td>外出日历</td><td>日程标记外出</td><td>–</td></tr><tr><td>高用电日历</td><td>日程标记用电较多的时间（聚会、准备）</td><td>–</td></tr><tr><td>光伏馈网上限、基础负荷、柔性负荷、储能最大充电功率、限发安全余量</td><td>已保存，暂无作用（留给以后的控制功能）</td><td>–</td></tr></tbody></table></div>
 <p>两个日历都是 <b>可选的</b>。没有日历、字段已清空，或已关联的日历不存在时，一切照常运行：此时没有外出和高用电，每日平衡卡片显示“未找到日历 …”。在选项中清空该字段即可取消关联。</p>
 <p><b>光伏预测</b></p>
 <div class=tw><table><thead><tr><th>设置</th><th>作用</th><th>默认</th></tr></thead><tbody><tr><td>开启自有光伏预测</td><td>开始请求、学习和传递</td><td>开（在该步骤中建议开启）</td></tr><tr><td>组件倾角</td><td>0 = 水平，90 = 垂直</td><td>35°</td></tr><tr><td>组件方位角</td><td>0 = 南，−90 = 东，90 = 西</td><td>0°</td></tr><tr><td>Open-Meteo、Forecast.Solar</td><td>无需账户的数据源</td><td>都开</td></tr><tr><td>将预测填入 <i>光伏预测传感器</i> 字段</td><td>将自有传感器作为备用值填入</td><td>字段为空时开</td></tr></tbody></table></div>
@@ -137,7 +137,7 @@ data:
 <p>详细日志：在 <code>configuration.yaml</code> 的 <code>logger:</code> 下添加 <code>custom_components.ampere_modbus: debug</code>。</p>
 <hr>
 <a id="s10"></a><h2 id="10-展望">10. 展望</h2>
-<p>计划中（见 <a href="https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/dev_strategy.md">dev_strategy.md</a>）：</p>
+<p>计划中（见 <a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/dev_strategy.md">dev_strategy.md</a>）：</p>
 <ul><li>自动备用电量，根据无风无光和夜间需求自行设置 0x3644。</li><li>光伏预测的残差分析，提示系统性误差；约 60 天数据后加入神经网络（带自己的学习进度）。</li><li>基于风电、光伏和负荷预测，自行预测超出已知 Tibber 电价的日前电价（约至 +48 小时），以便更早发现即将到来的高价时段。</li><li>按德国《能源经济法》第 14a 条（§ 14a EnWG）的可控用电设备，以及混合储能结算（MiSpeL），以取代 EKD HEMS。</li></ul>
 <hr>
 <a id="s11"></a><h2 id="11-术语">11. 术语</h2>

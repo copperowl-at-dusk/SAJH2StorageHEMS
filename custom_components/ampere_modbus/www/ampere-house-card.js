@@ -2,7 +2,7 @@
  * Ampere House Card – the whole system at a glance: house with PV on the roof,
  * inverter, battery, meter and Home Assistant in the basement, live values and
  * moving energy lines in the direction of the flow.
- * Part of MAG-Ampere-Storage-Pro-Connect. No third-party libraries.
+ * Part of MAG SAJ H2 Storage Connect. No third-party libraries.
  *
  * Configuration (all optional):
  *   type: custom:ampere-house-card

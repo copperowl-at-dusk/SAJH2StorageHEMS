@@ -1,4 +1,4 @@
-"""Complete register table SAJ H2 / HS2 (Ampere Storage Pro).
+"""Complete register table SAJ H2 / HS2 (also sold as Ampere.StoragePro).
 
 Single source of truth for reading, writing and documentation.
 Basis: SAJ "H2-36K-S2 single phase communication protocol" (2022-12-02, EN)

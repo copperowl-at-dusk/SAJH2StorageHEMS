@@ -1,8 +1,8 @@
 [English](user-guide.en.md) · [Deutsch](user-guide.de.md) · **简体中文**
 
-# MAG-Ampere-Storage-Pro-Connect 用户手册
+# MAG SAJ H2 Storage Connect 用户手册
 
-版本 2.4.0b4。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 **?** 按钮打开。
+版本 2.4.0b5。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 **?** 按钮打开。
 
 ## 目录
 1. [概览](#1-概览)
@@ -24,7 +24,7 @@
 
 | 问题 | 回答 |
 |---|---|
-| 这是什么？ | 一个本地运行的 Home Assistant 集成，适用于带电池的 Ampere Storage Pro / SAJ H2 / SAJ HS2 混合逆变器。它通过 Modbus TCP 直接与逆变器通信——无需云端，也不使用第三方库。 |
+| 这是什么？ | 一个本地运行的 Home Assistant 集成，适用于配 SAJ 高压电池 B2 的 SAJ H2 混合逆变器和 SAJ 一体机 HS2。也适用于配 SAJ 逆变器的 Ampere.StoragePro（Ampere Storage Pro）储能系统；该产品由 Energiekonzepte Deutschland（EKD）销售，EKD 在 2026 年 12 月 1 日破产程序启动后已停止经营。较早的 Ampere.Storage（SolarMax）不适用。它通过 Modbus TCP 直接与逆变器通信——无需云端，也不使用第三方库。 |
 | 读取什么？ | SAJ H2 协议的全部寄存器：光伏、电池、电网、电表、设置（约 450 个实体，大多数默认停用）。 |
 | 决定什么？ | 低电价时 **电网充电**，调高备用电量后 **补足备用电量**，在低价时段 **保持电量**，**光伏充电延后** 以吸收中午峰值，为停电保留 **备用电量**。 |
 | 学习什么？ | 从长期统计中学习每日平衡和用电曲线，从日历中学习聚会及其准备时的额外用电，学习每个光伏预测数据源的准确度、光伏电站的有效峰值功率，以及光伏充电延后的最佳时间。 |
@@ -91,8 +91,8 @@
 
 ## 3. 入门
 
-1. **安装**：通过 Marketplace（原 HACS）添加自定义仓库 `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`，类型为 *集成*，安装后重启 Home Assistant。
-2. **设置**：设置 → 设备与服务 → *添加集成* → MAG-Ampere-Storage-Pro-Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。
+1. **安装**：通过 Marketplace（原 HACS）添加自定义仓库 `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`，类型为 *集成*，安装后重启 Home Assistant。
+2. **设置**：设置 → 设备与服务 → *添加集成* → MAG SAJ H2 Storage Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。
 3. **仪表板**：自动创建。设置完成后，侧边栏会出现 **光伏系统**（地址 `/ampere-pv`），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见[第 7 章](#7-卡片与仪表板)。也可以照旧手动将 [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) 粘贴到空仪表板的原始配置编辑器中。
 4. **观察**：先让它只做几天计划。卡片会显示将会发生什么以及原因。
 5. **日历**（可选）：在 Home Assistant 中创建两个本地日历，例如“外出”和“高用电”，并在 *配置* 中关联。
@@ -239,7 +239,7 @@ data:
 
 | 设置 | 作用 | 默认 |
 |---|---|---|
-| 名称 | 设备名称和实体名称前缀 | Ampere.StoragePro |
+| 名称 | 设备名称和实体名称前缀 | SAJ H2 |
 | IP 地址、Modbus TCP 端口、从站地址 | 与逆变器的连接 | –、502、2 |
 | 轮询间隔 | 两次轮询之间的秒数；越短越快，但负载越大 | 15 秒 |
 | 电池额定容量 | 逆变器未报告容量时使用 | 16 kWh |

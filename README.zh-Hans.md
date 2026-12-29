@@ -1,8 +1,8 @@
 [English](README.md) · [Deutsch](README.de.md) · **简体中文**
 
-# MAG-Ampere-Storage-Pro-Connect
+# MAG SAJ H2 Storage Connect
 
-用于 **Ampere Storage Pro / SAJ H2 / SAJ HS2** 储能混合逆变器的本地 Home Assistant 集成，通过 Modbus TCP 通信——无需云端，不依赖第三方库。
+用于 **SAJ H2 系列混合逆变器**（配 SAJ 高压电池 **B2**）和 SAJ 一体机 **HS2**（相同电池模块）的本地 Home Assistant 集成，通过 Modbus TCP 通信——无需云端，不依赖第三方库。也适用于配备 SAJ 逆变器的 **Ampere.StoragePro（Ampere Storage Pro）** 储能系统。该产品由 Energiekonzepte Deutschland（EKD，莱比锡）销售；EKD 在 2026 年 12 月 1 日破产程序启动后已停止经营。本集成在本地运行，不依赖该厂商的任何服务。
 
 ![示意图](docs/images/system-house.zh-Hans.svg)
 
@@ -68,15 +68,16 @@ title: 电网充电                         #       ampere-balance-card、ampere
 ## 前提条件
 
 - Home Assistant 2025.1 或更新版本（测试环境 2026.2；日常运行于当前版本）。
-- 可通过 Modbus TCP 访问的 Ampere Storage Pro / SAJ H2 或 HS2 逆变器（端口 502，从站地址通常为 2）——直接连接或通过 SAJ 通信模块。
+- 可通过 Modbus TCP 访问的 SAJ H2 或 HS2 逆变器（也包括 Ampere.StoragePro 内的逆变器；端口 502，从站地址通常为 2）——直接连接或通过 SAJ 通信模块。
+- 并非所有 Ampere 储能都采用 SAJ 技术：较早的 **Ampere.Storage**（制造商 SolarMax）不受支持。较新的 Ampere.StoragePro E3 的规格参数与 H2 和 B2 不符，请查看铭牌确认是否装有 SAJ 逆变器。
 - 可选：**Tibber** 集成（电网充电所需电价）、用于外出的日历（例如 *本地日历*）、光伏预测传感器或你自己的预测模型。
 - 不需要任何 Python 包：Modbus 客户端和全部逻辑只使用 Python 标准库。
 
 ## 安装
 
 **Marketplace（原 HACS）**
-1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`，类型选择 *Integration*。
-2. 安装 *MAG-Ampere-Storage-Pro-Connect*（如需测试版，下载时选择 beta 版本）。
+1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`，类型选择 *Integration*。
+2. 安装 *MAG SAJ H2 Storage Connect*（如需测试版，下载时选择 beta 版本）。
 3. 重启 Home Assistant。
 
 **手动安装**：将 `custom_components/ampere_modbus` 复制到 `<config>/custom_components/ampere_modbus`，然后重启。
@@ -85,11 +86,11 @@ title: 电网充电                         #       ampere-balance-card、ampere
 
 ## 设置
 
-设置 → 设备与服务 → *添加集成* → **MAG-Ampere-Storage-Pro-Connect**。之后可在 *配置* 中修改相同字段。
+设置 → 设备与服务 → *添加集成* → **MAG SAJ H2 Storage Connect**。之后可在 *配置* 中修改相同字段。
 
 | 字段 | 含义 | 默认值 |
 |---|---|---|
-| 名称 | 设备名称，实体名称的前缀 | Ampere.StoragePro |
+| 名称 | 设备名称，实体名称的前缀 | SAJ H2 |
 | IP 地址、Modbus TCP 端口、从站地址 | 与逆变器的连接 | –、502、2 |
 | 轮询间隔 | 两次读取之间的秒数 | 15 |
 | 电池容量、逆变器功率 | 逆变器未上报时使用（容量由电压 × Ah 计算，额定功率） | 16 kWh、6 kW |
@@ -296,4 +297,4 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 [MIT 许可证](LICENSE)；所用作品和数据来源的声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。基于 [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus)；SOC 保护规则参考了 [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus) 的社区文档。
 
-这是一个社区集成，并非 Home Assistant、SAJ、Ampere 或 EKD 的官方产品。写入逆变器可能会改变电站的运行方式——请自行承担风险，在理解其影响之前请保持写入关闭。
+这是一个社区集成，并非 Home Assistant、SAJ、Ampere German Electric Innovation 或 Energiekonzepte Deutschland（EKD）的官方产品。写入逆变器可能会改变电站的运行方式——请自行承担风险，在理解其影响之前请保持写入关闭。

@@ -51,7 +51,7 @@ FIELDS = {
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
     "extra_calendar": ("Higher-demand calendar (optional)", "Kalender Mehrbedarfe (optional)", "高用电日历（可选）", "電力増加カレンダー（任意）"),
 }
-TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
+TITLE = ("SAJ H2 storage setup", "SAJ-H2-Speicher einrichten", "SAJ H2 储能设置", "SAJ H2 蓄電システムの設定")
 OPTIONS_DESC = (
     "Writing stays off until you enable it. Disable the KiwiGrid/EKD HEMS before writing, otherwise both systems overwrite each other.",
     "Schreiben ist ausgeschaltet, bis du es aktivierst. Vor dem Schreiben das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme gegenseitig.",

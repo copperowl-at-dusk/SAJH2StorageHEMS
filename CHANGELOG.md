@@ -1,6 +1,13 @@
 # Changelog
 
-All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
+All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
+
+## 2.4.0b5 – aligned with the SAJ hardware
+- New name **MAG SAJ H2 Storage Connect** (Home Assistant, Marketplace, docs). The repository moves to `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`; GitHub forwards the old address.
+- Descriptions name the actual hardware first: SAJ H2 hybrid inverters with the SAJ B2 battery and the HS2 all-in-one system; it also works with the Ampere.StoragePro (Ampere Storage Pro) in the version with an SAJ inverter, sold by Energiekonzepte Deutschland (EKD), which ceased business after insolvency proceedings were opened on 1 December 2026. New compatibility note: the older Ampere.Storage (SolarMax) is not supported; the newer Ampere.StoragePro E3 does not match H2/B2 in its datasheet values, so check its type plate.
+- `THIRD_PARTY_NOTICES.md`: SAJ (Guangzhou Sanjing Electric Co., Ltd.), Energiekonzepte Deutschland GmbH and AMPERE German Electric Innovation GmbH named, with the disclaimer that this project is not affiliated with them.
+- Default device name for new set-ups is now "SAJ H2" (was "Ampere.StoragePro"). Existing installations keep their device and entity names.
+- Unchanged on purpose, so existing installations and dashboards keep working: the domain `ampere_modbus`, entity IDs and the card types `custom:ampere-…-card`.
 
 ## 2.4.0b4 – own icon and complete data credits
 - Own integration icon: `brand/` folder with an own drawing (house with PV roof and battery, light and dark, 256 and 512 px). From Home Assistant 2026.3 it is shown instead of the icon the brands directory holds for the domain `ampere_modbus` (that one belongs to the original integration by dboeni). SVG sources in `tools/brand/`.

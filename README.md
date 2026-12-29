@@ -1,8 +1,8 @@
 **English** · [Deutsch](README.de.md) · [简体中文](README.zh-Hans.md)
 
-# MAG-Ampere-Storage-Pro-Connect
+# MAG SAJ H2 Storage Connect
 
-Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** hybrid inverters with battery storage, via Modbus TCP – no cloud, no third-party libraries.
+Local Home Assistant integration for **SAJ hybrid inverters of the H2 series** with the SAJ high-voltage battery **B2** and the SAJ all-in-one system **HS2** (same battery modules), via Modbus TCP – no cloud, no third-party libraries. It also works with the **Ampere.StoragePro (Ampere Storage Pro)** storage system in the version with an SAJ inverter. It was sold by Energiekonzepte Deutschland (EKD, Leipzig); EKD ceased business after insolvency proceedings were opened on 1 December 2026. The integration runs locally and needs no service of the vendor.
 
 ![System picture](docs/images/system-house.en.svg)
 
@@ -68,15 +68,16 @@ title: Grid charging                   #       ampere-balance-card, ampere-batte
 ## Requirements
 
 - Home Assistant 2025.1 or newer (test environment 2026.2; in daily use on the current release).
-- Ampere Storage Pro / SAJ H2 or HS2 inverter reachable by Modbus TCP (port 502, unit id usually 2) – directly or via the SAJ communication module.
+- SAJ H2 or HS2 inverter (also inside the Ampere.StoragePro), reachable by Modbus TCP (port 502, unit id usually 2) – directly or via the SAJ communication module.
+- Not every Ampere storage system is SAJ hardware: the older **Ampere.Storage** (made by SolarMax) is not supported. The datasheet values of the newer Ampere.StoragePro E3 do not match H2 and B2; check its type plate for an SAJ inverter.
 - Optional: the **Tibber** integration (prices for grid charging), a calendar for absences (e.g. *Local Calendar*), a PV forecast sensor or your own forecast model.
 - No Python packages: the Modbus client and all logic use only the Python standard library.
 
 ## Installation
 
 **Marketplace (formerly HACS)**
-1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`, type *Integration*.
-2. Install *MAG-Ampere-Storage-Pro-Connect* (for betas, choose the beta version when downloading).
+1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`, type *Integration*.
+2. Install *MAG SAJ H2 Storage Connect* (for betas, choose the beta version when downloading).
 3. Restart Home Assistant.
 
 **Manual**: copy `custom_components/ampere_modbus` to `<config>/custom_components/ampere_modbus` and restart.
@@ -85,11 +86,11 @@ After an update, reload the browser once and reset the frontend cache in the com
 
 ## Setup
 
-Settings → Devices & services → *Add integration* → **MAG-Ampere-Storage-Pro-Connect**. The same fields are available later under *Configure*.
+Settings → Devices & services → *Add integration* → **MAG SAJ H2 Storage Connect**. The same fields are available later under *Configure*.
 
 | Field | Meaning | Default |
 |---|---|---|
-| Name | device name, prefix of the entity names | Ampere.StoragePro |
+| Name | device name, prefix of the entity names | SAJ H2 |
 | IP address, Modbus TCP port, unit id | connection to the inverter | –, 502, 2 |
 | Polling interval | seconds between polls | 15 |
 | Battery capacity, inverter power | used when the inverter does not report them (capacity from voltage × Ah, rated power) | 16 kWh, 6 kW |
@@ -296,4 +297,4 @@ Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`
 
 [MIT License](LICENSE); notices of the works used and data sources: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Based on [dboeni/home-assistant-ampere-storage-pro-modbus](https://github.com/dboeni/home-assistant-ampere-storage-pro-modbus); the SOC protective rules follow the community documentation of [stanus74/home-assistant-saj-h2-modbus](https://github.com/stanus74/home-assistant-saj-h2-modbus).
 
-This is a custom integration, not an official product of Home Assistant, SAJ, Ampere or EKD. Writing to an inverter can change how your plant operates – use it at your own risk and keep writing disabled until you understand the effect.
+This is a custom integration, not an official product of Home Assistant, SAJ, Ampere German Electric Innovation or Energiekonzepte Deutschland (EKD). Writing to an inverter can change how your plant operates – use it at your own risk and keep writing disabled until you understand the effect.

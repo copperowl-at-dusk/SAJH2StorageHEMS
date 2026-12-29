@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "AmpereStorage.Pro Einrichtung",
+        "title": "SAJ-H2-Speicher einrichten",
         "data": {
           "host": "IP-Adresse",
           "name": "Name",
@@ -41,7 +41,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "AmpereStorage.Pro Einrichtung",
+        "title": "SAJ-H2-Speicher einrichten",
         "description": "Wähle, was du einrichten möchtest. Jeder Teil wird für sich gespeichert – die Prognosequellen lassen sich so Schritt für Schritt hinzufügen.",
         "menu_options": {
           "general": "Verbindung, Anlage und Netzladen",

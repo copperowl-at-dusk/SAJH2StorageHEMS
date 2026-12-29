@@ -47,6 +47,7 @@ FIELDS = {
     "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
+    "extra_calendar": ("Higher-demand calendar (optional, e.g. parties)", "Kalender Mehrbedarf (optional, z. B. Feiern)", "高用电日历（可选，例如聚会）", "電力増加カレンダー（任意、例：パーティー）"),
 }
 TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
 OPTIONS_DESC = (
@@ -247,6 +248,7 @@ SENSOR_STATES = {
         "enough": ("Battery lasts", "Speicher reicht", "电量充足", "蓄電池で足りる"),
         "planned": ("Planned", "Geplant", "已计划", "計画済み"),
         "charging": ("Charging from grid", "Lädt aus dem Netz", "正在电网充电", "系統から充電中"),
+        "holding": ("Holding the charge", "Hält die Ladung", "保持电量", "充電量を保持中"),
     },
     "balance_model": {
         "surplus": ("Surplus", "Überschuss", "盈余", "余剰"),
@@ -274,6 +276,8 @@ SWITCHES = {
     "gridcharge_active": ("Grid charging control", "Netzladen Steuerung", "电网充电控制", "系統充電の制御"),
     "shift_active": ("Solar shift control", "Solarverschiebung Steuerung", "光伏充电延后控制", "太陽光充電シフトの制御"),
     "gridcharge_predictive": ("Grid charging predictive", "Netzladen vorausschauend", "电网充电预测模式", "系統充電の予測モード"),
+    "gridcharge_reserve_charge": ("Grid charging fill reserve", "Netzladen Reserve füllen", "电网充电补足备用电量", "系統充電で予備容量を充電"),
+    "gridcharge_hold": ("Grid charging hold in cheap hours", "Netzladen Halten in Billigphasen", "低价时段保持电量", "安い時間帯に充電量を保持"),
     "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
@@ -293,6 +297,8 @@ NUMBERS = {
     "gridcharge_pv_credit": ("Grid charging PV credit", "Netzladen PV-Anrechnung", "电网充电光伏抵扣", "系統充電の太陽光見込み"),
     "gridcharge_price_offset": ("Grid charging price surcharge", "Netzladen Preiszuschlag", "电网充电价格附加", "系統充電の価格加算"),
     "gridcharge_pred_margin": ("Grid charging consumption margin", "Netzladen Verbrauchszuschlag", "电网充电用电余量", "系統充電の消費マージン"),
+    "gridcharge_reserve_hours": ("Grid charging reserve reached within", "Netzladen Reserve erreichen in", "电网充电达到备用电量时限", "予備容量に達するまでの時間"),
+    "gridcharge_reserve_max_price": ("Grid charging reserve price cap", "Netzladen Höchstpreis Reserve", "电网充电备用电量价格上限", "予備容量充電の上限価格"),
     "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏充电延后限制功率", "太陽光充電シフトの抑制電力"),
     "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),

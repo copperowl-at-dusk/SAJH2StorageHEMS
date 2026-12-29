@@ -2,7 +2,7 @@
 
 # User guide MAG-Ampere-Storage-Pro-Connect
 
-Version 2.3.0b1. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 2.4.0b1. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -53,6 +53,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 | Inverter (live) | state of charge, PV, battery, grid and house power, limits, clock | %, kW, every 15 s | all functions |
 | Long-term statistics (recorder) | PV, house load, battery charge/discharge, import, export per hour | kWh, hourly | daily balance, consumption profile |
 | Absence calendar (optional) | events | – | daily balance, predictive charging |
+| Higher-demand calendar (optional) | events | – | daily balance, predictive charging |
 | Tibber (optional) | price per interval (hour or quarter hour) | ct/kWh, every 15 min | grid charging |
 | Open-Meteo, Forecast.Solar, Solcast (optional) | irradiance on the module plane or PV power, 48 h | W/m², kW, every 30–105 min | solar forecast |
 | Open-Meteo satellite | measured irradiance | W/m², every 30 min | plant model of the solar forecast |
@@ -111,12 +112,29 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - The battery discharges down to the on-grid discharge limit (0x3644).
 - Neighbouring cheap intervals are valued as a block. Charging happens only if the grid energy avoided later is worth more than the charge cost plus the minimum spread per kWh bought.
 - Without a profile (fewer than 3 complete days), target charging applies again.
+- Absence and higher demand from the calendars apply per quarter hour, only to the time an event covers.
+
+**Fill the reserve** (switch *Grid charging fill reserve*, mode *Price limit* or *Automatic*):
+- If the reserve (on-grid discharge limit 0x3644) is above the state of charge, the missing energy is charged from the grid, **whatever the price**.
+- From the moment the reserve is raised, the plan has *Grid charging reserve reached within* hours (default 12 h). In that time it takes the cheapest known intervals.
+- *Grid charging reserve price cap* (0 = no cap) acts as an emergency brake.
+- Reserve charging stops as soon as the reserve is reached. If an interval also pays off for price reasons, it charges up to the target as usual.
+- Once reached, it charges again only when at least 3 % are missing. On the first start or after the update, the existing reserve does not count as raised; only a later raise starts the deadline.
+- Below the reserve the inverter does not discharge. The energy stays in the battery for a grid outage until the reserve is lowered.
+
+**Hold in cheap hours** (switch *Grid charging hold in cheap hours*, predictive mode only):
+- In cheap intervals the battery can keep its charge; the house then runs on the grid.
+- It holds only if the forecast shows that the energy replaces dearer grid power later (minus the minimum spread per kWh). If the battery lasts anyway, it does not hold.
+- How: charge window 7 at 1 % power. The window ends in the inverter by itself, even if Home Assistant fails.
+- PV surplus during a hold interval is counted as not stored, to stay on the safe side.
 
 **Expected behaviour:**
 - At night or at midday with low prices a charge block appears; the card shows price, threshold and advantage.
 - If, per the forecast, the battery lasts until the end of the known prices (predictive mode only), nothing is planned ("Battery lasts").
 - If another system overwrites the values, the control switches itself off and says so.
 - If the inverter clock is off by more than 3 min, no window is set.
+- After raising the reserve an orange block “charging for the reserve” appears; it ends as soon as the reserve is reached.
+- While holding, the card shows teal intervals and the status “Holding”.
 
 ### 4.2 Solar shift
 
@@ -139,6 +157,9 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - Night need = house load from PV end to the next PV start. Solar surplus = export + battery charge in the PV hours without grid charging.
 - Day type from 7-day means: surplus (≥ 1.5 × night need), tight, deficit, dark doldrums (surplus < 20 % of the night need).
 - A day is *absent* if a calendar event covers at least half of its night. Absent days are learned separately.
+- **Higher demand** (second calendar, e.g. parties or their preparation): an event of at least 2 h marks its day. Such days stay out of the normal means and profiles.
+- How much more the house uses during these times is learned hour by hour against the normal profile. Until there is enough data, the start value is 1.3 (30 % more); allowed range 0.8 to 4.
+- The forecast for predictive charging uses this factor during the event times.
 
 **Expected behaviour:** past weeks are available at once because the long-term statistics are read. The day type appears after 3 complete days.
 
@@ -221,6 +242,7 @@ The options open as a menu with three parts; each is saved on its own.
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
 | Absence calendar | events mark absence | – |
+| Higher-demand calendar | events mark times with more consumption (parties, preparation) | – |
 | PV feed-in limit, base load, flexible load, max storage charge power, clipping safety reserve | stored, no effect yet (for later control features) | – |
 
 **Solar forecast**
@@ -254,6 +276,10 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Grid charging PV credit | share of the PV forecast that lowers the target | 0 … 100 %, 50 |
 | Grid charging price surcharge | fixed surcharge on every Tibber price | −20 … 40 ct/kWh, 0 |
 | Grid charging consumption margin | safety margin on the learned load | 0 … 50 %, 10 |
+| Grid charging fill reserve | charges a raised reserve from the grid, whatever the price | on |
+| Grid charging reserve reached within | time from raising the reserve | 1 … 48 h, 12 |
+| Grid charging reserve price cap | no reserve charging above this price (0 = no cap) | 0 … 100 ct/kWh, 0 |
+| Grid charging hold in cheap hours | keeps the charge in cheap intervals if it pays off (predictive only) | on |
 
 **Solar shift**
 
@@ -304,6 +330,7 @@ Every learning part shows a bar with percent and amount in its card. 100 % means
 | Effective peak power | solar forecast | 200 values | at once (nominal power) |
 | Shading map | solar forecast | all sun positions of the year (about 160 at 51° N) | per position from 5 values |
 | Ageing (drift) | solar forecast | 365 days | after one year |
+| Higher demand (calendar) | daily balance, grid charging | 24 hours in higher-demand events | at once (start value 1.3) |
 
 One value is one quarter hour with daylight; in winter about 25–35 come together per day, in summer more. The peak power only counts quarters with ≥ 150 W/m² irradiance, far fewer in winter.
 
@@ -362,6 +389,7 @@ Detailed logs: in `configuration.yaml` under `logger:` add `custom_components.am
 Planned (see [dev_strategy.md](../../dev_strategy.md)):
 - Automatic backup reserve that sets 0x3644 itself from dark doldrums and night need.
 - Residual-error analysis of the solar forecast with hints on systematic errors; a neural network after about 60 days of data (with its own learning progress).
+- Own day-ahead price forecast beyond the known Tibber prices (up to about +48 h), based on wind, solar and load forecasts. This lets the plan see expensive hours earlier.
 - Controllable consumers under § 14a EnWG and mixed-storage billing (MiSpeL) to replace the EKD HEMS.
 
 ---

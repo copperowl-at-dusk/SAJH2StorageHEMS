@@ -15,8 +15,11 @@ Per day D:
 - ratio = surplus ÷ night need → day type
 
 Absences (calendar) are evaluated separately: a day counts as absent if an
-event covers at least half of its night (else of the day).  The normal means
-use only days at home.
+event covers at least half of its night (else of the day).  Periods of higher
+demand (second calendar, e.g. parties or their preparation) mark a day if they
+cover at least EXTRA_MIN_HOURS of it.  The normal means use only ordinary days
+at home.  How much more the house uses during such periods is learned hour by
+hour against the normal profile (``extra_factor``).
 
 Moving means over the last days follow the seasons by themselves; single
 hours are not forecast – the battery buffers those deviations.
@@ -33,6 +36,10 @@ MAX_KWH_PER_HOUR = 20.0  # more is a counter jump (misreading), not an energy fl
 FULL_SOC = 98.0         # state of charge that counts as "full"
 WINDOW = 7              # days for moving means
 KEEP = 28               # days kept and shown
+EXTRA_MIN_HOURS = 2.0   # a higher-demand period of at least this many hours marks the day
+EXTRA_PRIOR = 1.3       # assumed consumption factor of higher-demand periods before learning
+EXTRA_PRIOR_HOURS = 6.0  # weight of the assumption in hours of observed data
+EXTRA_LIMITS = (0.8, 4.0)  # plausible learned factor
 
 # Day types from much to no solar surplus.
 TYPES = ("surplus", "tight", "deficit", "dark")
@@ -79,6 +86,7 @@ class DayBalance:
     ratio: Optional[float]
     type: Optional[str]
     absent: bool = False
+    extra: bool = False        # a higher-demand period covered at least EXTRA_MIN_HOURS
 
     def as_dict(self) -> dict[str, Any]:
         """Plain dict for state attributes."""
@@ -106,6 +114,22 @@ def _pv_window(hours: list[Hour]) -> tuple[Optional[datetime], Optional[datetime
     return pv[0].start, pv[-1].start + timedelta(hours=1)
 
 
+def _hours(a: datetime, b: datetime) -> float:
+    """Real hours from a to b (0 if b is not after a); timestamps keep DST right."""
+    return max(0.0, (b.timestamp() - a.timestamp()) / 3600.0)
+
+
+def merge_periods(periods: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    """Overlapping or touching (start, end) periods joined, in time order."""
+    out: list[tuple[datetime, datetime]] = []
+    for a, b in sorted(periods):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
 def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]) -> float:
     """Share of the period a–b covered by absences (0…1); timestamps keep DST right."""
     total = b.timestamp() - a.timestamp()
@@ -118,19 +142,22 @@ def _covered(a: datetime, b: datetime, absences: list[tuple[datetime, datetime]]
 
 
 def daily_balances(hours: list[Hour], today: date,
-                   absences: Optional[list[tuple[datetime, datetime]]] = None) -> list[DayBalance]:
+                   absences: Optional[list[tuple[datetime, datetime]]] = None,
+                   extras: Optional[list[tuple[datetime, datetime]]] = None) -> list[DayBalance]:
     """Daily balances up to yesterday (today is not finished yet).
 
     Args:
         hours: hourly values of the last weeks, any order.
         today: local date of today.
         absences: (start, end) of absence calendar events.
+        extras: (start, end) of higher-demand calendar events.
 
     Returns:
         At most KEEP days, oldest first.
     """
     # Group the hours by local day.
     absences = absences or []
+    extras = merge_periods(extras or [])
     by_day: dict[date, list[Hour]] = {}
     for h in sorted(hours, key=lambda x: x.start):
         by_day.setdefault(h.start.date(), []).append(h)
@@ -166,13 +193,19 @@ def daily_balances(hours: list[Hour], today: date,
         else:
             day0 = hs[0].start.replace(hour=0, minute=0, second=0, microsecond=0)
             absent = _covered(day0, day0 + timedelta(days=1), absences) >= 0.5
+        # Higher demand: an event of at least EXTRA_MIN_HOURS overlaps the day by at least an hour
+        # (an evening across midnight marks both days if each has an hour of it).
+        d0 = hs[0].start.replace(hour=0, minute=0, second=0, microsecond=0)
+        d1 = d0 + timedelta(days=1)
+        extra = any(_hours(a, b) >= EXTRA_MIN_HOURS and _hours(max(a, d0), min(b, d1)) >= 1.0
+                    for a, b in extras)
         out.append(DayBalance(
             day=d.isoformat(), pv_kwh=round(pv, 2), load_kwh=round(load, 2), surplus_kwh=round(surplus, 2),
             night_kwh=round(night, 2) if night is not None else None,
             night_hours=round(night_h, 1) if night_h is not None else None,
             pv_start=f"{a:%H:%M}" if a else None, pv_end=f"{b:%H:%M}" if b else None,
             full_time=f"{full:%H:%M}" if full else None,
-            ratio=ratio, type=classify(ratio, surplus, night), absent=absent,
+            ratio=ratio, type=classify(ratio, surplus, night), absent=absent, extra=extra,
         ))
     return out[-KEEP:]
 
@@ -185,8 +218,8 @@ def _mean(vals: list[float]) -> Optional[float]:
 
 def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
     """Moving means over the last ``window`` days at home, plus absence means."""
-    # Days at home and away are averaged separately.
-    home = [d for d in days if not d.absent]
+    # Days at home and away are averaged separately; days with higher demand stay out.
+    home = [d for d in days if not d.absent and not d.extra]
     away = [d for d in days if d.absent]
     recent = home[-window:]
     nights = [d for d in recent if d.night_kwh is not None and d.night_hours]
@@ -216,6 +249,7 @@ def summary(days: list[DayBalance], window: int = WINDOW) -> dict[str, Any]:
         "full_days": len(full_minutes),
         "full_time_mean": full_mean,
         "absent_days": len(away),
+        "extra_days": sum(1 for d in days if d.extra and not d.absent),
         "absent_night_kwh": _mean([d.night_kwh for d in away[-window:] if d.night_kwh is not None]),
         "absent_night_kw": _mean([d.night_kwh / d.night_hours for d in away[-window:]
                                   if d.night_kwh is not None and d.night_hours]),
@@ -250,3 +284,46 @@ def stored_days_valid(days: list[DayBalance], today: date) -> bool:
         if d.type is not None and d.type not in TYPES:
             return False
     return True
+
+
+def in_periods(moment: datetime, periods: list[tuple[datetime, datetime]]) -> bool:
+    """True if ``moment`` lies inside one of the (start, end) periods."""
+    return any(a <= moment < b for a, b in periods)
+
+
+def extra_factor(hours: list[Hour], normal_load: list[float],
+                 periods: list[tuple[datetime, datetime]], now: datetime) -> tuple[float, float, int]:
+    """Learned consumption factor of higher-demand periods.
+
+    Compares the real house load in past hours inside the periods with the
+    normal profile of the same hours of day. Until enough hours are known the
+    result leans on EXTRA_PRIOR (weighted like EXTRA_PRIOR_HOURS of data).
+
+    Args:
+        hours: hourly values of the last weeks.
+        normal_load: normal consumption per hour of day (kWh, index 0 … 23).
+        periods: (start, end) of the higher-demand events.
+        now: current time; only finished hours count.
+
+    Returns:
+        (factor, observed hours, observed periods).
+    """
+    seen_hours, used = 0.0, set()
+    real = expected = 0.0
+    for h in hours:
+        if not h.has_energy or h.bad or h.start + timedelta(hours=1) > now:
+            continue
+        for i, (a, b) in enumerate(periods):
+            if a <= h.start < b:
+                real += h.load
+                expected += normal_load[h.start.hour] if 0 <= h.start.hour < len(normal_load) else 0.0
+                seen_hours += 1
+                used.add(i)
+                break
+    per_hour = (sum(normal_load) / len(normal_load)) if normal_load else 0.0
+    if per_hour <= 0:
+        return EXTRA_PRIOR, seen_hours, len(used)
+    prior_w = EXTRA_PRIOR_HOURS * per_hour
+    factor = (real + EXTRA_PRIOR * prior_w) / (expected + prior_w)
+    lo, hi = EXTRA_LIMITS
+    return round(max(lo, min(hi, factor)), 2), seen_hours, len(used)

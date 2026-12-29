@@ -76,7 +76,12 @@ SETTINGS_DEFAULTS: dict[str, Any] = {
     "price_offset": 0.0,    # ct/kWh surcharge on the Tibber price
     "predictive": False,    # forecast the state of charge from the learned consumption
     "pred_margin": 10.0,    # %, safety margin on the learned consumption
+    "reserve_charge": True,  # fill a raised reserve (0x3644) from the grid
+    "reserve_hours": 12.0,   # h after raising the reserve until it should be reached
+    "reserve_max_price": 0.0,  # ct/kWh, 0 = no cap for reserve charging
+    "hold": True,           # predictive: hold the charge in cheap intervals if it pays off
 }
+BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold")
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "price_limit": (-20.0, 100.0),
     "target_soc": (10.0, 100.0),
@@ -86,7 +91,10 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "pv_credit": (0.0, 100.0),
     "price_offset": (-20.0, 40.0),
     "pred_margin": (0.0, 50.0),
+    "reserve_hours": (1.0, 48.0),
+    "reserve_max_price": (0.0, 100.0),
 }
+HOLD_PCT = 1                  # % – power of a holding window: the house runs on the grid, the battery keeps its charge
 
 
 # Release reasons (internal log texts) → codes for the activity log.
@@ -145,6 +153,51 @@ class GridChargeController:
         self.slots = []
         self._logged_problem: Optional[str] = None   # last problem written to the activity log
         self._overridden = False                       # another system took over (until released)
+        self._applied_kind: Optional[str] = None       # "price", "reserve" or "hold" for the written window
+        # Reserve charging: last seen reserve (0x3644) and when it was raised.
+        self._reserve_level: Optional[float] = None
+        self._reserve_since: Optional[datetime] = None
+
+    # ---------------------------------------------------------- reserve charging
+    def _reserve_mark(self) -> dict[str, Any]:
+        """Stored form of the reserve mark."""
+        return {"level": self._reserve_level,
+                "since": self._reserve_since.isoformat() if self._reserve_since else None}
+
+    def _load_reserve_mark(self, data: Any) -> None:
+        """Reserve mark from the store (ignored if damaged)."""
+        try:
+            level = data.get("level") if isinstance(data, dict) else None
+            since = data.get("since") if isinstance(data, dict) else None
+            self._reserve_level = float(level) if level is not None and math.isfinite(float(level)) else None
+            self._reserve_since = dt_util.parse_datetime(since) if since else None
+        except (TypeError, ValueError):
+            self._reserve_level, self._reserve_since = None, None
+
+    def _reserve_input(self, now: datetime) -> dict[str, Any]:
+        """Reserve charging inputs: the reserve (0x3644) and the deadline after its last raise.
+
+        The deadline starts when the reserve goes up; lowering it changes nothing.
+        """
+        if not self.settings.get("reserve_charge"):
+            return {}
+        level = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
+        if level is None or not 0 <= level <= 100:
+            return {}
+        first = self._reserve_level is None
+        if not first and level > self._reserve_level + 0.5:
+            # Raised: the deadline starts now.
+            self._reserve_since = now
+        if self._reserve_level != level:
+            self._reserve_level = level
+            self.hass.async_create_task(self._async_save())
+        # First sighting (new install or update): the current reserve was not "just raised".
+        if self._reserve_since is None:
+            return {}
+        deadline = self._reserve_since + timedelta(hours=float(self.settings["reserve_hours"]))
+        return {"reserve_soc": level, "reserve_deadline": deadline,
+                "reserve_max_price": float(self.settings["reserve_max_price"]),
+                "reserve_active": self._applied_kind == "reserve"}
 
     # ---------------------------------------------------------- activity log
     def _log(self, kind: str, *parts: Any, **data: Any) -> None:
@@ -176,6 +229,11 @@ class GridChargeController:
         if balance is not None:
             out["profile"] = balance.profile
             out["absent"] = bool(balance.absent_now())
+            # Absence and higher demand per moment (calendars), so other days do not change today.
+            load_at = getattr(balance, "load_at", None)
+            if callable(load_at):
+                out["load_at"] = load_at
+        out["hold"] = bool(self.settings.get("hold"))
         # The battery stops discharging at the on-grid discharge limit (0x3644).
         floor = _num((self.hub.data or {}).get("ongrid_discharge_depth"))
         if floor is not None and 0 <= floor <= 100:
@@ -231,10 +289,11 @@ class GridChargeController:
                     v = max(lo, min(hi, fv))
                 elif k == "mode" and v not in ("off", "limit", "auto"):
                     continue
-                elif k in ("active", "predictive"):
+                elif k in BOOL_SETTINGS:
                     v = bool(v)
                 self.settings[k] = v
         self._saved = stored.get("saved")
+        self._load_reserve_mark(stored.get("reserve"))
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, TICK))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_on_stop)
         self.hass.async_create_task(self._async_tick())
@@ -279,7 +338,8 @@ class GridChargeController:
 
     async def _async_save(self) -> None:
         """Persist settings and the values saved before our change."""
-        await self._store.async_save({"settings": self.settings, "saved": self._saved})
+        await self._store.async_save({"settings": self.settings, "saved": self._saved,
+                                      "reserve": self._reserve_mark()})
 
     @callback
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -326,7 +386,7 @@ class GridChargeController:
             if not math.isfinite(fv):
                 raise tagged(ValueError, self.lang, "value_not_finite", name=key)
             value = max(lo, min(hi, fv))
-        if key == "predictive":
+        if key in ("predictive", "reserve_charge", "hold"):
             value = bool(value)
         if key == "mode" and value == "off":
             # Switching off must take effect at once, also during an error pause.
@@ -488,13 +548,14 @@ class GridChargeController:
         now = dt_util.now()
         await self._async_refresh_prices(now)
         s = self.settings
-        self.result = plan(PlanInput(
+        # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
+        self.result = await self.hass.async_add_executor_job(plan, PlanInput(
             now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
             capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
             charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
             min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
             pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
-            **self._predictive_input(),
+            **self._predictive_input(), **self._reserve_input(now),
         ))
         await self._async_apply(now)
         try:
@@ -509,7 +570,21 @@ class GridChargeController:
         return now + pause
 
     def _keep_applied(self, now: datetime) -> bool:
-        """Keep the running window until its end (no write storms at interval borders)."""
+        """Keep the running window until its end (no write storms at interval borders).
+
+        A reserve window ends as soon as the reserve is reached (it would otherwise charge on).
+        """
+        soc = self._soc()
+        kind = self._applied_kind
+        if kind == "reserve":
+            level = self._reserve_level
+            if not self.settings.get("reserve_charge") or (soc is not None and level is not None and soc >= level):
+                return False
+        elif kind == "hold":
+            if not (self.settings.get("hold") and self.settings.get("predictive")):
+                return False
+        elif soc is not None and soc >= float(self.settings["target_soc"]) and not self.result.current_block:
+            return False         # a price window ends at the target
         return bool(self._applied and self._applied_until and now < self._applied_until
                     and self.result.status not in ("off", "full", "no_data"))
 
@@ -518,12 +593,20 @@ class GridChargeController:
         # The window we want: running block, power in % of the rated power.
         enabled = self.settings["active"] and self.settings["mode"] != "off"
         want = None
+        kind = None
         if enabled and self.result.current_block:
             start, end = write_window(self.result.current_block, now)
             pct = int(round(min(100.0, max(1.0, float(self.settings["charge_kw"]) * 1000.0
                                            / self.rated_w() * 100.0))))
-            want = (start, end, pct)
+            want, kind = (start, end, pct), self.result.block_kind or "price"
             if start == end:      # e.g. daylight saving change: no valid window
+                want = None
+        elif enabled and self.result.current_hold:
+            # Holding = a charge window at minimal power: the house runs on the grid, the battery
+            # keeps its charge, and the window ends by itself in the inverter (as a charge window).
+            start, end = write_window(self.result.current_hold, now)
+            want, kind = (start, end, HOLD_PCT), "hold"
+            if start == end:
                 want = None
 
         # While our window is written: watch for other writers, keep the window.
@@ -549,8 +632,9 @@ class GridChargeController:
             return
         if self._pause_until and now < self._pause_until:
             return
-        # Already written.
+        # Already written (the reason may change, e.g. from reserve to price).
         if want == self._applied:
+            self._applied_kind = kind
             return
         # Hysteresis: the same running window with an end moved by at most 15 minutes and
         # the same power stays as it is (forecast and real state of charge never match exactly).
@@ -562,14 +646,15 @@ class GridChargeController:
             except (TypeError, ValueError):
                 pass
         cap = self.capacity_kwh() or 0
-        if not self._applied and cap and self.result.need_kwh < cap * REENGAGE_SOC / 100.0:
+        if (kind == "price" and not self._applied and cap
+                and self.result.need_kwh < cap * REENGAGE_SOC / 100.0):
             return               # hysteresis: start again only for a noticeable need
         # The inverter only knows clock times: refuse if its clock is off.
         off = self.clock_offset()
         if off is not None and abs(off) > CLOCK_TOLERANCE:
             self._control_error = msg("gc_clock", minutes=f"{off.total_seconds() / 60:.0f}")
             return
-        await self._async_engage(*want, now=now)
+        await self._async_engage(*want, now=now, kind=kind)
 
     def _detect_override(self) -> bool:
         """Has another system (e.g. the EKD HEMS) overwritten our values?"""
@@ -607,8 +692,8 @@ class GridChargeController:
         """
         await self.hub.async_write_value(key, value, restore=restore)
 
-    async def _async_engage(self, start: str, end: str, pct: int, now: datetime) -> None:
-        """Write charge slot 7 and switch to time-of-use mode."""
+    async def _async_engage(self, start: str, end: str, pct: int, now: datetime, kind: Optional[str] = None) -> None:
+        """Write charge slot 7 and switch to time-of-use mode (also for holding, at minimal power)."""
         try:
             # Fresh values; remember the original ones before the first change.
             fresh = await self.hub.async_read_values(FRESH_KEYS)
@@ -637,10 +722,12 @@ class GridChargeController:
             # Activity log: a new window or a changed power, with the plan's explanation.
             try:
                 self._log("start" if self._applied is None else "change", *self.result.parts,
-                          start=start, end=end, pct=pct, kw=float(self.settings["charge_kw"]), **self._plan_data())
+                          start=start, end=end, pct=pct, kw=float(self.settings["charge_kw"]),
+                          window=kind or "price", **self._plan_data())
             except Exception:  # the log must never undo a correctly written window
                 _LOGGER.debug("Activity event could not be recorded", exc_info=True)
             self._applied = (start, end, pct)
+            self._applied_kind = kind or "price"
             # Absolute end of the written window.
             hh, mm = (int(x) for x in end.split(":"))
             until = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
@@ -680,6 +767,7 @@ class GridChargeController:
             self._saved = None
             self._applied = None
             self._applied_until = None
+            self._applied_kind = None
             self._written = {}
             self._overridden = False
             await self._async_save()
@@ -706,8 +794,18 @@ class GridChargeController:
         # Prices from one hour ago on; 1 marks planned intervals; then the interval's
         # own "pays off up to" price (None for past intervals).
         horizon = now - timedelta(hours=1)
+        # Third value: 1 charging for price, 2 charging for the reserve only, 3 holding, 0 nothing.
         sel = {s.start for s in r.selected}
-        prices = [[s.start.isoformat(), round(s.price, 2), 1 if s.start in sel else 0, r.slot_thresholds.get(s.start)]
+        res_only = {s.start for s in r.reserve_slots} - {s.start for s in r.priced_slots}
+        held = {s.start for s in r.holds}
+
+        def mark(start: datetime) -> int:
+            """Plan mark of one interval."""
+            if start in sel:
+                return 2 if start in res_only else 1
+            return 3 if start in held else 0
+
+        prices = [[s.start.isoformat(), round(s.price, 2), mark(s.start), r.slot_thresholds.get(s.start)]
                   for s in self.slots if s.end > horizon]
         # Forecast state of charge (predictive mode), one value per 15 minutes.
         fc = lambda rows: [[t.isoformat(), v] for t, v in rows]  # noqa: E731
@@ -755,4 +853,16 @@ class GridChargeController:
             "soc_forecast_base": fc(r.soc_forecast_base),
             "empty_at": r.empty_at.isoformat() if r.empty_at else None,
             "shortfall_kwh": r.shortfall_kwh,
+            # Reserve charging and holding.
+            "reserve_charge": bool(self.settings.get("reserve_charge")),
+            "reserve_soc": self._reserve_level,
+            "reserve_need_kwh": r.reserve_need_kwh,
+            "reserve_until": r.reserve_until.isoformat() if r.reserve_until and r.reserve_need_kwh > 0 else None,
+            "reserve_hours": self.settings.get("reserve_hours"),
+            "reserve_max_price": self.settings.get("reserve_max_price"),
+            "hold": bool(self.settings.get("hold")),
+            "current_hold": blk(r.current_hold),
+            "next_hold": blk(r.next_hold),
+            "block_kind": r.block_kind,
+            "applied_kind": self._applied_kind,
         }

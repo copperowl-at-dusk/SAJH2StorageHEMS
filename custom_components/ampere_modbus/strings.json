@@ -23,7 +23,8 @@
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)"
+          "absence_calendar": "Absence calendar (optional)",
+          "extra_calendar": "Higher-demand calendar (optional, e.g. parties)"
         }
       }
     },
@@ -69,7 +70,8 @@
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
-          "absence_calendar": "Absence calendar (optional)"
+          "absence_calendar": "Absence calendar (optional)",
+          "extra_calendar": "Higher-demand calendar (optional, e.g. parties)"
         }
       },
       "solar": {
@@ -329,7 +331,8 @@
           "waiting": "Waiting for cheap prices",
           "enough": "Battery lasts",
           "planned": "Planned",
-          "charging": "Charging from grid"
+          "charging": "Charging from grid",
+          "holding": "Holding the charge"
         }
       },
       "forecast_pv": {
@@ -417,6 +420,12 @@
       },
       "gridcharge_predictive": {
         "name": "Grid charging predictive"
+      },
+      "gridcharge_reserve_charge": {
+        "name": "Grid charging fill reserve"
+      },
+      "gridcharge_hold": {
+        "name": "Grid charging hold in cheap hours"
       },
       "backup_reserve_auto": {
         "name": "Backup reserve automatic"
@@ -547,6 +556,12 @@
       },
       "gridcharge_pred_margin": {
         "name": "Grid charging consumption margin"
+      },
+      "gridcharge_reserve_hours": {
+        "name": "Grid charging reserve reached within"
+      },
+      "gridcharge_reserve_max_price": {
+        "name": "Grid charging reserve price cap"
       },
       "shift_brake_kw": {
         "name": "Solar shift brake power"

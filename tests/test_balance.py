@@ -121,6 +121,60 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(bl.summary([])["type"], "learning")
 
 
+class ExtraDemandTests(unittest.TestCase):
+    """Higher-demand calendar: day marking and the learned factor."""
+
+    def test_day_marked_and_left_out_of_means(self):
+        """An event of 6 h marks its day; the day stays out of the home means."""
+        ev = [(datetime(2026, 12, 5, 14, tzinfo=TZ), datetime(2026, 12, 5, 20, tzinfo=TZ))]
+        days = bl.daily_balances(make_days(10), date(2026, 12, 11), extras=ev)
+        marked = [d.day for d in days if d.extra]
+        self.assertEqual(marked, ["2026-12-05"])
+        info = bl.summary(days)
+        self.assertEqual(info["extra_days"], 1)
+        self.assertEqual(info["window_days"], 7)
+
+    def test_short_event_does_not_mark(self):
+        """One hour is below EXTRA_MIN_HOURS."""
+        ev = [(datetime(2026, 12, 5, 14, tzinfo=TZ), datetime(2026, 12, 5, 15, tzinfo=TZ))]
+        days = bl.daily_balances(make_days(10), date(2026, 12, 11), extras=ev)
+        self.assertFalse(any(d.extra for d in days))
+
+    def test_two_short_events_do_not_mark_but_evening_across_midnight_does(self):
+        """Two 1-hour events are not 2 h of one event; 22:00–01:00 (3 h) marks both days, each has at least an hour of it."""
+        two = [(datetime(2026, 12, 5, 10, tzinfo=TZ), datetime(2026, 12, 5, 11, tzinfo=TZ)),
+               (datetime(2026, 12, 5, 15, tzinfo=TZ), datetime(2026, 12, 5, 16, tzinfo=TZ))]
+        self.assertFalse(any(d.extra for d in bl.daily_balances(make_days(10), date(2026, 12, 11), extras=two)))
+        night = [(datetime(2026, 12, 5, 22, tzinfo=TZ), datetime(2026, 12, 6, 1, tzinfo=TZ))]
+        marked = [d.day for d in bl.daily_balances(make_days(10), date(2026, 12, 11), extras=night) if d.extra]
+        self.assertEqual(marked, ["2026-12-05", "2026-12-06"])
+
+    def test_factor_learns_from_real_load(self):
+        """Double load during the events → the factor moves from the prior towards 2."""
+        hours = make_days(10)
+        ev = [(datetime(2026, 12, d, 18, tzinfo=TZ), datetime(2026, 12, d, 24 - 1, tzinfo=TZ)) for d in (3, 6, 9)]
+        for h in hours:
+            if any(a <= h.start < b for a, b in ev):
+                h.dis *= 2
+        normal = [0.6] * 24
+        now = datetime(2026, 12, 11, 12, tzinfo=TZ)
+        f, seen, n = bl.extra_factor(hours, normal, ev, now)
+        self.assertEqual((seen, n), (15, 3))
+        self.assertGreater(f, 1.6)
+        self.assertLess(f, 2.0)
+
+    def test_factor_prior_without_data(self):
+        """No past event: the assumed factor."""
+        f, seen, n = bl.extra_factor(make_days(3), [0.6] * 24, [], datetime(2026, 12, 4, tzinfo=TZ))
+        self.assertEqual((f, seen, n), (bl.EXTRA_PRIOR, 0, 0))
+
+    def test_in_periods(self):
+        """Start inside, end outside."""
+        a, b = datetime(2026, 12, 5, 14, tzinfo=TZ), datetime(2026, 12, 5, 15, tzinfo=TZ)
+        self.assertTrue(bl.in_periods(a, [(a, b)]))
+        self.assertFalse(bl.in_periods(b, [(a, b)]))
+
+
 if __name__ == "__main__":
     unittest.main()
 

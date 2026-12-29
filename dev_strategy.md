@@ -1,6 +1,6 @@
 # Development strategy – MAG-Ampere-Storage-Pro-Connect
 
-Status: 2.3.0b1 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 2.4.0b1 (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -93,7 +93,30 @@ An own forecast model delivers two series through `ampere_modbus.set_forecast` f
 - Grid charging and the reserve rely on the forecast instead of 7-day means.
 - The solar shift can release the brake earlier on days with weak sun.
 
-### 3.4 §14a EnWG – controllable consumption device
+### 3.4 Own price forecast beyond the known prices (+48 h)
+
+**Goal**
+Extend the known Tibber prices with a synthetic day-ahead price, up to about +48 h. The plan then sees expensive hours that are not yet published and keeps energy for them.
+
+**Why**
+The day-ahead auction closes at 12:00 CET and publishes around 13:00. So prices are known at most about 35 h ahead, before 13:00 only until midnight.
+
+**How**
+- Inputs: German wind, solar and load forecasts as they were known 48 h earlier (no look-ahead in training), plus a running price level for fuel and CO2.
+- Training data: archived weather forecasts with lead days 1–7 (Open-Meteo Previous Runs, most models from January 2024), the realised day-ahead prices, and the Tibber price as spot × 1.19 plus fixed surcharges. Time-variable grid fees (§14a module 3) are handled separately.
+- Model: small neural network (or gradient boosting as a benchmark), quarter-hour output with an uncertainty band. Its learning progress is shown like the other learners.
+- Comparison: published price forecasts as a benchmark.
+
+**Use in the plan (cautious)**
+- Synthetic prices only decide not to empty the battery too early, and not to charge expensively when the forecast is clearly cheaper later.
+- Grid charging is never started on synthetic prices alone.
+- Known prices always win.
+
+**Done when**
+- The forecast error (MAE) after 30 days in the field is better than "tomorrow like today".
+- In a backtest the plan with synthetic prices saves money compared to the plan without them.
+
+### 3.5 §14a EnWG – controllable consumption device
 
 **Goal**
 Since 2024 the grid operator may temporarily reduce the grid draw of controllable consumption devices (including batteries charging from the grid), but not below a guaranteed minimum power. The integration must react to this correctly.
@@ -104,7 +127,7 @@ Since 2024 the grid operator may temporarily reduce the grid draw of controllabl
 3. Record every control event: start, end and effective power, as evidence.
 4. Give §14a priority over price- and solar-based strategies.
 
-### 3.5 MiSpeL – market integration of storage (Federal Network Agency)
+### 3.6 MiSpeL – market integration of storage (Federal Network Agency)
 
 **Goal**
 Track grid energy and own PV energy in the battery separately. This is the basis for correct accounting when stored grid energy is fed back.
@@ -114,7 +137,7 @@ Track grid energy and own PV energy in the battery separately. This is the basis
 2. Report the measured values as sensors and long-term statistics.
 3. Coordinate with grid charging, so that fed-back grid energy is accounted for correctly.
 
-### 3.6 HEMS replacement
+### 3.7 HEMS replacement
 
 When Parts 3, §14a and MiSpeL are field-proven, the integration takes over all functions of the existing HEMS:
 - the energy flow display

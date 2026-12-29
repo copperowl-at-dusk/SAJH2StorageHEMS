@@ -179,6 +179,7 @@ FAULT_MESSAGES = {
 CONF_TIBBER_HOME = "tibber_home"
 CONF_PV_FORECAST_ENTITY = "pv_forecast_entity"
 CONF_ABSENCE_CALENDAR = "absence_calendar"
+CONF_EXTRA_CALENDAR = "extra_calendar"   # periods of higher demand (parties, preparations)
 # Own solar forecast (Open-Meteo, Forecast.Solar, Solcast; see solar_ha.py).
 CONF_SOLAR_ENABLED = "solar_forecast_enabled"
 CONF_PV_TILT = "pv_tilt"

@@ -2,6 +2,25 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.4.0b1 – reserve charging, holding, higher-demand calendar
+- **Fill the reserve**: when the reserve (on-grid discharge limit 0x3644) is raised above the state of charge, the missing energy is charged from the grid in the cheapest known intervals within *Grid charging reserve reached within* hours (default 12 h, counted from the raise), whatever the price.
+  - Optional price cap *Grid charging reserve price cap* (0 = none).
+  - The window ends as soon as the reserve is reached; an interval that also pays off for price charges on to the target.
+  - New switch *Grid charging fill reserve* (on). Works in modes *Price limit* and *Automatic*; mode *Off* never charges.
+  - Once reached, it charges again only when at least 3 % are missing. The reserve found on the first start or after the update does not count as raised. Switching the setting off ends a running reserve window.
+- **Hold in cheap hours** (predictive mode, switch *Grid charging hold in cheap hours*, on): in cheap intervals the battery keeps its charge and the house runs on the grid, but only where the forecast shows that the energy then replaces dearer grid power later (minus the minimum spread).
+  - Written as charge window 7 at 1 % power, so it ends in the inverter by itself.
+  - New plan state *holding*; the card shows holding (teal) and reserve charging (orange).
+  - A hold must save at least 5 ct and 1 ct per kWh taken from the grid. Switching holding or predictive charging off ends a running hold.
+- A price window now ends at the target in predictive mode too. The planner runs off the event loop.
+- **Higher-demand calendar** (new option, e.g. parties and their preparation):
+  - An event of at least 2 h marks its day; such days stay out of the normal means and profiles.
+  - The extra consumption factor is learned hour by hour against the normal profile (start value 1.3, range 0.8–4), with its own learning progress.
+  - The predictive forecast uses the factor during the event times.
+- **Absence per moment**: the predictive forecast now applies absence (and higher demand) only to the quarter hours an event covers, no longer to the whole horizon.
+- Predictive charging: intervals of a chosen block that do not really charge are no longer counted as charging (they were treated as if the house ran on the grid).
+- Roadmap: own price forecast beyond the known prices (+48 h).
+
 ## 2.3.0b1 – hardening
 Result of two independent hardening tests (operating logic under timing, restarts and errors; security review structured by MITRE ATT&CK for ICS and Enterprise).
 

@@ -20,7 +20,7 @@ const GC_TEXT = {
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
-     st_enough: "Reicht",
+     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)",
     slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
@@ -58,7 +58,7 @@ const GC_TEXT = {
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
-     st_enough: "Lasts",
+     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)",
     slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
@@ -96,7 +96,7 @@ const GC_TEXT = {
     off: "关闭", limit: "价格上限", auto: "自动",
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
-     st_enough: "充足",
+     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）",
     slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
@@ -134,7 +134,7 @@ const GC_TEXT = {
     off: "オフ", limit: "価格上限", auto: "自動",
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
-     st_enough: "十分",
+     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）",
     slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
@@ -188,9 +188,13 @@ function gcLang(hass) {
 // Theme colours: accent for planned charging and reserve, purple for dark doldrums.
 const GC_ACCENT = "var(--primary-color, #03a9f4)";
 const GC_DF = "var(--purple-color, #926bc7)";
+// Charging only for the reserve, and holding the charge in cheap intervals.
+const GC_RESV = "var(--orange-color, #ff9800)";
+const GC_HOLD = "var(--teal-color, #009688)";
 // Colour of the status pill per plan state (always shown with its text).
 const GC_STATUS_COLOR = {
   charging: "var(--success-color, #43a047)", planned: GC_ACCENT, waiting: "var(--warning-color, #ffa600)",
+  holding: GC_HOLD,
   full: "var(--success-color, #43a047)", enough: "var(--success-color, #43a047)", off: "var(--disabled-text-color, #9e9e9e)",
   no_prices: "var(--error-color, #db4437)", no_data: "var(--error-color, #db4437)",
 };
@@ -202,19 +206,19 @@ const GC_LEARN_TEXT = {
   de: { title: "Lernstand", days: "{h} von {n} Tagen", values: "{h} von {n} Werten", cells: "{h} von {n} Sonnenpositionen", done: "fertig gelernt – lernt laufend weiter",
         day_type: "Tagestyp (Bilanz)", load_profile: "Verbrauchsprofil je Stunde", pv_profile: "PV-Profil je Stunde", daily_load: "Tagesverbrauch (Reserve)",
         shift_offset: "Freigabezeit (Solarverschiebung)", src_open_meteo: "Fehler und Faktor Open-Meteo", src_forecast_solar: "Fehler und Faktor Forecast.Solar",
-        src_solcast: "Fehler und Faktor Solcast", plant_kwp: "Wirksame Spitzenleistung", shading: "Verschattungskarte", drift: "Alterung (Drift)" },
+        src_solcast: "Fehler und Faktor Solcast", plant_kwp: "Wirksame Spitzenleistung", shading: "Verschattungskarte", drift: "Alterung (Drift)", extra_demand: "Mehrbedarf (Kalender)", h: "{h} von {n} Stunden" },
   en: { title: "Learning progress", days: "{h} of {n} days", values: "{h} of {n} values", cells: "{h} of {n} sun positions", done: "fully learned – keeps learning",
         day_type: "Day type (balance)", load_profile: "Hourly consumption profile", pv_profile: "Hourly PV profile", daily_load: "Daily load (reserve)",
         shift_offset: "Release time (solar shift)", src_open_meteo: "Error and factor Open-Meteo", src_forecast_solar: "Error and factor Forecast.Solar",
-        src_solcast: "Error and factor Solcast", plant_kwp: "Effective peak power", shading: "Shading map", drift: "Ageing (drift)" },
+        src_solcast: "Error and factor Solcast", plant_kwp: "Effective peak power", shading: "Shading map", drift: "Ageing (drift)", extra_demand: "Higher demand (calendar)", h: "{h} of {n} hours" },
   zh: { title: "学习进度", days: "{h} / {n} 天", values: "{h} / {n} 个数值", cells: "{h} / {n} 个太阳位置", done: "已学完——继续学习",
         day_type: "日类型（平衡）", load_profile: "每小时用电曲线", pv_profile: "每小时光伏曲线", daily_load: "日用电量（备用）",
         shift_offset: "放开时间（光伏延后）", src_open_meteo: "Open-Meteo 误差与系数", src_forecast_solar: "Forecast.Solar 误差与系数",
-        src_solcast: "Solcast 误差与系数", plant_kwp: "有效峰值功率", shading: "遮挡图", drift: "老化（漂移）" },
+        src_solcast: "Solcast 误差与系数", plant_kwp: "有效峰值功率", shading: "遮挡图", drift: "老化（漂移）", extra_demand: "高用电（日历）", h: "{h} / {n} 小时" },
   ja: { title: "学習の進み具合", days: "{n} 日中 {h} 日", values: "{n} 件中 {h} 件", cells: "{n} 太陽位置中 {h}", done: "学習完了 – 学習は継続",
         day_type: "日タイプ（収支）", load_profile: "時間別の消費プロファイル", pv_profile: "時間別の PV プロファイル", daily_load: "1 日の消費（残量）",
         shift_offset: "解除時刻（太陽光シフト）", src_open_meteo: "Open-Meteo の誤差と係数", src_forecast_solar: "Forecast.Solar の誤差と係数",
-        src_solcast: "Solcast の誤差と係数", plant_kwp: "実効ピーク出力", shading: "影マップ", drift: "劣化（ドリフト）" },
+        src_solcast: "Solcast の誤差と係数", plant_kwp: "実効ピーク出力", shading: "影マップ", drift: "劣化（ドリフト）", extra_demand: "電力増加（カレンダー）", h: "{n} 時間中 {h} 時間" },
 };
 function gcLearn(items, lang, esc, num) {
   if (!Array.isArray(items) || !items.length) return "";
@@ -355,7 +359,9 @@ class AmpereGridChargeCard extends HTMLElement {
 
   // ------------------------------------------------------------------ chart
   _chart(a) {
-    const rows = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: !!sel,
+    // Plan mark: 1 charging for price, 2 charging for the reserve, 3 holding.
+    const rows = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p),
+      sel: sel === 1 || sel === 2 || sel === true, resv: sel === 2, hold: sel === 3,
       thr: thr === null || thr === undefined ? null : Number(thr) }));
     const now = new Date();
     const until = new Date(now.getTime() + this._config.hours * 3600e3);
@@ -384,7 +390,8 @@ class AmpereGridChargeCard extends HTMLElement {
       // Unselected intervals below their own threshold are marked as "would pay off".
       const lim = a.mode === "limit" ? line : r.thr;
       const below = !r.sel && lim != null && Number.isFinite(lim) && r.p <= lim;
-      const cls = r.sel ? "bar sel" : r.t.getTime() + step < now.getTime() ? "bar past" : below ? "bar ok" : "bar";
+      const cls = r.resv ? "bar sel resv" : r.sel ? "bar sel" : r.hold ? "bar hold"
+        : r.t.getTime() + step < now.getTime() ? "bar past" : below ? "bar ok" : "bar";
       const tip = `${this._time(r.t)} · ${this._num(r.p, 1, "ct/kWh")}${r.thr != null && a.mode === "auto" ? ` · ${this._t("slot")} ${this._num(r.thr, 1)}` : ""}`;
       return `<rect class="${cls}" x="${x0.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"><title>${gcEsc(tip)}</title></rect>`;
     }).join("");
@@ -414,6 +421,8 @@ class AmpereGridChargeCard extends HTMLElement {
       ${ticks.join("")}${yt}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(Math.max(lo, 0))}" y2="${y(Math.max(lo, 0))}"/>
       ${bars}${lineSvg}${nowX}</svg>
       <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span>
+        ${rows.some((r) => r.resv) ? `<span><i class="sw resv"></i>${gcEsc(this._t("lg_reserve"))}</span>` : ""}
+        ${rows.some((r) => r.hold) ? `<span><i class="sw hold"></i>${gcEsc(this._t("lg_hold"))}</span>` : ""}
         ${line != null || steps.length ? `<span><i class="sw ok"></i>${gcEsc(this._t("below"))}</span>` : ""}
         <span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span>
         ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("slot"))}</span>` : ""}</div>
@@ -652,7 +661,7 @@ class AmpereGridChargeCard extends HTMLElement {
     let crit = "";
     if (mode !== "off") {
       const nowMs = Date.now(), len = (Number(a.interval_minutes) || 60) * 60e3;
-      const fut = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: !!sel,
+      const fut = (a.prices || []).map(([t, p, sel, thr]) => ({ t: new Date(t), p: Number(p), sel: sel === 1 || sel === 2 || sel === true,
         thr: mode === "limit" ? Number(a.price_limit) : thr }))
         .filter((r) => r.t.getTime() + len > nowMs && r.thr != null && Number.isFinite(Number(r.thr)));
       if (fut.length) {
@@ -781,6 +790,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .chart svg { width: 100%; height: auto; display: block; }
       .bar { fill: var(--secondary-text-color); opacity: .35; } .bar.past { opacity: .15; }
       .bar.sel { fill: ${GC_ACCENT}; opacity: 1; }
+      .bar.resv { fill: ${GC_RESV}; } .bar.hold { fill: ${GC_HOLD}; opacity: .85; }
       .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
       .axis { stroke: var(--secondary-text-color); stroke-width: .6; opacity: .6; }
       .tick { fill: var(--secondary-text-color); font-size: 10px; }
@@ -791,6 +801,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px;
             background: var(--secondary-text-color); opacity: .45; }
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
+      .sw.resv { background: ${GC_RESV}; opacity: 1; } .sw.hold { background: ${GC_HOLD}; opacity: .85; }
       .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
       .hint.warn { color: var(--error-color, #db4437); }
       .fb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }

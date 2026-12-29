@@ -23,7 +23,8 @@
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
-          "absence_calendar": "Abwesenheitskalender (optional)"
+          "absence_calendar": "Abwesenheitskalender (optional)",
+          "extra_calendar": "Kalender Mehrbedarf (optional, z. B. Feiern)"
         }
       }
     },
@@ -69,7 +70,8 @@
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "tibber_home": "Tibber-Zuhause (optional, Spitzname)",
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
-          "absence_calendar": "Abwesenheitskalender (optional)"
+          "absence_calendar": "Abwesenheitskalender (optional)",
+          "extra_calendar": "Kalender Mehrbedarf (optional, z. B. Feiern)"
         }
       },
       "solar": {
@@ -329,7 +331,8 @@
           "waiting": "Wartet auf günstige Preise",
           "enough": "Speicher reicht",
           "planned": "Geplant",
-          "charging": "Lädt aus dem Netz"
+          "charging": "Lädt aus dem Netz",
+          "holding": "Hält die Ladung"
         }
       },
       "forecast_pv": {
@@ -417,6 +420,12 @@
       },
       "gridcharge_predictive": {
         "name": "Netzladen vorausschauend"
+      },
+      "gridcharge_reserve_charge": {
+        "name": "Netzladen Reserve füllen"
+      },
+      "gridcharge_hold": {
+        "name": "Netzladen Halten in Billigphasen"
       },
       "backup_reserve_auto": {
         "name": "Backup-Reserve automatisch"
@@ -547,6 +556,12 @@
       },
       "gridcharge_pred_margin": {
         "name": "Netzladen Verbrauchszuschlag"
+      },
+      "gridcharge_reserve_hours": {
+        "name": "Netzladen Reserve erreichen in"
+      },
+      "gridcharge_reserve_max_price": {
+        "name": "Netzladen Höchstpreis Reserve"
       },
       "shift_brake_kw": {
         "name": "Solarverschiebung Bremsleistung"

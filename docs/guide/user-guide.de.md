@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch MAG-Ampere-Storage-Pro-Connect
 
-Stand: Version 2.3.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 2.4.0b1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -53,6 +53,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 | Wechselrichter (live) | Ladezustand, PV-, Batterie-, Netz-, Hausleistung, Grenzen, Uhrzeit | %, kW, alle 15 s | allen Funktionen |
 | Langzeitstatistik (Recorder) | PV, Hausverbrauch, Batterieladung/-entladung, Bezug, Einspeisung je Stunde | kWh, stündlich | Tagesbilanz, Verbrauchsprofil |
 | Abwesenheitskalender (optional) | Termine | – | Tagesbilanz, vorausschauendes Laden |
+| Kalender Mehrbedarf (optional) | Termine | – | Tagesbilanz, vorausschauendes Laden |
 | Tibber (optional) | Preis je Intervall (Stunde oder Viertelstunde) | ct/kWh, alle 15 min | Netzladen |
 | Open-Meteo, Forecast.Solar, Solcast (optional) | Einstrahlung auf die Modulfläche bzw. PV-Leistung, 48 h | W/m², kW, alle 30–105 min | Solarprognose |
 | Open-Meteo Satellit | gemessene Einstrahlung | W/m², alle 30 min | Anlagenmodell der Solarprognose |
@@ -111,12 +112,29 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Der Speicher entlädt bis zur Entladegrenze netzparallel (0x3644).
 - Benachbarte günstige Intervalle werden als Block bewertet. Geladen wird nur, wenn der später vermiedene Netzbezug mehr wert ist als Ladekosten plus Mindestabstand je gekaufter kWh.
 - Ohne Profil (weniger als 3 vollständige Tage) gilt wieder das Ziel-Laden.
+- Abwesenheit und Mehrbedarf aus den Kalendern gelten je Viertelstunde, nur für die Zeit, die ein Termin abdeckt.
+
+**Reserve füllen** (Schalter *Netzladen Reserve füllen*, Modus *Preisgrenze* oder *Automatisch*):
+- Liegt die Reserve (Entladegrenze netzparallel 0x3644) über dem Ladezustand, wird die fehlende Energie aus dem Netz geladen, **unabhängig vom Preis**.
+- Ab dem Anheben der Reserve hat die Planung *Netzladen Reserve erreichen in* Stunden Zeit (Standard 12 h). In dieser Zeit nimmt sie die günstigsten bekannten Intervalle.
+- Mit *Netzladen Höchstpreis Reserve* (0 = ohne Grenze) lässt sich eine Notbremse setzen.
+- Das Reserve-Laden stoppt, sobald die Reserve erreicht ist. Lohnt sich ein Intervall zusätzlich wegen des Preises, lädt es wie gewohnt bis zum Ziel.
+- Nach dem Erreichen wird erst wieder nachgeladen, wenn mindestens 3 % fehlen. Beim ersten Start oder nach dem Update gilt die vorhandene Reserve nicht als angehoben; erst ein späteres Anheben startet die Frist.
+- Unterhalb der Reserve entlädt der Wechselrichter nicht. Die Energie bleibt für einen Netzausfall im Speicher, bis die Reserve gesenkt wird.
+
+**Halten in Billigphasen** (Schalter *Netzladen Halten in Billigphasen*, nur vorausschauend):
+- In günstigen Intervallen kann der Speicher seine Ladung aufheben; das Haus läuft dann über das Netz.
+- Gehalten wird nur, wenn die Vorhersage zeigt, dass die Energie später teureren Netzstrom ersetzt (abzüglich Mindestabstand je kWh). Reicht der Speicher ohnehin, wird nicht gehalten.
+- Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter von selbst, auch wenn Home Assistant ausfällt.
+- PV-Überschuss in einem Halte-Intervall rechnet die Planung vorsichtig als nicht gespeichert.
 
 **Erwartetes Verhalten:**
 - Nachts oder mittags bei Niedrigpreisen erscheint ein Ladeblock; die Karte zeigt Preis, Schwelle und Vorteil.
 - Reicht die Batterie laut Vorhersage bis zum Ende der bekannten Preise (nur vorausschauend), plant sie nichts („Speicher reicht“).
 - Überschreibt ein anderes System die Werte, schaltet die Steuerung sich ab und meldet das.
 - Weicht die Uhr des Wechselrichters mehr als 3 min ab, wird kein Fenster gesetzt.
+- Nach dem Anheben der Reserve erscheint ein orangefarbener Ladeblock „Laden für die Reserve“; er endet, sobald die Reserve erreicht ist.
+- Beim Halten zeigt die Karte türkisfarbene Intervalle und den Status „Hält“.
 
 ### 4.2 Solarverschiebung
 
@@ -139,6 +157,9 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Nachtbedarf = Hausverbrauch vom PV-Ende bis zum nächsten PV-Beginn. Solarüberschuss = Einspeisung + Batterieladung in den PV-Stunden ohne Netzladung.
 - Tagestyp aus 7-Tage-Mitteln: Überschuss (≥ 1,5 × Nachtbedarf), knapp, Defizit, Dunkelflaute (Überschuss < 20 % des Nachtbedarfs).
 - Ein Tag ist *abwesend*, wenn ein Kalendertermin mindestens die Hälfte seiner Nacht abdeckt. Abwesende Tage werden getrennt gelernt.
+- **Mehrbedarf** (zweiter Kalender, z. B. Feiern oder ihre Vorbereitung): Ein Termin von mindestens 2 h markiert seinen Tag. Solche Tage bleiben aus den normalen Mitteln und Profilen heraus.
+- Wie viel mehr das Haus in diesen Zeiten braucht, lernt die Integration Stunde für Stunde gegen das normale Profil. Bis genug Daten da sind, gilt der Startwert 1,3 (30 % mehr); erlaubt sind 0,8 bis 4.
+- Die Vorhersage für das vorausschauende Laden rechnet in den Terminzeiten mit diesem Faktor.
 
 **Erwartetes Verhalten:** Vergangene Wochen stehen sofort zur Verfügung, weil die Langzeitstatistik ausgewertet wird. Der Tagestyp erscheint nach 3 vollständigen Tagen.
 
@@ -221,6 +242,7 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
 | Abwesenheitskalender | Termine markieren Abwesenheit | – |
+| Kalender Mehrbedarf | Termine markieren Zeiten mit mehr Verbrauch (Feiern, Vorbereitung) | – |
 | PV-Einspeisegrenze, Grundlast, flexible Last, max. Speicher-Ladeleistung, Sicherheitsreserve Abregelung | gespeichert, noch ohne Wirkung (für spätere Steuerfunktionen) | – |
 
 **Solarprognose**
@@ -254,6 +276,10 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Netzladen PV-Anrechnung | Anteil der PV-Prognose, der das Ziel senkt | 0 … 100 %, 50 |
 | Netzladen Preiszuschlag | fester Aufschlag auf jeden Tibber-Preis | −20 … 40 ct/kWh, 0 |
 | Netzladen Verbrauchszuschlag | Sicherheitszuschlag auf den gelernten Verbrauch | 0 … 50 %, 10 |
+| Netzladen Reserve füllen | lädt eine angehobene Reserve aus dem Netz, unabhängig vom Preis | an |
+| Netzladen Reserve erreichen in | Zeit ab dem Anheben der Reserve | 1 … 48 h, 12 |
+| Netzladen Höchstpreis Reserve | kein Reserve-Laden über diesem Preis (0 = ohne Grenze) | 0 … 100 ct/kWh, 0 |
+| Netzladen Halten in Billigphasen | hält die Ladung in günstigen Intervallen, wenn es sich lohnt (nur vorausschauend) | an |
 
 **Solarverschiebung**
 
@@ -304,6 +330,7 @@ Jede lernende Komponente zeigt in ihrer Karte einen Balken mit Prozent und Menge
 | Wirksame Spitzenleistung | Solarprognose | 200 Werte | sofort (Nennleistung) |
 | Verschattungskarte | Solarprognose | alle Sonnenpositionen des Jahres (bei 51° N rund 160) | je Position ab 5 Werten |
 | Alterung (Drift) | Solarprognose | 365 Tage | nach einem Jahr |
+| Mehrbedarf (Kalender) | Tagesbilanz, Netzladen | 24 Stunden in Mehrbedarfs-Terminen | sofort (Startwert 1,3) |
 
 Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25–35 am Tag zusammen, im Sommer mehr. Bei der Spitzenleistung zählen nur Viertelstunden mit ≥ 150 W/m² Einstrahlung, im Winter deutlich weniger.
 
@@ -362,6 +389,7 @@ Ausführliche Logs: in `configuration.yaml` unter `logger:` `custom_components.a
 Geplant (siehe [dev_strategy.md](../../dev_strategy.md)):
 - Automatische Backup-Reserve, die 0x3644 aus Dunkelflaute und Nachtbedarf selbst setzt.
 - Restfehler-Analyse der Solarprognose mit Hinweisen auf systematische Fehler; ein neuronales Netz nach etwa 60 Tagen Daten (mit eigenem Lernstand).
+- Eigene Börsenpreis-Prognose über die bekannten Tibber-Preise hinaus (bis etwa +48 h) aus Wind-, Solar- und Lastprognosen. So erkennt die Planung drohende teure Stunden früher.
 - Steuerbare Verbrauchseinrichtungen nach § 14a EnWG und Abrechnung gemischter Speicher (MiSpeL) als Ablösung des EKD-HEMS.
 
 ---

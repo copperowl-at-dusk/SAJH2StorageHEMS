@@ -2,14 +2,14 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
-## 2.4.0b2 – documentation and field tests
+## 2.4.0b2 – documentation, field tests and the whole-system card
 - User guide (DE/EN/ZH) and in-app help brought up to date with 2.4.0b1: summary, inputs and outputs, first steps with calendars, reserve filling in the reserve chapter, card colours, troubleshooting for reserve, holding and higher demand, new terms.
 - New **Appendix A – field tests**: 25 open tests (FT-01 … FT-25) with goal, preconditions, steps, expected result and where to look; results are reported by test ID.
 - README (all languages): summary table updated (seven cards, reserve filling, holding, calendars, solar forecast), link to the field tests. Roadmap status updated.
 - Option label *Higher-demand calendar (optional)* (DE: *Kalender Mehrbedarfe (optional)*). Both calendars stay optional: without them, with an emptied field or with a missing calendar entity everything runs as normal (checked in the simulator).
 - Diagrams (guide, help, PDF): lines run at right angles in lanes between the boxes and never through a box (checked when building); where two lines cross, the horizontal one jumps over the other with a small arc. The functions talk to the hub over one common bus. Labels updated (calendars, reserve filling, holding).
 - New **system picture** (DE/EN/ZH): front view of a house with the PV array and sun on the roof, attic and ground floor, and in the basement the inverter, battery, meter and Home Assistant on a Raspberry Pi, joined by energy lines (solid) and data lines (dashed). It appears in the guide, the READMEs and the help, and Home Assistant serves it at `/ampere_modbus/help/system-house.<lang>.svg`, ready to be the background of a picture-elements card later.
-- No change to the program logic.
+- New card **`ampere-house-card`** (whole system): the system picture with live values (PV, inverter AC, state of charge and battery power, meter, house load, grid). Energy lines move in the direction of the flow, faster at higher power; idle lines fade, and data lines turn red without connection. Tapping a device opens its details. The card finds its sensors itself and is the first card of the overview tab in `dashboards/pv-anlage.yaml`. New field test FT-26.
 
 ## 2.4.0b1 – reserve charging, holding, higher-demand calendar
 - **Fill the reserve**: when the reserve (on-grid discharge limit 0x3644) is raised above the state of charge, the missing energy is charged from the grid in the cheapest known intervals within *Grid charging reserve reached within* hours (default 12 h, counted from the raise), whatever the price.

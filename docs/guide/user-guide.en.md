@@ -352,6 +352,7 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 | Card | Content |
 |---|---|
+| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, tap opens the details |
 | `ampere-overview-card` | what the battery does now and why, power over time, totals, events |
 | `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
 | `ampere-shift-card` | daily decision, brake, release, history, learning progress |
@@ -466,6 +467,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
 | FT-23 | Learning progress after a restart | medium | open |
 | FT-24 | Solar forecast: sources, measurement, weights | medium | open |
 | FT-25 | Detect island mode (safe procedure only) | low | open |
+| FT-26 | Whole-system card: values and flow direction | medium | open |
 
 ### 12.2 Basics
 
@@ -679,7 +681,20 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - After 14 days the sources have different weights.
 - Where to look: solar forecast card.
 
-### 12.9 Backup power (optional)
+### 12.9 Whole-system card
+
+**FT-26 Whole-system card: values and flow direction**
+- Goal: the card shows the right values, and the energy lines move in the right direction.
+- Precondition: card `custom:ampere-house-card` on the dashboard (overview tab).
+- Steps: look at it at three times: in daytime with sun, in the evening while discharging, and during grid charging.
+- Expected:
+  - PV, state of charge, battery, meter and house load match the overview card.
+  - The lines move from the PV to the inverter, towards the battery while charging and away from it while discharging.
+  - When exporting, the grid line moves towards the pylon; when importing, towards the house. Lines without flow are faded.
+  - Tapping a device opens its details.
+- Where to look: whole-system card, overview card.
+
+### 12.10 Backup power (optional)
 
 **FT-25 Detect island mode**
 - Goal: a grid outage is detected and logged.

@@ -68,7 +68,7 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 # Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
 CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js",
-         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js")
+         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js", "ampere-house-card.js")
 CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
 
 

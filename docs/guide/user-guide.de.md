@@ -352,6 +352,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 | Karte | Inhalt |
 |---|---|
+| `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Tippen öffnet die Details |
 | `ampere-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
 | `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
 | `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
@@ -466,6 +467,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 | FT-23 | Lernstände nach Neustart | mittel | offen |
 | FT-24 | Solarprognose: Quellen, Messung, Gewichte | mittel | offen |
 | FT-25 | Inselbetrieb erkennen (nur mit sicherem Verfahren) | niedrig | offen |
+| FT-26 | Gesamtsystem-Karte: Werte und Flussrichtung | mittel | offen |
 
 ### 12.2 Grundlagen
 
@@ -679,7 +681,20 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Nach 14 Tagen haben die Quellen unterschiedliche Gewichte.
 - Ablesen: Solarprognose-Karte.
 
-### 12.9 Notstrom (optional)
+### 12.9 Gesamtsystem-Karte
+
+**FT-26 Gesamtsystem-Karte: Werte und Flussrichtung**
+- Ziel: Die Karte zeigt die richtigen Werte, und die Energielinien laufen in die richtige Richtung.
+- Voraussetzung: Karte `custom:ampere-house-card` im Dashboard (Reiter Übersicht).
+- Schritte: Zu drei Zeiten ansehen: tagsüber mit Sonne, abends beim Entladen und während einer Netzladung.
+- Erwartet:
+  - PV, Ladezustand, Batterie, Zähler und Hausverbrauch stimmen mit der Übersichtskarte überein.
+  - Die Linien laufen von der PV zum Wechselrichter, beim Laden zur Batterie und beim Entladen von ihr weg.
+  - Bei Einspeisung läuft die Netzlinie zum Strommast, bei Bezug zum Haus. Leitungen ohne Fluss sind blass.
+  - Tippen auf ein Gerät öffnet seine Details.
+- Ablesen: Gesamtsystem-Karte, Übersichtskarte.
+
+### 12.10 Notstrom (optional)
 
 **FT-25 Inselbetrieb erkennen**
 - Ziel: Ein Netzausfall wird erkannt und protokolliert.

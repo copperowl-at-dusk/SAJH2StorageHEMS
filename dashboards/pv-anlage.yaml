@@ -12,6 +12,9 @@ views:
       - type: grid
         column_span: 4
         cards:
+          - type: custom:ampere-house-card
+            grid_options:
+              columns: full
           - type: custom:ampere-overview-card
             grid_options:
               columns: full

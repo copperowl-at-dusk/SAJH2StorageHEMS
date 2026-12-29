@@ -14,7 +14,7 @@ Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** h
 | Controls (optional) | charge/discharge slots, limits, app mode – writing is **off** until you enable it |
 | Plans | grid charging at cheap Tibber prices, filling a raised reserve, holding the charge in cheap hours, solar charge shifting into the midday peak, backup reserve for dark doldrums |
 | Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with absence and higher-demand calendars; an own solar forecast that weights its sources by accuracy |
-| Shows | seven dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
+| Shows | eight dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
 | Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
 
 **User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card. Open field tests: [Appendix A](docs/guide/user-guide.en.md#12-appendix-a--field-tests-open-tests).

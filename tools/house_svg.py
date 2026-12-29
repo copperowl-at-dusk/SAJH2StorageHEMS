@@ -49,8 +49,12 @@ def house_svg(lang: str) -> str:
         add(f'<rect x="{x - w / 2}" y="{y - 11}" width="{w}" height="20" rx="10" fill="#ffffff" stroke="{colour}" stroke-width="1.2"/>')
         add(f'<text x="{x}" y="{y + 4}" font-size="11.5" font-weight="600" fill="{colour}" text-anchor="middle">{esc(text)}</text>')
 
-    def path(points, colour, width, dash=None, hops=()):
-        """Orthogonal line; hops = x positions where a horizontal part jumps over a vertical line."""
+    def path(points, colour, width, dash=None, hops=(), pid=None):
+        """Orthogonal line; hops = x positions where a horizontal part jumps over a vertical line.
+
+        ``pid`` names the line for the house card, which animates it in the direction of the flow
+        (the drawing direction is the positive direction).
+        """
         d = f"M{points[0][0]},{points[0][1]}"
         r = 6
         for (x1, y1), (x2, y2) in zip(points, points[1:]):
@@ -60,7 +64,8 @@ def house_svg(lang: str) -> str:
                     d += f" L{hx - s * r},{y1} A{r},{r} 0 0 {1 if s > 0 else 0} {hx + s * r},{y1}"
             d += f" L{x2},{y2}"
         da = f' stroke-dasharray="{dash}"' if dash else ""
-        add(f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"{da}/>')
+        ident = f' id="{pid}"' if pid else ""
+        add(f'<path{ident} d="{d}" fill="none" stroke="{colour}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"{da}/>')
 
     # ---------------------------------------------------------------- scene
     add(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="Roboto, Arial, Noto Sans SC, sans-serif" role="img" aria-label="{esc(T["title"])}">')
@@ -75,7 +80,7 @@ def house_svg(lang: str) -> str:
     add(f'<rect width="{W}" height="{GROUND}" fill="url(#sky)"/>')
     add(f'<rect y="{GROUND}" width="{W}" height="{H - GROUND}" fill="url(#earth)"/><rect y="{GROUND}" width="{W}" height="{H - GROUND}" fill="url(#hatch)"/>')
     add(f'<rect y="{GROUND - 8}" width="{W}" height="10" fill="#7cb342"/>')
-    add(f'<text x="24" y="40" font-size="22" font-weight="700" fill="#1d1f22">{esc(T["title"])}</text>')
+    add(f'<text class="ttl" x="24" y="40" font-size="22" font-weight="700" fill="#1d1f22">{esc(T["title"])}</text>')
 
     # Sun with rays (top left)
     sx, sy = 150, 140
@@ -94,7 +99,7 @@ def house_svg(lang: str) -> str:
 
     # House body: basement, ground floor, attic floor
     X0, X1 = 320, 880
-    KG_T, KG_B = GROUND, 850
+    KG_T, KG_B = GROUND, 858
     EG_T = 465
     DG_T = 300
     add(f'<rect x="{X0}" y="{KG_T}" width="{X1 - X0}" height="{KG_B - KG_T}" fill="#e9e4dc" stroke="#6d6458" stroke-width="3"/>')
@@ -149,9 +154,9 @@ def house_svg(lang: str) -> str:
         add(f'<rect x="{x + w / 2 - 22}" y="{y + 14}" width="44" height="30" rx="4" fill="#ffffff" stroke="#1b7f3a" stroke-width="1.6"/>'
             f'<path d="M{x + w / 2 - 15},{y + 29} q7,-12 15,0 t15,0" fill="none" stroke="#1b7f3a" stroke-width="2"/>')
     def bat_icon(x, y, w, h):
-        for k in range(3):
-            yy = y + 12 + k * 22
-            add(f'<rect x="{x + 14}" y="{yy}" width="{w - 28}" height="17" rx="3" fill="#7fcf8f" stroke="#1b7f3a" stroke-width="1.4"/>')
+        for k in range(3):   # three modules, leaving room for a live value under them
+            yy = y + 10 + k * 15
+            add(f'<rect x="{x + 18}" y="{yy}" width="{w - 36}" height="12" rx="3" fill="#7fcf8f" stroke="#1b7f3a" stroke-width="1.3"/>')
     def meter_icon(x, y, w, h):
         add(f'<circle cx="{x + w / 2}" cy="{y + 32}" r="18" fill="#ffffff" stroke="#5a5f66" stroke-width="1.6"/>'
             f'<rect x="{x + w / 2 - 12}" y="{y + 26}" width="24" height="9" fill="#e9ecef" stroke="#5a5f66" stroke-width="1"/>')
@@ -167,8 +172,8 @@ def house_svg(lang: str) -> str:
         add(f'<circle cx="{x + w / 2}" cy="{y + 24}" r="12" fill="#fff3b0" stroke="#d08b00" stroke-width="1.6"/>'
             f'<rect x="{x + w / 2 - 6}" y="{y + 36}" width="12" height="8" fill="#9aa0a6"/>')
 
-    INV = (360, 670, 130, 130); BAT = (520, 670, 110, 130); MTR = (660, 670, 100, 130); PI = (778, 680, 92, 100)
-    RTR = (760, 335, 100, 72); LOAD = (680, 488, 100, 84)
+    INV = (360, 670, 130, 150); BAT = (520, 670, 110, 150); MTR = (660, 670, 100, 150); PI = (778, 680, 92, 100)
+    RTR = (760, 335, 100, 72); LOAD = (680, 480, 100, 100)
     device(*INV, T["inv"], "#eaf6ee", "#1b7f3a", inv_icon)
     device(*BAT, T["bat"], "#eaf6ee", "#1b7f3a", bat_icon)
     device(*MTR, T["meter"], "#f1f2f4", "#5a5f66", meter_icon)
@@ -186,17 +191,17 @@ def house_svg(lang: str) -> str:
     # ---------------------------------------------------------------- lines
     # Electrical (energy): PV → inverter (DC), battery ↔ inverter (DC), inverter → meter (AC), meter → house load, meter → grid
     inv_x, inv_y, inv_w, inv_h = INV
-    path([(440, 288), (440, inv_y)], EL, 5)                                   # PV string down to the inverter
-    path([(inv_x + inv_w, 735), (BAT[0], 735)], EL, 5)                         # battery DC
-    path([(425, inv_y + inv_h), (425, 822), (710, 822), (710, MTR[1] + MTR[3])], EL, 5)  # inverter AC → meter (below the battery)
-    path([(730, MTR[1]), (730, LOAD[1] + LOAD[3])], EL, 5)                    # meter → house load
-    path([(MTR[0] + MTR[2], 790), (px, 790), (px, GROUND)], EL, 5)          # meter → grid (below the Raspberry Pi)
+    path([(440, 288), (440, inv_y)], EL, 5, pid="ln-pv")                                   # PV string down to the inverter
+    path([(inv_x + inv_w, 735), (BAT[0], 735)], EL, 5, pid="ln-bat")                         # battery DC
+    path([(425, inv_y + inv_h), (425, 838), (710, 838), (710, MTR[1] + MTR[3])], EL, 5, pid="ln-ac")  # inverter AC → meter (below the battery)
+    path([(730, MTR[1]), (730, LOAD[1] + LOAD[3])], EL, 5, pid="ln-load")                    # meter → house load
+    path([(MTR[0] + MTR[2], 790), (px, 790), (px, GROUND)], EL, 5, pid="ln-grid")          # meter → grid (below the Raspberry Pi)
     # Data (information): inverter ↔ router (Modbus TCP), Raspberry Pi ↔ router (LAN), router ↔ Internet
-    path([(470, inv_y), (470, 655), (805, 655), (805, RTR[1] + RTR[3])], INFO, 3, "9 6", hops=(730,))
-    path([(845, PI[1]), (845, RTR[1] + RTR[3])], INFO, 3, "9 6")
-    path([(RTR[0] + RTR[2], 371), (960, 371), (960, cy + 34)], INFO, 3, "9 6")
+    path([(470, inv_y), (470, 655), (805, 655), (805, RTR[1] + RTR[3])], INFO, 3, "9 6", hops=(730,), pid="ln-modbus")
+    path([(845, PI[1]), (845, RTR[1] + RTR[3])], INFO, 3, "9 6", pid="ln-pi")
+    path([(RTR[0] + RTR[2], 371), (960, 371), (960, cy + 34)], INFO, 3, "9 6", pid="ln-net")
     # Line labels
-    tag(440, 440, T["dc"], EL); tag(505, 735, T["dc"], EL); tag(560, 822, T["ac"], EL); tag(730, 610, T["ac"], EL); tag(990, 790, T["ac"], EL)
+    tag(440, 440, T["dc"], EL); tag(505, 735, T["dc"], EL); tag(560, 838, T["ac"], EL); tag(730, 610, T["ac"], EL); tag(990, 790, T["ac"], EL)
     tag(600, 655, T["modbus"], INFO); tag(845, 600, T["lan"], INFO); tag(960, 280, T["lan"], INFO)
 
     # Legend

@@ -47,7 +47,7 @@ FIELDS = {
     "tibber_home": ("Tibber home (optional, nickname)", "Tibber-Zuhause (optional, Spitzname)", "Tibber 家庭（可选，昵称）", "Tibber のホーム（任意、ニックネーム）"),
     "pv_forecast_entity": ("PV forecast sensor in kWh (optional, e.g. remaining today)", "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)", "光伏预测传感器，单位 kWh（可选，例如今日剩余）", "太陽光予測センサー（kWh、任意、例：本日の残り）"),
     "absence_calendar": ("Absence calendar (optional)", "Abwesenheitskalender (optional)", "外出日历（可选）", "不在カレンダー（任意）"),
-    "extra_calendar": ("Higher-demand calendar (optional, e.g. parties)", "Kalender Mehrbedarf (optional, z. B. Feiern)", "高用电日历（可选，例如聚会）", "電力増加カレンダー（任意、例：パーティー）"),
+    "extra_calendar": ("Higher-demand calendar (optional)", "Kalender Mehrbedarfe (optional)", "高用电日历（可选）", "電力増加カレンダー（任意）"),
 }
 TITLE = ("AmpereStorage.Pro setup", "AmpereStorage.Pro Einrichtung", "AmpereStorage.Pro 设置", "AmpereStorage.Pro の設定")
 OPTIONS_DESC = (

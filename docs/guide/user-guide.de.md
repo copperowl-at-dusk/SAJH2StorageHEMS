@@ -54,7 +54,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 | Wechselrichter (live) | Ladezustand, PV-, Batterie-, Netz-, Hausleistung, Grenzen, Uhrzeit | %, kW, alle 15 s | allen Funktionen |
 | Langzeitstatistik (Recorder) | PV, Hausverbrauch, Batterieladung/-entladung, Bezug, Einspeisung je Stunde | kWh, stündlich | Tagesbilanz, Verbrauchsprofil |
 | Abwesenheitskalender (optional) | Termine | – | Tagesbilanz, vorausschauendes Laden |
-| Kalender Mehrbedarf (optional) | Termine | – | Tagesbilanz, vorausschauendes Laden |
+| Kalender Mehrbedarfe (optional) | Termine | – | Tagesbilanz, vorausschauendes Laden |
 | Tibber (optional) | Preis je Intervall (Stunde oder Viertelstunde) | ct/kWh, alle 15 min | Netzladen |
 | Open-Meteo, Forecast.Solar, Solcast (optional) | Einstrahlung auf die Modulfläche bzw. PV-Leistung, 48 h | W/m², kW, alle 30–105 min | Solarprognose |
 | Open-Meteo Satellit | gemessene Einstrahlung | W/m², alle 30 min | Anlagenmodell der Solarprognose |
@@ -248,8 +248,10 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
 | Abwesenheitskalender | Termine markieren Abwesenheit | – |
-| Kalender Mehrbedarf | Termine markieren Zeiten mit mehr Verbrauch (Feiern, Vorbereitung) | – |
+| Kalender Mehrbedarfe | Termine markieren Zeiten mit mehr Verbrauch (Feiern, Vorbereitung) | – |
 | PV-Einspeisegrenze, Grundlast, flexible Last, max. Speicher-Ladeleistung, Sicherheitsreserve Abregelung | gespeichert, noch ohne Wirkung (für spätere Steuerfunktionen) | – |
+
+Beide Kalender sind **optional**. Ohne Kalender, mit gelöschtem Feld oder wenn ein verknüpfter Kalender fehlt, läuft alles normal weiter: Es gibt dann keine Abwesenheit und keinen Mehrbedarf, und die Tagesbilanz-Karte zeigt „Kalender … nicht gefunden“. Leert man das Feld in den Optionen, wird die Verknüpfung entfernt.
 
 **Solarprognose**
 
@@ -456,7 +458,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 | FT-19 | Solarverschiebung: Bezug der Prozentangabe 0x364D | hoch | offen |
 | FT-20 | Solarverschiebung: Freigabe und Neustart | mittel | offen |
 | FT-21 | Abwesenheit gilt nur für die Terminzeit | mittel | offen |
-| FT-22 | Kalender Mehrbedarf: Vorhersage und Lernen | mittel | offen |
+| FT-22 | Kalender Mehrbedarfe: Vorhersage und Lernen | mittel | offen |
 | FT-23 | Lernstände nach Neustart | mittel | offen |
 | FT-24 | Solarprognose: Quellen, Messung, Gewichte | mittel | offen |
 | FT-25 | Inselbetrieb erkennen (nur mit sicherem Verfahren) | niedrig | offen |
@@ -644,7 +646,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 - Erwartet: Bis morgen 8 Uhr bleibt die Kurve unverändert; ab 8 Uhr fällt sie flacher.
 - Ablesen: Netzladen-Karte (Ladezustandsprognose).
 
-**FT-22 Kalender Mehrbedarf: Vorhersage und Lernen**
+**FT-22 Kalender Mehrbedarfe: Vorhersage und Lernen**
 - Ziel: Mehrbedarf wirkt in der Vorhersage und wird gelernt.
 - Voraussetzung: Kalender „Mehrbedarf“ in den Optionen verknüpft.
 - Schritte:

@@ -6,6 +6,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - User guide (DE/EN/ZH) and in-app help brought up to date with 2.4.0b1: summary, inputs and outputs, first steps with calendars, reserve filling in the reserve chapter, card colours, troubleshooting for reserve, holding and higher demand, new terms.
 - New **Appendix A – field tests**: 25 open tests (FT-01 … FT-25) with goal, preconditions, steps, expected result and where to look; results are reported by test ID.
 - README (all languages): summary table updated (seven cards, reserve filling, holding, calendars, solar forecast), link to the field tests. Roadmap status updated.
+- Option label *Higher-demand calendar (optional)* (DE: *Kalender Mehrbedarfe (optional)*). Both calendars stay optional: without them, with an emptied field or with a missing calendar entity everything runs as normal (checked in the simulator).
 - No change to the program logic.
 
 ## 2.4.0b1 – reserve charging, holding, higher-demand calendar

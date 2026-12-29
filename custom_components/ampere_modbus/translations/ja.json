@@ -24,7 +24,7 @@
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）",
-          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
+          "extra_calendar": "電力増加カレンダー（任意）"
         }
       }
     },
@@ -71,7 +71,7 @@
           "tibber_home": "Tibber のホーム（任意、ニックネーム）",
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）",
-          "extra_calendar": "電力増加カレンダー（任意、例：パーティー）"
+          "extra_calendar": "電力増加カレンダー（任意）"
         }
       },
       "solar": {

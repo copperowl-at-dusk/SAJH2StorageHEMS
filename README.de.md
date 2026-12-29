@@ -99,7 +99,7 @@ Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG-Ampe
 | Tibber-Zuhause | Spitzname des Tibber-Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | optionaler Sensor in kWh (z. B. Rest heute) | – |
 | Abwesenheitskalender | Kalender, dessen Termine Abwesenheiten markieren | – |
-| Kalender Mehrbedarf | Kalender, dessen Termine Zeiten mit mehr Verbrauch markieren (Feiern, Vorbereitung); der Mehrbedarf wird gelernt | – |
+| Kalender Mehrbedarfe | Kalender, dessen Termine Zeiten mit mehr Verbrauch markieren (Feiern, Vorbereitung); der Mehrbedarf wird gelernt | – |
 
 Die Solarprognose hat eigene Schritte im Optionsmenü (siehe unten).
 

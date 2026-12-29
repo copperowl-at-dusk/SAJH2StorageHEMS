@@ -251,6 +251,8 @@ The options open as a menu with three parts; each is saved on its own.
 | Higher-demand calendar | events mark times with more consumption (parties, preparation) | – |
 | PV feed-in limit, base load, flexible load, max storage charge power, clipping safety reserve | stored, no effect yet (for later control features) | – |
 
+Both calendars are **optional**. Without a calendar, with an emptied field, or when a linked calendar is missing, everything runs as normal: there is then no absence and no higher demand, and the daily balance card shows “Calendar … not found”. Emptying the field in the options removes the link.
+
 **Solar forecast**
 
 | Setting | Effect | Default |

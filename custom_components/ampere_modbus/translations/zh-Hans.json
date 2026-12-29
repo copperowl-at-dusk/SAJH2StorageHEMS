@@ -24,7 +24,7 @@
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）",
-          "extra_calendar": "高用电日历（可选，例如聚会）"
+          "extra_calendar": "高用电日历（可选）"
         }
       }
     },
@@ -71,7 +71,7 @@
           "tibber_home": "Tibber 家庭（可选，昵称）",
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）",
-          "extra_calendar": "高用电日历（可选，例如聚会）"
+          "extra_calendar": "高用电日历（可选）"
         }
       },
       "solar": {

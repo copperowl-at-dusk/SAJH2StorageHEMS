@@ -24,7 +24,7 @@
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)",
-          "extra_calendar": "Higher-demand calendar (optional, e.g. parties)"
+          "extra_calendar": "Higher-demand calendar (optional)"
         }
       }
     },
@@ -71,7 +71,7 @@
           "tibber_home": "Tibber home (optional, nickname)",
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)",
-          "extra_calendar": "Higher-demand calendar (optional, e.g. parties)"
+          "extra_calendar": "Higher-demand calendar (optional)"
         }
       },
       "solar": {

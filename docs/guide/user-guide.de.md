@@ -765,3 +765,92 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - In der Gesamtsystem-Karte steht am Hausanschluss „Inselbetrieb“, der Ring am Wechselrichter ist blau, und die Netzleitung ist grau („Netz getrennt“).
 - Ablesen: Aktivitätsprotokoll, Übersichtskarte, Netzladen-Karte.
 
+
+---
+
+## 13. Anhang B – KI-Einsatz und Risikoanalyse (EU AI Act)
+
+Stand 29.12.2026, Version 3.1.2. Dies ist eine technische Einordnung, keine Rechtsberatung. Verbindlich auslegen kann den AI Act nur der Gerichtshof der EU.
+
+### 13.1 Ergebnis
+
+| Frage | Antwort |
+|---|---|
+| Wurde KI eingesetzt? | Ja. Code, Dokumentation, Diagramme und Übersetzungen entstanden mit Unterstützung von **Claude (Anthropic)**. Anforderungen, Konzept, Entscheidungen, Feldtests und jede Freigabe (Merge, Release) liegen beim Maintainer. |
+| Ist die Integration ein KI-System nach Art. 3 Nr. 1 AI Act? | **Heute nein** (Einschätzung). Alle Bausteine sind feste Regeln, mathematische Optimierung oder einfache statistische Schätzung. Diese nehmen die Leitlinien der Kommission aus. Grenzfälle: Solarprognose und selbstadaptive Solarverschiebung. |
+| Wird sie eines? | Mit dem geplanten **neuronalen Netz** (Preisprognose, Korrektur der Solarprognose) ja. Dann gilt das Kapitel 13.5. |
+| Risikostufe | **minimal**: keine verbotene Praxis, kein Hochrisiko-System, keine Transparenzpflicht. |
+| Pflichten aus dem AI Act | keine. Zusätzlich greifen zwei Ausnahmen: Open Source ohne Bezahlung (Art. 2 Abs. 12) und rein private Nutzung durch natürliche Personen (Art. 2 Abs. 10). |
+| Restrisiko der KI-Codegenerierung | **niedrig**, durch die Maßnahmen in 13.4. Am höchsten bleibt das Risiko fachlich falscher Schreibzugriffe. Es ist durch Tests, Schutzregeln und Feldtests begrenzt. |
+
+### 13.2 Prinzip: Automatisierung oder KI?
+
+**Die Definition.** Ein KI-System ist nach Art. 3 Nr. 1 AI Act ein maschinengestütztes System, das mit einem gewissen Grad an Autonomie arbeitet und aus seinen Eingaben **ableitet**, wie es Ausgaben erzeugt (Vorhersagen, Inhalte, Empfehlungen oder Entscheidungen). Das Ableiten (Inferenz) ist das entscheidende Merkmal. Typische Techniken sind maschinelles Lernen sowie logik- und wissensbasierte Verfahren.
+
+**Automatisierung** heißt: Ein Mensch hat die Regeln vollständig festgelegt. Das System führt sie nur aus, etwa „wenn der Preis unter der Grenze liegt, dann laden“.
+
+**Nicht als KI-System** gelten nach den Leitlinien der Kommission (Juli 2025):
+- Systeme zur Verbesserung mathematischer Optimierung, darunter lineare und logistische Regression,
+- einfache Datenverarbeitung nach vorgegebenen Regeln,
+- klassische Heuristiken,
+- einfache Vorhersagesysteme mit statistischen Grundregeln, etwa der Mittelwert der letzten Woche als Prognose.
+
+**Die Faustregel für dieses Projekt:**
+- Feste Regeln und Formeln sind Automatisierung.
+- Gelernte Mittelwerte, Quantile, Faktoren und Filterzustände sind statistische Schätzung, keine KI.
+- Ein Modell, das seine Zusammenhänge aus Daten selbst bildet (neuronales Netz), ist KI.
+
+**Die Risikostufen des AI Act:**
+1. verbotene Praktiken (Art. 5)
+2. Hochrisiko (Art. 6 mit den Anhängen I und III)
+3. Transparenzpflichten (Art. 50)
+4. minimales Risiko ohne Pflichten
+
+Für Energie ist Anhang III Nr. 2 maßgeblich. Hochrisiko sind dort KI-Systeme, die als **Sicherheitsbauteil** im Management und Betrieb kritischer Infrastruktur eingesetzt werden sollen, unter anderem in der Stromversorgung.
+
+### 13.3 Abgrenzung je Baustein
+
+| Baustein | Verfahren | Einordnung |
+|---|---|---|
+| Modbus-Lesen und -Schreiben, Registerzugriff, Uhrzeit, Batteriezustand | feste Regeln, Umrechnung nach dem SAJ-Protokoll | Automatisierung |
+| Schutzregeln (SOC-Grenzen, Schreibbudget, Admin-Schutz, Rückstellen) | feste Regeln | Automatisierung, Sicherheitsschicht |
+| Netzladen nach Preis (Plan, Preisgrenze, Automatik) | Auswahl der günstigsten bekannten Intervalle nach festen Regeln | mathematische Optimierung, keine KI |
+| Vorausschauendes Netzladen | Simulation des Ladezustands mit festen Regeln | Automatisierung |
+| Tagesbilanz (Nachtbedarf, Solarüberschuss, Tagestyp, Kalender) | gleitende Mittelwerte und Quantile aus der Statistik | einfache Vorhersage, keine KI |
+| Backup-Reserve | Formel aus gelerntem Nachtbedarf und einer Schwelle | Automatisierung |
+| Selbstadaptive Solarverschiebung | Regelung, deren Parameter aus Messungen nachgeführt werden | adaptive Regelung; **Grenzfall**, eher keine KI |
+| Solarprognose | Gewichtung mit inverser Varianz, Faktor per Kleinste-Quadrate-Gerade, Kalman-Filter, Verschattungsmittel | statistische Schätzung und Regression; **Grenzfall**, nach den Leitlinien eher keine KI |
+| Aktivitätsprotokoll, Karten, Dashboard | Darstellung | einfache Datenverarbeitung |
+| geplant: §14a EnWG und EEBUS (LPC/LPP) | Umsetzung der Vorgaben des Netzbetreibers | Automatisierung, Vorrang vor allen Strategien |
+| geplant: eigene Preisprognose (+48 h) und Korrektur der Solarprognose mit neuronalem Netz | maschinelles Lernen | **KI-System** |
+| Werkzeug der Entwicklung: Claude | großes Sprachmodell | KI-System eines Anbieters mit GPAI-Pflichten (Anthropic). Der damit geschriebene Code wird dadurch selbst nicht zur KI. |
+
+### 13.4 Risikoanalyse der KI-Codegenerierung
+
+| Risiko | Mögliche Wirkung | Maßnahmen im Projekt | Rest |
+|---|---|---|---|
+| Fachlich falscher Code (Register, Skalierung, Vorzeichen) | falsche Anzeige, falsche Stellgröße | Register nur aus dem offiziellen SAJ-Protokoll; Vorher-Nachher-Vergleich aller Entitäten; Migrationscheck; 177 automatische Tests; Feldtests FT-01 … | niedrig bis mittel |
+| Fehlwirkung beim Schreiben auf den Wechselrichter | ungewolltes Laden oder Entladen, falsche Reserve | Schreiben nur nach Freigabe; Standard „nur planen“; nur Admins; Schreibbudget je Register; Rücklesen; Wiederherstellen der Originalwerte; SOC-Schutzregeln | niedrig |
+| Sicherheitslücken | Fremdzugriff, Absturz | eigene Implementierung ohne Fremdbibliotheken; Eingabeprüfung; Härtungsliste; statische Prüfung | niedrig |
+| Übernahme fremden Codes (Lizenz) | Lizenzverstoß | Lizenzprüfung; Messung der Überschneidung mit der Vorlage; eigene Neufassung; THIRD_PARTY_NOTICES | niedrig |
+| Erfundene Fakten in der Doku (Zahlen, Gesetze) | falsche Entscheidungen der Nutzer | unabhängige Gegenprüfung durch einen separaten Agenten gegen Code und externe Quellen; Korrekturen werden benannt | niedrig |
+| Übervertrauen in die Automatik | Fehler bleiben unbemerkt | Begründung jeder Entscheidung im Aktivitätsprotokoll; sichtbarer Lernstand; jede Funktion abschaltbar | niedrig |
+| Störung anderer Systeme (HEMS, Netzbetreiber) | Konflikte, Netzwirkung | Parallelbetrieb mit dem HEMS als Grundsatz; §14a und EEBUS mit Vorrang; Netz- und Anlagenschutz bleibt in Wechselrichter und BMS | niedrig |
+| Wartbarkeit (Code nicht verstanden) | Fehler bei späteren Änderungen | Kommentare je Zeile; Tests; Konzeptpapiere; Roadmap; Freigabe jeder Änderung durch den Maintainer | mittel |
+
+### 13.5 KI in Steuerungen und Regelkreisen: Regeln
+
+1. **Lernende Teile liefern nur Sollwerte und Prognosen.** Ob und wie weit geschrieben wird, entscheidet eine feste Schutzschicht mit Grenzen, SOC-Regeln und Schreibbudget.
+2. **Schutzfunktionen bleiben außerhalb.** Netzschutz, Inselnetz-Erkennung und Batterieschutz bleiben in der Firmware von Wechselrichter und BMS. Die Integration ist kein Sicherheitsbauteil.
+3. **Es gibt immer eine Rückfallebene.** Fällt die Prognose aus, gelten die gelernten Profile der letzten Tage. Beim Abschalten werden die Originalwerte zurückgeschrieben. Der Wechselrichter arbeitet ohne die Integration weiter.
+4. **Externe Vorgaben haben Vorrang.** Grenzen des Netzbetreibers (§14a, EEBUS) werden von keinem Lern- oder Prognoseverfahren verändert.
+5. **Jede Entscheidung ist nachvollziehbar** und steht mit Begründung im Aktivitätsprotokoll.
+6. **Vor einem neuronalen Netz wird neu bewertet.** Es darf nur als Korrektur innerhalb des Prognosebands wirken, nach Kreuzvalidierung, abschaltbar und mit eigenem Lernstand. Diese Einordnung wird dann aktualisiert.
+
+### 13.6 Zeitplan und Rechtsgrundlagen
+
+- AI Act: Verordnung (EU) 2024/1689, in Kraft seit 1.8.2024. Die Definition des KI-Systems und die Verbote gelten seit 2.2.2025.
+- Digital Omnibus zur KI: Verordnung (EU) 2026/1744, in Kraft seit 27.7.2026. Die Hochrisiko-Pflichten nach Anhang III gelten danach ab **2.12.2027**, die nach Anhang I ab 2.8.2028.
+- Art. 2 Abs. 10: keine Pflichten für Betreiber, die natürliche Personen sind und KI rein privat und nicht beruflich nutzen.
+- Art. 2 Abs. 12: Ausnahme für KI-Systeme unter freier Open-Source-Lizenz, außer sie sind verboten, Hochrisiko oder fallen unter Art. 50.
+- Leitlinien der Kommission zur Definition des KI-Systems, C(2025) 5053 vom 29.7.2025.

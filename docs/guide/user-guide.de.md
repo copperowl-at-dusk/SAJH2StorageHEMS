@@ -198,6 +198,38 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 4. **Anlagenmodell:** Ein Kalman-Filter vergleicht gemessene PV mit der Satelliten-Einstrahlung und schätzt die **wirksame Spitzenleistung** (Modulleistung × Systemverluste). Nach einem Jahr kommt der Trend (Alterung) dazu. Eine Verschattungskarte nach Sonnenstand sammelt den Rest. Schnee oder Ausfall werden verworfen.
 5. **Übergabe:** P50 an die Prognose-Schnittstelle, P25 an das vorausschauende Laden. Ein externes `set_forecast` der letzten 6 h wird an der Prognose-Schnittstelle nicht überschrieben; das vorausschauende Laden nutzt trotzdem die eigene P25.
 
+**Signalfluss:** Der Prognoseweg (orange) berechnet aus den Quellen alle 5 Minuten die Metaprognose neu und gibt sie nach neuen Daten weiter, spätestens alle 15 Minuten. Der Lernweg (grün) vergleicht sie mit der Messung und stellt Gewichte und Anlagenmodell nach.
+
+![Solarprognose: Signalfluss](../images/diagram-solar.de.svg)
+
+**So funktioniert die Gewichtung:** Jede Quelle wird zuerst um ihre bekannte Neigung zum Über- oder Unterschätzen korrigiert (Faktor *a*). Danach zählt sie umso mehr, je kleiner ihre Fehler zuletzt waren: Gewicht = 1 / σ². Eine Quelle mit halb so großem Fehler bekommt das vierfache Gewicht.
+
+Rechenbeispiel für eine Viertelstunde (Klarhimmel-Leistung 4 kW, Zahlen erfunden):
+
+| | Forecast.Solar | Open-Meteo |
+|---|---|---|
+| Rohprognose | 2,0 kW | 2,4 kW |
+| Faktor *a* (gelernt) | 0,90 | 1,05 |
+| korrigiert | 1,80 kW | 2,52 kW |
+| Fehler σ (Anteil der Klarhimmel-Leistung) | 15 % | 20 % |
+| Gewicht 1/σ² | 44 | 25 |
+| Anteil | 64 % | 36 % |
+
+- **P50** = (44 × 1,80 + 25 × 2,52) / 69 ≈ **2,06 kW**.
+- **Band:** Streuung der besten Quelle: 15 % × 4 kW = 0,6 kW. Mit ±1,28 σ: **P10 ≈ 1,29 kW**, **P90 ≈ 2,83 kW**.
+
+**Wie *a* und σ² gelernt werden:** Ist eine Viertelstunde vorbei, vergleicht die Integration jede Prognose mit der gemessenen Energie. *a* ist der Faktor, mit dem die Prognose im Mittel am besten zur Messung passt (Kleinste-Quadrate-Gerade durch den Nullpunkt), begrenzt auf 0,5–1,6. Sagt eine Quelle dauerhaft 10 % zu viel voraus, landet *a* bei etwa 0,9. σ² ist die Streuung des Fehlers, der nach der Korrektur mit *a* bleibt.
+
+**Regeln dahinter:**
+1. **Fair über die Jahreszeiten:** Alle Fehler werden durch die Klarhimmel-Energie der Viertelstunde geteilt. 0,2 kWh daneben im Dezember wiegt so viel wie 0,8 kWh daneben im Juni, wenn beides 20 % des Möglichen ist.
+2. **Aktuell statt ewig:** Ältere Viertelstunden verlieren an Gewicht. Nach 21 Tagen zählt eine nur noch halb, nach 42 Tagen ein Viertel. Das Vergessen läuft nach Uhrzeit, Nächte unterbrechen es nicht.
+3. **Vorsichtiger Start:** Eine neue Quelle beginnt mit angenommener Streuung 20 % und *a* = 1. Das zählt wie 20 Viertelstunden. Ein einzelner Glückstreffer macht sie nicht zum Favoriten.
+4. **Getrennt nach Vorlauf:** Jede Quelle hat drei Statistiken (0–6 h, 6–24 h, 24–48 h). Eine Quelle kann für heute Nachmittag führen und für übermorgen kaum zählen.
+5. **Band zuerst bewusst breit:** Die Quellen nutzen ähnliche Wettermodelle und liegen oft gemeinsam daneben. Darum gilt zuerst die Streuung der besten Quelle. Ab 50 bewerteten Viertelstunden in derselben Vorlaufklasse gilt die gemessene Streuung der Metaprognose selbst, nie schmaler als etwa 71 % (√0,5) der besten Quelle. Das Band ist nach oben auf das 1,3-Fache der Klarhimmel-Leistung begrenzt (mindestens aber P50).
+6. **Nicht gelernt** werden Viertelstunden mit Sonnenhöhe unter 5° oder fast ohne mögliche Energie.
+
+Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
+
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 
 **Erwartetes Verhalten:** Nach der ersten eingerichteten Quelle arbeitet die Prognose. In den ersten Tagen sind alle Gewichte ähnlich; mit der Zeit setzt sich die genaueste Quelle durch. Die Karte zeigt gestrichelt die Tagesprognose (6–24 h Vorlauf) über der gemessenen PV und die Abweichung.
@@ -732,3 +764,4 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Die Übersichtskarte hinterlegt die Zeit, und die verfügbare Notstromenergie passt zum Ladezustand.
   - In der Gesamtsystem-Karte steht am Hausanschluss „Inselbetrieb“, der Ring am Wechselrichter ist blau, und die Netzleitung ist grau („Netz getrennt“).
 - Ablesen: Aktivitätsprotokoll, Übersichtskarte, Netzladen-Karte.
+

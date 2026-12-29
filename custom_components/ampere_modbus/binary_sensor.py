@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 from homeassistant.components.binary_sensor import (
@@ -11,7 +10,6 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntityDescription,
 )
 from homeassistant.const import CONF_NAME, EntityCategory
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
@@ -41,16 +39,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         "manufacturer": ATTR_MANUFACTURER,
     }
 
-    entities: list[AmpereBinarySensor] = [
-        AmpereBinarySensor(
-            entry_id=entry.entry_id,
-            platform_name=hub_name,
-            hub=hub,
-            device_info=device_info,
-            description=description,
-        )
-        for description in BINARY_SENSOR_TYPES.values()
-    ]
+    entities = [AmpereBinarySensor(entry.entry_id, hub, device_info, d) for d in BINARY_SENSOR_TYPES.values()]
 
     _LOGGER.debug("Adding %s Ampere Modbus binary sensors", len(entities))
     async_add_entities(entities)
@@ -64,97 +53,43 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     return True
 
 
+# Operating mode of the inverter from register 4004H (3 = off-grid, 4 = on-grid).
+_MODE_CODE = {"island_mode": 3, "grid_mode": 4}
+
+BINARY_SENSOR_TYPES: dict[str, BinarySensorEntityDescription] = {
+    key: BinarySensorEntityDescription(key=key, translation_key=key, icon=icon,
+                                       entity_category=EntityCategory.DIAGNOSTIC)
+    for key, icon in (("island_mode", "mdi:transmission-tower-off"), ("grid_mode", "mdi:transmission-tower"))
+}
+
+
 class AmpereBinarySensor(CoordinatorEntity, BinarySensorEntity):
-    """Representation of an SAJ H2 Modbus binary sensor."""
+    """Island or grid mode, from the operating mode the hub reads."""
 
-    entity_description: "AmpereModbusBinarySensorEntityDescription"
+    _attr_has_entity_name = True
 
-    def __init__(
-        self,
-        entry_id: str,
-        platform_name: str,
-        hub: AmpereStorageProModbusHub,
-        device_info: dict[str, Any],
-        description: "AmpereModbusBinarySensorEntityDescription",
-    ) -> None:
-        """Initialize the binary sensor."""
+    def __init__(self, entry_id: str, hub: AmpereStorageProModbusHub, device_info: dict[str, Any],
+                 description: BinarySensorEntityDescription) -> None:
         super().__init__(coordinator=hub)
-
-        self._entry_id = entry_id
-        self._platform_name = platform_name
         self._attr_device_info = device_info
-        # The name comes from the translation files (key = description key).
-        self._attr_has_entity_name = True
-        self.entity_description = replace(description, name=UNDEFINED, translation_key=description.key)
-        self._attr_unique_id = f"{DOMAIN}_{self._entry_id}_binary_{self.entity_description.key}"
+        self.entity_description = description
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_binary_{description.key}"
 
     @property
     def available(self) -> bool:
-        """Return whether the binary sensor has usable coordinator data."""
-        return bool(
-            self.coordinator.last_update_success
-            and self.coordinator.data
-            and (
-                self.entity_description.key in self.coordinator.data
-                or "devicestatus_raw" in self.coordinator.data
-            )
-        )
+        """Available while the last poll worked and the operating mode is known."""
+        data = self.coordinator.data or {}
+        return bool(self.coordinator.last_update_success and data
+                    and (self.entity_description.key in data or "devicestatus_raw" in data))
 
     @property
     def is_on(self) -> Optional[bool]:
-        """Return the binary sensor state.
-
-        Prefer explicit boolean values from coordinator data. Fall back to the
-        raw device status for compatibility with older hub data.
-        """
+        """On in the matching operating mode; unknown without a usable mode."""
         data = self.coordinator.data or {}
-        key = self.entity_description.key
-
-        explicit_value = data.get(key)
-        if isinstance(explicit_value, bool):
-            return explicit_value
-
-        raw_status = data.get("devicestatus_raw")
-        if raw_status in (None, "", "unknown", "Unknown", "unavailable", "Unavailable"):
-            return None
-
+        value = data.get(self.entity_description.key)
+        if isinstance(value, bool):
+            return value
         try:
-            raw_status_int = int(raw_status)
-        except (TypeError, ValueError):
-            _LOGGER.debug(
-                "Ignoring non-integer devicestatus_raw for binary sensor %s: %r",
-                key,
-                raw_status,
-            )
+            return int(data["devicestatus_raw"]) == _MODE_CODE[self.entity_description.key]
+        except (KeyError, TypeError, ValueError):
             return None
-
-        if key == "island_mode":
-            return raw_status_int == 3
-
-        if key == "grid_mode":
-            return raw_status_int == 4
-
-        return None
-
-
-@dataclass(frozen=True, kw_only=True)
-class AmpereModbusBinarySensorEntityDescription(BinarySensorEntityDescription):
-    """Description for Ampere Modbus binary sensor entities."""
-
-
-BINARY_SENSOR_TYPES: dict[str, AmpereModbusBinarySensorEntityDescription] = {
-    "IslandMode": AmpereModbusBinarySensorEntityDescription(
-        name="Island Mode",
-        key="island_mode",
-        icon="mdi:transmission-tower-off",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "GridMode": AmpereModbusBinarySensorEntityDescription(
-        name="Grid Mode",
-        key="grid_mode",
-        icon="mdi:transmission-tower",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-}

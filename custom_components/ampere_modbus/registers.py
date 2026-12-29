@@ -610,14 +610,6 @@ BLOCKS: tuple[Block, ...] = (
     Block("control_3", 0x364D, 0x30, "config", _sel(CONTROL, 0x364D, 0x367C)),
 )
 
-# Registers the hub already reads with its own proven legacy blocks
-LEGACY_COVERED = {
-    0x8F00: "read_modbus_inverter_data", 0x4004: "read_modbus_device_data",
-    0x4031: "read_modbus_grid_ac_data", 0x4069: "read_modbus_realtime_data",
-    0x4095: "read_modbus_realtime_data", 0x40BF: "read_modbus_longterm_data",
-    0x4167: "read_modbus_longterm_data", 0xA000: "read_modbus_battery_health_data",
-}
-
 # Lookup tables by key.
 CONTROL_BY_KEY = {x.key: x for x in CONTROL + COMMANDS}
 REGISTERS_BY_KEY = {x.key: x for x in ALL_READ + CONTROL + COMMANDS}

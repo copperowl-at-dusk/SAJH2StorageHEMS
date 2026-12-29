@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -24,19 +23,13 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from dataclasses import replace
-
-from homeassistant.helpers.typing import UNDEFINED
-
-from .const import ATTR_MANUFACTURER, DOMAIN
+from .const import ATTR_MANUFACTURER, CONF_BATTERY_NOMINAL_CAPACITY_KWH, DOMAIN
 from .hub import AmpereStorageProModbusHub
 from homeassistant.helpers import entity_registry as er
 
 from .registers import REGISTERS_BY_KEY, module_index, reported_module_count
 from .sensor_ext import AmpereRegisterSensor, extended_sensor_registers
 from .battery_health import AmpereBatteryHealthSensor
-from .const import CONF_BATTERY_NOMINAL_CAPACITY_KWH
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,7 +55,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         "manufacturer": ATTR_MANUFACTURER,
     }
 
-    entities: list[AmpereSensor] = [
+    entities: list[SensorEntity] = [
         AmpereSensor(
             entry_id=entry.entry_id,
             platform_name=hub_name,
@@ -159,633 +152,122 @@ def _remove_unreported_module_entities(hass, entry_id: str, module_count: int) -
 
 
 class AmpereSensor(CoordinatorEntity, SensorEntity):
-    """Representation of an SAJ H2 Modbus sensor."""
+    """A main sensor: one value of the hub data, described by a row of ``MAIN_SENSORS``."""
 
-    entity_description: "AmpereModbusSensorEntityDescription"
+    _attr_has_entity_name = True
+    entity_description: SensorEntityDescription
 
-    def __init__(
-        self,
-        entry_id: str,
-        platform_name: str,
-        hub: AmpereStorageProModbusHub,
-        device_info: dict[str, Any],
-        description: "AmpereModbusSensorEntityDescription",
-    ) -> None:
-        """Initialize the sensor."""
+    def __init__(self, entry_id: str, platform_name: str, hub: AmpereStorageProModbusHub,
+                 device_info: dict[str, Any], description: SensorEntityDescription) -> None:
         super().__init__(coordinator=hub)
-
-        self._entry_id = entry_id
-        self._platform_name = platform_name
         self._attr_device_info = device_info
-        # The name comes from the translation files (key = description key);
-        # the English name in the description is only kept as documentation.
-        self._attr_has_entity_name = True
-        self.entity_description = replace(description, name=UNDEFINED, translation_key=description.key)
-        self._attr_unique_id = f"{DOMAIN}_{self._entry_id}_{self.entity_description.key}"
+        self.entity_description = description
+        # The ID keeps the scheme of all earlier versions (entity IDs, history, dashboards).
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_{description.key}"
+        # Numeric when Home Assistant expects a number (unit or state class set).
+        self._numeric = bool(description.native_unit_of_measurement or description.state_class)
 
     @property
     def available(self) -> bool:
-        """Return whether the sensor currently has usable coordinator data."""
+        """Available while the last poll worked and data exists."""
         return bool(self.coordinator.last_update_success and self.coordinator.data)
 
     @property
     def native_value(self):
-        """Return the state of the sensor.
-
-        Keep numeric sensors numeric. Invalid or missing values are returned as
-        None, which Home Assistant represents safely as unavailable/unknown
-        without violating number sensor validation.
-        """
-        data = self.coordinator.data or {}
-        key = self.entity_description.key
-
-        if key not in data:
+        """The value from the hub data; missing or invalid values count as unknown."""
+        value = (self.coordinator.data or {}).get(self.entity_description.key)
+        if value is None or (isinstance(value, str) and value.strip().lower() in ("", "unknown", "unavailable")):
+            return None
+        if not self._numeric:
+            return value
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            _LOGGER.debug("Non-numeric value for %s ignored: %r", self.entity_description.key, value)
             return None
 
-        value = data.get(key)
 
-        if value in (None, "", "unknown", "Unknown", "unavailable", "Unavailable"):
-            return None
-
-        if self._expects_number:
-            try:
-                return float(value)
-            except (TypeError, ValueError):
-                _LOGGER.debug(
-                    "Ignoring non-numeric value for numeric sensor %s: %r",
-                    self.entity_description.key,
-                    value,
-                )
-                return None
-
-        return value
-
-    @property
-    def _expects_number(self) -> bool:
-        """Return True if HA expects this sensor to expose a numeric value."""
-        return bool(
-            self.entity_description.native_unit_of_measurement
-            or self.entity_description.device_class
-            in {
-                SensorDeviceClass.BATTERY,
-                SensorDeviceClass.CURRENT,
-                SensorDeviceClass.ENERGY,
-                SensorDeviceClass.FREQUENCY,
-                SensorDeviceClass.POWER,
-                SensorDeviceClass.TEMPERATURE,
-                SensorDeviceClass.VOLTAGE,
-            }
-            or self.entity_description.state_class
-            in {
-                SensorStateClass.MEASUREMENT,
-                SensorStateClass.TOTAL,
-                SensorStateClass.TOTAL_INCREASING,
-            }
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
-class AmpereModbusSensorEntityDescription(SensorEntityDescription):
-    """Description for Ampere Modbus sensor entities."""
-
-
-SENSOR_TYPES: dict[str, AmpereModbusSensorEntityDescription] = {
-    "DeviceType": AmpereModbusSensorEntityDescription(
-        name="Device Type",
-        key="devicetype",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "SubType": AmpereModbusSensorEntityDescription(
-        name="Sub Type",
-        key="subtype",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "CommVer": AmpereModbusSensorEntityDescription(
-        name="Comms Protocol Version",
-        key="commver",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "SerialNumber": AmpereModbusSensorEntityDescription(
-        name="Serial Number",
-        key="serialnumber",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "ProductCode": AmpereModbusSensorEntityDescription(
-        name="Product Code",
-        key="productcode",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "DV": AmpereModbusSensorEntityDescription(
-        name="Display Software Version",
-        key="dv",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "MCV": AmpereModbusSensorEntityDescription(
-        name="Master Ctrl Software Version",
-        key="mcv",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "SCV": AmpereModbusSensorEntityDescription(
-        name="Slave Ctrl Software Version",
-        key="scv",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "DispHWVersion": AmpereModbusSensorEntityDescription(
-        name="Display Board Hardware Version",
-        key="disphwversion",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "CtrlHWVersion": AmpereModbusSensorEntityDescription(
-        name="Control Board Hardware Version",
-        key="ctrlhwversion",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "PowerHWVersion": AmpereModbusSensorEntityDescription(
-        name="Power Board Hardware Version",
-        key="powerhwversion",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=False,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Existing realtime battery values from inverter realtime block
-    # ---------------------------------------------------------------------
-    "BatteryVoltage": AmpereModbusSensorEntityDescription(
-        name="Battery Voltage",
-        key="batteryvoltage",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "BatteryCurr": AmpereModbusSensorEntityDescription(
-        name="Battery Current",
-        key="batterycurrent",
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        device_class=SensorDeviceClass.CURRENT,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "BatteryPower": AmpereModbusSensorEntityDescription(
-        name="Battery Power",
-        key="batterypower",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-    "BatteryTemperature": AmpereModbusSensorEntityDescription(
-        name="Battery Temperature",
-        key="batterytemperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-    "BatteryPercent": AmpereModbusSensorEntityDescription(
-        name="Battery Percent",
-        key="batterypercent",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Battery / BMS health raw values from peripheral block 0xA000..0xA011.
-    # The tested SAJ/BMS setup reports the connected storage as one battery
-    # stack. Therefore only the reported stack values are exposed here.
-    # ---------------------------------------------------------------------
-    "BatteryModuleCount": AmpereModbusSensorEntityDescription(
-        name="Battery Module Count",
-        key="battery_module_count",
-        icon="mdi:battery-outline",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryCapacityAh": AmpereModbusSensorEntityDescription(
-        name="Battery Capacity Ah",
-        key="battery_capacity_ah",
-        native_unit_of_measurement="Ah",
-        icon="mdi:battery-high",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryAvailableCapacity": AmpereModbusSensorEntityDescription(
-        name="Battery Available Capacity",
-        key="battery_available_capacity",
-        native_unit_of_measurement="Ah",
-        icon="mdi:battery-check",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryOnlineMask": AmpereModbusSensorEntityDescription(
-        name="Battery Online Mask",
-        key="battery_online_mask",
-        icon="mdi:counter",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackSoc": AmpereModbusSensorEntityDescription(
-        name="Battery Stack SOC",
-        key="battery_1_soc",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackSoh": AmpereModbusSensorEntityDescription(
-        name="Battery Stack SOH",
-        key="battery_1_soh",
-        native_unit_of_measurement=PERCENTAGE,
-        icon="mdi:battery-heart-variant",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackVoltage": AmpereModbusSensorEntityDescription(
-        name="Battery Stack Voltage",
-        key="battery_1_voltage",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackCurrent": AmpereModbusSensorEntityDescription(
-        name="Battery Stack Current",
-        key="battery_1_current",
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        device_class=SensorDeviceClass.CURRENT,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackTemperature": AmpereModbusSensorEntityDescription(
-        name="Battery Stack Temperature",
-        key="battery_1_temperature",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "BatteryStackCycles": AmpereModbusSensorEntityDescription(
-        name="Battery Stack Cycles",
-        key="battery_1_cycles",
-        icon="mdi:counter",
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-
-    # ---------------------------------------------------------------------
-    # PV and power values
-    # ---------------------------------------------------------------------
-    "PV1Volt": AmpereModbusSensorEntityDescription(
-        name="PV1 Voltage",
-        key="pv1volt",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "PV1Curr": AmpereModbusSensorEntityDescription(
-        name="PV1 Current",
-        key="pv1curr",
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        device_class=SensorDeviceClass.CURRENT,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "PV1Power": AmpereModbusSensorEntityDescription(
-        name="PV1 Power",
-        key="pv1power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-    "PV2Volt": AmpereModbusSensorEntityDescription(
-        name="PV2 Voltage",
-        key="pv2volt",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "PV2Curr": AmpereModbusSensorEntityDescription(
-        name="PV2 Current",
-        key="pv2curr",
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        device_class=SensorDeviceClass.CURRENT,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=False,
-    ),
-    "PV2Power": AmpereModbusSensorEntityDescription(
-        name="PV2 Power",
-        key="pv2power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-    "TotalPvPower": AmpereModbusSensorEntityDescription(
-        name="Total PV Power",
-        key="totalpvpower",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-    "GridPower": AmpereModbusSensorEntityDescription(
-        name="Grid Power",
-        key="gridpower",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Energy counters
-    # ---------------------------------------------------------------------
-    "DailyPvGeneration": AmpereModbusSensorEntityDescription(
-        name="Daily PV Generation",
-        key="dailypvgeneration",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "MonthPvGeneration": AmpereModbusSensorEntityDescription(
-        name="Month PV Generation",
-        key="monthpvgeneration",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "YearPvGeneration": AmpereModbusSensorEntityDescription(
-        name="Year PV Generation",
-        key="yearpvgeneration",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "TotalPvGeneration": AmpereModbusSensorEntityDescription(
-        name="Total PV Generation",
-        key="totalpvgeneration",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        icon="mdi:solar-power",
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "DailyChargeBattery": AmpereModbusSensorEntityDescription(
-        name="Daily Charge Battery",
-        key="dailychargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "MonthChargeBattery": AmpereModbusSensorEntityDescription(
-        name="Month Charge Battery",
-        key="monthchargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "YearChargeBattery": AmpereModbusSensorEntityDescription(
-        name="Year Charge Battery",
-        key="yearchargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "TotalChargeBattery": AmpereModbusSensorEntityDescription(
-        name="Total Charge Battery",
-        key="totalchargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "DailyDischargeBattery": AmpereModbusSensorEntityDescription(
-        name="Daily Discharge Battery",
-        key="dailydischargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "MonthDischargeBattery": AmpereModbusSensorEntityDescription(
-        name="Month Discharge Battery",
-        key="monthdischargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "YearDischargeBattery": AmpereModbusSensorEntityDescription(
-        name="Year Discharge Battery",
-        key="yeardischargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "TotalDischargeBattery": AmpereModbusSensorEntityDescription(
-        name="Total Discharge Battery",
-        key="totaldischargebattery",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Flow and status values
-    # ---------------------------------------------------------------------
-    "PvFlowText": AmpereModbusSensorEntityDescription(
-        name="PV Flow Text",
-        key="pvflowtext",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "PvFlow": AmpereModbusSensorEntityDescription(
-        name="PV Flow",
-        key="pvflow",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "BatteryFlowText": AmpereModbusSensorEntityDescription(
-        name="Battery Flow Text",
-        key="batteryflowtext",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "BatteryFlow": AmpereModbusSensorEntityDescription(
-        name="Battery Flow",
-        key="batteryflow",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "GridFlowText": AmpereModbusSensorEntityDescription(
-        name="Grid Flow Text",
-        key="gridflowtext",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "GridFlow": AmpereModbusSensorEntityDescription(
-        name="Grid Flow",
-        key="gridflow",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-    ),
-    "DeviceStatus": AmpereModbusSensorEntityDescription(
-        name="Device Status",
-        key="devicestatus",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "DeviceStatusRaw": AmpereModbusSensorEntityDescription(
-        name="Device Status Raw",
-        key="devicestatus_raw",
-        icon="mdi:counter",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    "DeviceError": AmpereModbusSensorEntityDescription(
-        name="Device Error",
-        key="deviceerror",
-        icon="mdi:information-outline",
-        entity_registry_enabled_default=True,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Grid AC values
-    # ---------------------------------------------------------------------
-    "GridVoltageL1": AmpereModbusSensorEntityDescription(
-        name="Grid Voltage L1",
-        key="grid_voltage_l1",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-    ),
-    "GridVoltageL2": AmpereModbusSensorEntityDescription(
-        name="Grid Voltage L2",
-        key="grid_voltage_l2",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-    ),
-    "GridVoltageL3": AmpereModbusSensorEntityDescription(
-        name="Grid Voltage L3",
-        key="grid_voltage_l3",
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-    ),
-    "GridFrequency": AmpereModbusSensorEntityDescription(
-        name="Grid Frequency",
-        key="grid_frequency",
-        native_unit_of_measurement=UnitOfFrequency.HERTZ,
-        device_class=SensorDeviceClass.FREQUENCY,
-        state_class=SensorStateClass.MEASUREMENT,
-        entity_registry_enabled_default=True,
-    ),
-
-    # ---------------------------------------------------------------------
-    # Grid energy counters
-    # ---------------------------------------------------------------------
-    "DailyGridImportEnergy": AmpereModbusSensorEntityDescription(
-        name="Daily Grid Import Energy",
-        key="dailygridimportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "MonthGridImportEnergy": AmpereModbusSensorEntityDescription(
-        name="Month Grid Import Energy",
-        key="monthgridimportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "YearGridImportEnergy": AmpereModbusSensorEntityDescription(
-        name="Year Grid Import Energy",
-        key="yeargridimportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "TotalGridImportEnergy": AmpereModbusSensorEntityDescription(
-        name="Total Grid Import Energy",
-        key="totalgridimportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "DailyGridExportEnergy": AmpereModbusSensorEntityDescription(
-        name="Daily Grid Export Energy",
-        key="dailygridexportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
-    "MonthGridExportEnergy": AmpereModbusSensorEntityDescription(
-        name="Month Grid Export Energy",
-        key="monthgridexportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "YearGridExportEnergy": AmpereModbusSensorEntityDescription(
-        name="Year Grid Export Energy",
-        key="yeargridexportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        entity_registry_enabled_default=False,
-    ),
-    "TotalGridExportEnergy": AmpereModbusSensorEntityDescription(
-        name="Total Grid Export Energy",
-        key="totalgridexportenergy",
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-    ),
+# ----------------------------------------------------------------------
+# Main sensors: key (= key in the hub data, see core_values.py), kind and flags.
+# The kind gives unit, device class and state class; flags: "off" = disabled by default,
+# "diag" = diagnostic entity; an mdi: name sets the icon.  Names come from the translations.
+# ----------------------------------------------------------------------
+_KINDS: dict[str, tuple[Optional[str], Optional[SensorDeviceClass], Optional[SensorStateClass]]] = {
+    "energy": (UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
+    "power": (UnitOfPower.WATT, SensorDeviceClass.POWER, SensorStateClass.MEASUREMENT),
+    "voltage": (UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE, SensorStateClass.MEASUREMENT),
+    "current": (UnitOfElectricCurrent.AMPERE, SensorDeviceClass.CURRENT, SensorStateClass.MEASUREMENT),
+    "temperature": (UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, SensorStateClass.MEASUREMENT),
+    "frequency": (UnitOfFrequency.HERTZ, SensorDeviceClass.FREQUENCY, SensorStateClass.MEASUREMENT),
+    "battery": (PERCENTAGE, SensorDeviceClass.BATTERY, SensorStateClass.MEASUREMENT),
+    "percent": (PERCENTAGE, None, SensorStateClass.MEASUREMENT),
+    "capacity": ("Ah", None, SensorStateClass.MEASUREMENT),
+    "number": (None, None, SensorStateClass.MEASUREMENT),
+    "text": (None, None, None),
 }
+_INFO, _PV, _COUNT = "mdi:information-outline", "mdi:solar-power", "mdi:counter"
+
+MAIN_SENSORS: tuple[tuple[str, str, str], ...] = (
+    # Device information (diagnostic)
+    ("serialnumber", "text", f"diag {_INFO}"),
+    *((key, "text", f"off diag {_INFO}") for key in (
+        "devicetype", "subtype", "commver", "productcode", "dv", "mcv", "scv",
+        "disphwversion", "ctrlhwversion", "powerhwversion")),
+    # Status and faults
+    ("devicestatus", "text", f"diag {_INFO}"),
+    ("devicestatus_raw", "text", f"diag {_COUNT}"),
+    ("deviceerror", "text", f"diag {_INFO}"),
+    # Battery
+    ("batterypercent", "battery", ""),
+    ("batterypower", "power", _PV),
+    ("batterytemperature", "temperature", ""),
+    ("batteryvoltage", "voltage", "off"),
+    ("batterycurrent", "current", "off"),
+    # PV strings
+    *((f"pv{n}power", "power", _PV) for n in (1, 2)),
+    *((f"pv{n}{field}", kind, "off") for n in (1, 2) for field, kind in (("volt", "voltage"), ("curr", "current"))),
+    ("totalpvpower", "power", _PV),
+    # Energy flow directions and grid power
+    *((key, "text", _INFO) for key in ("pvflow", "pvflowtext", "batteryflow", "batteryflowtext",
+                                         "gridflow", "gridflowtext")),
+    ("gridpower", "power", ""),
+    # Grid voltage and frequency
+    *((f"grid_voltage_l{n}", "voltage", "") for n in (1, 2, 3)),
+    ("grid_frequency", "frequency", ""),
+    # Energy counters: today and total shown, month and year disabled by default
+    *((f"{period}{counter}", "energy", ("" if period in ("daily", "total") else "off")
+       + (f" {_PV}" if counter == "pvgeneration" else ""))
+      for counter in ("pvgeneration", "chargebattery", "dischargebattery", "gridimportenergy", "gridexportenergy")
+      for period in ("daily", "month", "year", "total")),
+    # BMS summary and first battery module (diagnostic)
+    ("battery_module_count", "number", "diag mdi:battery-outline"),
+    ("battery_capacity_ah", "capacity", "diag mdi:battery-high"),
+    ("battery_available_capacity", "capacity", "diag mdi:battery-check"),
+    ("battery_online_mask", "number", f"diag {_COUNT}"),
+    ("battery_1_soc", "battery", "diag"),
+    ("battery_1_soh", "percent", "diag mdi:battery-heart-variant"),
+    ("battery_1_voltage", "voltage", "diag"),
+    ("battery_1_current", "current", "diag"),
+    ("battery_1_temperature", "temperature", "diag"),
+    ("battery_1_cycles", "number", f"diag {_COUNT}"),
+)
+
+
+def _description(key: str, kind: str, flags: str) -> SensorEntityDescription:
+    """Entity description of one main sensor from its table row."""
+    unit, device_class, state_class = _KINDS[kind]
+    words = flags.split()
+    icon = next((w for w in words if w.startswith("mdi:")), None)
+    return SensorEntityDescription(
+        key=key,
+        translation_key=key,
+        native_unit_of_measurement=unit,
+        device_class=device_class,
+        state_class=state_class,
+        icon=icon,
+        entity_registry_enabled_default="off" not in words,
+        entity_category=EntityCategory.DIAGNOSTIC if "diag" in words else None,
+    )
+
+
+SENSOR_TYPES: dict[str, SensorEntityDescription] = {row[0]: _description(*row) for row in MAIN_SENSORS}

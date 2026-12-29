@@ -223,7 +223,7 @@ Every write is range-checked, uses read-modify-write for shared registers and is
 - **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
 - **Restart and reload**: stop, unload and reload wait for a running step and then restore (brake, charge window).
 - **Answers of the forecast providers** are checked for size and plausibility; a late Modbus answer is never taken as the answer to the next request.
-- The proven read blocks run exactly as in version 1.6; extended blocks are staggered by cycle and bounded by time, so a parallel HEMS keeps its Modbus slot.
+- The proven read blocks of the main values keep the addresses and lengths used since version 1.6; extended blocks are staggered by cycle and bounded by time, so a parallel HEMS keeps its Modbus slot.
 - Controllers restore what they changed when Home Assistant stops or the integration unloads; values that another system changed in the meantime are left alone.
 - The SOC limits keep two protective rules: charge upper limit > on-grid discharge limit + 5, and on-grid discharge limit > off-grid limit + 5.
 
@@ -269,6 +269,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | Module | Role |
 |---|---|
 | `modbus_tcp.py` | own Modbus TCP client (functions 0x03, 0x06, 0x10) |
+| `core_values.py` | main values: read blocks, conversion, status and fault texts after the SAJ protocol (pure logic) |
 | `registers.py` | register table, read blocks, encode/decode, SOC rules |
 | `hub.py` | DataUpdateCoordinator: polling, staggered extended blocks, all writes |
 | `gridcharge_plan.py` · `gridcharge.py` | grid charging planner (pure) · controller in HA |
@@ -283,7 +284,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `legacy.py` | upgrade check for old mode texts (repair issue) |
 | `www/*.js` | the five cards (no third-party code) |
 
-Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
+Pure modules (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecast.py`, `registers.py`, `core_values.py`, `modbus_tcp.py`) have no Home Assistant import and are unit-tested directly. Code comments in `custom_components/` are English: a docstring for every function and a comment for every logical step.
 
 **Tests**
 - `python -m unittest discover -s tests` – 122 unit tests with a simulated inverter, no Home Assistant needed.

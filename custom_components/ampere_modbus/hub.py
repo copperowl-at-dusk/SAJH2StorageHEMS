@@ -1,7 +1,7 @@
 """Ampere Modbus hub: polling, extended register blocks and all writes.
 
-The hub is a DataUpdateCoordinator.  Every poll first reads the proven legacy
-blocks exactly as in version 1.6 (KiwiGrid coexistence), then the extended
+The hub is a DataUpdateCoordinator.  Every poll first reads the main values
+(core_values.py) in the proven blocks of earlier versions (KiwiGrid coexistence), then the extended
 blocks of registers.py staggered by cycle and bounded by time.  Writes and
 polls never run at the same time (``_io_lock``); every write is range
 checked, uses read-modify-write for shared registers and is read back.
@@ -19,23 +19,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .const import (
-    BATTERY_DIRECTION,
-    DEVICE_STATUSSES,
-    FAULT_MESSAGES,
-    GRID_DIRECTION,
-    PV_DIRECTION,
-)
+from . import core_values
 from .modbus_tcp import (
     ModbusConnectionError as ConnectionException,
     ModbusError as ModbusIOException,
     ModbusExceptionResponse,
     ModbusTcpClient,
-    to_int16,
-    to_int32,
-    to_string,
-    to_uint16,
-    to_uint32,
 )
 
 from .i18n import language_of, t, tagged
@@ -91,12 +80,6 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
     # to avoid observed transaction mixups on weak TCP/RS485 bridges or busy WRs.
     MAX_REGISTERS_PER_READ = 30
 
-    # Battery / BMS peripheral data.
-    # 0xA000..0xA011 contains battery count, capacity, online mask and
-    # SOC/SOH/voltage/current/temperature/cycles for the reported battery stack.
-    BATTERY_DATA_START_REGISTER = 0xA000
-    BATTERY_DATA_REGISTER_COUNT = 0x0012
-
     # Short delay between requests. Important when KiwiGrid/other clients also
     # access the inverter and when the inverter's Modbus TCP stack is slow.
     READ_PACING_SECONDS = 0.20
@@ -128,7 +111,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
         Args:
             write_enabled: allow writing operation registers.
             expert_enabled: also allow expert registers (requires write_enabled).
-            extended_read: read the complete register table besides the legacy blocks.
+            extended_read: read the complete register table besides the main values.
         """
         coordinator_kwargs: dict[str, Any] = {}
         if config_entry is not None:
@@ -846,7 +829,7 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                     inverter_data: dict = {}
                     inverter_ok = await self._run_read_block(
                         "inverter_data",
-                        self.read_modbus_inverter_data,
+                        self.read_device_info,
                         inverter_data,
                         required=False,
                     )
@@ -856,41 +839,11 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
                 all_read_data.update(self._inverter_data)
 
                 ok_count = 0
-                ok_count += int(
-                    await self._run_read_block(
-                        "device_data",
-                        self.read_modbus_device_data,
-                        all_read_data,
-                    )
-                )
-                ok_count += int(
-                    await self._run_read_block(
-                        "realtime_data",
-                        self.read_modbus_realtime_data,
-                        all_read_data,
-                    )
-                )
-                ok_count += int(
-                    await self._run_read_block(
-                        "grid_ac_data",
-                        self.read_modbus_grid_ac_data,
-                        all_read_data,
-                    )
-                )
-                ok_count += int(
-                    await self._run_read_block(
-                        "longterm_data",
-                        self.read_modbus_longterm_data,
-                        all_read_data,
-                    )
-                )
-                ok_count += int(
-                    await self._run_read_block(
-                        "battery_health_data",
-                        self.read_modbus_battery_health_data,
-                        all_read_data,
-                    )
-                )
+                # Main values in the proven order; the grid values have their own plausibility check.
+                for step_name, blocks in core_values.STEPS:
+                    read = self.read_grid_ac if step_name == "grid_ac_data" else (
+                        lambda blocks=blocks: self.read_core_step(blocks))
+                    ok_count += int(await self._run_read_block(step_name, read, all_read_data))
 
                 if ok_count > 0 and self.extended_read:
                     extended: dict = {}
@@ -983,520 +936,43 @@ class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
             # one reconnect per coordinator update.
             await self.close()
 
+    # ------------------------------------------------------------------
+    # Main values (core_values.py): device info, status, battery, PV, flows, counters, BMS
+    # ------------------------------------------------------------------
+    async def _read_core_block(self, block: core_values.CoreBlock) -> dict:
+        """Read one block of the main values and convert it."""
+        kwargs = {} if block.retries is None else {"max_retries": block.retries}
+        words = await self.read_holding_registers(self._unit, block.start, block.count, **kwargs)
+        return core_values.decode(block, words)
 
-    def decode_16bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
-        """Legacy decoder: UInt16 at ``position``; returns (value, next position)."""
-        value: Any = 0
+    async def read_core_step(self, blocks: tuple) -> dict:
+        """Read the blocks of one step one after the other; the step fails as a whole."""
+        values: dict = {}
+        for block in blocks:
+            values.update(await self._read_core_block(block))
+        return core_values.derive(values)
+
+    async def read_device_info(self) -> dict:
+        """Device type, serial number and versions (read once after start)."""
+        return await self.read_core_step((core_values.INFO,))
+
+    async def read_grid_ac(self) -> dict:
+        """Grid voltages and frequency; short invalid readings keep the last good values."""
         try:
-            value = to_uint16([register[position]])
-        except Exception as e:
-            _LOGGER.error("Error decode_16bit_uint at position %s: %s", position, e)
-
-        position += 1
-        return value, position
-
-    def decode_16bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
-        """Legacy decoder: Int16 at ``position``; returns (value, next position)."""
-        value: Any = 0
-        try:
-            value = to_int16([register[position]])
-        except Exception as e:
-            _LOGGER.error("Error decode_16bit_int at position %s: %s", position, e)
-
-        position += 1
-        return value, position
-
-    def decode_32bit_uint(self, register: List[int], position: int) -> tuple[Any, int]:
-        """Legacy decoder: UInt32 (high word first); returns (value, next position)."""
-        value: Any = 0
-        try:
-            value = to_uint32(register[position : position + 2])
-        except Exception as e:
-            _LOGGER.error("Error decode_32bit_uint at position %s: %s", position, e)
-
-        position += 2
-        return value, position
-
-    def decode_32bit_int(self, register: List[int], position: int) -> tuple[Any, int]:
-        """Legacy decoder: Int32 (high word first); returns (value, next position)."""
-        value: Any = 0
-        try:
-            value = to_int32(register[position : position + 2])
-        except Exception as e:
-            _LOGGER.error("Error decode_32bit_int at position %s: %s", position, e)
-
-        position += 2
-        return value, position
-
-    def decode_string(
-        self, length: int, register: List[int], position: int
-    ) -> tuple[str, int]:
-        """Legacy decoder: ASCII string of ``length`` registers; returns (text, next position)."""
-        register_of_string: List[int] = []
-        for i in range(length):
-            register_of_string.append(register[position + i])
-
-        try:
-            value = to_string(register_of_string)
-        except Exception as e:
-            _LOGGER.error("Error decode_string at position %s: %s", position, e)
-            value = ""
-
-        position += length
-        return str(value), position
-
-    @staticmethod
-    def _is_invalid_register_value(value: Any) -> bool:
-        """Return whether a raw register value should be treated as unavailable."""
-        return value is None or value in (0xFFFF, 0x7FFF)
-
-    @staticmethod
-    def _scale_value(value: Any, factor: float, digits: int) -> Optional[float]:
-        """Scale a raw numeric value and return None for invalid values."""
-        if AmpereStorageProModbusHub._is_invalid_register_value(value):
-            return None
-
-        try:
-            return round(float(value) * factor, digits)
-        except (TypeError, ValueError):
-            return None
-
-    @staticmethod
-    def _register_value_at(
-        register_list: List[int],
-        start_address: int,
-        address: int,
-    ) -> Optional[int]:
-        """Return a raw register value by absolute Modbus address."""
-        index = address - start_address
-
-        if index < 0 or index >= len(register_list):
-            return None
-
-        return register_list[index]
-
-    def _decode_uint16_at(
-        self,
-        register_list: List[int],
-        start_address: int,
-        address: int,
-    ) -> Optional[int]:
-        """Decode one UInt16 register by absolute Modbus address."""
-        raw = self._register_value_at(register_list, start_address, address)
-
-        if self._is_invalid_register_value(raw):
-            return None
-
-        try:
-            value = to_uint16([raw])
-            return int(value)
-        except Exception as e:
-            _LOGGER.error("Error decoding UInt16 at address %s: %s", hex(address), e)
-            return None
-
-    def _decode_int16_at(
-        self,
-        register_list: List[int],
-        start_address: int,
-        address: int,
-    ) -> Optional[int]:
-        """Decode one Int16 register by absolute Modbus address."""
-        raw = self._register_value_at(register_list, start_address, address)
-
-        if self._is_invalid_register_value(raw):
-            return None
-
-        try:
-            value = to_int16([raw])
-            return int(value)
-        except Exception as e:
-            _LOGGER.error("Error decoding Int16 at address %s: %s", hex(address), e)
-            return None
-
-    async def read_modbus_battery_health_data(self) -> dict:
-        """Read battery / BMS health data from peripheral device register block.
-
-        Register range:
-        - 0xA000: battery module / stack count
-        - 0xA001: battery capacity [Ah]
-        - 0xA00A: available battery capacity
-        - 0xA00B: battery online mask
-        - 0xA00C..0xA011: SOC, SOH, voltage, current, temperature, cycles
-          for the reported battery stack.
-        """
-        start_address = self.BATTERY_DATA_START_REGISTER
-
-        register_list = await self.read_holding_registers(
-            self._unit,
-            start_address,
-            self.BATTERY_DATA_REGISTER_COUNT,
-            max_retries=0,
-        )
-
-        data: dict = {}
-
-        battery_module_count = self._decode_uint16_at(
-            register_list, start_address, 0xA000
-        )
-        battery_capacity_ah = self._decode_uint16_at(
-            register_list, start_address, 0xA001
-        )
-        battery_available_capacity = self._decode_uint16_at(
-            register_list, start_address, 0xA00A
-        )
-        battery_online_mask = self._decode_uint16_at(
-            register_list, start_address, 0xA00B
-        )
-
-        data["battery_module_count"] = battery_module_count
-        data["battery_capacity_ah"] = battery_capacity_ah
-        data["battery_available_capacity"] = battery_available_capacity
-        data["battery_online_mask"] = battery_online_mask
-
-        soc_raw = self._decode_uint16_at(register_list, start_address, 0xA00C)
-        soh_raw = self._decode_uint16_at(register_list, start_address, 0xA00D)
-        voltage_raw = self._decode_uint16_at(register_list, start_address, 0xA00E)
-        current_raw = self._decode_int16_at(register_list, start_address, 0xA00F)
-        temperature_raw = self._decode_int16_at(register_list, start_address, 0xA010)
-        cycles_raw = self._decode_uint16_at(register_list, start_address, 0xA011)
-
-        data["battery_1_soc"] = self._scale_value(soc_raw, 0.01, 2)
-        data["battery_1_soh"] = self._scale_value(soh_raw, 0.01, 2)
-        data["battery_1_voltage"] = self._scale_value(voltage_raw, 0.1, 1)
-        data["battery_1_current"] = self._scale_value(current_raw, 0.01, 2)
-        data["battery_1_temperature"] = self._scale_value(temperature_raw, 0.1, 1)
-        data["battery_1_cycles"] = cycles_raw
-
-        return data
-
-    async def read_modbus_inverter_data(self) -> dict:
-        """Legacy block 0x8F00 (29 registers): device type, serial number, versions."""
-        register_list = await self.read_holding_registers(self._unit, 0x8F00, 29)
-        position = 0
-        data = {}
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["devicetype"] = value
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["subtype"] = value
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["commver"] = round(value * 0.001, 3)
-
-        value, position = self.decode_string(10, register_list, position)
-        data["serialnumber"] = str(value)
-
-        value, position = self.decode_string(10, register_list, position)
-        data["productcode"] = str(value)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["dv"] = round(value * 0.001, 3)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["mcv"] = round(value * 0.001, 3)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["scv"] = round(value * 0.001, 3)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["disphwversion"] = round(value * 0.001, 3)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["ctrlhwversion"] = round(value * 0.001, 3)
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["powerhwversion"] = round(value * 0.001, 3)
-
-        return data
-
-    async def read_modbus_device_data(self) -> dict:
-        """Legacy block 0x4004 (7 registers): working mode, faults."""
-        register_list = await self.read_holding_registers(self._unit, 0x4004, 7)
-        position = 0
-        data = {}
-
-        value, position = self.decode_16bit_uint(register_list, position)
-        data["devicestatus_raw"] = value
-        data["devicestatus"] = DEVICE_STATUSSES.get(value, "Unknown")
-        data["island_mode"] = value == 3
-        data["grid_mode"] = value == 4
-
-        fault1, position = self.decode_32bit_uint(register_list, position)
-        fault2, position = self.decode_32bit_uint(register_list, position)
-        fault3, position = self.decode_32bit_uint(register_list, position)
-
-        error_messages = []
-        error_messages.extend(
-            msg for code, msg in FAULT_MESSAGES[0].items() if fault1 & code
-        )
-        error_messages.extend(
-            msg for code, msg in FAULT_MESSAGES[1].items() if fault2 & code
-        )
-        error_messages.extend(
-            msg for code, msg in FAULT_MESSAGES[2].items() if fault3 & code
-        )
-
-        data["deviceerror"] = ", ".join(error_messages).strip()[:254]
-
-        return data
-
-    async def read_modbus_realtime_data(self) -> dict:
-        """Read realtime battery, PV and power-flow data.
-
-        The realtime register area contains model-dependent gaps/reserved
-        addresses. Reading one large contiguous block from 0x4069 to 0x40A4 can
-        fail on some SAJ H2 devices, especially around 0x4087. Therefore this
-        method reads two smaller stable blocks:
-        - 0x4069..0x4079: battery and PV values
-        - 0x4095..0x40A7: flow directions and power values
-        """
-        data = {}
-
-        # ------------------------------------------------------------------
-        # Block 1: Battery and PV values
-        # 0x4069..0x4079
-        # ------------------------------------------------------------------
-        battery_pv_registers = await self.read_holding_registers(
-            self._unit,
-            0x4069,
-            17,
-        )
-
-        position = 0
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["batteryvoltage"] = round(value * 0.1, 1)
-
-        value, position = self.decode_16bit_int(battery_pv_registers, position)
-        data["batterycurrent"] = round(value * 0.01, 2)
-
-        # 0x406B BatCurr1, 0x406C BatCurr2
-        position += 2
-
-        value, position = self.decode_16bit_int(battery_pv_registers, position)
-        data["batterypower"] = round(value * 1, 0)
-
-        value, position = self.decode_16bit_int(battery_pv_registers, position)
-        data["batterytemperature"] = round(value * 0.1, 0)
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["batterypercent"] = round(value * 0.01, 0)
-
-        # 0x4070 reserved
-        position += 1
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv1volt"] = round(value * 0.1, 1)
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv1curr"] = round(value * 0.01, 2)
-
-        pv1power, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv1power"] = round(pv1power * 1, 0)
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv2volt"] = round(value * 0.1, 1)
-
-        value, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv2curr"] = round(value * 0.01, 2)
-
-        pv2power, position = self.decode_16bit_uint(battery_pv_registers, position)
-        data["pv2power"] = round(pv2power * 1, 0)
-
-        # Keep existing behavior: total PV power is calculated from PV1 + PV2.
-        data["totalpvpower"] = round(pv1power * 1, 0) + round(pv2power * 1, 0)
-
-        # ------------------------------------------------------------------
-        # Block 2: Flow directions and CT / total power values
-        # 0x4095..0x40A7
-        # ------------------------------------------------------------------
-        flow_registers = await self.read_holding_registers(
-            self._unit,
-            0x4095,
-            19,
-        )
-
-        position = 0
-
-        value, position = self.decode_16bit_int(flow_registers, position)
-        data["pvflow"] = value
-        data["pvflowtext"] = PV_DIRECTION.get(value, "Unknown")
-
-        value, position = self.decode_16bit_int(flow_registers, position)
-        data["batteryflow"] = value
-        data["batteryflowtext"] = BATTERY_DIRECTION.get(value, "Unknown")
-
-        value, position = self.decode_16bit_int(flow_registers, position)
-        data["gridflow"] = value
-        data["gridflowtext"] = GRID_DIRECTION.get(value, "Unknown")
-
-        # 0x4098 Output_direction
-        # 0x4099..0x409F reserved / model-dependent
-        # 0x40A0 SysTotalLoadWatt
-        position += 9
-
-        value, position = self.decode_16bit_int(flow_registers, position)
-        data["gridpower"] = value
-
-        return data
-
-    async def read_modbus_longterm_data(self) -> dict:
-        """Read long-term energy counter data.
-
-        Split into two targeted blocks to avoid the reserved register gap
-        0x40D7–0x4166 that causes invalid Modbus responses on SAJ H2 devices
-        (same root cause as the realtime-data split at 0x4087).
-
-        - 0x40BF–0x40D6: PV generation and battery charge/discharge counters
-        - 0x4167–0x4176: Grid import/export energy counters
-        """
-        data = {}
-
-        # ------------------------------------------------------------------
-        # Block 1: PV generation and battery charge/discharge counters
-        # 0x40BF..0x40D6  (24 registers = 12 x UInt32)
-        # ------------------------------------------------------------------
-        pv_bat_registers = await self.read_holding_registers(self._unit, 0x40BF, 24)
-        position = 0
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["dailypvgeneration"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["monthpvgeneration"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["yearpvgeneration"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["totalpvgeneration"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["dailychargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["monthchargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["yearchargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["totalchargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["dailydischargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["monthdischargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["yeardischargebattery"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(pv_bat_registers, position)
-        data["totaldischargebattery"] = round(value * 0.01, 2)
-
-        # ------------------------------------------------------------------
-        # Block 2: Grid import/export energy counters
-        # 0x4167..0x4176  (16 registers = 8 x UInt32)
-        # ------------------------------------------------------------------
-        grid_registers = await self.read_holding_registers(self._unit, 0x4167, 16)
-        position = 0
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["dailygridimportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["monthgridimportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["yeargridimportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["totalgridimportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["dailygridexportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["monthgridexportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["yeargridexportenergy"] = round(value * 0.01, 2)
-
-        value, position = self.decode_32bit_uint(grid_registers, position)
-        data["totalgridexportenergy"] = round(value * 0.01, 2)
-
-        return data
-
-    async def read_modbus_grid_ac_data(self) -> dict:
-        """Read AC grid data and suppress short invalid zero/implausible readings."""
-        try:
-            register_list = await self.read_holding_registers(self._unit, 0x4031, 15)
-
-            r_v_raw = register_list[0]
-            r_f_raw = register_list[2]
-            s_v_raw = register_list[7]
-            t_v_raw = register_list[14]
-
-            grid_voltage_l1 = round(r_v_raw * 0.1, 1)
-            grid_voltage_l2 = round(s_v_raw * 0.1, 1)
-            grid_voltage_l3 = round(t_v_raw * 0.1, 1)
-            grid_frequency = round(r_f_raw * 0.01, 2)
-
-            freq_valid = 45.0 <= grid_frequency <= 55.0
-            v1_valid = 100.0 <= grid_voltage_l1 <= 300.0
-            v2_valid = 100.0 <= grid_voltage_l2 <= 300.0
-            v3_valid = 100.0 <= grid_voltage_l3 <= 300.0
-
-            all_zero = (
-                grid_frequency == 0.0
-                and grid_voltage_l1 == 0.0
-                and grid_voltage_l2 == 0.0
-                and grid_voltage_l3 == 0.0
-            )
-
-            all_valid = freq_valid and v1_valid and v2_valid and v3_valid
-
-            if all_valid:
-                data = {
-                    "grid_voltage_l1": grid_voltage_l1,
-                    "grid_voltage_l2": grid_voltage_l2,
-                    "grid_voltage_l3": grid_voltage_l3,
-                    "grid_frequency": grid_frequency,
-                }
-                self._last_good_grid_ac_data = dict(data)
-                return data
-
-            if self._last_good_grid_ac_data:
-                if all_zero:
-                    _LOGGER.warning(
-                        "Ignoring temporary zero grid AC reading from inverter. "
-                        "Keeping last valid values."
-                    )
-                else:
-                    _LOGGER.warning(
-                        "Ignoring implausible grid AC reading: L1=%s V, L2=%s V, "
-                        "L3=%s V, f=%s Hz. Keeping last valid values.",
-                        grid_voltage_l1,
-                        grid_voltage_l2,
-                        grid_voltage_l3,
-                        grid_frequency,
-                    )
-                return dict(self._last_good_grid_ac_data)
-
-            _LOGGER.warning(
-                "Grid AC reading invalid and no cached valid values available: "
-                "L1=%s V, L2=%s V, L3=%s V, f=%s Hz",
-                grid_voltage_l1,
-                grid_voltage_l2,
-                grid_voltage_l3,
-                grid_frequency,
-            )
-            return {}
-
-        except Exception as e:
-            _LOGGER.warning("Error reading AC grid data: %s", e, exc_info=True)
+            values = await self._read_core_block(core_values.GRID_AC)
+        except Exception as err:
+            _LOGGER.warning("Error reading AC grid data: %s", err, exc_info=True)
             if self._last_good_grid_ac_data:
                 return dict(self._last_good_grid_ac_data)
             raise
+        if core_values.grid_ac_plausible(values):
+            self._last_good_grid_ac_data = dict(values)
+            return values
+        if self._last_good_grid_ac_data:
+            if core_values.grid_ac_all_zero(values):
+                _LOGGER.warning("Ignoring temporary zero grid AC reading from inverter. Keeping last valid values.")
+            else:
+                _LOGGER.warning("Ignoring implausible grid AC reading %s. Keeping last valid values.", values)
+            return dict(self._last_good_grid_ac_data)
+        _LOGGER.warning("Grid AC reading invalid and no cached valid values available: %s", values)
+        return {}

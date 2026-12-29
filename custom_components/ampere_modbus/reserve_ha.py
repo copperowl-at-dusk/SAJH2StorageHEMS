@@ -341,27 +341,38 @@ class ReserveModel:
         offgrid = _num(d.get("offgrid_discharge_depth"))
         available = round(max(0.0, (soc - offgrid) / 100.0 * cap), 2) if soc is not None and offgrid is not None and cap else None
         set_mode, active_mode = d.get("app_mode"), d.get("set_app_mode")
+        read_at = self.limits_read_at()
+        writes = getattr(self.hub, "confirmed_writes", None) or {}
         rows = []
         for key, addr in (("ongrid_discharge_depth", "0x3644"), ("offgrid_discharge_depth", "0x3645"),
                           ("charge_upper_limit", "0x3646"), ("backup_reserve_soc", "0x3651")):
             actual = _num(d.get(key))
-            target = self.manual_soc if key == "ongrid_discharge_depth" and self.manual else None
+            own = key == "ongrid_discharge_depth" and self.manual
+            target = self.manual_soc if own else None
+            written = None if own else writes.get(key)
+            if written is not None:
+                # Written through the integration (entity, service or strategy): compare with that value.
+                target = _num(written[1])
             if target is None:
                 state = "read" if actual is not None else "missing"
-            elif self._writing or self._dirty or self.hub_pending(key):
+            elif self.hub_pending(key) or (own and (self._writing or self._dirty)):
                 state = "pending"
             elif actual is not None and abs(actual - target) < 0.5:
                 state = "ok"
             else:
                 state = "mismatch"
             row = {"key": key, "address": addr, "target": target, "actual": actual, "state": state}
-            if state == "ok" and self.manual_written:
+            if state == "ok" and own and self.manual_written:
                 row["confirmed"] = self.manual_written.isoformat()
+            elif state == "ok" and written is not None:
+                row["confirmed"] = written[0].isoformat()
+            if state == "read" and read_at:
+                row["read_at"] = read_at.isoformat()
             if state == "mismatch":
                 # "Changed by another system" only if the inverter had confirmed exactly this target before.
-                row["reason"] = self.manual_error or ("changed" if self._confirmed_soc == target else "not_written")
+                row["reason"] = ("changed" if written is not None else
+                                 self.manual_error or ("changed" if self._confirmed_soc == target else "not_written"))
             rows.append(row)
-        read_at = self.limits_read_at()
         return {
             "grid": grid, "status_raw": status, "since": self._island_since.isoformat() if self._island_since else None,
             "app_mode": set_mode, "app_mode_active": active_mode,
@@ -369,7 +380,7 @@ class ReserveModel:
             "app_mode_differs": (set_mode is not None and active_mode is not None and set_mode != active_mode
                                  and self._mode_stable(set_mode)),
             "soc": soc, "available_kwh": available, "rows": rows,
-            "confirmed": None if not self.manual else all(r["state"] == "ok" for r in rows if r["target"] is not None),
+            "confirmed": None if not self.manual else all(r["state"] == "ok" for r in rows if r["key"] == "ongrid_discharge_depth"),
             "limits_read_at": read_at.isoformat() if read_at else None,
         }
 
@@ -601,7 +612,7 @@ class BackupConfirmedSensor(CoordinatorEntity, BinarySensorEntity):
         f = self.model.feedback()
         if f["confirmed"] is None:
             self._last = False
-        elif not any(r["state"] == "pending" for r in f["rows"]):
+        elif not any(r["state"] == "pending" for r in f["rows"] if r["key"] == "ongrid_discharge_depth"):
             self._last = not f["confirmed"]
         return self._last
 

@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN_ONLY, DOMAIN
-from .hub import AmpereStorageProModbusHub, WriteNotAllowedError, WriteVerifyError
+from .hub import SajModbusHub, WriteNotAllowedError, WriteVerifyError
 from .i18n import language_of, t, tagged
 from .modbus_tcp import ModbusError
 from .registers import Reg, RegisterValueError
@@ -87,7 +87,7 @@ def ha_error(err: Exception) -> HomeAssistantError:
     return HomeAssistantError(str(err))
 
 
-def hub_and_device(hass, entry) -> tuple[AmpereStorageProModbusHub | None, str, dict[str, Any]]:
+def hub_and_device(hass, entry) -> tuple[SajModbusHub | None, str, dict[str, Any]]:
     """Hub, device name and device info of a config entry (hub None if not set up)."""
     hub_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if not hub_data or "hub" not in hub_data:
@@ -107,7 +107,7 @@ class AmpereControlEntity(CoordinatorEntity):
     _platform_key = "control"
     _attr_has_entity_name = True
 
-    def __init__(self, hub: AmpereStorageProModbusHub, entry_id: str, platform_name: str,
+    def __init__(self, hub: SajModbusHub, entry_id: str, platform_name: str,
                  device_info: dict[str, Any], reg: Reg) -> None:
         """Bind to one register; name from translations or the register table."""
         super().__init__(coordinator=hub)

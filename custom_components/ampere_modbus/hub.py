@@ -62,7 +62,7 @@ class WriteVerifyError(Exception):
     """Reading back after the write returned a different value."""
 
 
-class AmpereStorageProModbusHub(DataUpdateCoordinator[dict]):
+class SajModbusHub(DataUpdateCoordinator[dict]):
     """Modbus hub for Ampere / SAJ storage systems.
 
     Hardening measures implemented:

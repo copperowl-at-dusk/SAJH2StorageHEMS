@@ -219,30 +219,26 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
 DATA_SCHEMA = _data_schema()
 
 
-def host_valid(host: str) -> bool:
-    """Return True if hostname or IP address is valid."""
-    if not host or not isinstance(host, str):
+# One part of a host name (RFC 1123): letters, digits and hyphens, 1–63 characters,
+# no hyphen at the start or the end.
+_HOST_LABEL = re.compile(r"(?!-)[A-Za-z0-9-]{1,63}(?<!-)")
+
+
+def is_valid_host(value: Any) -> bool:
+    """IPv4/IPv6 address or host name after RFC 1123 (at most 253 characters, trailing dot allowed)."""
+    if not isinstance(value, str) or not value.strip():
         return False
-
-    host = host.strip()
-
+    host = value.strip()
     try:
         ipaddress.ip_address(host)
         return True
     except ValueError:
         pass
-
-    disallowed = re.compile(r"[^a-zA-Z\d-]")
-    labels = host.split(".")
-
-    return all(
-        label
-        and len(label) <= 63
-        and not label.startswith("-")
-        and not label.endswith("-")
-        and not disallowed.search(label)
-        for label in labels
-    )
+    name = host[:-1] if host.endswith(".") else host
+    parts = name.split(".")
+    if all(part.isdigit() for part in parts):
+        return False        # only numbers: meant as an IP address, but not a valid one (typo)
+    return 0 < len(name) <= 253 and all(_HOST_LABEL.fullmatch(part) for part in parts)
 
 
 def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -293,7 +289,7 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-class AmpereModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """SAJ H2 Modbus config flow."""
 
     VERSION = 1
@@ -305,7 +301,7 @@ class AmpereModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             user_input = _normalize_user_input(user_input)
 
-            if not host_valid(user_input[CONF_HOST]):
+            if not is_valid_host(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
             else:
                 # One entry per inverter: host, port and unit id identify it.
@@ -333,10 +329,10 @@ class AmpereModbusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry):
         """Return the options flow handler for this config entry."""
-        return AmpereModbusOptionsFlowHandler(config_entry)
+        return SajOptionsFlow(config_entry)
 
 
-class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
+class SajOptionsFlow(config_entries.OptionsFlow):
     """Handle Ampere Modbus options changes."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
@@ -370,7 +366,7 @@ class AmpereModbusOptionsFlowHandler(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = _normalize_user_input(user_input)
-            if not host_valid(user_input[CONF_HOST]):
+            if not is_valid_host(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
             else:
                 return self._save(user_input, user_input[CONF_NAME])

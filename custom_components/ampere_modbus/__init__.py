@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
@@ -43,24 +42,13 @@ from .gridcharge import GridChargeController
 from .reserve_ha import ReserveModel
 from .balance_ha import BalanceModel
 from .shift_ha import ShiftController
-from .hub import AmpereStorageProModbusHub
+from .hub import SajModbusHub
 
 _LOGGER = logging.getLogger(__name__)
 
-# YAML schema (legacy; setup normally happens through the config flow).
-AMPERE_MODBUS_SCHEMA = vol.Schema(
-    {
-        vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
-        vol.Required(CONF_HOST): cv.string,
-        vol.Required(CONF_PORT): cv.port,
-        vol.Required(CONF_UNIT, default=DEFAULT_UNIT): vol.All(vol.Coerce(int), vol.Range(min=0, max=247)),
-        vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=5, max=300)),
-    }
-)
-
-CONFIG_SCHEMA = vol.Schema(
-    {DOMAIN: vol.Schema({cv.slug: AMPERE_MODBUS_SCHEMA})}, extra=vol.ALLOW_EXTRA
-)
+# Set up only through the setup wizard.  A leftover YAML entry is reported as a repair issue
+# with a link to the wizard instead of being silently ignored.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 # Entity platforms set up for every config entry.
 PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch", "time", "button"]
@@ -174,7 +162,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     host = entry.data[CONF_HOST]
     name = entry.data.get(CONF_NAME, DEFAULT_NAME)
     port = entry.data[CONF_PORT]
-    # Stored values are checked again (old entries, YAML import or an edited store).
+    # Stored values are checked again (old entries or an edited store).
     unit = _clamp_int(entry.data.get(CONF_UNIT), DEFAULT_UNIT, 0, 247)
     scan_interval = _clamp_int(entry.data.get(CONF_SCAN_INTERVAL), DEFAULT_SCAN_INTERVAL, 5, 300)
 
@@ -190,7 +178,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     # The hub polls the inverter and performs every write.
-    hub = AmpereStorageProModbusHub(
+    hub = SajModbusHub(
         hass,
         name,
         host,
@@ -423,7 +411,7 @@ async def async_remove_config_entry_device(
 def _get_hub(
     hass: HomeAssistant,
     entry: ConfigEntry,
-) -> AmpereStorageProModbusHub | None:
+) -> SajModbusHub | None:
     """Return the hub for a config entry, if available."""
     hub_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
 
@@ -432,7 +420,7 @@ def _get_hub(
 
     hub = hub_data.get("hub")
 
-    if isinstance(hub, AmpereStorageProModbusHub):
+    if isinstance(hub, SajModbusHub):
         return hub
 
     return None
@@ -446,7 +434,7 @@ def _remove_entry_data(hass: HomeAssistant, entry: ConfigEntry) -> None:
         hass.data.pop(DOMAIN, None)
 
 
-async def _async_shutdown_hub(hub: AmpereStorageProModbusHub) -> None:
+async def _async_shutdown_hub(hub: SajModbusHub) -> None:
     """Shutdown the hub safely during setup failure, unload or removal."""
     try:
         shutdown = getattr(hub, "async_shutdown", None)

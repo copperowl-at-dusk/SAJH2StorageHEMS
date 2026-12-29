@@ -24,7 +24,7 @@ Status: 3.0.0, first stable release (December 2026). This document covers where 
 | Whole-system card, own dashboard created by the integration, own icon | done (2.4.0b2–b4) |
 | Main sensors written anew from the SAJ protocol (independent of the original dboeni code) | done (2.5.0b1); setup only through the wizard, host check (2.5.0b2) |
 | Status and time for every SOC limit in the inverter feedback | done (3.0.0) |
-| Remaining independence from dboeni: connection handling in `hub.py` | **next** (3.9), after the runtime test of 3.0.0 |
+| Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), first development step after the runtime test of 3.0.0 |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |

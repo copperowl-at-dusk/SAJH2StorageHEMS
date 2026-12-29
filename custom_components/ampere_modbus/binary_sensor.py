@@ -13,7 +13,7 @@ from homeassistant.const import CONF_NAME, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTR_MANUFACTURER, DOMAIN
-from .hub import AmpereStorageProModbusHub
+from .hub import SajModbusHub
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         )
         return False
 
-    hub: AmpereStorageProModbusHub = hub_data["hub"]
+    hub: SajModbusHub = hub_data["hub"]
     hub_name = hub_data.get("name") or entry.data.get(CONF_NAME) or entry.title or DOMAIN
 
     device_info = {
@@ -39,7 +39,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         "manufacturer": ATTR_MANUFACTURER,
     }
 
-    entities = [AmpereBinarySensor(entry.entry_id, hub, device_info, d) for d in BINARY_SENSOR_TYPES.values()]
+    entities = [OperatingModeSensor(entry.entry_id, hub, device_info, d) for d in BINARY_SENSOR_TYPES.values()]
 
     _LOGGER.debug("Adding %s Ampere Modbus binary sensors", len(entities))
     async_add_entities(entities)
@@ -63,12 +63,12 @@ BINARY_SENSOR_TYPES: dict[str, BinarySensorEntityDescription] = {
 }
 
 
-class AmpereBinarySensor(CoordinatorEntity, BinarySensorEntity):
+class OperatingModeSensor(CoordinatorEntity, BinarySensorEntity):
     """Island or grid mode, from the operating mode the hub reads."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, entry_id: str, hub: AmpereStorageProModbusHub, device_info: dict[str, Any],
+    def __init__(self, entry_id: str, hub: SajModbusHub, device_info: dict[str, Any],
                  description: BinarySensorEntityDescription) -> None:
         super().__init__(coordinator=hub)
         self._attr_device_info = device_info

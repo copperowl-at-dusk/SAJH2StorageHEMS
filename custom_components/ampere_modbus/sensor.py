@@ -24,7 +24,7 @@ from homeassistant.const import (
 )
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import ATTR_MANUFACTURER, CONF_BATTERY_NOMINAL_CAPACITY_KWH, DOMAIN
-from .hub import AmpereStorageProModbusHub
+from .hub import SajModbusHub
 from homeassistant.helpers import entity_registry as er
 
 from .registers import REGISTERS_BY_KEY, module_index, reported_module_count
@@ -46,7 +46,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         )
         return False
 
-    hub: AmpereStorageProModbusHub = hub_data["hub"]
+    hub: SajModbusHub = hub_data["hub"]
     hub_name = hub_data.get("name") or entry.data.get(CONF_NAME) or entry.title or DOMAIN
 
     device_info = {
@@ -56,7 +56,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     }
 
     entities: list[SensorEntity] = [
-        AmpereSensor(
+        MainSensor(
             entry_id=entry.entry_id,
             platform_name=hub_name,
             hub=hub,
@@ -151,13 +151,13 @@ def _remove_unreported_module_entities(hass, entry_id: str, module_count: int) -
             registry.async_remove(entity_id)
 
 
-class AmpereSensor(CoordinatorEntity, SensorEntity):
+class MainSensor(CoordinatorEntity, SensorEntity):
     """A main sensor: one value of the hub data, described by a row of ``MAIN_SENSORS``."""
 
     _attr_has_entity_name = True
     entity_description: SensorEntityDescription
 
-    def __init__(self, entry_id: str, platform_name: str, hub: AmpereStorageProModbusHub,
+    def __init__(self, entry_id: str, platform_name: str, hub: SajModbusHub,
                  device_info: dict[str, Any], description: SensorEntityDescription) -> None:
         super().__init__(coordinator=hub)
         self._attr_device_info = device_info

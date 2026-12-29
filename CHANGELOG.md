@@ -10,7 +10,10 @@ All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (
   - Flow texts follow the protocol wording: "PV energy flow" / "PV no output", "No battery energy flow", "No grid energy flow" ("Battery charge", "Grid input" etc. stay).
   - The device error lists the fault code names of the SAJ protocol, section 4.6 (e.g. "TVoltHighFault", "Master Relay Error"), master-2 faults in ascending bit order. Bit 16 of the display word is named "TVoltLowFault" (the protocol writes "SVoltLowFault" twice).
 - Device information: the manufacturer is now "SAJ".
-- The remaining overlap with the original code is about 60 short lines: imports and Home Assistant patterns, plus the basic structure of the connection handling in `hub.py` (closing and reconnecting), the YAML schema and the host check of the setup dialog. The dboeni notice stays in `LICENSE` and `THIRD_PARTY_NOTICES.md` for earlier versions and as credit.
+- **Setup only through the wizard.** The YAML configuration is removed: it was validated but never set anything up, so a YAML entry did nothing. A leftover entry in `configuration.yaml` now shows a repair issue with a link to the setup wizard. Existing installations are not affected.
+- New host check in the setup wizard after RFC 1123: IP address or host name, at most 253 characters, a trailing dot is allowed. A dotted number that is not a valid IP address (typo such as 192.168.1.256) is now refused.
+- Classes renamed (`SajModbusHub`, `SajConfigFlow`, `SajOptionsFlow`, `MainSensor`, `OperatingModeSensor`); Home Assistant stores no class names, nothing changes for installations.
+- The remaining overlap with the original code is about 45 short lines: imports and Home Assistant patterns, plus the basic structure of the connection handling in `hub.py` (closing and reconnecting). The dboeni notice stays in `LICENSE` and `THIRD_PARTY_NOTICES.md` for earlier versions and as credit.
 
 ## 2.4.0b5 – aligned with the SAJ hardware
 - New name **MAG SAJ H2 Storage Connect** (Home Assistant, Marketplace, docs). The repository moves to `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`; GitHub forwards the old address.

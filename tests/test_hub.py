@@ -75,7 +75,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.inv = FakeInverter(regs, unit=2)
         await self.inv.start()
         hass = types.SimpleNamespace(is_stopping=False)
-        self.hub = hub_mod.AmpereStorageProModbusHub(
+        self.hub = hub_mod.SajModbusHub(
             hass, "test", "127.0.0.1", self.inv.port, 2, 15
         )
         self.hub.READ_PACING_SECONDS = 0
@@ -322,8 +322,8 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_cadence_scales_with_scan_interval(self) -> None:
         hass = types.SimpleNamespace(is_stopping=False)
-        h5 = hub_mod.AmpereStorageProModbusHub(hass, "t", "127.0.0.1", 1, 2, 5)
-        h15 = hub_mod.AmpereStorageProModbusHub(hass, "t", "127.0.0.1", 1, 2, 15)
+        h5 = hub_mod.SajModbusHub(hass, "t", "127.0.0.1", 1, 2, 5)
+        h15 = hub_mod.SajModbusHub(hass, "t", "127.0.0.1", 1, 2, 15)
         self.assertEqual((h5.MEDIUM_EVERY, h5.SLOW_EVERY), (12, 60))
         self.assertEqual((h15.MEDIUM_EVERY, h15.SLOW_EVERY), (4, 20))
 

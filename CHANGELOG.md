@@ -2,6 +2,12 @@
 
 All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 2.4.0b4 – own icon and complete data credits
+- Own integration icon: `brand/` folder with an own drawing (house with PV roof and battery, light and dark, 256 and 512 px). From Home Assistant 2026.3 it is shown instead of the icon the brands directory holds for the domain `ampere_modbus` (that one belongs to the original integration by dboeni). SVG sources in `tools/brand/`.
+- Solar card: besides Open-Meteo, the credit line now also names EUMETSAT (satellite radiation), Forecast.Solar and Solcast with the links their terms ask for, each only while the source is in use.
+- `THIRD_PARTY_NOTICES.md`: EUMETSAT, the Forecast.Solar link rule and the icon added.
+- No change to control, entities or settings.
+
 ## 2.4.0b3 – licence notices
 - `LICENSE`: the copyright line of dboeni, whose project this integration started from, is back next to the current one.
 - New `THIRD_PARTY_NOTICES.md`: notices for dboeni, stanus74 (Holger Freier) and SunCalc (Volodymyr Agafonkin), and the data sources. Both files are now also part of the installed integration.

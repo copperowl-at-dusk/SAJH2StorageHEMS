@@ -262,11 +262,19 @@ class AmpereSolarCard extends HTMLElement {
 
   /** Credit required by CC BY 4.0 while Open-Meteo data is in use: link to the source and to the licence. */
   _credit(st) {
-    if (!["open_meteo", "satellite"].some((n) => st[n] && st[n].state !== "off")) return "";
-    const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
-    return `<div class="hint credit">${soEsc(this._t("credit"))
-      .replace("{l}", link("https://open-meteo.com/", "Open-Meteo.com"))
-      .replace("{c}", link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"))}</div>`;
+    const used = (n) => st[n] && st[n].state !== "off";
+    const link = (url, text, title) => `<a href="${url}" target="_blank" rel="noopener"${title ? ` title="${title}"` : ""}>${text}</a>`;
+    const lines = [];
+    if (["open_meteo", "satellite"].some(used)) {
+      lines.push(soEsc(this._t("credit"))
+        .replace("{l}", link("https://open-meteo.com/", "Open-Meteo.com"))
+        .replace("{c}", link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0")));
+    }
+    // EUMETSAT asks for "contains modified EUMETSAT data"; Forecast.Solar and Solcast ask for a link (fixed wording).
+    if (used("satellite")) lines.push("Contains modified EUMETSAT data");
+    if (used("forecast_solar")) lines.push(link("https://forecast.solar/", "Forecast.Solar", "The restful API (Application Programming Interface) for solar production forecast data"));
+    if (used("solcast")) lines.push(`${link("https://solcast.com/", "solar irradiance data")} by Solcast`);
+    return lines.length ? `<div class="hint credit">${lines.join(" · ")}</div>` : "";
   }
 
   /** Traffic lights of the sources: green up to date, yellow not up to date (used), red not reachable (not used). */

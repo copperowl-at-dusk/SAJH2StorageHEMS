@@ -37,6 +37,10 @@ Version 2.4.0b2. This guide describes the whole system: what it does, how it dec
 
 ## 2. The whole system
 
+![System picture: house with PV array, battery and Home Assistant](../images/system-house.en.svg)
+
+How it all fits together: the PV array on the roof delivers direct current (DC) to the inverter in the basement. It charges and discharges the battery and supplies the house through the meter and the grid connection; surplus goes to the grid. Home Assistant runs on a Raspberry Pi and talks to the inverter over the home network (LAN) by Modbus TCP; prices and weather forecasts come from the internet.
+
 ### 2.1 Block diagram
 
 ![Block diagram](../images/diagram-blocks.en.svg)

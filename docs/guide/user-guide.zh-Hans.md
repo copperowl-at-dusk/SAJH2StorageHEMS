@@ -37,6 +37,10 @@
 
 ## 2. 整体系统
 
+![示意图：带光伏阵列、储能和 Home Assistant 的房屋](../images/system-house.zh-Hans.svg)
+
+整体关系：屋顶的光伏阵列向地下室的逆变器输送直流电（DC）。逆变器为电池充放电，并经电表和入户接口为房屋供电；多余电量送入电网。Home Assistant 运行在树莓派上，通过家庭网络（LAN）以 Modbus TCP 与逆变器通信；电价和天气预报来自互联网。
+
 ### 2.1 系统框图
 
 ![系统框图](../images/diagram-blocks.zh-Hans.svg)

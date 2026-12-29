@@ -4,6 +4,8 @@
 
 用于 **Ampere Storage Pro / SAJ H2 / SAJ HS2** 储能混合逆变器的本地 Home Assistant 集成，通过 Modbus TCP 通信——无需云端，不依赖第三方库。
 
+![示意图](docs/images/system-house.zh-Hans.svg)
+
 **一览**
 
 | | |

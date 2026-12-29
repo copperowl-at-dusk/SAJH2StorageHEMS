@@ -27,6 +27,8 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 <p><b>Das Wichtigste in drei Sätzen:</b> Die Integration sammelt Preise, Wetterprognosen und das gemessene Verhalten deines Hauses, lernt daraus und entscheidet, wann der Speicher geladen, gebremst oder geschont wird. Jede Entscheidung steht mit Begründung im Aktivitätsprotokoll und in den Karten. Schreiben musst du ausdrücklich erlauben; ohne Erlaubnis siehst du nur die Planung.</p>
 <hr>
 <a id="s2"></a><h2 id="2-gesamtsystem">2. Gesamtsystem</h2>
+<p><img src="system-house.de.svg" alt="Schaubild: Haus mit PV-Anlage, Speicher und Home Assistant"></p>
+<p>So hängt alles zusammen: Die PV-Anlage auf dem Dach liefert Gleichstrom (DC) an den Wechselrichter im Keller. Er lädt und entlädt den Batteriespeicher und versorgt über Zähler und Hausanschluss das Haus; Überschuss geht ins Stromnetz. Home Assistant läuft auf einem Raspberry Pi und spricht über das Heimnetz (LAN) per Modbus TCP mit dem Wechselrichter; Preise und Wetterprognosen kommen über das Internet.</p>
 <a id="s2-1"></a><h3 id="21-blockschaltbild">2.1 Blockschaltbild</h3>
 <p><img src="diagram-blocks.de.svg" alt="Blockschaltbild"></p>
 <p>Der <b>Hub</b> ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest zyklisch (Standard alle 15 s) und führt alle Schreibvorgänge mit Bereichsprüfung, Schutzregeln und Rücklesen aus. Die Funktionen (Netzladen, Solarverschiebung, Tagesbilanz, Backup-Reserve, Solarprognose, Aktivitätsprotokoll) lesen seine Daten und geben ihm Schreibaufträge.</p>

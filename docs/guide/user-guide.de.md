@@ -37,6 +37,10 @@ Stand: Version 2.4.0b2. Dieses Handbuch beschreibt das Gesamtsystem: was es tut,
 
 ## 2. Gesamtsystem
 
+![Schaubild: Haus mit PV-Anlage, Speicher und Home Assistant](../images/system-house.de.svg)
+
+So hängt alles zusammen: Die PV-Anlage auf dem Dach liefert Gleichstrom (DC) an den Wechselrichter im Keller. Er lädt und entlädt den Batteriespeicher und versorgt über Zähler und Hausanschluss das Haus; Überschuss geht ins Stromnetz. Home Assistant läuft auf einem Raspberry Pi und spricht über das Heimnetz (LAN) per Modbus TCP mit dem Wechselrichter; Preise und Wetterprognosen kommen über das Internet.
+
 ### 2.1 Blockschaltbild
 
 ![Blockschaltbild](../images/diagram-blocks.de.svg)

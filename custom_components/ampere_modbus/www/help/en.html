@@ -28,6 +28,8 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 <p><b>The essentials in three sentences:</b> The integration collects prices, weather forecasts and the measured behaviour of your house, learns from them and decides when the battery is charged, slowed down or saved. Every decision is listed with its reason in the activity log and in the cards. Writing must be allowed explicitly; without it you only see the plan.</p>
 <hr>
 <a id="s2"></a><h2 id="2-the-whole-system">2. The whole system</h2>
+<p><img src="system-house.en.svg" alt="System picture: house with PV array, battery and Home Assistant"></p>
+<p>How it all fits together: the PV array on the roof delivers direct current (DC) to the inverter in the basement. It charges and discharges the battery and supplies the house through the meter and the grid connection; surplus goes to the grid. Home Assistant runs on a Raspberry Pi and talks to the inverter over the home network (LAN) by Modbus TCP; prices and weather forecasts come from the internet.</p>
 <a id="s2-1"></a><h3 id="21-block-diagram">2.1 Block diagram</h3>
 <p><img src="diagram-blocks.en.svg" alt="Block diagram"></p>
 <p>The <b>hub</b> is the only part that talks to the inverter. It polls cyclically (default every 15 s) and performs every write with range check, protective rules and read-back. The functions (grid charging, solar shift, daily balance, backup reserve, solar forecast, activity log) read its data and hand it write requests.</p>

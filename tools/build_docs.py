@@ -15,7 +15,11 @@ from __future__ import annotations
 import html
 import re
 import shutil
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from house_svg import house_svg  # noqa: E402  (tools/ is not a package)
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "guide"
@@ -324,7 +328,8 @@ def _safe(target: str) -> str:
 
 def _img(src: str) -> str:
     """Images of the guide live next to the help page."""
-    return _safe(src.rsplit("/", 1)[-1] if src.startswith("../images/diagram-") else src)
+    local = src.startswith(("../images/diagram-", "../images/system-house"))
+    return _safe(src.rsplit("/", 1)[-1] if local else src)
 
 
 def _href(href: str) -> str:
@@ -474,6 +479,9 @@ def main() -> None:
             svg = fn(L[lang])
             (IMAGES / f"diagram-{name}.{lang}.svg").write_text(svg, encoding="utf-8")
             shutil.copyfile(IMAGES / f"diagram-{name}.{lang}.svg", HELP / f"diagram-{name}.{lang}.svg")
+        # System picture of the house (also a possible background for a picture-elements card).
+        (IMAGES / f"system-house.{lang}.svg").write_text(house_svg(lang), encoding="utf-8")
+        shutil.copyfile(IMAGES / f"system-house.{lang}.svg", HELP / f"system-house.{lang}.svg")
         src = GUIDE / f"user-guide.{lang}.md"
         if not src.exists():
             continue

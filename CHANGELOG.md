@@ -8,6 +8,7 @@ All notable changes of MAG-Ampere-Storage-Pro-Connect. Versions with `b` are bet
 - README (all languages): summary table updated (seven cards, reserve filling, holding, calendars, solar forecast), link to the field tests. Roadmap status updated.
 - Option label *Higher-demand calendar (optional)* (DE: *Kalender Mehrbedarfe (optional)*). Both calendars stay optional: without them, with an emptied field or with a missing calendar entity everything runs as normal (checked in the simulator).
 - Diagrams (guide, help, PDF): lines run at right angles in lanes between the boxes and never through a box (checked when building); where two lines cross, the horizontal one jumps over the other with a small arc. The functions talk to the hub over one common bus. Labels updated (calendars, reserve filling, holding).
+- New **system picture** (DE/EN/ZH): front view of a house with the PV array and sun on the roof, attic and ground floor, and in the basement the inverter, battery, meter and Home Assistant on a Raspberry Pi, joined by energy lines (solid) and data lines (dashed). It appears in the guide, the READMEs and the help, and Home Assistant serves it at `/ampere_modbus/help/system-house.<lang>.svg`, ready to be the background of a picture-elements card later.
 - No change to the program logic.
 
 ## 2.4.0b1 – reserve charging, holding, higher-demand calendar

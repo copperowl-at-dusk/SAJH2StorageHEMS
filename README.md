@@ -4,6 +4,8 @@
 
 Local Home Assistant integration for **Ampere Storage Pro / SAJ H2 / SAJ HS2** hybrid inverters with battery storage, via Modbus TCP – no cloud, no third-party libraries.
 
+![System picture](docs/images/system-house.en.svg)
+
 **What it does at a glance**
 
 | | |

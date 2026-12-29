@@ -4,6 +4,8 @@
 
 Lokale Home-Assistant-Integration für Hybrid-Wechselrichter **Ampere Storage Pro / SAJ H2 / SAJ HS2** mit Batteriespeicher, über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken.
 
+![Schaubild](docs/images/system-house.de.svg)
+
 **Auf einen Blick**
 
 | | |

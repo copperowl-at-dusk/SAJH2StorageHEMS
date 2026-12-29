@@ -7,6 +7,7 @@ All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (
 - Overview card: ◀ / ▶ move the chart by one period (12, 24 or 48 h), a date field jumps to a day (shown as at least 24 h), "Now" returns to the live view. The event list follows the shown period.
 - Periods without detailed history (recorder purge, 10 days by default) are drawn from hourly means of the long-term statistics, with a note.
 - An earlier period is loaded once; the live view refreshes every 5 minutes as before.
+- The same navigation in the battery card (SOH and temperature trend, steps of the trend period, default 30 days) and in the grid-charge card (backup reserve and dark-doldrums history, steps of `history_hours`, default 48 h; earlier periods show measured values only, without forecast).
 
 ## 3.0.0 – first stable release
 

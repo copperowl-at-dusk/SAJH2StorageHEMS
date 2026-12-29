@@ -49,6 +49,7 @@ const TEXT = {
     updated: "Aktualisiert am",
     notFound: "Kein Sensor „Battery Health“ gefunden. Bitte Integration ab Version 1.7.0b4 verwenden oder entity angeben.",
     noData: "Noch keine Verlaufsdaten",
+    nav_back: "Früher", nav_fwd: "Später", nav_live: "Jetzt", nav_date: "Datum", nav_hourly: "Stundenwerte aus der Langzeitstatistik (Detailwerte für diesen Zeitraum nicht mehr gespeichert)",
     min: "Min",
     max: "Max",
     now: "aktuell",
@@ -89,6 +90,7 @@ const TEXT = {
     updated: "Updated",
     notFound: "No “Battery Health” sensor found. Use integration 1.7.0b4 or newer, or set entity.",
     noData: "No history yet",
+    nav_back: "Earlier", nav_fwd: "Later", nav_live: "Now", nav_date: "Date", nav_hourly: "Hourly values from long-term statistics (detailed values for this period are no longer stored)",
     min: "Min",
     max: "Max",
     now: "now",
@@ -129,6 +131,7 @@ const TEXT = {
     updated: "更新于",
     notFound: "未找到“电池健康”传感器。请使用集成 1.7.0b4 或更新版本，或设置 entity。",
     noData: "暂无历史数据",
+    nav_back: "更早", nav_fwd: "更晚", nav_live: "现在", nav_date: "日期", nav_hourly: "来自长期统计的小时值（该时段的详细数据已不再保存）",
     min: "最小",
     max: "最大",
     now: "当前",
@@ -169,6 +172,7 @@ const TEXT = {
     updated: "更新",
     notFound: "「蓄電池の健全性」センサーが見つかりません。統合 1.7.0b4 以降を使うか、entity を設定してください。",
     noData: "履歴はまだありません",
+    nav_back: "前へ", nav_fwd: "次へ", nav_live: "現在", nav_date: "日付", nav_hourly: "長期統計の1時間値（この期間の詳細値はもう保存されていません）",
     min: "最小",
     max: "最大",
     now: "現在",
@@ -213,6 +217,7 @@ class AmpereBatteryCard extends HTMLElement {
     this._config = { history_days: 30, ...(config || {}) };
     this._history = null;
     this._historyFetched = 0;
+    this._end = null;   // end of the shown trend period in ms; null = live
     this._lastKey = "";
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
   }
@@ -237,7 +242,7 @@ class AmpereBatteryCard extends HTMLElement {
       this._lastKey = key;
       this._render(state);
     }
-    if (state && Date.now() - this._historyFetched > 15 * 60 * 1000) {
+    if (state && this._end == null && Date.now() - this._historyFetched > 15 * 60 * 1000) {
       this._historyFetched = Date.now();
       this._loadHistory(state).catch(() => {});
     }
@@ -281,8 +286,9 @@ class AmpereBatteryCard extends HTMLElement {
     const a = state.attributes;
     const ids = [a.entity_soh, a.entity_temperature].filter(Boolean);
     if (!ids.length || !this._hass?.callWS) return;
-    const end = new Date();
+    const end = new Date(this._end ?? Date.now());
     const start = new Date(end.getTime() - Number(this._config.history_days || 30) * 86400000);
+    const want = this._end;
     const result = await this._hass.callWS({
       type: "history/history_during_period",
       start_time: start.toISOString(),
@@ -298,9 +304,52 @@ class AmpereBatteryCard extends HTMLElement {
         .map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
         .filter((p) => Number.isFinite(p.v) && p.t > 0);
     }
+    // Detailed history purged: hourly means from the long-term statistics.
+    let hourly = false;
+    if (ids.every((id) => !series[id].length)) {
+      Object.assign(series, await this._tstats(ids, start, end).catch(() => ({})));
+      hourly = ids.some((id) => series[id]?.length);
+    }
+    if (want !== this._end) return;   // the period changed meanwhile
     this._history = series;
+    this._hourly = hourly;
     this._lastKey = "";
     this._render(this._hass.states[this._findEntity()]);
+  }
+
+  /** Period navigation (earlier, date, later, now) with classes "<p>-back" etc.; shown period when not live. */
+  _tnav(p, t0, t1, live, hourly) {
+    const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const fmt = (t) => new Date(t).toLocaleString(BT_LOCALES[btLang(this._hass)], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const btn = (c, k, sym, dis) => `<button class="tnb ${p}-${c}" type="button" aria-label="${esc(this._t(k))}" title="${esc(this._t(k))}"${dis ? " disabled" : ""}>${sym}</button>`;
+    return `<div class="tnav">${btn("back", "nav_back", "◀", false)}
+        <input class="tnd ${p}-date" type="date" aria-label="${esc(this._t("nav_date"))}" max="${day(Date.now())}" value="${day(t1 - 1)}">
+        ${btn("fwd", "nav_fwd", "▶", live)}${live ? "" : `<button class="tnb ${p}-live" type="button">${esc(this._t("nav_live"))}</button>`}</div>
+      ${live ? "" : `<div class="tper">${esc(fmt(t0))} – ${esc(fmt(t1))}</div>`}${hourly ? `<div class="tper">${esc(this._t("nav_hourly"))}</div>` : ""}`;
+  }
+
+  /** Wire the period navigation: go(end) gets the new end in ms or null for live; span in ms. */
+  _tbind(root, p, end, span, go) {
+    const now = () => Date.now();
+    const to = (e) => go(e == null || e >= now() - 60e3 ? null : e);
+    root.querySelector(`.${p}-back`)?.addEventListener("click", () => to((end ?? now()) - span));
+    root.querySelector(`.${p}-fwd`)?.addEventListener("click", () => to((end ?? now()) + span));
+    root.querySelector(`.${p}-live`)?.addEventListener("click", () => to(null));
+    root.querySelector(`.${p}-date`)?.addEventListener("change", (ev) => {
+      const [y, m, d] = String(ev.target.value || "").split("-").map(Number);
+      if (y && m && d) to(new Date(y, m - 1, d + 1).getTime());
+    });
+  }
+
+  /** Hourly means of the long-term statistics in the history shape (fallback for purged periods). */
+  _tstats(ids, start, end) {
+    return this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      statistic_ids: ids, period: "hour", types: ["mean"] }).then((res) => {
+      const out = {};
+      for (const id of ids) out[id] = (res?.[id] || []).map((q) => ({ t: (typeof q.start === "number" ? q.start : Date.parse(q.start)) + 1800e3, v: Number(q.mean) }))
+        .filter((q) => Number.isFinite(q.t) && Number.isFinite(q.v)).sort((a, b) => a.t - b.t);
+      return out;
+    });
   }
 
   /** Circular gauge (SVG) for a percentage, with an accessible label. */
@@ -429,6 +478,7 @@ class AmpereBatteryCard extends HTMLElement {
         </div>
         <div class="section trend">
           <div class="section-title">${esc(this._t("trend"))} · ${esc(days)} ${esc(this._t("days"))}</div>
+          ${this._tnav("bt", (this._end ?? Date.now()) - Number(days) * 864e5, this._end ?? Date.now(), this._end == null, this._hourly)}
           <div class="trend-item">
             <div class="trend-label">${esc(this._t("soh"))}</div>
             ${this._spark(hist[a.entity_soh], "%", sohColor)}
@@ -442,6 +492,12 @@ class AmpereBatteryCard extends HTMLElement {
         <div class="footer">${esc(this._t("updated"))}: ${esc(updated)}</div>
       </ha-card>
       ${this._style()}`;
+    this._tbind(this.shadowRoot, "bt", this._end, Number(days) * 864e5, (e) => {
+      this._end = e; this._history = null; this._hourly = false; this._lastKey = "";
+      this._historyFetched = Date.now();
+      this._render(state);
+      this._loadHistory(state).catch(() => {});
+    });
   }
 
   /** CSS of the card (theme variables, container queries, accessibility layer). */
@@ -465,6 +521,14 @@ class AmpereBatteryCard extends HTMLElement {
       .brow b { font-weight: 600; }
       .section { padding: 10px 18px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .section-title { font-weight: 600; margin: 2px 0 6px; }
+      .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; grid-column: 1 / -1; }
+      .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;
+        border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
+      .tnb:disabled { opacity: .35; cursor: default; }
+      .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
+        background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+      .tper { font-size: 12px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
       .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; gap: 12px; }
       .label { color: var(--secondary-text-color); }
       .value { font-weight: 600; text-align: right; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }

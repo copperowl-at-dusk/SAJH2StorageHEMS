@@ -50,6 +50,7 @@ const GC_TEXT = {
     r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
     r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
     r_none: "Noch keine Verlaufs- oder Prognosedaten.",
+    nav_back: "Früher", nav_fwd: "Später", nav_live: "Jetzt", nav_date: "Datum", nav_hourly: "Stundenwerte aus der Langzeitstatistik (Detailwerte für diesen Zeitraum nicht mehr gespeichert)",
     r_noForecast: "Keine aktuelle Prognose vom äußeren Regelkreis.",
   },
   en: {
@@ -88,6 +89,7 @@ const GC_TEXT = {
     r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
     r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
     r_none: "No history or forecast data yet.",
+    nav_back: "Earlier", nav_fwd: "Later", nav_live: "Now", nav_date: "Date", nav_hourly: "Hourly values from long-term statistics (detailed values for this period are no longer stored)",
     r_noForecast: "No current forecast from the outer control loop.",
   },
   zh: {
@@ -126,6 +128,7 @@ const GC_TEXT = {
     r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
     r_past: "实测", r_future: "预测", r_threshold: "阈值",
     r_none: "尚无历史或预测数据。",
+    nav_back: "更早", nav_fwd: "更晚", nav_live: "现在", nav_date: "日期", nav_hourly: "来自长期统计的小时值（该时段的详细数据已不再保存）",
     r_noForecast: "外部控制回路没有当前预测。",
   },
   ja: {
@@ -164,6 +167,7 @@ const GC_TEXT = {
     r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
     r_past: "実測", r_future: "予測", r_threshold: "しきい値",
     r_none: "履歴や予測のデータはまだありません。",
+    nav_back: "前へ", nav_fwd: "次へ", nav_live: "現在", nav_date: "日付", nav_hourly: "長期統計の1時間値（この期間の詳細値はもう保存されていません）",
     r_noForecast: "外側の制御ループからの最新予測がありません。",
   },
 };
@@ -241,6 +245,7 @@ class AmpereGridChargeCard extends HTMLElement {
   /** Store the YAML configuration of the card. */
   setConfig(config) {
     this._config = { hours: 36, history_hours: 48, ...(config || {}) };
+    this._rEnd = null;   // end of the shown reserve history in ms; null = live with forecast
     this._hist = null;
     this._histAt = 0;
     this._dragging = false;
@@ -453,9 +458,10 @@ class AmpereGridChargeCard extends HTMLElement {
   _maybeFetchHistory(a) {
     const ids = [a.entities?.backup, a.entities?.dunkelflaute].filter(Boolean);
     if (!ids.length || !this._hass?.callWS || this._histBusy) return;
-    if (Date.now() - this._histAt < 10 * 60e3 && this._histKey === ids.join()) return;
+    const key = ids.join() + "|" + (this._rEnd ?? "live");
+    if (this._histKey === key && (this._rEnd != null || Date.now() - this._histAt < 10 * 60e3)) return;
     this._histBusy = true;
-    const end = new Date();
+    const end = new Date(this._rEnd ?? Date.now());
     const start = new Date(end.getTime() - Number(this._config.history_hours) * 3600e3);
     this._hass.callWS({
       type: "history/history_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
@@ -466,8 +472,12 @@ class AmpereGridChargeCard extends HTMLElement {
         out[id] = (res?.[id] || []).map((p) => ({ t: Number(p.lu ?? p.lc ?? 0) * 1000, v: parseFloat(p.s) }))
           .filter((p) => p.t > 0);
       }
-      this._hist = out; this._histAt = Date.now(); this._histKey = ids.join();
-    }).catch(() => { this._histAt = Date.now(); })
+      if (ids.every((id) => !out[id].length)) return this._tstats(ids, start, end).then((st) => ({ out: st, hourly: true }));
+      return { out, hourly: false };
+    }).then(({ out, hourly }) => {
+      this._hist = out; this._rHourly = hourly && ids.some((id) => out[id]?.length);
+      this._histAt = Date.now(); this._histKey = key;
+    }).catch(() => { this._histAt = Date.now(); this._histKey = key; })
       .finally(() => { this._histBusy = false; if (!this._dragging) this._render(); });
   }
 
@@ -477,12 +487,14 @@ class AmpereGridChargeCard extends HTMLElement {
     if (!bId && !dId) return "";
     const bs = this._hass.states[bId], ds = this._hass.states[dId];
     const ba = bs?.attributes || {}, da = ds?.attributes || {};
-    const now = Date.now();
+    const live = this._rEnd == null;
+    const now = this._rEnd ?? Date.now();
     const past = (id, f = 1) => (this._hist?.[id] || []).map((p) => ({ t: p.t, v: Number.isFinite(p.v) ? p.v * f : null }));
-    const bPast = past(bId).concat(bs && Number.isFinite(parseFloat(bs.state)) ? [{ t: now, v: parseFloat(bs.state) }] : []);
-    const dPast = past(dId).concat(ds && Number.isFinite(parseFloat(ds.state)) ? [{ t: now, v: parseFloat(ds.state) }] : []);
+    const bPast = past(bId).concat(live && bs && Number.isFinite(parseFloat(bs.state)) ? [{ t: now, v: parseFloat(bs.state) }] : []);
+    const dPast = past(dId).concat(live && ds && Number.isFinite(parseFloat(ds.state)) ? [{ t: now, v: parseFloat(ds.state) }] : []);
     const fut = (pts, f = 1) => (pts || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: v == null ? null : Number(v) * f }));
-    const bFut = fut(ba.forecast_points), dFut = fut(da.points, 100);
+    // An earlier period shows the measured values only.
+    const bFut = live ? fut(ba.forecast_points) : [], dFut = live ? fut(da.points, 100) : [];
     const kpi = `<div class="rk">
         <span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} <b>${gcEsc(this._num(bs?.state, 1, "kWh"))}</b></span>
         <span>${gcEsc(this._t("r_need"))} <b>${gcEsc(this._num(ba.need_12h_kwh, 1, "kWh"))}</b></span>
@@ -490,7 +502,7 @@ class AmpereGridChargeCard extends HTMLElement {
         <span>${gcEsc(this._t("r_max"))} <b>${gcEsc(this._num(da.max_48h_pct, 0, "%"))}</b></span>
       </div>`;
     const any = bPast.length + dPast.length + bFut.length + dFut.length;
-    const note = !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
+    const note = live && !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
     // Automatic or manual reserve: switch row, and the manual value as slider.
     let rctl = "";
     if (a.entities?.reserve_auto) {
@@ -507,6 +519,7 @@ class AmpereGridChargeCard extends HTMLElement {
         ${manual && err ? `<div class="hint warn">${gcEsc(err)}</div>` : ""}`;
     }
     return `<div class="rsec"><div class="rtitle">${gcEsc(this._t("r_title"))}</div>${kpi}${rctl}${this._feedback(ba)}
+      ${this._tnav("rh", now - Number(this._config.history_hours) * 3600e3, now, live, this._rHourly)}
       ${any ? this._reserveChart(bPast, bFut, dPast, dFut, Number(ba.dunkelflaute_threshold), Number(ba.capacity_kwh)) : `<div class="hint">${gcEsc(this._t("r_none"))}</div>`}
       ${note}</div>`;
   }
@@ -552,12 +565,13 @@ class AmpereGridChargeCard extends HTMLElement {
 
   /** Chart of the reserve (kWh, left axis) and probability (%, right axis): measured past, forecast ahead. */
   _reserveChart(bPast, bFut, dPast, dFut, thr, cap) {
-    const now = Date.now();
+    const live = this._rEnd == null;
+    const now = this._rEnd ?? Date.now();
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round(host - 36)), H = host >= 700 ? 200 : 170, L = 34, R = 34, T = 10, B = 24;
     const t0 = now - Number(this._config.history_hours) * 3600e3;
     const lastF = Math.max(now + 3600e3, ...bFut.map((p) => p.t), ...dFut.map((p) => p.t));
-    const t1 = Math.min(lastF + 15 * 60e3, now + 48 * 3600e3);
+    const t1 = live ? Math.min(lastF + 15 * 60e3, now + 48 * 3600e3) : now;
     const x = (t) => L + (W - L - R) * ((Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0));
     const kv = [...bPast, ...bFut].map((p) => p.v).filter((v) => Number.isFinite(v));
     const kMax = Math.max(1, ...kv) * 1.15;
@@ -583,18 +597,53 @@ class AmpereGridChargeCard extends HTMLElement {
     const capLine = Number.isFinite(cap) && cap < kMax ? `<line class="grid" x1="${L}" x2="${W - R}" y1="${yk(cap)}" y2="${yk(cap)}"/>` : "";
     const yl = [0, kMax / 2, kMax].map((v) => `<text class="tick" x="${L - 5}" y="${yk(v) + 4}" text-anchor="end">${this._num(v, 0)}</text>`).join("");
     const yr = [0, 50, 100].map((v) => `<text class="tick" x="${W - R + 5}" y="${yp(v) + 4}">${v}</text>`).join("");
-    const futBg = `<rect class="futbg" x="${x(now)}" y="${T}" width="${Math.max(0, x(t1) - x(now))}" height="${H - T - B}"/>`;
+    const futBg = !live ? "" : `<rect class="futbg" x="${x(now)}" y="${T}" width="${Math.max(0, x(t1) - x(now))}" height="${H - T - B}"/>`;
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("r_title"))}">
       ${futBg}${ticks.join("")}${capLine}${yl}${yr}
       <text class="tick" x="${L - 5}" y="${T - 1}" text-anchor="end">kWh</text><text class="tick" x="${W - R + 5}" y="${T - 1}">%</text>
       ${thrLine}
       <path class="lb" d="${step(bPast, yk)}"/><path class="lb fut" d="${futStep(bFut, yk)}"/>
       <path class="ld" d="${step(dPast, yp)}"/><path class="ld fut" d="${futStep(dFut, yp)}"/>
-      <line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T - 4}" y2="${H - B}"/>
+      ${!live ? "" : `<line class="now" x1="${x(now)}" x2="${x(now)}" y1="${T - 4}" y2="${H - B}"/>`}
     </svg>
     <div class="legend"><span><i class="ln" style="background:${GC_ACCENT}"></i>${gcEsc(this._t("r_backup"))} (kWh)</span>
       <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} (%)</span>
       <span>— ${gcEsc(this._t("r_past"))} · - - ${gcEsc(this._t("r_future"))}</span></div>`;
+  }
+
+  /** Period navigation (earlier, date, later, now) with classes "<p>-back" etc.; shown period when not live. */
+  _tnav(p, t0, t1, live, hourly) {
+    const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const fmt = (t) => new Date(t).toLocaleString(this._loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const btn = (c, k, sym, dis) => `<button class="tnb ${p}-${c}" type="button" aria-label="${gcEsc(this._t(k))}" title="${gcEsc(this._t(k))}"${dis ? " disabled" : ""}>${sym}</button>`;
+    return `<div class="tnav">${btn("back", "nav_back", "◀", false)}
+        <input class="tnd ${p}-date" type="date" aria-label="${gcEsc(this._t("nav_date"))}" max="${day(Date.now())}" value="${day(t1 - 1)}">
+        ${btn("fwd", "nav_fwd", "▶", live)}${live ? "" : `<button class="tnb ${p}-live" type="button">${gcEsc(this._t("nav_live"))}</button>`}</div>
+      ${live ? "" : `<div class="tper">${gcEsc(fmt(t0))} – ${gcEsc(fmt(t1))}</div>`}${hourly ? `<div class="tper">${gcEsc(this._t("nav_hourly"))}</div>` : ""}`;
+  }
+
+  /** Wire the period navigation: go(end) gets the new end in ms or null for live; span in ms. */
+  _tbind(root, p, end, span, go) {
+    const now = () => Date.now();
+    const to = (e) => go(e == null || e >= now() - 60e3 ? null : e);
+    root.querySelector(`.${p}-back`)?.addEventListener("click", () => to((end ?? now()) - span));
+    root.querySelector(`.${p}-fwd`)?.addEventListener("click", () => to((end ?? now()) + span));
+    root.querySelector(`.${p}-live`)?.addEventListener("click", () => to(null));
+    root.querySelector(`.${p}-date`)?.addEventListener("change", (ev) => {
+      const [y, m, d] = String(ev.target.value || "").split("-").map(Number);
+      if (y && m && d) to(new Date(y, m - 1, d + 1).getTime());
+    });
+  }
+
+  /** Hourly means of the long-term statistics in the history shape (fallback for purged periods). */
+  _tstats(ids, start, end) {
+    return this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: end.toISOString(),
+      statistic_ids: ids, period: "hour", types: ["mean"] }).then((res) => {
+      const out = {};
+      for (const id of ids) out[id] = (res?.[id] || []).map((q) => ({ t: (typeof q.start === "number" ? q.start : Date.parse(q.start)) + 1800e3, v: Number(q.mean) }))
+        .filter((q) => Number.isFinite(q.t) && Number.isFinite(q.v)).sort((a, b) => a.t - b.t);
+      return out;
+    });
   }
 
   // ------------------------------------------------------------------ sliders
@@ -727,6 +776,9 @@ class AmpereGridChargeCard extends HTMLElement {
   _bind() {
     const root = this.shadowRoot;
     root.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => this._setMode(b.dataset.mode)));
+    this._tbind(root, "rh", this._rEnd, Number(this._config.history_hours) * 3600e3, (e) => {
+      this._rEnd = e; this._hist = null; this._rHourly = false; this._render();
+    });
     root.querySelectorAll('input[type="range"]').forEach((el) => {
       const key = el.dataset.key;
       el.addEventListener("input", () => {
@@ -804,6 +856,14 @@ class AmpereGridChargeCard extends HTMLElement {
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .sw.resv { background: ${GC_RESV}; opacity: 1; } .sw.hold { background: ${GC_HOLD}; opacity: .85; }
       .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; grid-column: 1 / -1; }
+      .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;
+        border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
+      .tnb:disabled { opacity: .35; cursor: default; }
+      .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
+        background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+      .tper { font-size: 12px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
       .hint.warn { color: var(--error-color, #db4437); }
       .fb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .fbt { font-weight: 600; margin-bottom: 8px; }

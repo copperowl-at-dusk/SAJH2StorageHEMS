@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.3.0";
+const GC_VERSION = "1.3.1";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -46,6 +46,7 @@ const GC_TEXT = {
     fb_stale: "gelesen vor mehr als 15 min", fb_warn_island_above: "Inselgrenze liegt über der Entladegrenze netzparallel", fb_warn_upper_below_target: "Ladegrenze liegt unter dem Ziel-Ladezustand – das Ziel wird nicht erreicht",
     b_mode: "Backup-Modus", b_modeOn: "Ein – Betriebsart Backup, der Wechselrichter hält die Reserve", b_modeOff: "Aus – Betriebsart wie vorher", b_soc: "Reserve im Backup-Modus",
     t_auto: "Ziel-Ladezustand automatisch", t_autoOn: "Ein – jetzt {v} aus der Prognose von Erzeugung und Verbrauch", t_autoWait: "Ein – wird beim nächsten Planungslauf berechnet", t_autoOff: "Aus – fester Ziel-Ladezustand", t_max: "Ziel-Ladezustand höchstens",
+    tgt_auto: "Ziel automatisch {v} %", tgt_max: "höchstens {v} %", 
     fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
     fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_not_written: "noch nicht geschrieben", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
     fb_r_upper: "Ladegrenze", fb_r_backup: "Reserve im Backup-Modus", fb_foot: "Zuletzt gelesen {t} · Grenzen alle 5 min, Netzzustand bei jeder Abfrage",
@@ -88,6 +89,7 @@ const GC_TEXT = {
     fb_stale: "read more than 15 min ago", fb_warn_island_above: "Off-grid limit is above the on-grid discharge limit", fb_warn_upper_below_target: "Charge limit is below the target state of charge – the target is not reached",
     b_mode: "Backup mode", b_modeOn: "On – app mode Backup, the inverter keeps the reserve", b_modeOff: "Off – app mode as before", b_soc: "Reserve in backup mode",
     t_auto: "Target state of charge automatic", t_autoOn: "On – now {v} from the forecast of generation and consumption", t_autoWait: "On – calculated at the next planning run", t_autoOff: "Off – fixed target state of charge", t_max: "Target state of charge at most",
+    tgt_auto: "automatic target {v} %", tgt_max: "at most {v} %", 
     fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
     fb_mismatch: "differs", fb_changed: "changed by another system", fb_not_written: "not written yet", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
     fb_r_upper: "Charge limit", fb_r_backup: "Reserve in backup mode", fb_foot: "Last read {t} · limits every 5 min, grid state at every poll",
@@ -130,6 +132,7 @@ const GC_TEXT = {
     fb_stale: "读取已超过 15 分钟", fb_warn_island_above: "离网下限高于并网放电下限", fb_warn_upper_below_target: "充电上限低于目标荷电状态——无法达到目标",
     b_mode: "备用模式", b_modeOn: "开——运行模式为备用，逆变器保持备用电量", b_modeOff: "关——运行模式恢复为之前", b_soc: "备用模式备用电量",
     t_auto: "目标荷电状态自动", t_autoOn: "开——当前 {v}，来自发电和用电预测", t_autoWait: "开——在下次规划时计算", t_autoOff: "关——固定目标荷电状态", t_max: "目标荷电状态上限",
+    tgt_auto: "自动目标 {v} %", tgt_max: "上限 {v} %", 
     fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
     fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_not_written: "尚未写入", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
     fb_r_upper: "充电上限", fb_r_backup: "备用模式下的备用电量", fb_foot: "最近读取 {t} · 限值每 5 分钟，电网状态每次轮询",
@@ -172,6 +175,7 @@ const GC_TEXT = {
     fb_stale: "読み取りから15分以上経過", fb_warn_island_above: "自立運転の下限が系統連系時の放電下限より高い", fb_warn_upper_below_target: "充電上限が目標充電率より低い – 目標に届きません",
     b_mode: "バックアップモード", b_modeOn: "オン – 運転モードはバックアップ、インバーターが予備容量を保持", b_modeOff: "オフ – 運転モードは元に戻る", b_soc: "バックアップモードの予備容量",
     t_auto: "目標充電率を自動設定", t_autoOn: "オン – 発電と消費の予測から現在 {v}", t_autoWait: "オン – 次の計画時に計算", t_autoOff: "オフ – 固定の目標充電率", t_max: "目標充電率の上限",
+    tgt_auto: "自動目標 {v} %", tgt_max: "上限 {v} %", 
     fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
     fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_not_written: "まだ書き込まれていません", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
     fb_r_upper: "充電上限", fb_r_backup: "バックアップモードの残量", fb_foot: "最終読み取り {t} · 限度は 5 分ごと、系統状態は毎回のポーリング",
@@ -458,12 +462,18 @@ class AmpereGridChargeCard extends HTMLElement {
     const empty = a.empty_at ? new Date(a.empty_at).getTime() : null;
     const mark = empty && empty >= t0 && empty <= t1
       ? `<line class="empty" x1="${x(empty)}" x2="${x(empty)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(empty) + 3}" y="${T + 9}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
+    // Automatic target (dashed) and the set maximum (dotted), so the chosen level is visible in the forecast.
+    const auto = a.target_auto && a.target_auto_soc != null ? Number(a.target_auto_soc) : null;
+    const line = (v, cls, lbl) => `<line class="${cls}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${W - R - 3}" y="${(y(v) - 3).toFixed(1)}" text-anchor="end">${gcEsc(lbl)}</text>`;
+    const tgt = auto == null ? "" : line(auto, "tgt", this._t("tgt_auto", { v: this._num(auto, 0) }))
+      + (Number(a.target_soc) > auto ? line(Number(a.target_soc), "tgtmax", this._t("tgt_max", { v: this._num(a.target_soc, 0) })) : "");
+    const tgtLeg = auto == null ? "" : `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>`;
     return `<svg class="socfc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("soc_fc"))}">
       <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>
       <text class="tick" x="${L - 5}" y="${y(100) + 4}" text-anchor="end">100</text><text class="tick" x="${L - 5}" y="${y(0)}" text-anchor="end">0</text>
       <text class="tick" x="${L + 3}" y="${T - 4}">${gcEsc(this._t("soc_fc"))} %</text>
-      <path class="soc base" d="${path(base)}"/><path class="soc plan" d="${path(withPlan)}"/>${mark}</svg>
-      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span></div>`;
+      <path class="soc base" d="${path(base)}"/><path class="soc plan" d="${path(withPlan)}"/>${mark}${tgt}</svg>
+      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span>${tgtLeg}</div>`;
   }
 
   // ------------------------------------------------------------------ reserve & dark doldrums
@@ -935,6 +945,9 @@ class AmpereGridChargeCard extends HTMLElement {
       .fbok { color: var(--success-color, #2e7d32); font-weight: 600; } .fbbad { color: var(--error-color, #db4437); font-weight: 600; }
       .fbmuted { color: var(--secondary-text-color); }
       .fbwarn { color: var(--warning-color, #b26a00); font-weight: 600; }
+      .socfc .tgt { stroke: var(--success-color, #2e7d32); stroke-width: 1.5; stroke-dasharray: 5 3; }
+      .socfc .tgtmax { stroke: var(--secondary-text-color); stroke-width: 1; stroke-dasharray: 1 3; }
+      .sw.tgtsw { background: none; border-top: 2px dashed var(--success-color, #2e7d32); height: 0; }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .srow { padding: 6px 0; }
       .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }

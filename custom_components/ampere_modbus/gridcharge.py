@@ -570,8 +570,12 @@ class GridChargeController:
         )
         # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
         if self._auto_on() and kw.get("predictive"):
+            prev = self.auto_target
             self.auto_target = await self.hass.async_add_executor_job(auto_target, kw)
             kw["target_soc"] = self.auto_target
+            # Log a change of the automatic target (not every planning run).
+            if prev is None or abs(self.auto_target - prev) >= 5.0:
+                self._log("target_auto", frm=prev, to=self.auto_target, max=float(s["target_soc"]))
         else:
             self.auto_target = None
         self.result = await self.hass.async_add_executor_job(plan, PlanInput(**kw))

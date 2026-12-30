@@ -56,6 +56,11 @@ L = {  # labels per language
         "p4": "Solarverschiebung|Bremse, Freigabe", "p5": "Backup-Reserve|Vorschau, manuell",
         "o1": "Ladefenster 7|0x3604 · 0x3647 · 0x365F", "o2": "Ladeleistungsgrenze|0x364D", "o3": "Entladegrenze netzparallel|0x3644",
         "o4": "Sensoren, Karten,|Aktivitätsprotokoll",
+        "s_title": "Solarprognose: Signalfluss", "s_om": "Open-Meteo ICON|Einstrahlung, 48 h", "s_fs": "Forecast.Solar|PV-Leistung",
+        "s_sc": "Solcast (optional)|PV-Leistung", "s_meas": "PV-Messung (WR)|Energie je 15 min", "s_sat": "Satellit|gemessene Einstrahlung",
+        "s_plant": "Anlagenmodell|Einstrahlung → kW", "s_weight": "Gewichtung|× Faktor a, Gewicht 1/σ²", "s_stat": "Fehlerstatistik|je Quelle und Vorlauf",
+        "s_kal": "Kalman-Filter|kWp, Drift, Verschattung", "s_meta": "Metaprognose|P10 … P90, 15 min", "s_out": "Steuerung|Netzladen, Reserve, Verschiebung",
+        "s_legend": "blau = Quellen · orange = Prognoseweg · grün = Lernweg (stellt Gewichte und Anlagenmodell nach) · grau = Verbraucher",
         "legend": "blau = Eingänge · orange = eigene Logik · grün = Wechselrichter · grau = Ausgänge",
     },
     "en": {
@@ -82,6 +87,11 @@ L = {  # labels per language
         "p4": "Solar shift|brake, release", "p5": "Backup reserve|preview, manual",
         "o1": "Charge window 7|0x3604 · 0x3647 · 0x365F", "o2": "Charge power limit|0x364D", "o3": "On-grid discharge limit|0x3644",
         "o4": "Sensors, cards,|activity log",
+        "s_title": "Solar forecast: signal flow", "s_om": "Open-Meteo ICON|irradiance, 48 h", "s_fs": "Forecast.Solar|PV power",
+        "s_sc": "Solcast (optional)|PV power", "s_meas": "PV measurement (inverter)|energy per 15 min", "s_sat": "Satellite|measured irradiance",
+        "s_plant": "Plant model|irradiance → kW", "s_weight": "Weighting|× factor a, weight 1/σ²", "s_stat": "Error statistics|per source and lead",
+        "s_kal": "Kalman filter|kWp, drift, shading", "s_meta": "Meta forecast|P10 … P90, 15 min", "s_out": "Control|grid charging, reserve, shift",
+        "s_legend": "blue = sources · orange = forecast path · green = learning path (adjusts weights and plant model) · grey = users",
         "legend": "blue = inputs · orange = own logic · green = inverter · grey = outputs",
     },
     "zh-Hans": {
@@ -108,6 +118,11 @@ L = {  # labels per language
         "p4": "光伏充电延后|限制、放开", "p5": "备用电量|预览、手动",
         "o1": "充电时段 7|0x3604 · 0x3647 · 0x365F", "o2": "充电功率上限|0x364D", "o3": "并网放电下限|0x3644",
         "o4": "传感器、卡片、|活动日志",
+        "s_title": "光伏预测：信号流", "s_om": "Open-Meteo ICON|辐照度，48 小时", "s_fs": "Forecast.Solar|光伏功率",
+        "s_sc": "Solcast（可选）|光伏功率", "s_meas": "光伏实测（逆变器）|每 15 分钟电量", "s_sat": "卫星|实测辐照度",
+        "s_plant": "电站模型|辐照度 → kW", "s_weight": "加权|× 系数 a，权重 1/σ²", "s_stat": "误差统计|按数据源和提前量",
+        "s_kal": "卡尔曼滤波|kWp、漂移、遮挡", "s_meta": "综合预测|P10 … P90，15 分钟", "s_out": "控制|电网充电、备用、延后",
+        "s_legend": "蓝 = 数据源 · 橙 = 预测路径 · 绿 = 学习路径（调整权重和电站模型） · 灰 = 使用方",
         "legend": "蓝 = 输入 · 橙 = 自有逻辑 · 绿 = 逆变器 · 灰 = 输出",
     },
 }
@@ -292,6 +307,37 @@ def diagram_flow(t: dict) -> str:
 
 
 # ------------------------------------------------------------------ markdown
+def diagram_solar(t: dict) -> str:
+    """Signal flow of the own solar forecast: forecast path (sources → weighting → meta forecast) and learning path."""
+    BOXES.clear()
+    b = []
+    for k, y in (("s_om", 100), ("s_fs", 200), ("s_sc", 300)):
+        b.append(_box(24, y, 210, 62, t[k], C_IN, "#eef4fd"))
+    for k, y in (("s_meas", 430), ("s_sat", 530)):
+        b.append(_box(24, y, 210, 62, t[k], C_IN, "#eef4fd"))
+    b.append(_box(320, 100, 230, 62, t["s_plant"], C_LOGIC, "#fdf1e6"))
+    b.append(_box(320, 200, 230, 162, t["s_weight"], C_LOGIC, "#fdf1e6"))
+    b.append(_box(320, 430, 230, 62, t["s_stat"], C_INV, "#eaf6ee"))
+    b.append(_box(320, 530, 230, 62, t["s_kal"], C_INV, "#eaf6ee"))
+    b.append(_box(640, 250, 230, 62, t["s_meta"], C_LOGIC, "#fdf1e6"))
+    b.append(_box(640, 100, 230, 62, t["s_out"], C_OUT, "#f1f2f4"))
+    edges = [
+        ([(234, 131), (320, 131)], False),                        # Open-Meteo → plant model
+        ([(435, 162), (435, 200)], False),                        # plant model → weighting
+        ([(234, 231), (320, 231)], False),                        # Forecast.Solar → weighting
+        ([(234, 331), (320, 331)], False),                        # Solcast → weighting
+        ([(550, 281), (640, 281)], False),                        # weighting → meta forecast
+        ([(755, 250), (755, 162)], False),                        # meta forecast → control
+        ([(234, 461), (320, 461)], False),                        # measurement → error statistics
+        ([(234, 480), (277, 480), (277, 550), (320, 550)], False),  # measurement → Kalman filter
+        ([(234, 570), (320, 570)], False),                        # satellite → Kalman filter
+        ([(435, 430), (435, 362)], False),                        # error statistics → weighting
+        ([(550, 561), (900, 561), (900, 72), (480, 72), (480, 100)], False),  # Kalman filter → plant model
+    ]
+    b.append(_edges(edges))
+    return _svg(930, 640, t["s_title"], "".join(b), t["s_legend"])
+
+
 def _inline(s: str) -> str:
     """Inline Markdown: code, images, links, bold, italic (escaped first)."""
     codes: list[str] = []
@@ -475,7 +521,7 @@ def main() -> None:
     IMAGES.mkdir(parents=True, exist_ok=True)
     HELP.mkdir(parents=True, exist_ok=True)
     for lang in LANGS:
-        for name, fn in (("blocks", diagram_blocks), ("flow", diagram_flow)):
+        for name, fn in (("blocks", diagram_blocks), ("flow", diagram_flow), ("solar", diagram_solar)):
             svg = fn(L[lang])
             (IMAGES / f"diagram-{name}.{lang}.svg").write_text(svg, encoding="utf-8")
             shutil.copyfile(IMAGES / f"diagram-{name}.{lang}.svg", HELP / f"diagram-{name}.{lang}.svg")

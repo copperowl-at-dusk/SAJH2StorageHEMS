@@ -198,6 +198,38 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 4. **Plant model:** a Kalman filter compares measured PV with the satellite irradiance and estimates the **effective peak power** (module power × system losses). After one year its trend (ageing) follows. A shading map by sun position collects the rest. Snow or outages are rejected.
 5. **Hand-over:** P50 to the forecast interface, P25 to predictive charging. An external `set_forecast` from the last 6 h is not overwritten at the forecast interface; predictive charging still uses the own P25.
 
+**Signal flow:** the forecast path (orange) rebuilds the meta forecast from the sources every 5 minutes and hands it over after new data, at least every 15 minutes. The learning path (green) compares it with the measurement and adjusts weights and plant model.
+
+![Solar forecast: signal flow](../images/diagram-solar.en.svg)
+
+**How the weighting works:** each source is first corrected for its known tendency to over- or underestimate (factor *a*). Then it counts the more, the smaller its recent errors were: weight = 1 / σ². A source with half the error gets four times the weight.
+
+Worked example for one quarter hour (clear-sky power 4 kW, made-up numbers):
+
+| | Forecast.Solar | Open-Meteo |
+|---|---|---|
+| raw forecast | 2.0 kW | 2.4 kW |
+| factor *a* (learned) | 0.90 | 1.05 |
+| corrected | 1.80 kW | 2.52 kW |
+| error σ (share of clear-sky power) | 15 % | 20 % |
+| weight 1/σ² | 44 | 25 |
+| share | 64 % | 36 % |
+
+- **P50** = (44 × 1.80 + 25 × 2.52) / 69 ≈ **2.06 kW**.
+- **Band:** spread of the best source: 15 % × 4 kW = 0.6 kW. With ±1.28 σ: **P10 ≈ 1.29 kW**, **P90 ≈ 2.83 kW**.
+
+**How *a* and σ² are learned:** when a quarter hour is over, the integration compares every forecast with the measured energy. *a* is the factor with which the forecast matches the measurement best on average (least-squares line through the origin), limited to 0.5–1.6. A source that is always 10 % too high ends up at about 0.9. σ² is the spread of the error that remains after the correction with *a*.
+
+**Rules behind it:**
+1. **Fair across the seasons:** all errors are divided by the clear-sky energy of the quarter hour. 0.2 kWh off in December weighs as much as 0.8 kWh off in June if both are 20 % of what was possible.
+2. **Recent, not forever:** older quarter hours lose weight. After 21 days one counts half, after 42 days a quarter. Forgetting runs by clock time, nights do not interrupt it.
+3. **Careful start:** a new source starts with an assumed spread of 20 % and *a* = 1, counted like 20 quarter hours. A single lucky hit does not make it the favourite.
+4. **Separate by lead time:** every source has three statistics (0–6 h, 6–24 h, 24–48 h). A source can lead for this afternoon and hardly count for the day after tomorrow.
+5. **Band deliberately wide at first:** the sources use similar weather models and are often wrong together. So the spread of the best source applies first. From 50 evaluated quarter hours in the same lead class on, the measured spread of the meta forecast itself applies, never narrower than about 71 % (√0.5) of the best source. Upwards the band is capped at 1.3 × the clear-sky power (but never below P50).
+6. **Not learned:** quarter hours with a sun elevation below 5° or almost no possible energy.
+
+Technical description with formulas and code references: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
+
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 
 **Expected behaviour:** the forecast works after the first source is set up. In the first days all weights are similar; over time the most accurate source dominates. The card shows the day-ahead forecast (6–24 h lead) as a dashed line over the measured PV, with the deviation.

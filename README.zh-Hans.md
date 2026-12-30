@@ -76,7 +76,7 @@ title: 电网充电                         #       ampere-balance-card、ampere
 ## 安装
 
 **Marketplace（原 HACS）**
-1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`，类型选择 *Integration*。
+1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`，类型选择 *Integration*。
 2. 安装 *MAG SAJ H2 Storage Connect*（如需测试版，下载时选择 beta 版本）。
 3. 重启 Home Assistant。
 

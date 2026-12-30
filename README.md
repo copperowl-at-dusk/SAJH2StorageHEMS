@@ -76,7 +76,7 @@ title: Grid charging                   #       ampere-balance-card, ampere-batte
 ## Installation
 
 **Marketplace (formerly HACS)**
-1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`, type *Integration*.
+1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`, type *Integration*.
 2. Install *MAG SAJ H2 Storage Connect* (for betas, choose the beta version when downloading).
 3. Restart Home Assistant.
 

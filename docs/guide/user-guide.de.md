@@ -91,7 +91,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 ## 3. Erste Schritte
 
-1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect` als *Integration*, installieren, Home Assistant neu starten.
+1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration*, installieren, Home Assistant neu starten.
 2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → MAG SAJ H2 Storage Connect. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
 3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/ampere-pv`) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
@@ -228,7 +228,7 @@ Rechenbeispiel für eine Viertelstunde (Klarhimmel-Leistung 4 kW, Zahlen erfunde
 5. **Band zuerst bewusst breit:** Die Quellen nutzen ähnliche Wettermodelle und liegen oft gemeinsam daneben. Darum gilt zuerst die Streuung der besten Quelle. Ab 50 bewerteten Viertelstunden in derselben Vorlaufklasse gilt die gemessene Streuung der Metaprognose selbst, nie schmaler als etwa 71 % (√0,5) der besten Quelle. Das Band ist nach oben auf das 1,3-Fache der Klarhimmel-Leistung begrenzt (mindestens aber P50).
 6. **Nicht gelernt** werden Viertelstunden mit Sonnenhöhe unter 5° oder fast ohne mögliche Energie.
 
-Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
+Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 

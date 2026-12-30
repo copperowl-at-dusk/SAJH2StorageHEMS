@@ -26,6 +26,7 @@ Status: 3.0.0, first stable release (December 2026). This document covers where 
 | Status and time for every SOC limit in the inverter feedback | done (3.0.0) |
 | Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), first development step after the runtime test of 3.0.0 |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
+| Grid charging without contradicting PV: mis-charge figure, self-adjusting caution, cost criterion | planned (3.10) |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
 | EEBUS interface (control box: LPC/LPP, heartbeat, failsafe) | planned (3.8); test counterpart ControlBox-Emulation |
@@ -209,6 +210,16 @@ The integration acts as the EEBUS counterpart of a control box (Steuerbox). It r
 5. Measure the overlap with the original again; update `THIRD_PARTY_NOTICES.md` and this section.
 
 **Done when** only imports, Home Assistant patterns, the domain and the sensor keys are left in common.
+
+### 3.10 Grid charging without contradicting PV (review and cost criterion)
+
+**Goal:** no expensive grid charging at night when the PV energy of the next day then has to be exported cheaply because the battery is already full. Builds on the automatic target state of charge (3.2.0).
+
+**Steps**
+1. **Daily "mis-charge" figure:** min(grid charge of the night, PV export of the next day while SOC ≥ 99 %). Shown in the grid-charge card, activity log entry, learning progress.
+2. **Self-adjusting caution:** if the mis-charge is regularly high over several days, the assumptions become less cautious (PV quantile above P25, smaller consumption margin); on a shortfall more cautious again. Fixed limits, slow adjustment, can be switched off.
+3. **Cost criterion:** among the targets that cover the consumption, choose the cheapest one – grid price (Tibber) against the feed-in tariff (new setting).
+4. Scenario tests (sunny and dull next day), docs DE/EN/ZH, field test, classification in the AI chapter (statistical adjustment, not AI).
 
 ## 4. Release process
 

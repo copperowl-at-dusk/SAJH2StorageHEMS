@@ -91,7 +91,7 @@
 
 ## 3. 入门
 
-1. **安装**：通过 Marketplace（原 HACS）添加自定义仓库 `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`，类型为 *集成*，安装后重启 Home Assistant。
+1. **安装**：通过 Marketplace（原 HACS）添加自定义仓库 `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`，类型为 *集成*，安装后重启 Home Assistant。
 2. **设置**：设置 → 设备与服务 → *添加集成* → MAG SAJ H2 Storage Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。
 3. **仪表板**：自动创建。设置完成后，侧边栏会出现 **光伏系统**（地址 `/ampere-pv`），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见[第 7 章](#7-卡片与仪表板)。也可以照旧手动将 [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) 粘贴到空仪表板的原始配置编辑器中。
 4. **观察**：先让它只做几天计划。卡片会显示将会发生什么以及原因。
@@ -228,7 +228,7 @@
 5. **区间起初有意放宽：** 各数据源使用相似的天气模型，常常同时出错。因此起初采用最佳数据源的离散度。同一提前量类别评估满 50 个时段后，采用综合预测自身的实测离散度，但不低于最佳数据源的约 71 %（√0.5）。区间上限为晴空功率的 1.3 倍（但不低于 P50）。
 6. **不学习：** 太阳高度低于 5° 或几乎没有可能电量的时段。
 
-含公式和代码位置的技术说明：[SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md)。
+含公式和代码位置的技术说明：[SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md)。
 
 **各数据源状态灯：** 绿 = 最新 · 黄 = 不是最新，仍在使用 · 红 = 无法获取，不使用 · 灰 = 关闭。只有绿色和黄色数据源参与计算。
 

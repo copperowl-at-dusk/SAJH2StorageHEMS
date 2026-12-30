@@ -76,7 +76,7 @@ title: Netzladen                       #           ampere-balance-card, ampere-b
 ## Installation
 
 **Marketplace (früher HACS)**
-1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect` als *Integration* hinzufügen.
+1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration* hinzufügen.
 2. *MAG SAJ H2 Storage Connect* installieren (für Betas beim Herunterladen die Beta-Version wählen).
 3. Home Assistant neu starten.
 

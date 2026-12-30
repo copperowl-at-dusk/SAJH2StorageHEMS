@@ -2,6 +2,10 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.2.2 – links to the new GitHub account
+
+- The GitHub account is now `copperowl-at-dusk`. Documentation and issue links in Home Assistant, the code owner and all links in README, user guide and help pages point to `github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` (before: `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`, which no longer exists and showed an error). After a later rename of the repository, GitHub forwards this address.
+
 ## 3.2.1 – state-of-charge forecast over the next day, PV reserve band
 
 - **Forecast horizon:** the state-of-charge forecast of predictive charging now looks at least 36 h ahead, also before the prices of the next day are known (Tibber publishes them around 13:00). Before, it ended with the last known price, so the PV of the next day was missing. Grid charging is still planned only in intervals with a known price. The automatic target uses the same horizon.

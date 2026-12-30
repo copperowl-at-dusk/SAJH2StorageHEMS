@@ -42,7 +42,7 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 <div class=tw><table><thead><tr><th>输出</th><th>寄存器</th><th>写入者</th><th>条件</th></tr></thead><tbody><tr><td>充电时段 7（开始、结束、星期、功率）、掩码、工作模式、时段外运行方式</td><td>0x3604、0x3647、0x365F 及时段 7</td><td>电网充电（含补足备用电量；保持电量时功率 1 %）</td><td><i>允许写入</i> + 开关 <i>电网充电控制</i></td></tr><tr><td>电池充电功率上限</td><td>0x364D</td><td>光伏充电延后</td><td><i>允许写入</i> + 开关 <i>光伏充电延后控制</i></td></tr><tr><td>并网放电下限</td><td>0x3644</td><td>备用电量（手动）</td><td><i>允许写入</i> + 关闭 <i>备用电量自动</i></td></tr><tr><td>时钟</td><td>时间寄存器</td><td>按钮 <i>同步时间</i></td><td><i>允许写入</i></td></tr><tr><td>传感器、卡片、活动日志</td><td>–</td><td>全部</td><td>始终</td></tr></tbody></table></div>
 <hr>
 <a id="s3"></a><h2 id="3-入门">3. 入门</h2>
-<ol><li><b>安装</b>：通过 Marketplace（原 HACS）添加自定义仓库 <code>https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect</code>，类型为 <i>集成</i>，安装后重启 Home Assistant。</li><li><b>设置</b>：设置 → 设备与服务 → <i>添加集成</i> → MAG SAJ H2 Storage Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。</li><li><b>仪表板</b>：自动创建。设置完成后，侧边栏会出现 <b>光伏系统</b>（地址 <code>/ampere-pv</code>），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见<a href="#7-卡片与仪表板">第 7 章</a>。也可以照旧手动将 <a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/dashboards/pv-anlage.yaml"><code>dashboards/pv-anlage.yaml</code></a> 粘贴到空仪表板的原始配置编辑器中。</li><li><b>观察</b>：先让它只做几天计划。卡片会显示将会发生什么以及原因。</li><li><b>日历</b>（可选）：在 Home Assistant 中创建两个本地日历，例如“外出”和“高用电”，并在 <i>配置</i> 中关联。</li><li><b>开启</b>：先关闭 KiwiGrid/EKD HEMS，然后在 <i>配置</i> → <i>连接、电站和电网充电</i> 中开启 <b>允许写入</b>，并打开所需的控制。</li><li><b>光伏预测</b>（可选）：<i>配置</i> → <i>光伏预测</i> → 开启，填写倾角和方位角，选择一个数据源。Solcast 可稍后在单独步骤中添加。</li></ol>
+<ol><li><b>安装</b>：通过 Marketplace（原 HACS）添加自定义仓库 <code>https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect</code>，类型为 <i>集成</i>，安装后重启 Home Assistant。</li><li><b>设置</b>：设置 → 设备与服务 → <i>添加集成</i> → MAG SAJ H2 Storage Connect。填写 IP 地址；端口 502 和从站地址 2 通常即可。</li><li><b>仪表板</b>：自动创建。设置完成后，侧边栏会出现 <b>光伏系统</b>（地址 <code>/ampere-pv</code>），包含标签页 概览 · 参数设置 · 光伏充电延后 · 光伏预测 · 维护，最前面是整体系统卡片。如需关闭或仅向管理员显示，见<a href="#7-卡片与仪表板">第 7 章</a>。也可以照旧手动将 <a href="https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/dashboards/pv-anlage.yaml"><code>dashboards/pv-anlage.yaml</code></a> 粘贴到空仪表板的原始配置编辑器中。</li><li><b>观察</b>：先让它只做几天计划。卡片会显示将会发生什么以及原因。</li><li><b>日历</b>（可选）：在 Home Assistant 中创建两个本地日历，例如“外出”和“高用电”，并在 <i>配置</i> 中关联。</li><li><b>开启</b>：先关闭 KiwiGrid/EKD HEMS，然后在 <i>配置</i> → <i>连接、电站和电网充电</i> 中开启 <b>允许写入</b>，并打开所需的控制。</li><li><b>光伏预测</b>（可选）：<i>配置</i> → <i>光伏预测</i> → 开启，填写倾角和方位角，选择一个数据源。Solcast 可稍后在单独步骤中添加。</li></ol>
 <hr>
 <a id="s4"></a><h2 id="4-各功能的概念与规则">4. 各功能的概念与规则</h2>
 <a id="s4-1"></a><h3 id="41-按电价电网充电">4.1 按电价电网充电</h3>
@@ -88,7 +88,7 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 <p>**如何学习 <i>a</i> 和 σ²：** 每个 15 分钟时段结束后，集成将各预测与实测电量比较。<i>a</i> 是使预测平均最贴合实测的系数（过原点的最小二乘直线），限制在 0.5–1.6。一直高估 10 % 的数据源，<i>a</i> 约为 0.9。σ² 是用 <i>a</i> 修正后剩余误差的离散度。</p>
 <p><b>背后的规则：</b></p>
 <ol><li><b>不同季节公平：</b> 所有误差都除以该时段的晴空电量。12 月偏差 0.2 kWh 与 6 月偏差 0.8 kWh 同等，只要两者都是可能电量的 20 %。</li><li><b>重近期：</b> 较早的时段权重逐渐降低。21 天后只算一半，42 天后算四分之一。遗忘按时钟时间进行，夜间不会中断。</li><li><b>谨慎起步：</b> 新数据源从假设离散度 20 % 和 <i>a</i> = 1 开始，相当于 20 个时段。一次偶然命中不会使其成为首选。</li><li><b>按提前量分开：</b> 每个数据源有三组统计（0–6、6–24、24–48 小时）。某数据源可能在今天下午领先，而对后天几乎不计。</li><li><b>区间起初有意放宽：</b> 各数据源使用相似的天气模型，常常同时出错。因此起初采用最佳数据源的离散度。同一提前量类别评估满 50 个时段后，采用综合预测自身的实测离散度，但不低于最佳数据源的约 71 %（√0.5）。区间上限为晴空功率的 1.3 倍（但不低于 P50）。</li><li><b>不学习：</b> 太阳高度低于 5° 或几乎没有可能电量的时段。</li></ol>
-<p>含公式和代码位置的技术说明：<a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md">SOLAR_FORECAST.md</a>。</p>
+<p>含公式和代码位置的技术说明：<a href="https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md">SOLAR_FORECAST.md</a>。</p>
 <p><b>各数据源状态灯：</b> 绿 = 最新 · 黄 = 不是最新，仍在使用 · 红 = 无法获取，不使用 · 灰 = 关闭。只有绿色和黄色数据源参与计算。</p>
 <p><b>预期行为：</b> 设置第一个数据源后预测即开始工作。最初几天各权重相近；随着时间推移，最准确的数据源占主导。卡片以虚线在实测光伏上方显示日预测（提前 6–24 小时）及偏差。</p>
 <a id="s4-6"></a><h3 id="46-活动日志与概览">4.6 活动日志与概览</h3>
@@ -147,7 +147,7 @@ data:
 <p>详细日志：在 <code>configuration.yaml</code> 的 <code>logger:</code> 下添加 <code>custom_components.ampere_modbus: debug</code>。</p>
 <hr>
 <a id="s10"></a><h2 id="10-展望">10. 展望</h2>
-<p>计划中（见 <a href="https://github.com/copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect/blob/main/dev_strategy.md">dev_strategy.md</a>）：</p>
+<p>计划中（见 <a href="https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/dev_strategy.md">dev_strategy.md</a>）：</p>
 <ul><li>自动备用电量，根据无风无光和夜间需求自行设置 0x3644。</li><li>光伏预测的残差分析，提示系统性误差；约 60 天数据后加入神经网络（带自己的学习进度）。</li><li>基于风电、光伏和负荷预测，自行预测超出已知 Tibber 电价的日前电价（约至 +48 小时），以便更早发现即将到来的高价时段。</li><li>与控制盒（Steuerbox）的 EEBUS 接口：集成接收电网运营商的功率限制（按 § 14a EnWG 限制用电，按 § 9 EEG 限制上网），带心跳和故障安全模式，并据此限制电网充电和上网功率。在设置向导中配对。</li><li>按德国《能源经济法》第 14a 条（§ 14a EnWG）的可控用电设备，以及混合储能结算（MiSpeL），以取代 EKD HEMS。</li><li>完全独立于原始代码：在 3.0.0 运行测试后重写连接管理。</li></ul>
 <hr>
 <a id="s11"></a><h2 id="11-术语">11. 术语</h2>

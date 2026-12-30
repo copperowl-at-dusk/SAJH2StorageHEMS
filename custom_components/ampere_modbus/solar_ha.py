@@ -446,6 +446,11 @@ class SolarForecast:
             return "off"
         now = now or dt_util.utcnow()
         ok = self.ok_at.get(name)
+        # Solcast is only asked in daylight and within its daily quota: before its first answer
+        # (for example right after the setup in the evening) it waits instead of failing.
+        if (name == "solcast" and self.errors.get(name) is None and not self._solcast_possible(now)
+                and (ok is None or now - ok > YELLOW_AGE)):
+            return "wait"
         if ok is None:
             return "red"
         age = now - ok
@@ -526,6 +531,7 @@ class SolarForecast:
             "solcast_calls": self.solcast_calls, "geometry": self._geometry(),
             "fetched": {n: t.isoformat() if t else None for n, t in self.fetched.items()},
             "ok_at": {n: t.isoformat() if t else None for n, t in self.ok_at.items()},
+            "errors": {n: e for n, e in self.errors.items() if e},
             "latest": {n: enc(v) for n, v in self.latest.items()},
         }
 
@@ -562,6 +568,9 @@ class SolarForecast:
             self.solcast_calls = dict(d.get("solcast_calls") or {})
             for n, t in (d.get("fetched") or {}).items():
                 self.fetched[n] = dt_util.parse_datetime(t) if t else None
+            for n, e in (d.get("errors") or {}).items():
+                if n in self.errors and isinstance(e, str):
+                    self.errors[n] = e[:200]
             if "ok_at" in d:
                 for n, t in (d.get("ok_at") or {}).items():
                     self.ok_at[n] = dt_util.parse_datetime(t) if t else None

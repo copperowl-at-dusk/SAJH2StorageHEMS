@@ -10,7 +10,7 @@
  *   past_hours: 24                              # measured history shown
  */
 
-const SO_VERSION = "1.0.1";
+const SO_VERSION = "1.0.2";
 
 // UI texts per card language.
 const SO_TEXT = {
@@ -24,7 +24,7 @@ cmp_per: "Zeitraum: Prognose {f} kWh · gemessen {m} kWh · Abweichung {d} %", n
     quality: "Genauigkeit der Quellen", lead: "Vorlauf", error: "Fehler", factor: "Faktor", weight: "Gewicht", samples: "Werte",
     plant: "Anlage (gelernt)", kwp: "Wirksame Spitzenleistung", nominal: "Nennwert {v} kWp", drift: "Trend {v} %/Jahr",
     drift_wait: "Trend erst nach einem Jahr Daten", plant_n: "{n} Messwerte, {r} verworfen (Schnee, Ausfall)", learning: "lernt noch",
-    st_green: "aktuell", st_yellow: "nicht aktuell – wird weiter genutzt", st_red: "nicht abrufbar – wird nicht genutzt", st_off: "aus",
+    st_green: "aktuell", st_yellow: "nicht aktuell – wird weiter genutzt", st_red: "nicht abrufbar – wird nicht genutzt", st_off: "aus", st_wait: "wartet auf Tageslicht",
     sources: "Quellen", updated: "Stand {t}", never: "noch kein Abruf", setup: "Weitere Quellen in den Optionen der Integration hinzufügen (Solarprognose).",
     err_title: "Quelle nicht erreichbar", notFound: "Kein Sensor „Solarprognose“ gefunden. Bitte in den Optionen der Integration die eigene Solarprognose einschalten (ab Version 2.2.0b1).",
     hint: "Fett: Gewicht in der Metaprognose. Darunter der Fehler in % der Klarhimmel-Energie und der gelernte Korrekturfaktor.", no_data: "Noch keine Prognosedaten – der erste Abruf läuft.",
@@ -39,7 +39,7 @@ cmp_per: "Period: forecast {f} kWh · measured {m} kWh · deviation {d} %", nav_
     quality: "Accuracy of the sources", lead: "Lead", error: "Error", factor: "Factor", weight: "Weight", samples: "Samples",
     plant: "Plant (learned)", kwp: "Effective peak power", nominal: "Nominal {v} kWp", drift: "Trend {v} %/year",
     drift_wait: "trend after one year of data", plant_n: "{n} samples, {r} rejected (snow, outage)", learning: "still learning",
-    st_green: "up to date", st_yellow: "not up to date – still used", st_red: "not reachable – not used", st_off: "off",
+    st_green: "up to date", st_yellow: "not up to date – still used", st_red: "not reachable – not used", st_off: "off", st_wait: "waiting for daylight",
     sources: "Sources", updated: "as of {t}", never: "no request yet", setup: "Add more sources in the integration options (solar forecast).",
     err_title: "Source not reachable", notFound: "No “Solar forecast” sensor found. Switch on the own solar forecast in the integration options (version 2.2.0b1 or newer).",
     hint: "Bold: weight in the meta forecast. Below: the error in % of the clear-sky energy and the learned correction factor.", no_data: "No forecast data yet – the first request is running.",
@@ -54,7 +54,7 @@ cmp_per: "该时段：预测 {f} kWh · 实测 {m} kWh · 偏差 {d} %", nav_bac
     quality: "数据源准确度", lead: "提前量", error: "误差", factor: "系数", weight: "权重", samples: "样本",
     plant: "电站（学习值）", kwp: "有效峰值功率", nominal: "额定 {v} kWp", drift: "趋势 {v} %/年",
     drift_wait: "需一年数据后显示趋势", plant_n: "{n} 个样本，{r} 个被剔除（积雪、故障）", learning: "仍在学习",
-    st_green: "最新", st_yellow: "不是最新——仍在使用", st_red: "无法获取——不使用", st_off: "关闭",
+    st_green: "最新", st_yellow: "不是最新——仍在使用", st_red: "无法获取——不使用", st_off: "关闭", st_wait: "等待白天",
     sources: "数据源", updated: "更新于 {t}", never: "尚未请求", setup: "可在集成选项（光伏预测）中添加更多数据源。",
     err_title: "数据源无法访问", notFound: "未找到“光伏预测”传感器。请在集成选项中开启自有光伏预测（2.2.0b1 或更新版本）。",
     hint: "粗体：在综合预测中的权重。下方：误差（占晴空电量的百分比）和学习到的校正系数。", no_data: "尚无预测数据——首次获取正在进行。",
@@ -69,7 +69,7 @@ cmp_per: "期間：予測 {f} kWh · 実測 {m} kWh · 差 {d} %", nav_back: "�
     quality: "ソースの精度", lead: "先行時間", error: "誤差", factor: "係数", weight: "重み", samples: "件数",
     plant: "設備（学習値）", kwp: "実効ピーク出力", nominal: "定格 {v} kWp", drift: "傾向 {v} %/年",
     drift_wait: "傾向は 1 年分のデータ後", plant_n: "{n} 件、{r} 件を除外（積雪・停止）", learning: "学習中",
-    st_green: "最新", st_yellow: "最新ではない – 引き続き使用", st_red: "取得不可 – 使用しない", st_off: "オフ",
+    st_green: "最新", st_yellow: "最新ではない – 引き続き使用", st_red: "取得不可 – 使用しない", st_off: "オフ", st_wait: "日中を待機中",
     sources: "ソース", updated: "{t} 時点", never: "まだ取得していません", setup: "統合のオプション（太陽光予測）でソースを追加できます。",
     err_title: "ソースに接続できません", notFound: "「太陽光予測」センサーが見つかりません。統合のオプションで独自の太陽光予測をオンにしてください（2.2.0b1 以降）。",
     hint: "太字：統合予測での重み。下：晴天時エネルギーに対する誤差（%）と学習した補正係数。", no_data: "予測データはまだありません。最初の取得中です。",
@@ -294,7 +294,7 @@ class AmpereSolarCard extends HTMLElement {
       const when = s.updated ? this._t("updated", { t: new Date(s.updated).toLocaleString(this._loc(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) : this._t("never");
       const err = s.state !== "off" && s.error ? ` · ${s.error}` : "";
       return `<li class="srow"><i class="light ${soEsc(s.state)}" aria-hidden="true"></i>
-        <span><b>${soEsc(this._t(n))}</b><small>${soEsc(this._t("st_" + s.state))}${s.state !== "off" ? " · " + soEsc(when) : ""}${soEsc(err)}</small></span></li>`;
+        <span><b>${soEsc(this._t(n))}</b><small>${soEsc(this._t("st_" + s.state))}${s.state !== "off" && !(s.state === "wait" && !s.updated) ? " · " + soEsc(when) : ""}${soEsc(err)}</small></span></li>`;
     }).join("");
     const more = names.some((n) => st[n].state === "off") ? `<div class="hint">${soEsc(this._t("setup"))}</div>` : "";
     return `<div class="sec"><div class="rtitle">${soEsc(this._t("sources"))}</div><ul class="lights">${rows}</ul>${more}${this._credit(st)}</div>`;
@@ -443,7 +443,7 @@ class AmpereSolarCard extends HTMLElement {
       .srow small { display: block; color: var(--secondary-text-color); font-size: .85em; }
       .light { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; border: 1px solid rgba(0,0,0,.25); }
       .light.green { background: var(--success-color, #43a047); } .light.yellow { background: var(--warning-color, #ffa600); }
-      .light.red { background: var(--error-color, #db4437); } .light.off { background: var(--disabled-text-color, #9e9e9e); }
+      .light.red { background: var(--error-color, #db4437); } .light.off, .light.wait { background: var(--disabled-text-color, #9e9e9e); }
       .nodata, .notfound { padding: 12px 0; color: var(--secondary-text-color); } .notfound { padding: 16px; }
       @container (max-width: 380px) { .head, .kpis, .tnav, .chart, .sec { padding-left: 14px; padding-right: 14px; } }
       /* Accessibility layer (Apple HIG / WCAG AA): dark text on the amber header, labels ≥ 4.5:1. */

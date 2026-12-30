@@ -15,9 +15,9 @@ class LearningTest(unittest.TestCase):
         self.assertEqual(L.item("x", 13.9, 14)["pct"], 99)   # 100 % only when complete
 
     def test_sun_cells(self):
-        cells = L.sun_cells_year(50.98, 11.03, G.sun_position, Shading.cell)
+        cells = L.sun_cells_year(50.94, 6.96, G.sun_position, Shading.cell)
         self.assertTrue(100 < len(cells) < 400)
-        self.assertNotIn("0,70", cells)   # the sun never stands 70° high in Erfurt
+        self.assertNotIn("0,70", cells)   # the sun never stands 70° high at the reference location
 
 
 if __name__ == "__main__":

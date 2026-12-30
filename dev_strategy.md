@@ -1,4 +1,4 @@
-# Development strategy – MAG SAJ H2 Storage Connect
+# Development strategy – SAJ H2 Storage HEMS
 
 Status: 3.0.0, first stable release (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
 

@@ -1,5 +1,5 @@
 {
-    "name": "MAG SAJ H2 Storage Connect",
+    "name": "SAJ H2 Storage HEMS",
     "render_readme": true,
     "homeassistant": "2025.1.0"
 }

@@ -384,7 +384,7 @@ def _href(href: str) -> str:
     if m:
         return f"{m.group(1)}.html{m.group(2) or ''}"
     if href.startswith("../../"):
-        return "https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/" + href[6:]
+        return "https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/" + href[6:]
     return _safe(href)
 
 

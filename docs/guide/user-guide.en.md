@@ -1,6 +1,6 @@
 **English** · [Deutsch](user-guide.de.md) · [简体中文](user-guide.zh-Hans.md)
 
-# User guide MAG SAJ H2 Storage Connect
+# User guide SAJ H2 Storage HEMS
 
 Version 3.0.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
@@ -91,8 +91,8 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 ## 3. Getting started
 
-1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` as *Integration*, install, restart Home Assistant.
-2. **Set up**: Settings → Devices & services → *Add integration* → MAG SAJ H2 Storage Connect. Enter the IP address; port 502 and unit ID 2 usually fit.
+1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` as *Integration*, install, restart Home Assistant.
+2. **Set up**: Settings → Devices & services → *Add integration* → SAJ H2 Storage HEMS. Enter the IP address; port 502 and unit ID 2 usually fit.
 3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
@@ -228,7 +228,7 @@ Worked example for one quarter hour (clear-sky power 4 kW, made-up numbers):
 5. **Band deliberately wide at first:** the sources use similar weather models and are often wrong together. So the spread of the best source applies first. From 50 evaluated quarter hours in the same lead class on, the measured spread of the meta forecast itself applies, never narrower than about 71 % (√0.5) of the best source. Upwards the band is capped at 1.3 × the clear-sky power (but never below P50).
 6. **Not learned:** quarter hours with a sun elevation below 5° or almost no possible energy.
 
-Technical description with formulas and code references: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
+Technical description with formulas and code references: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 

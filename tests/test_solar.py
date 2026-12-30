@@ -14,34 +14,34 @@ import solar_learn as sl  # noqa: E402
 import solar_sources as ss  # noqa: E402
 
 UTC = timezone.utc
-ERFURT = (50.98, 11.03)
+REF_LOC = (50.94, 6.96)
 
 
 class SunTests(unittest.TestCase):
     """Sun position and clear sky against known values."""
 
     def test_solar_noon_elevation(self):
-        """Noon elevation in Erfurt: about 62.5° at the June solstice, 15.6° in December."""
-        best_june = max(geo.sun_position(datetime(2026, 6, 21, 10, m, tzinfo=UTC) + timedelta(minutes=0), *ERFURT)[0]
+        """Noon elevation at the reference location (51° N): about 62.5° at the June solstice, 15.6° in December."""
+        best_june = max(geo.sun_position(datetime(2026, 6, 21, 10, m, tzinfo=UTC) + timedelta(minutes=0), *REF_LOC)[0]
                         for m in range(0, 60, 5))
-        best_june = max(best_june, max(geo.sun_position(datetime(2026, 6, 21, 11, m, tzinfo=UTC), *ERFURT)[0]
+        best_june = max(best_june, max(geo.sun_position(datetime(2026, 6, 21, 11, m, tzinfo=UTC), *REF_LOC)[0]
                                        for m in range(0, 60, 5)))
         self.assertAlmostEqual(best_june, 62.5, delta=0.4)
-        best_dec = max(geo.sun_position(datetime(2026, 12, 21, 11, m, tzinfo=UTC), *ERFURT)[0] for m in range(0, 60, 5))
+        best_dec = max(geo.sun_position(datetime(2026, 12, 21, 11, m, tzinfo=UTC), *REF_LOC)[0] for m in range(0, 60, 5))
         self.assertAlmostEqual(best_dec, 15.6, delta=0.4)
 
     def test_azimuth_convention(self):
         """Morning sun in the east (negative), afternoon in the west (positive)."""
-        _, az_m = geo.sun_position(datetime(2026, 6, 21, 6, 0, tzinfo=UTC), *ERFURT)
-        _, az_a = geo.sun_position(datetime(2026, 6, 21, 16, 0, tzinfo=UTC), *ERFURT)
+        _, az_m = geo.sun_position(datetime(2026, 6, 21, 6, 0, tzinfo=UTC), *REF_LOC)
+        _, az_a = geo.sun_position(datetime(2026, 6, 21, 16, 0, tzinfo=UTC), *REF_LOC)
         self.assertLess(az_m, -45)
         self.assertGreater(az_a, 45)
 
     def test_clear_sky_energy_season(self):
         """A south roof at 35° gets far more clear-sky energy at noon in June than in December, none at night."""
-        june = geo.clear_sky_energy(datetime(2026, 6, 21, 11, 0, tzinfo=UTC), *ERFURT, 35, 0, 8.0)
-        dec = geo.clear_sky_energy(datetime(2026, 12, 21, 11, 0, tzinfo=UTC), *ERFURT, 35, 0, 8.0)
-        night = geo.clear_sky_energy(datetime(2026, 12, 21, 22, 0, tzinfo=UTC), *ERFURT, 35, 0, 8.0)
+        june = geo.clear_sky_energy(datetime(2026, 6, 21, 11, 0, tzinfo=UTC), *REF_LOC, 35, 0, 8.0)
+        dec = geo.clear_sky_energy(datetime(2026, 12, 21, 11, 0, tzinfo=UTC), *REF_LOC, 35, 0, 8.0)
+        night = geo.clear_sky_energy(datetime(2026, 12, 21, 22, 0, tzinfo=UTC), *REF_LOC, 35, 0, 8.0)
         self.assertTrue(1.4 < june < 2.1, june)
         self.assertTrue(0.4 < dec < june, dec)
         self.assertEqual(night, 0.0)
@@ -106,10 +106,10 @@ class ParserTests(unittest.TestCase):
 
     def test_urls(self):
         """URLs carry tilt and azimuth."""
-        self.assertIn("tilt=35", ss.open_meteo_url(*ERFURT, 35, 0))
-        self.assertTrue(ss.forecast_solar_url(*ERFURT, 35, 0, 8).endswith("/35/0/8"))
+        self.assertIn("tilt=35", ss.open_meteo_url(*REF_LOC, 35, 0))
+        self.assertTrue(ss.forecast_solar_url(*REF_LOC, 35, 0, 8).endswith("/35/0/8"))
         self.assertIn("satellite_radiation_seamless",
-                      ss.open_meteo_satellite_url(*ERFURT, 35, 0, datetime(2026, 12, 28, tzinfo=UTC)))
+                      ss.open_meteo_satellite_url(*REF_LOC, 35, 0, datetime(2026, 12, 28, tzinfo=UTC)))
 
 
 class LearningTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-# Dashboard „PV Anlage“ für MAG SAJ H2 Storage Connect
+# Dashboard „PV Anlage“ für SAJ H2 Storage HEMS
 # Stand: Version 2.4.0b2
 # Ab 2.4.0b2 legt die Integration dieses Dashboard selbst an (Seitenleiste „PV-Anlage“, /ampere-pv).
 # Von Hand einfügen: Dashboard öffnen → ⋮ → Bearbeiten → ⋮ → Raw-Konfigurationseditor → alles ersetzen.

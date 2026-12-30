@@ -90,7 +90,16 @@ def migrate_db(db: sqlite3.Connection, mapping: dict[str, str], log) -> None:
         r = cur.execute(sql, a).fetchone()
         return r[0] if r else None
 
-    for old, new in sorted(mapping.items()):
+    def latest(eid):
+        """Newest timestamp of an entity, so that several old generations are merged newest first."""
+        t1 = one("SELECT MAX(t.start_ts) FROM statistics t JOIN statistics_meta m ON t.metadata_id=m.id "
+                 "WHERE m.statistic_id=?", eid)
+        t2 = one("SELECT MAX(s.last_updated_ts) FROM states s JOIN states_meta m ON s.metadata_id=m.metadata_id "
+                 "WHERE m.entity_id=?", eid)
+        return max(t1 or 0, t2 or 0)
+
+    order = sorted(mapping.items(), key=lambda kv: (kv[1], -latest(kv[0])))
+    for old, new in order:
         # --- states
         o = one("SELECT metadata_id FROM states_meta WHERE entity_id=?", old)
         if o is not None:

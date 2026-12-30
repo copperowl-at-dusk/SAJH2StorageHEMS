@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.2.4 – clearer source status in the solar card
+
+- **Solcast waits for daylight:** Solcast is only asked in daylight and within its daily quota. Before its first answer (for example right after a setup in the evening) or when today's quota is used up, the card now shows a grey light "waiting for daylight" instead of red "not reachable".
+- **Errors survive a restart:** the last error of each source (for example `HTTP 400`) is stored, so the card still shows why a source failed after Home Assistant was restarted.
+
 ## 3.2.3 – new project name and GitHub address
 
 - New name **SAJ H2 Storage HEMS**. The repository is now `github.com/copperowl-at-dusk/SAJH2StorageHEMS`; GitHub forwards the old addresses. Documentation and issue links in Home Assistant, the code owner, README, user guide, help pages, license notices and comments use the new name and address.

@@ -2,6 +2,10 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.2.3 – links to the renamed GitHub account
+
+- The GitHub account is now `copperowl-at-dusk`. Documentation and issue links in Home Assistant, the code owner and all links in README, user guide and help pages point to `github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`. GitHub forwards the old addresses.
+
 ## 3.2.2 – links to the new GitHub account
 
 - The GitHub account is now `copperowl-at-dusk`. Documentation and issue links in Home Assistant, the code owner and all links in README, user guide and help pages point to `github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` (before: `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`, which no longer exists and showed an error). After a later rename of the repository, GitHub forwards this address.

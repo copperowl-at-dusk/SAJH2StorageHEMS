@@ -1,6 +1,6 @@
 **English** · [Deutsch](README.de.md) · [简体中文](README.zh-Hans.md)
 
-# MAG SAJ H2 Storage Connect
+# SAJ H2 Storage HEMS
 
 Local Home Assistant integration for **SAJ hybrid inverters of the H2 series** with the SAJ high-voltage battery **B2** and the SAJ all-in-one system **HS2** (same battery modules), via Modbus TCP – no cloud, no third-party libraries. It also works with the **Ampere.StoragePro (Ampere Storage Pro)** storage system in the version with an SAJ inverter. It was sold by Energiekonzepte Deutschland (EKD, Leipzig); EKD ceased business after insolvency proceedings were opened on 1 December 2026. The integration runs locally and needs no service of the vendor.
 
@@ -76,8 +76,8 @@ title: Grid charging                   #       ampere-balance-card, ampere-batte
 ## Installation
 
 **Marketplace (formerly HACS)**
-1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`, type *Integration*.
-2. Install *MAG SAJ H2 Storage Connect* (for betas, choose the beta version when downloading).
+1. Marketplace → ⋮ → *Custom repositories* → add `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS`, type *Integration*.
+2. Install *SAJ H2 Storage HEMS* (for betas, choose the beta version when downloading).
 3. Restart Home Assistant.
 
 **Manual**: copy `custom_components/ampere_modbus` to `<config>/custom_components/ampere_modbus` and restart.
@@ -86,7 +86,7 @@ After an update, reload the browser once and reset the frontend cache in the com
 
 ## Setup
 
-Settings → Devices & services → *Add integration* → **MAG SAJ H2 Storage Connect**. The same fields are available later under *Configure*.
+Settings → Devices & services → *Add integration* → **SAJ H2 Storage HEMS**. The same fields are available later under *Configure*.
 
 | Field | Meaning | Default |
 |---|---|---|

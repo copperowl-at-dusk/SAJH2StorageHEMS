@@ -1,6 +1,6 @@
 # Own solar forecast – method
 
-Technical description of the self-adapting solar forecast of MAG SAJ H2 Storage Connect.
+Technical description of the self-adapting solar forecast of SAJ H2 Storage HEMS.
 Code: `solar_ha.py` (fetch, archive, schedule, hand-over), `solar_learn.py` (statistics, plant filter,
 shading, meta forecast), `solar_geo.py` (sun position, clear sky, PV model), `solar_sources.py` (provider requests).
 User view: user guide, section 4.5 (DE/EN/ZH).

@@ -1,6 +1,6 @@
 /*
  * Ampere Overview Card – when, how and why the battery charged or discharged
- * Part of MAG SAJ H2 Storage Connect. No third-party libraries.
+ * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
  *   type: custom:ampere-overview-card

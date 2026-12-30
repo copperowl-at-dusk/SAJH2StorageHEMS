@@ -1,6 +1,6 @@
 [English](README.md) · [Deutsch](README.de.md) · **简体中文**
 
-# MAG SAJ H2 Storage Connect
+# SAJ H2 Storage HEMS
 
 用于 **SAJ H2 系列混合逆变器**（配 SAJ 高压电池 **B2**）和 SAJ 一体机 **HS2**（相同电池模块）的本地 Home Assistant 集成，通过 Modbus TCP 通信——无需云端，不依赖第三方库。也适用于配备 SAJ 逆变器的 **Ampere.StoragePro（Ampere Storage Pro）** 储能系统。该产品由 Energiekonzepte Deutschland（EKD，莱比锡）销售；EKD 在 2026 年 12 月 1 日破产程序启动后已停止经营。本集成在本地运行，不依赖该厂商的任何服务。
 
@@ -76,8 +76,8 @@ title: 电网充电                         #       ampere-balance-card、ampere
 ## 安装
 
 **Marketplace（原 HACS）**
-1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`，类型选择 *Integration*。
-2. 安装 *MAG SAJ H2 Storage Connect*（如需测试版，下载时选择 beta 版本）。
+1. Marketplace → ⋮ → *自定义存储库* → 添加 `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS`，类型选择 *Integration*。
+2. 安装 *SAJ H2 Storage HEMS*（如需测试版，下载时选择 beta 版本）。
 3. 重启 Home Assistant。
 
 **手动安装**：将 `custom_components/ampere_modbus` 复制到 `<config>/custom_components/ampere_modbus`，然后重启。
@@ -86,7 +86,7 @@ title: 电网充电                         #       ampere-balance-card、ampere
 
 ## 设置
 
-设置 → 设备与服务 → *添加集成* → **MAG SAJ H2 Storage Connect**。之后可在 *配置* 中修改相同字段。
+设置 → 设备与服务 → *添加集成* → **SAJ H2 Storage HEMS**。之后可在 *配置* 中修改相同字段。
 
 | 字段 | 含义 | 默认值 |
 |---|---|---|

@@ -1,14 +1,16 @@
 # Changelog
 
-All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
+All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
-## 3.2.3 – links to the renamed GitHub account
+## 3.2.3 – new project name and GitHub address
 
-- The GitHub account is now `copperowl-at-dusk`. Documentation and issue links in Home Assistant, the code owner and all links in README, user guide and help pages point to `github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect`. GitHub forwards the old addresses.
+- New name **SAJ H2 Storage HEMS**. The repository is now `github.com/copperowl-at-dusk/SAJH2StorageHEMS`; GitHub forwards the old addresses. Documentation and issue links in Home Assistant, the code owner, README, user guide, help pages, license notices and comments use the new name and address.
+- The integration domain `ampere_modbus` stays the same, so existing installations, entities and dashboards keep working.
+- Sun-position tests use a neutral reference location.
 
-## 3.2.2 – links to the new GitHub account
+## 3.2.2 – links to the GitHub account
 
-- The GitHub account is now `copperowl-at-dusk`. Documentation and issue links in Home Assistant, the code owner and all links in README, user guide and help pages point to `github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` (before: `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`, which no longer exists and showed an error). After a later rename of the repository, GitHub forwards this address.
+- Documentation and issue links pointed to a repository address that no longer existed. Fixed.
 
 ## 3.2.1 – state-of-charge forecast over the next day, PV reserve band
 
@@ -42,7 +44,7 @@ All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (
 
 First stable release. It bundles everything since 2.4.0 (betas 2.4.0b1 … 2.5.0b2) and the changes below:
 - whole-system card with sun and moon, dashboard created by the integration, own icon
-- SAJ branding (MAG SAJ H2 Storage Connect), license check and third-party notices
+- SAJ branding, license check and third-party notices
 - main sensors written anew from the SAJ protocol, setup only through the wizard
 - roadmap with EEBUS interface and the remaining independence step (`dev_strategy.md` 3.8, 3.9)
 
@@ -72,7 +74,7 @@ Update from 2.x: entity IDs and history stay the same.
 - The remaining overlap with the original code is about 60 short lines: imports and Home Assistant patterns, plus the basic structure of the connection handling in `hub.py` (closing and reconnecting), the YAML schema and the host check of the setup dialog. The dboeni notice stays in `LICENSE` and `THIRD_PARTY_NOTICES.md` for earlier versions and as credit.
 
 ## 2.4.0b5 – aligned with the SAJ hardware
-- New name **MAG SAJ H2 Storage Connect** (Home Assistant, Marketplace, docs). The repository moves to `copperowl-at-dusk/MAG-SAJ-H2-Storage-Connect`; GitHub forwards the old address.
+- New name with SAJ branding (Home Assistant, Marketplace, docs). GitHub forwards the old repository address.
 - Descriptions name the actual hardware first: SAJ H2 hybrid inverters with the SAJ B2 battery and the HS2 all-in-one system; it also works with the Ampere.StoragePro (Ampere Storage Pro) in the version with an SAJ inverter, sold by Energiekonzepte Deutschland (EKD), which ceased business after insolvency proceedings were opened on 1 December 2026. New compatibility note: the older Ampere.Storage (SolarMax) is not supported; the newer Ampere.StoragePro E3 does not match H2/B2 in its datasheet values, so check its type plate.
 - `THIRD_PARTY_NOTICES.md`: SAJ (Guangzhou Sanjing Electric Co., Ltd.), Energiekonzepte Deutschland GmbH and AMPERE German Electric Innovation GmbH named, with the disclaimer that this project is not affiliated with them.
 - Default device name for new set-ups is now "SAJ H2" (was "Ampere.StoragePro"). Existing installations keep their device and entity names.

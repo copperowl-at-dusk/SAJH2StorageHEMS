@@ -1,4 +1,4 @@
-"""The SAJ H2 Modbus integration (MAG SAJ H2 Storage Connect).
+"""The SAJ H2 Modbus integration (SAJ H2 Storage HEMS).
 
 Setup order per config entry: hub (Modbus polling) → forecast input → daily
 balance → backup reserve → grid charging → solar shift → entity platforms.

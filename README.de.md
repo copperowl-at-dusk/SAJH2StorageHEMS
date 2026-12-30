@@ -1,6 +1,6 @@
 [English](README.md) · **Deutsch** · [简体中文](README.zh-Hans.md)
 
-# MAG SAJ H2 Storage Connect
+# SAJ H2 Storage HEMS
 
 Lokale Home-Assistant-Integration für **SAJ-Hybrid-Wechselrichter der Serie H2** mit SAJ-Hochvoltakku **B2** und das SAJ-All-in-One-System **HS2** (gleiche Akkumodule), über Modbus TCP – ohne Cloud, ohne Fremdbibliotheken. Sie funktioniert auch mit dem Speicher **Ampere.StoragePro (Ampere Storage Pro)** in der Ausführung mit SAJ-Wechselrichter. Verkauft hat ihn Energiekonzepte Deutschland (EKD, Leipzig); EKD hat nach Eröffnung des Insolvenzverfahrens am 1. Dezember 2026 den Geschäftsbetrieb eingestellt. Die Integration läuft lokal und braucht keinen Dienst des Anbieters.
 
@@ -76,8 +76,8 @@ title: Netzladen                       #           ampere-balance-card, ampere-b
 ## Installation
 
 **Marketplace (früher HACS)**
-1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/MAG-Ampere-Storage-Pro-Connect` als *Integration* hinzufügen.
-2. *MAG SAJ H2 Storage Connect* installieren (für Betas beim Herunterladen die Beta-Version wählen).
+1. Marketplace → ⋮ → *Benutzerdefinierte Repositories* → `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` als *Integration* hinzufügen.
+2. *SAJ H2 Storage HEMS* installieren (für Betas beim Herunterladen die Beta-Version wählen).
 3. Home Assistant neu starten.
 
 **Manuell**: `custom_components/ampere_modbus` nach `<config>/custom_components/ampere_modbus` kopieren und neu starten.
@@ -86,7 +86,7 @@ Nach einem Update den Browser einmal neu laden und in den Einstellungen der Comp
 
 ## Einrichtung
 
-Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **MAG SAJ H2 Storage Connect**. Dieselben Felder gibt es später unter *Konfigurieren*.
+Einstellungen → Geräte & Dienste → *Integration hinzufügen* → **SAJ H2 Storage HEMS**. Dieselben Felder gibt es später unter *Konfigurieren*.
 
 | Feld | Bedeutung | Standard |
 |---|---|---|

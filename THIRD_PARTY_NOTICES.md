@@ -1,6 +1,6 @@
 # Third-party notices
 
-MAG SAJ H2 Storage Connect is published under the [MIT License](LICENSE). It contains or is derived from the works below. Their notices must stay with every copy.
+SAJ H2 Storage HEMS is published under the [MIT License](LICENSE). It contains or is derived from the works below. Their notices must stay with every copy.
 
 ## home-assistant-ampere-storage-pro-modbus (dboeni)
 

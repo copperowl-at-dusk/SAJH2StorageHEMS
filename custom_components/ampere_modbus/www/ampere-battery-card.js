@@ -1,6 +1,6 @@
 /*
  * Ampere Battery Card – health status of the battery storage
- * Part of MAG SAJ H2 Storage Connect. No third-party libraries.
+ * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
  *   type: custom:ampere-battery-card

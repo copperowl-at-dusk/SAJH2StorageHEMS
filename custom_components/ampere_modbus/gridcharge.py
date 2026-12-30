@@ -44,7 +44,7 @@ from .const import (
     DOMAIN,
 )
 from .activity import SRC_GRID, activity_for
-from .gridcharge_plan import PlanInput, PlanResult, plan, slots_from_entries, write_window
+from .gridcharge_plan import PlanInput, PlanResult, auto_target, plan, slots_from_entries, write_window
 from .i18n import language_of, msg, render, render_all, t, tagged
 
 _LOGGER = logging.getLogger(__name__)
@@ -80,6 +80,7 @@ SETTINGS_DEFAULTS: dict[str, Any] = {
     "reserve_hours": 12.0,   # h after raising the reserve until it should be reached
     "reserve_max_price": 0.0,  # ct/kWh, 0 = no cap for reserve charging
     "hold": True,           # predictive: hold the charge in cheap intervals if it pays off
+    "target_auto": False,   # predictive: target = lowest state of charge that covers the forecast (target_soc = maximum)
 }
 BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold")
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
@@ -100,6 +101,7 @@ HOLD_PCT = 1                  # % – power of a holding window: the house runs 
 # Release reasons (internal log texts) → codes for the activity log.
 RELEASE_CODES = {"no charge block active": "plan", "error while setting": "error", "override": "override",
                  "control off": "off", "Home Assistant stopping": "stop", "integration unloading": "unload"}
+
 
 
 class _Refused(RuntimeError):
@@ -129,6 +131,7 @@ class GridChargeController:
         self.entry = entry
         self.hub = hub
         self.settings: dict[str, Any] = dict(SETTINGS_DEFAULTS)
+        self.auto_target: Optional[float] = None   # automatic target state of charge (predictive)
         self._store = Store(hass, 1, f"{DOMAIN}.gridcharge.{entry.entry_id}")
         self._saved: Optional[dict[str, int]] = None   # values before our change
         self._applied: Optional[tuple[str, str, int]] = None   # written window (start, end, %)
@@ -214,7 +217,16 @@ class GridChargeController:
         r = self.result
         return {"need_kwh": round(r.need_kwh, 2), "grid_kwh": round(r.grid_kwh, 2),
                 "price": r.current_price, "avg_price": r.avg_price, "threshold": r.threshold,
-                "mode": self.settings["mode"], "target_soc": self.settings["target_soc"], "soc": self._soc()}
+                "mode": self.settings["mode"], "target_soc": self.target_effective(), "soc": self._soc()}
+
+    def _auto_on(self) -> bool:
+        """True while the target is set automatically (needs predictive charging)."""
+        return bool(self.settings.get("target_auto") and self.settings.get("predictive") and self.settings["mode"] != "off")
+
+    def target_effective(self) -> float:
+        """Target state of charge in use: the automatic one, else the set one."""
+        auto = getattr(self, "auto_target", None)
+        return float(auto) if auto is not None and self._auto_on() else float(self.settings["target_soc"])
 
     def _predictive_input(self) -> dict[str, Any]:
         """Inputs of predictive charging: profile, discharge floor, absence and PV forecast.
@@ -386,7 +398,7 @@ class GridChargeController:
             if not math.isfinite(fv):
                 raise tagged(ValueError, self.lang, "value_not_finite", name=key)
             value = max(lo, min(hi, fv))
-        if key in ("predictive", "reserve_charge", "hold"):
+        if key in ("predictive", "reserve_charge", "hold", "target_auto"):
             value = bool(value)
         if key == "mode" and value == "off":
             # Switching off must take effect at once, also during an error pause.
@@ -548,15 +560,21 @@ class GridChargeController:
         now = dt_util.now()
         await self._async_refresh_prices(now)
         s = self.settings
-        # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
-        self.result = await self.hass.async_add_executor_job(plan, PlanInput(
+        kw = dict(
             now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
             capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
             charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
             min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
             pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
             **self._predictive_input(), **self._reserve_input(now),
-        ))
+        )
+        # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
+        if self._auto_on() and kw.get("predictive"):
+            self.auto_target = await self.hass.async_add_executor_job(auto_target, kw)
+            kw["target_soc"] = self.auto_target
+        else:
+            self.auto_target = None
+        self.result = await self.hass.async_add_executor_job(plan, PlanInput(**kw))
         await self._async_apply(now)
         try:
             self._log_problem()
@@ -583,7 +601,7 @@ class GridChargeController:
         elif kind == "hold":
             if not (self.settings.get("hold") and self.settings.get("predictive")):
                 return False
-        elif soc is not None and soc >= float(self.settings["target_soc"]) and not self.result.current_block:
+        elif soc is not None and soc >= self.target_effective() and not self.result.current_block:
             return False         # a price window ends at the target
         return bool(self._applied and self._applied_until and now < self._applied_until
                     and self.result.status not in ("off", "full", "no_data"))
@@ -831,6 +849,8 @@ class GridChargeController:
             "grid_kwh": r.grid_kwh,
             "est_cost_eur": r.est_cost_eur,
             "target_soc": self.settings["target_soc"],
+            "target_auto": bool(self.settings.get("target_auto")),
+            "target_auto_soc": getattr(self, "auto_target", None),
             "target_eff": r.target_eff,
             "soc": self._soc(),
             "capacity_kwh": self.capacity_kwh(),

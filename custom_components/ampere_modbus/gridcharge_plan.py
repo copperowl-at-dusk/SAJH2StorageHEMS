@@ -124,6 +124,7 @@ class PlanResult:
     soc_forecast_base: list = field(default_factory=list)  # [(time, soc %)] without grid charging
     empty_at: Optional[datetime] = None  # without grid charging the battery would be empty here
     shortfall_kwh: float = 0.0           # house energy the battery could not cover (forecast)
+    shortfall_after_kwh: Optional[float] = None   # the same with the planned grid charging
     reserve_need_kwh: float = 0.0        # energy missing up to the reserve
     reserve_slots: list[PriceSlot] = field(default_factory=list)   # intervals charged for the reserve
     reserve_until: Optional[datetime] = None
@@ -452,6 +453,7 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
     res.soc_forecast = list(zip(after.times, after.soc))
     res.empty_at = base.first_empty
     res.shortfall_kwh = round(sum(base.unserved), 2)
+    res.shortfall_after_kwh = round(sum(after.unserved), 2)
     res.target_eff = float(inp.target_soc)
     # Battery-side energy per interval → grid energy and cost.
     chosen, energy, cost = [], 0.0, 0.0
@@ -524,3 +526,38 @@ def write_window(block: tuple[datetime, datetime], now: datetime) -> tuple[str, 
     # 24:00 is not a valid inverter time; use 23:59 instead.
     end_text = "23:59" if end >= day_end else f"{end:%H:%M}"
     return f"{start:%H:%M}", end_text
+
+
+def auto_target(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) -> float:
+    """Lowest target state of charge (in ``step`` %) that covers the forecast as well as the maximum.
+
+    The set target is the maximum. Charging above the lowest such target only adds grid energy that the
+    forecast does not need (PV refills the battery, or no cheaper window follows). The search starts at the
+    discharge floor + one step and never below the current state of charge (a target below it plans no
+    charging and says nothing about coverage). Binary search, a few plan runs.
+    """
+    hi = float(kw["target_soc"])
+    floor = float(kw.get("discharge_floor", 10.0))
+    soc = kw.get("soc")
+    # Strictly above the current state of charge: at or below it the plan charges nothing.
+    lo = max(10.0, math.ceil((floor + step) / step) * step,
+             (math.floor(float(soc) / step) + 1) * step if soc is not None else 0.0)
+    if lo >= hi:
+        return hi
+    steps = [lo + i * step for i in range(int((hi - lo) // step) + 1)]
+    if steps[-1] < hi:
+        steps.append(hi)
+
+    def short(t: float) -> float:
+        r = plan(PlanInput(**{**kw, "target_soc": t}))
+        return r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
+
+    best = short(hi) + tol_kwh          # coverage of the maximum
+    a, b = 0, len(steps) - 1            # steps[b] is known to reach it
+    while a < b:
+        m = (a + b) // 2
+        if short(steps[m]) <= best:
+            b = m
+        else:
+            a = m + 1
+    return steps[b]

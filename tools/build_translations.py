@@ -287,6 +287,8 @@ SWITCHES = {
     "gridcharge_predictive": ("Grid charging predictive", "Netzladen vorausschauend", "电网充电预测模式", "系統充電の予測モード"),
     "gridcharge_reserve_charge": ("Grid charging fill reserve", "Netzladen Reserve füllen", "电网充电补足备用电量", "系統充電で予備容量を充電"),
     "gridcharge_hold": ("Grid charging hold in cheap hours", "Netzladen Halten in Billigphasen", "低价时段保持电量", "安い時間帯に充電量を保持"),
+    "gridcharge_target_auto": ("Grid charging target automatic", "Netzladen Ziel-Ladezustand automatisch", "电网充电目标自动", "系統充電の目標を自動設定"),
+    "backup_mode_active": ("Backup mode", "Backup-Modus", "备用模式", "バックアップモード"),
     "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
@@ -312,6 +314,7 @@ NUMBERS = {
     "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),
     "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い凪のしきい値"),
+    "backup_mode_soc": ("Backup mode reserve", "Reserve im Backup-Modus", "备用模式备用电量", "バックアップモードの予備容量"),
     "backup_reserve_manual_soc": ("Backup reserve manual", "Backup-Reserve manuell", "手动备用电量", "バックアップ残量（手動）"),
 }
 BUTTONS = {

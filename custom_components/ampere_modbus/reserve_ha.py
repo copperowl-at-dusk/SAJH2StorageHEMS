@@ -33,6 +33,7 @@ from .reserve import DailyLoadLearner, backup_kwh, forecast_points, need_kwh, re
 
 DEFAULT_THRESHOLD = 50.0   # % dark-doldrums probability
 MANUAL_MIN, MANUAL_MAX = 5.0, 95.0      # % range of the manual reserve (0x3644)
+BACKUP_MIN = 10.0                       # % lowest reserve in backup mode (0x3651)
 REWRITE_EVERY = timedelta(minutes=10)   # first rewrite after another system changed a confirmed value
 REWRITE_MAX = timedelta(hours=6)        # the interval doubles with every further change, up to this
 RETRY_FIRST = timedelta(minutes=5)      # first retry after a failed write; doubles up to RETRY_MAX
@@ -78,6 +79,10 @@ class ReserveModel:
         self._island_since: Optional[datetime] = None
         self._last_status: Optional[int] = None
         self._mismatch_logged: Optional[float] = None   # target value whose mismatch was logged
+        # Backup mode: on = the integration set app mode 2 (Backup) with backup_soc in 0x3651.
+        self.backup_on = False
+        self.backup_soc: Optional[float] = None
+        self.backup_prev_mode: Optional[int] = None    # app mode to go back to when backup is switched off
 
     async def async_setup(self) -> None:
         """Load learned daily loads and the threshold."""
@@ -87,6 +92,11 @@ class ReserveModel:
         soc = _num(stored.get("manual_soc"))
         # Stored values are checked again (a damaged or edited store must not bypass the limits).
         self.manual_soc = soc if soc is not None and MANUAL_MIN <= soc <= MANUAL_MAX else None
+        self.backup_on = bool(stored.get("backup_on", False))
+        bsoc = _num(stored.get("backup_soc"))
+        self.backup_soc = bsoc if bsoc is not None and BACKUP_MIN <= bsoc <= 100 else None
+        prev = stored.get("backup_prev_mode")
+        self.backup_prev_mode = prev if prev in (0, 1, 3) else None
         thr = _num(stored.get("threshold"))
         self.threshold = thr if thr is not None and 0 <= thr <= 100 else DEFAULT_THRESHOLD
         # Watch every poll here (not through a sensor, which might be disabled).
@@ -96,7 +106,8 @@ class ReserveModel:
     def _data(self) -> dict[str, Any]:
         """Stored state."""
         return {"learner": self.learner.to_store(), "threshold": self.threshold,
-                "manual": self.manual, "manual_soc": self.manual_soc}
+                "manual": self.manual, "manual_soc": self.manual_soc, "backup_on": self.backup_on,
+                "backup_soc": self.backup_soc, "backup_prev_mode": self.backup_prev_mode}
 
     async def async_unload(self) -> None:
         """Stop watching and save at once (a reload reads the store right away)."""
@@ -136,6 +147,46 @@ class ReserveModel:
         self._notify()
         if self.manual:
             await self.async_apply(raise_errors=True)
+
+    async def async_set_backup(self, on: bool) -> None:
+        """Switch the backup mode on (0x3651 = backup_soc, app mode 2) or off (app mode back to the one before).
+
+        While a grid-charging window runs (time mode), only the mode it restores afterwards is changed.
+        """
+        d = self.hub.data or {}
+        mode = d.get("app_mode")
+        gc = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("gridcharge")
+        saved = getattr(gc, "_saved", None) if gc is not None else None
+        if on:
+            if self.backup_soc is None:
+                cur = _num(d.get("backup_reserve_soc"))
+                self.backup_soc = cur if cur is not None and BACKUP_MIN <= cur <= 100 else 80.0
+            before = saved.get("app_mode") if saved else mode
+            if before is not None and int(before) in (0, 1, 3):
+                self.backup_prev_mode = int(before)
+            await self.hub.async_write_value("backup_reserve_soc", self.backup_soc)
+            want = 2
+        else:
+            want = self.backup_prev_mode if self.backup_prev_mode in (0, 1, 3) else 0
+        if saved:
+            saved["app_mode"] = want
+        elif mode is None or int(mode) != want:
+            await self.hub.async_write_value("app_mode", want)
+        self.backup_on = on
+        self._log("backup_mode_on" if on else "backup_mode_off", soc=self.backup_soc, mode=want)
+        self._save()
+        self._notify()
+
+    async def async_set_backup_soc(self, value: float) -> None:
+        """Reserve in backup mode (0x3651); written at once while the backup mode is on."""
+        fv = float(value)
+        if not math.isfinite(fv):
+            raise ha_error(tagged(ValueError, language_of(self.hass), "value_not_finite", name="backup_soc"))
+        self.backup_soc = float(round(max(BACKUP_MIN, min(100.0, fv))))
+        if self.backup_on:
+            await self.hub.async_write_value("backup_reserve_soc", self.backup_soc)
+        self._save()
+        self._notify()
 
     def _reset_backoff(self) -> None:
         """A new choice by the user: forget failures and fights of the old target."""
@@ -311,6 +362,21 @@ class ReserveModel:
         else:
             self._mismatch_logged = None
 
+    def _check_row(self, key: str, actual: Optional[float], d: dict[str, Any],
+                   read_at: Optional[datetime]) -> tuple[str, Optional[str]]:
+        """Status of a limit that is only read: ok, stale (read too long ago) or warn (does not fit the others)."""
+        if read_at is not None and dt_util.utcnow() - read_at > timedelta(minutes=15):
+            return "stale", None
+        ongrid = _num(d.get("ongrid_discharge_depth"))
+        if key == "offgrid_discharge_depth" and actual is not None and ongrid is not None and actual > ongrid:
+            return "warn", "island_above"
+        if key == "charge_upper_limit" and actual is not None:
+            gc = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("gridcharge")
+            tgt = gc.target_effective() if gc is not None and hasattr(gc, "target_effective") else None
+            if tgt is not None and actual < tgt:
+                return "warn", "upper_below_target"
+        return "ok", None
+
     def hub_pending(self, key: str) -> bool:
         """True while the hub writes this register (from any entity or controller)."""
         fn = getattr(self.hub, "write_pending", None)
@@ -349,7 +415,9 @@ class ReserveModel:
             actual = _num(d.get(key))
             own = key == "ongrid_discharge_depth" and self.manual
             target = self.manual_soc if own else None
-            written = None if own else writes.get(key)
+            if key == "backup_reserve_soc" and self.backup_on and self.backup_soc is not None:
+                target = self.backup_soc
+            written = None if own or target is not None else writes.get(key)
             if written is not None:
                 # Written through the integration (entity, service or strategy): compare with that value.
                 target = _num(written[1])
@@ -368,6 +436,10 @@ class ReserveModel:
                 row["confirmed"] = written[0].isoformat()
             if state == "read" and read_at:
                 row["read_at"] = read_at.isoformat()
+            if state == "read":
+                row["check"], hint = self._check_row(key, actual, d, read_at)
+                if hint:
+                    row["hint"] = hint
             if state == "mismatch":
                 # "Changed by another system" only if the inverter had confirmed exactly this target before.
                 row["reason"] = ("changed" if written is not None else
@@ -475,6 +547,8 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "manual_kwh": backup_kwh(self.model.manual_soc, s["offgrid"], s["capacity"]) if self.model.manual_soc is not None else None,
             "manual_error": self.model.manual_error,
             "manual_written": self.model.manual_written.isoformat() if self.model.manual_written else None,
+            "backup_mode_on": self.model.backup_on,
+            "backup_mode_soc": self.model.backup_soc,
             "write_allowed": bool(getattr(self.model.hub, "write_enabled", False)),
             "feedback": self.model.feedback(),
         }
@@ -645,3 +719,71 @@ class BackupEnergySensor(CoordinatorEntity, SensorEntity):
     def native_value(self) -> Optional[float]:
         """Available backup energy in kWh."""
         return self.model.feedback()["available_kwh"]
+
+
+class BackupModeSwitch(SwitchEntity):
+    """On: app mode Backup with the reserve 0x3651. Off: back to the app mode before."""
+
+    _attr_should_poll = False
+    _attr_icon = "mdi:home-battery"
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_mode_active"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the reserve model."""
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_mode_active"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state whenever the model changes."""
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        """True while the integration keeps the backup mode."""
+        return self.model.backup_on
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Backup mode with the chosen reserve."""
+        await async_check_user(self)
+        await self.model.async_set_backup(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Back to the app mode before."""
+        await async_check_user(self)
+        await self.model.async_set_backup(False)
+
+
+class BackupModeSocNumber(NumberEntity):
+    """Reserve in backup mode in % (0x3651), written while the backup mode is on."""
+
+    _attr_should_poll = False
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = BACKUP_MIN
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_mode = NumberMode.SLIDER
+    _attr_icon = "mdi:battery-heart"
+    _attr_has_entity_name = True
+    _attr_translation_key = "backup_mode_soc"
+
+    def __init__(self, model: ReserveModel, entry_id: str, platform_name: str, device_info: dict[str, Any]) -> None:
+        """Bind to the reserve model."""
+        self.model = model
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_backup_mode_soc"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self) -> None:
+        """Write the state whenever the model changes."""
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Optional[float]:
+        """Chosen reserve, else the value read from the inverter."""
+        return self.model.backup_soc if self.model.backup_soc is not None else _num((self.model.hub.data or {}).get("backup_reserve_soc"))
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Store (and write while the backup mode is on)."""
+        await async_check_user(self)
+        await self.model.async_set_backup_soc(value)

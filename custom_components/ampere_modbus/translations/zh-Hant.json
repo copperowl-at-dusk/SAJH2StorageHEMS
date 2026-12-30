@@ -431,6 +431,12 @@
       "gridcharge_hold": {
         "name": "低价时段保持电量"
       },
+      "gridcharge_target_auto": {
+        "name": "电网充电目标自动"
+      },
+      "backup_mode_active": {
+        "name": "备用模式"
+      },
       "backup_reserve_auto": {
         "name": "备用电量自动"
       }
@@ -578,6 +584,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "无风无光阈值"
+      },
+      "backup_mode_soc": {
+        "name": "备用模式备用电量"
       },
       "backup_reserve_manual_soc": {
         "name": "手动备用电量"

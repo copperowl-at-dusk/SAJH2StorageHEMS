@@ -52,6 +52,7 @@ RESERVE_MIN = timedelta(hours=2)
 # A reached reserve is charged again only once it is this much below (no on/off at the reserve).
 RESERVE_REENGAGE_SOC = 3.0
 
+SIM_MIN_HORIZON = timedelta(hours=36)   # shortest look-ahead of the state-of-charge forecast
 
 @dataclass(frozen=True)
 class PriceSlot:
@@ -422,7 +423,9 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
     now = inp.now
     res.predictive = True
     prices = sorted(future, key=lambda s: s.start)
-    sim = SimInput(now=now, end=prices[-1].end, soc=float(inp.soc), capacity_kwh=float(inp.capacity_kwh),
+    # The forecast looks at least 36 h ahead (PV of the next day), also before tomorrow's prices are known;
+    # grid charging is still planned only in intervals with a known price.
+    sim = SimInput(now=now, end=max(prices[-1].end, now + SIM_MIN_HORIZON), soc=float(inp.soc), capacity_kwh=float(inp.capacity_kwh),
                    floor_soc=float(inp.discharge_floor), target_soc=float(inp.target_soc), profile=inp.profile,
                    efficiency=inp.efficiency, margin=inp.margin, absent=inp.absent, pv_at=inp.pv_at,
                    load_at=inp.load_at)

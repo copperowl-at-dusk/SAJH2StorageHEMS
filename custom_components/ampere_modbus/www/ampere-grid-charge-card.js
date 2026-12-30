@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.3.1";
+const GC_VERSION = "1.3.2";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -47,6 +47,7 @@ const GC_TEXT = {
     b_mode: "Backup-Modus", b_modeOn: "Ein – Betriebsart Backup, der Wechselrichter hält die Reserve", b_modeOff: "Aus – Betriebsart wie vorher", b_soc: "Reserve im Backup-Modus",
     t_auto: "Ziel-Ladezustand automatisch", t_autoOn: "Ein – jetzt {v} aus der Prognose von Erzeugung und Verbrauch", t_autoWait: "Ein – wird beim nächsten Planungslauf berechnet", t_autoOff: "Aus – fester Ziel-Ladezustand", t_max: "Ziel-Ladezustand höchstens",
     tgt_auto: "Ziel automatisch {v} %", tgt_max: "höchstens {v} %", 
+    pv_reserved: "reservierte PV-Speicherung", 
     fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
     fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_not_written: "noch nicht geschrieben", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
     fb_r_upper: "Ladegrenze", fb_r_backup: "Reserve im Backup-Modus", fb_foot: "Zuletzt gelesen {t} · Grenzen alle 5 min, Netzzustand bei jeder Abfrage",
@@ -90,6 +91,7 @@ const GC_TEXT = {
     b_mode: "Backup mode", b_modeOn: "On – app mode Backup, the inverter keeps the reserve", b_modeOff: "Off – app mode as before", b_soc: "Reserve in backup mode",
     t_auto: "Target state of charge automatic", t_autoOn: "On – now {v} from the forecast of generation and consumption", t_autoWait: "On – calculated at the next planning run", t_autoOff: "Off – fixed target state of charge", t_max: "Target state of charge at most",
     tgt_auto: "automatic target {v} %", tgt_max: "at most {v} %", 
+    pv_reserved: "reserved for PV storage", 
     fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
     fb_mismatch: "differs", fb_changed: "changed by another system", fb_not_written: "not written yet", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
     fb_r_upper: "Charge limit", fb_r_backup: "Reserve in backup mode", fb_foot: "Last read {t} · limits every 5 min, grid state at every poll",
@@ -133,6 +135,7 @@ const GC_TEXT = {
     b_mode: "备用模式", b_modeOn: "开——运行模式为备用，逆变器保持备用电量", b_modeOff: "关——运行模式恢复为之前", b_soc: "备用模式备用电量",
     t_auto: "目标荷电状态自动", t_autoOn: "开——当前 {v}，来自发电和用电预测", t_autoWait: "开——在下次规划时计算", t_autoOff: "关——固定目标荷电状态", t_max: "目标荷电状态上限",
     tgt_auto: "自动目标 {v} %", tgt_max: "上限 {v} %", 
+    pv_reserved: "预留给光伏储能", 
     fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
     fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_not_written: "尚未写入", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
     fb_r_upper: "充电上限", fb_r_backup: "备用模式下的备用电量", fb_foot: "最近读取 {t} · 限值每 5 分钟，电网状态每次轮询",
@@ -176,6 +179,7 @@ const GC_TEXT = {
     b_mode: "バックアップモード", b_modeOn: "オン – 運転モードはバックアップ、インバーターが予備容量を保持", b_modeOff: "オフ – 運転モードは元に戻る", b_soc: "バックアップモードの予備容量",
     t_auto: "目標充電率を自動設定", t_autoOn: "オン – 発電と消費の予測から現在 {v}", t_autoWait: "オン – 次の計画時に計算", t_autoOff: "オフ – 固定の目標充電率", t_max: "目標充電率の上限",
     tgt_auto: "自動目標 {v} %", tgt_max: "上限 {v} %", 
+    pv_reserved: "PV充電用に確保", 
     fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
     fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_not_written: "まだ書き込まれていません", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
     fb_r_upper: "充電上限", fb_r_backup: "バックアップモードの残量", fb_foot: "最終読み取り {t} · 限度は 5 分ごと、系統状態は毎回のポーリング",
@@ -452,28 +456,44 @@ class AmpereGridChargeCard extends HTMLElement {
 
   /** Forecast state of charge (predictive charging): with the plan and without grid charging. */
   _socChart(a, x, t0, t1, W, L, R) {
+    // Own time axis: the forecast can reach beyond the known prices (PV of the next day).
     const conv = (rows) => (rows || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: Number(v) }))
-      .filter((p) => p.t >= t0 && p.t <= t1 && Number.isFinite(p.v));
+      .filter((p) => p.t >= t0 && Number.isFinite(p.v));
     const withPlan = conv(a.soc_forecast), base = conv(a.soc_forecast_base);
     if (!a.predictive_used || withPlan.length < 2) return "";
-    const H = 70, T = 14, B = 4;
+    const e1 = Math.max(t1, withPlan[withPlan.length - 1].t, base.length ? base[base.length - 1].t : 0);
+    const xs = (t) => L + (W - L - R) * (t - t0) / Math.max(1, e1 - t0);
+    const H = 84, T = 14, B = 16;
     const y = (v) => T + (H - T - B) * (1 - v / 100);
-    const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+    const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${xs(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
     const empty = a.empty_at ? new Date(a.empty_at).getTime() : null;
-    const mark = empty && empty >= t0 && empty <= t1
-      ? `<line class="empty" x1="${x(empty)}" x2="${x(empty)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(empty) + 3}" y="${T + 9}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
-    // Automatic target (dashed) and the set maximum (dotted), so the chosen level is visible in the forecast.
+    const mark = empty && empty >= t0 && empty <= e1
+      ? `<line class="empty" x1="${xs(empty)}" x2="${xs(empty)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${xs(empty) + 3}" y="${T + 9}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
+    // Time ticks every 6 h (local), day name at midnight.
+    const ticks = [];
+    const d = new Date(t0); d.setMinutes(0, 0, 0); d.setHours(Math.ceil(d.getHours() / 6) * 6);
+    for (; d.getTime() <= e1; d.setHours(d.getHours() + 6)) {
+      const tx = xs(d.getTime());
+      const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
+      ticks.push(`<line class="grid" x1="${tx}" x2="${tx}" y1="${T}" y2="${H - B}"/><text class="tick" x="${tx}" y="${H - 3}" text-anchor="middle">${gcEsc(lbl)}</text>`);
+    }
+    // Automatic target (dashed), set maximum (dotted) and the band up to the battery maximum
+    // (charge limit 0x3646, else 100 %) that is kept free for PV.
     const auto = a.target_auto && a.target_auto_soc != null ? Number(a.target_auto_soc) : null;
+    const upRow = (this._hass.states[a.entities?.backup]?.attributes?.feedback?.rows || []).find((r) => r.key === "charge_upper_limit");
+    const top = Number.isFinite(Number(upRow?.actual)) ? Number(upRow.actual) : 100;
     const line = (v, cls, lbl) => `<line class="${cls}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${W - R - 3}" y="${(y(v) - 3).toFixed(1)}" text-anchor="end">${gcEsc(lbl)}</text>`;
+    const band = auto != null && top > auto ? `<rect class="pvres" x="${L}" y="${y(top).toFixed(1)}" width="${W - L - R}" height="${(y(auto) - y(top)).toFixed(1)}"/>` : "";
     const tgt = auto == null ? "" : line(auto, "tgt", this._t("tgt_auto", { v: this._num(auto, 0) }))
       + (Number(a.target_soc) > auto ? line(Number(a.target_soc), "tgtmax", this._t("tgt_max", { v: this._num(a.target_soc, 0) })) : "");
-    const tgtLeg = auto == null ? "" : `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>`;
+    const leg = auto == null ? "" : `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>`
+      + (band ? `<span><i class="sw pvsw"></i>${gcEsc(this._t("pv_reserved"))}</span>` : "");
     return `<svg class="socfc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("soc_fc"))}">
-      <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>
+      <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>${band}${ticks.join("")}
       <text class="tick" x="${L - 5}" y="${y(100) + 4}" text-anchor="end">100</text><text class="tick" x="${L - 5}" y="${y(0)}" text-anchor="end">0</text>
       <text class="tick" x="${L + 3}" y="${T - 4}">${gcEsc(this._t("soc_fc"))} %</text>
       <path class="soc base" d="${path(base)}"/><path class="soc plan" d="${path(withPlan)}"/>${mark}${tgt}</svg>
-      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span>${tgtLeg}</div>`;
+      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span>${leg}</div>`;
   }
 
   // ------------------------------------------------------------------ reserve & dark doldrums
@@ -947,6 +967,9 @@ class AmpereGridChargeCard extends HTMLElement {
       .fbwarn { color: var(--warning-color, #b26a00); font-weight: 600; }
       .socfc .tgt { stroke: var(--success-color, #2e7d32); stroke-width: 1.5; stroke-dasharray: 5 3; }
       .socfc .tgtmax { stroke: var(--secondary-text-color); stroke-width: 1; stroke-dasharray: 1 3; }
+      .socfc .pvres { fill: #e9d8b4; opacity: .55; }
+      .socfc .grid { stroke: var(--divider-color, rgba(127,127,127,.25)); stroke-width: .5; }
+      .sw.pvsw { background: #e9d8b4; }
       .sw.tgtsw { background: none; border-top: 2px dashed var(--success-color, #2e7d32); height: 0; }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .srow { padding: 6px 0; }

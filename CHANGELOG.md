@@ -2,6 +2,13 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.2.1 – state-of-charge forecast over the next day, PV reserve band
+
+- **Forecast horizon:** the state-of-charge forecast of predictive charging now looks at least 36 h ahead, also before the prices of the next day are known (Tibber publishes them around 13:00). Before, it ended with the last known price, so the PV of the next day was missing. Grid charging is still planned only in intervals with a known price. The automatic target uses the same horizon.
+- **Chart:** the state-of-charge forecast has its own time axis (6-hour ticks, day names), so it is no longer cut at the end of the price chart.
+- **PV reserve band:** with the automatic target on, the area between the automatic target and the battery maximum (charge limit 0x3646, else 100 %) is shaded beige, legend "reserved for PV storage".
+- Test: forecast reaches the next day and rises with PV.
+
 ## 3.2.0 – status for every limit, backup mode switch, automatic target state of charge
 
 - **Inverter feedback (grid-charge card):** every SOC limit now has a status icon. Limits that are only read show a green ✓ with the read time when they are fresh and fit the other limits; a yellow ⚠ when they were read more than 15 min ago, when the off-grid limit is above the on-grid discharge limit, or when the charge limit is below the target state of charge (the reason is shown below the table and read out by screen readers); a red ✗ when they cannot be read.

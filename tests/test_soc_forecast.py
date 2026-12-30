@@ -137,6 +137,16 @@ class PredictivePlanTests(unittest.TestCase):
         if t > 35.0:
             self.assertGreater(short(t - 5), short(95.0) + 0.05)    # one step lower is worse
 
+    def test_forecast_reaches_next_day_pv(self):
+        """The forecast looks 36 h ahead even when prices end tonight, and PV of the next day raises the SOC."""
+        prof = sf.Profile(load=[0.4] * 24, pv=[0.0] * 8 + [3.0] * 8 + [0.0] * 8, days=7)
+        r = gp.plan(self.inp(profile=prof, soc=50.0, target_soc=90.0))
+        times = [t for t, _ in r.soc_forecast_base]
+        self.assertGreaterEqual((times[-1] - NOW).total_seconds() / 3600, 35.5)
+        socs = [v for _, v in r.soc_forecast_base]
+        low = min(socs)
+        self.assertGreater(max(socs[socs.index(low):]), low + 10)
+
     def test_auto_target_floor_above_max(self):
         """A maximum at or below floor + 5 % is used as it is."""
         kw = dict(now=NOW, slots=night_cheap(), mode="auto", soc=30.0, capacity_kwh=20.0, target_soc=20.0,

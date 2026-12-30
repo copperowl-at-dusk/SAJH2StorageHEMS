@@ -16,6 +16,9 @@ def _model(data, writes=None, manual=False):
     m = ReserveModel.__new__(ReserveModel)
     m.hub = SimpleNamespace(data=data, config_read_at=READ_AT, confirmed_writes=writes or {},
                             write_pending=lambda key: False)
+    m.hass = SimpleNamespace(data={})
+    m.entry = SimpleNamespace(entry_id="E1")
+    m.backup_on, m.backup_soc, m.backup_prev_mode = False, None, None
     m.manual, m.manual_soc, m.manual_written, m.manual_error = manual, 25.0, WRITTEN if manual else None, None
     m._writing = m._dirty = False
     m._confirmed_soc = None
@@ -43,6 +46,23 @@ class FeedbackRows(unittest.TestCase):
     def test_changed_after_write_is_mismatch(self):
         r = self.rows(writes={"charge_upper_limit": (WRITTEN, 90)})["charge_upper_limit"]
         self.assertEqual((r["state"], r["reason"]), ("mismatch", "changed"))
+
+    def test_read_rows_get_a_check(self):
+        rows = self.rows()
+        for k in ("offgrid_discharge_depth", "charge_upper_limit", "backup_reserve_soc"):
+            self.assertIn(rows[k]["check"], ("ok", "stale"))
+
+    def test_island_above_ongrid_warns(self):
+        m = _model({**self.DATA, "offgrid_discharge_depth": 30})
+        r = {x["key"]: x for x in m.feedback()["rows"]}["offgrid_discharge_depth"]
+        if r["check"] != "stale":
+            self.assertEqual((r["check"], r["hint"]), ("warn", "island_above"))
+
+    def test_backup_mode_has_target(self):
+        m = _model(dict(self.DATA))
+        m.backup_on, m.backup_soc = True, 80.0
+        r = {x["key"]: x for x in m.feedback()["rows"]}["backup_reserve_soc"]
+        self.assertEqual((r["target"], r["state"]), (80.0, "ok"))
 
     def test_manual_reserve_unchanged(self):
         r = self.rows(manual=True)["ongrid_discharge_depth"]

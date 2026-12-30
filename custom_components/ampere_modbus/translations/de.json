@@ -431,6 +431,12 @@
       "gridcharge_hold": {
         "name": "Netzladen Halten in Billigphasen"
       },
+      "gridcharge_target_auto": {
+        "name": "Netzladen Ziel-Ladezustand automatisch"
+      },
+      "backup_mode_active": {
+        "name": "Backup-Modus"
+      },
       "backup_reserve_auto": {
         "name": "Backup-Reserve automatisch"
       }
@@ -578,6 +584,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "Dunkelflaute-Schwelle"
+      },
+      "backup_mode_soc": {
+        "name": "Reserve im Backup-Modus"
       },
       "backup_reserve_manual_soc": {
         "name": "Backup-Reserve manuell"

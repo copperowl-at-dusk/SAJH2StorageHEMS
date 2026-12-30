@@ -165,7 +165,7 @@ class GridChargeFlagSwitch(_Base, SwitchEntity):
 
 
 # Boolean settings shown as switches: key, icon.
-FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"))
+FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"), ("target_auto", "mdi:target"))
 
 
 class GridChargeNumber(_Base, NumberEntity):
@@ -241,7 +241,9 @@ class GridChargePlanSensor(_Base, SensorEntity):
                                      ("pv_forecast", "sensor", "forecast_pv"),
                                      ("df_threshold", "number", "dunkelflaute_threshold"),
                                      ("reserve_auto", "switch", "backup_reserve_auto"),
-                                     ("reserve_soc", "number", "backup_reserve_manual_soc")):
+                                     ("reserve_soc", "number", "backup_reserve_manual_soc"),
+                                     ("backup_mode", "switch", "backup_mode_active"),
+                                     ("backup_mode_soc", "number", "backup_mode_soc")):
                 eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_{uid}")
                 if eid:
                     ids[key] = eid

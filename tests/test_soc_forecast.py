@@ -123,6 +123,26 @@ class PredictivePlanTests(unittest.TestCase):
         d.update(kw)
         return gp.PlanInput(**d)
 
+    def test_auto_target_is_lowest_that_covers(self):
+        """Automatic target: no shortfall with it, a shortfall one step lower; never above the maximum."""
+        kw = dict(now=NOW, slots=night_cheap(), mode="auto", soc=30.0, capacity_kwh=20.0, target_soc=95.0,
+                  charge_kw=3.0, min_spread=5.0, efficiency=0.9, predictive=True, profile=flat(),
+                  discharge_floor=10.0, margin=0.1)
+        t = gp.auto_target(kw)
+        def short(x):
+            r = gp.plan(gp.PlanInput(**{**kw, "target_soc": x}))
+            return r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
+        self.assertTrue(35.0 <= t <= 95.0)
+        self.assertLessEqual(short(t), short(95.0) + 0.05)          # as good as the maximum
+        if t > 35.0:
+            self.assertGreater(short(t - 5), short(95.0) + 0.05)    # one step lower is worse
+
+    def test_auto_target_floor_above_max(self):
+        """A maximum at or below floor + 5 % is used as it is."""
+        kw = dict(now=NOW, slots=night_cheap(), mode="auto", soc=30.0, capacity_kwh=20.0, target_soc=20.0,
+                  charge_kw=3.0, min_spread=5.0, efficiency=0.9, predictive=True, profile=flat(), discharge_floor=20.0)
+        self.assertEqual(gp.auto_target(kw), 20.0)
+
     def test_charges_cheap_night_when_battery_would_run_empty(self):
         """Battery empty at 22:xx → charge 02:00–05:00 at 15 ct (replaces 30 ct later)."""
         r = gp.plan(self.inp())

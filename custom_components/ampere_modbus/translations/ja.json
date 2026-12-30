@@ -431,6 +431,12 @@
       "gridcharge_hold": {
         "name": "安い時間帯に充電量を保持"
       },
+      "gridcharge_target_auto": {
+        "name": "系統充電の目標を自動設定"
+      },
+      "backup_mode_active": {
+        "name": "バックアップモード"
+      },
       "backup_reserve_auto": {
         "name": "バックアップ残量の自動設定"
       }
@@ -578,6 +584,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "暗い凪のしきい値"
+      },
+      "backup_mode_soc": {
+        "name": "バックアップモードの予備容量"
       },
       "backup_reserve_manual_soc": {
         "name": "バックアップ残量（手動）"

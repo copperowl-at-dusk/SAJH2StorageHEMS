@@ -22,6 +22,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         async_add_entities([ShiftActiveSwitch(sc, entry.entry_id, name, device_info)])
     reserve = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("reserve")
     if reserve is not None:
-        from .reserve_ha import BackupReserveAutoSwitch
-        async_add_entities([BackupReserveAutoSwitch(reserve, entry.entry_id, name, device_info)])
+        from .reserve_ha import BackupModeSwitch, BackupReserveAutoSwitch
+        async_add_entities([BackupReserveAutoSwitch(reserve, entry.entry_id, name, device_info),
+                            BackupModeSwitch(reserve, entry.entry_id, name, device_info)])
     return True

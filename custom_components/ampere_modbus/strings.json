@@ -431,6 +431,12 @@
       "gridcharge_hold": {
         "name": "Grid charging hold in cheap hours"
       },
+      "gridcharge_target_auto": {
+        "name": "Grid charging target automatic"
+      },
+      "backup_mode_active": {
+        "name": "Backup mode"
+      },
       "backup_reserve_auto": {
         "name": "Backup reserve automatic"
       }
@@ -578,6 +584,9 @@
       },
       "dunkelflaute_threshold": {
         "name": "Dark-doldrums threshold"
+      },
+      "backup_mode_soc": {
+        "name": "Backup mode reserve"
       },
       "backup_reserve_manual_soc": {
         "name": "Backup reserve manual"

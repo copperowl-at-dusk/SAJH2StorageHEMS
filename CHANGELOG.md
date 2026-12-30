@@ -2,6 +2,15 @@
 
 All notable changes of MAG SAJ H2 Storage Connect. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.2.0 – status for every limit, backup mode switch, automatic target state of charge
+
+- **Inverter feedback (grid-charge card):** every SOC limit now has a status icon. Limits that are only read show a green ✓ with the read time when they are fresh and fit the other limits; a yellow ⚠ when they were read more than 15 min ago, when the off-grid limit is above the on-grid discharge limit, or when the charge limit is below the target state of charge (the reason is shown below the table and read out by screen readers); a red ✗ when they cannot be read.
+- **Backup mode on/off:** new switch *Backup mode* and number *Backup mode reserve* (0x3651), also in the card. On: writes the reserve and sets app mode 2 (Backup); off: back to the app mode before. While a grid-charging window runs (time mode), only the mode it restores afterwards is changed. Events in the activity log.
+- **Automatic target state of charge:** new switch *Grid charging target automatic* (needs predictive charging). The set target becomes the maximum; each planning run searches the lowest target (5 % steps, above the current state of charge) that covers the forecast of consumption and PV as well as the maximum would. Shown in the card ("now 55 % from the forecast").
+- The automatic target is visible: activity log entry when it changes by 5 % or more ("55 → 70 % (at most 95 %)"), and in the state-of-charge forecast of the grid-charge card as a dashed line, with the set maximum as a dotted line.
+- Planner: `PlanResult.shortfall_after_kwh` (shortfall with the planned charging); `auto_target()` in `gridcharge_plan.py`.
+- Tests: auto target (2), feedback rows (3 more); 179 passed.
+
 ## 3.1.1 – dashboards keep their scroll position
 
 - All cards keep the view steady when they rebuild after an operation or new data: the scroll position (page and scrolling containers), the card height until the new content has settled (1.5 s) and the focus on the control that had it. Before, a card could shrink for a moment (for example while history loads) and the page jumped up.

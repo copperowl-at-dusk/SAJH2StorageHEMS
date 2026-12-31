@@ -31,10 +31,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         async_add_entities([GridChargeNumber(ctl, entry.entry_id, name, device_info, spec) for spec in NUMBERS])
     reserve = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("reserve")
     if reserve is not None:
-        from .reserve_ha import BackupModeSocNumber, BackupReserveManualNumber, DunkelflauteThresholdNumber
+        from .reserve_ha import BackupModeSocNumber, BackupReserveManualNumber, DunkelflauteThresholdNumber, MinSocNumber
         async_add_entities([DunkelflauteThresholdNumber(reserve, entry.entry_id, name, device_info),
                             BackupReserveManualNumber(reserve, entry.entry_id, name, device_info),
-                            BackupModeSocNumber(reserve, entry.entry_id, name, device_info)])
+                            BackupModeSocNumber(reserve, entry.entry_id, name, device_info),
+                            MinSocNumber(reserve, "ongrid_discharge_depth", entry.entry_id, device_info),
+                            MinSocNumber(reserve, "offgrid_discharge_depth", entry.entry_id, device_info)])
     sc = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shift")
     if sc is not None:
         from .shift_ha import NUMBERS as SHIFT_NUMBERS, ShiftNumber

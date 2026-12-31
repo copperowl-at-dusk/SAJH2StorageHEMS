@@ -360,6 +360,8 @@ NUMBERS = {
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),
     "dunkelflaute_threshold": ("Dark-doldrums threshold", "Dunkelflaute-Schwelle", "无风无光阈值", "暗い凪のしきい値"),
     "backup_mode_soc": ("Backup mode reserve", "Reserve im Backup-Modus", "备用模式备用电量", "バックアップモードの予備容量"),
+    "min_soc_ongrid": ("Minimum charge on the grid", "Mindestfüllstand netzgekoppelt", "并网最低电量", "系統連系時の最低残量"),
+    "min_soc_offgrid": ("Minimum charge off-grid", "Mindestfüllstand Inselbetrieb", "离网最低电量", "自立運転時の最低残量"),
     "backup_reserve_manual_soc": ("Backup reserve manual", "Backup-Reserve manuell", "手动备用电量", "バックアップ残量（手動）"),
 }
 BUTTONS = {

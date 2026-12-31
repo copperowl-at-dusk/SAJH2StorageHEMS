@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.4.0";
+const GC_VERSION = "1.5.0";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -53,7 +53,7 @@ const GC_TEXT = {
     fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_not_written: "noch nicht geschrieben", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
     fb_r_upper: "Ladegrenze", fb_r_backup: "Reserve im Backup-Modus", fb_foot: "Zuletzt gelesen {t} · Grenzen alle 5 min, Netzzustand bei jeder Abfrage",
     m0: "Eigenverbrauch", m1: "Zeitsteuerung", m2: "Backup", m3: "Passiv", m14: "Alterungsmodus", r_written: "geschrieben {t}", r_locked: "Schreiben ist in den Optionen ausgeschaltet – der Wert wird erst geschrieben, wenn du es erlaubst.", r_err: "Nicht geschrieben: {e}",
-    r_backup: "Backup-Reserve", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
+    r_backup: "Backup-Reserve", r_min_on: "Mindestfüllstand netzgekoppelt", r_min_off: "Mindestfüllstand Inselbetrieb", r_min_hint: "Die Reserve sinkt nie unter {m} (Mindestfüllstand, einstellbar im Experten-Dashboard).", r_df: "Dunkelflaute", r_need: "Bedarf 12 h", r_max: "max. 48 h",
     r_past: "gemessen", r_future: "Prognose", r_threshold: "Schwelle",
     r_none: "Noch keine Verlaufs- oder Prognosedaten.",
     nav_back: "Früher", nav_fwd: "Später", nav_live: "Jetzt", nav_date: "Datum", nav_hourly: "Stundenwerte aus der Langzeitstatistik (Detailwerte für diesen Zeitraum nicht mehr gespeichert)",
@@ -98,7 +98,7 @@ const GC_TEXT = {
     fb_mismatch: "differs", fb_changed: "changed by another system", fb_not_written: "not written yet", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
     fb_r_upper: "Charge limit", fb_r_backup: "Reserve in backup mode", fb_foot: "Last read {t} · limits every 5 min, grid state at every poll",
     m0: "Self-use", m1: "Time mode", m2: "Backup", m3: "Passive", m14: "Ageing mode", r_written: "written {t}", r_locked: "Writing is off in the options – the value is written once you allow it.", r_err: "Not written: {e}",
-    r_backup: "Backup reserve", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
+    r_backup: "Backup reserve", r_min_on: "Minimum charge on the grid", r_min_off: "Minimum charge off-grid", r_min_hint: "The reserve never goes below {m} (minimum charge, set in the expert dashboard).", r_df: "Dark doldrums", r_need: "Need 12 h", r_max: "max. 48 h",
     r_past: "measured", r_future: "forecast", r_threshold: "Threshold",
     r_none: "No history or forecast data yet.",
     nav_back: "Earlier", nav_fwd: "Later", nav_live: "Now", nav_date: "Date", nav_hourly: "Hourly values from long-term statistics (detailed values for this period are no longer stored)",
@@ -143,7 +143,7 @@ const GC_TEXT = {
     fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_not_written: "尚未写入", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
     fb_r_upper: "充电上限", fb_r_backup: "备用模式下的备用电量", fb_foot: "最近读取 {t} · 限值每 5 分钟，电网状态每次轮询",
     m0: "自发自用", m1: "时段模式", m2: "备用", m3: "被动", m14: "老化模式", r_written: "已写入 {t}", r_locked: "选项中已关闭写入——允许后才会写入该数值。", r_err: "未写入：{e}",
-    r_backup: "备用电量", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
+    r_backup: "备用电量", r_min_on: "并网最低电量", r_min_off: "离网最低电量", r_min_hint: "备用电量绝不低于 {m}（最低电量，可在专家仪表板中设置）。", r_df: "无风无光", r_need: "12 小时需求", r_max: "48 小时最高",
     r_past: "实测", r_future: "预测", r_threshold: "阈值",
     r_none: "尚无历史或预测数据。",
     nav_back: "更早", nav_fwd: "更晚", nav_live: "现在", nav_date: "日期", nav_hourly: "来自长期统计的小时值（该时段的详细数据已不再保存）",
@@ -188,7 +188,7 @@ const GC_TEXT = {
     fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_not_written: "まだ書き込まれていません", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
     fb_r_upper: "充電上限", fb_r_backup: "バックアップモードの残量", fb_foot: "最終読み取り {t} · 限度は 5 分ごと、系統状態は毎回のポーリング",
     m0: "自家消費", m1: "時間モード", m2: "バックアップ", m3: "パッシブ", m14: "劣化モード", r_written: "書き込み {t}", r_locked: "オプションで書き込みがオフです。許可すると書き込まれます。", r_err: "書き込めませんでした：{e}",
-    r_backup: "バックアップ残量", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
+    r_backup: "バックアップ残量", r_min_on: "系統連系時の最低残量", r_min_off: "自立運転時の最低残量", r_min_hint: "予備容量は {m} を下回りません（最低残量、エキスパートダッシュボードで設定）。", r_df: "暗い凪", r_need: "12 時間の必要量", r_max: "48 時間最大",
     r_past: "実測", r_future: "予測", r_threshold: "しきい値",
     r_none: "履歴や予測のデータはまだありません。",
     nav_back: "前へ", nav_fwd: "次へ", nav_live: "現在", nav_date: "日付", nav_hourly: "長期統計の1時間値（この期間の詳細値はもう保存されていません）",
@@ -326,6 +326,9 @@ const GC_TEXT = {
     "r_locked": "Schrijven staat uit in de opties – de waarde wordt geschreven zodra je het toestaat.",
     "r_err": "Niet geschreven: {e}",
     "r_backup": "Back-upreserve",
+    "r_min_on": "Minimale lading aan het net",
+    "r_min_off": "Minimale lading eilandbedrijf",
+    "r_min_hint": "De reserve komt nooit onder {m} (minimale lading, in te stellen in het expertdashboard).",
     "r_df": "Donkere windstilte",
     "r_need": "Behoefte 12 u",
     "r_max": "max. 48 u",
@@ -720,7 +723,12 @@ class SajGridChargeCard extends HTMLElement {
         <span>${gcEsc(this._t("r_need"))} <b>${gcEsc(this._num(ba.need_12h_kwh, 1, "kWh"))}</b></span>
         <span><i class="ln" style="background:${GC_DF}"></i>${gcEsc(this._t("r_df"))} <b>${gcEsc(this._num(ds?.state, 0, "%"))}</b></span>
         <span>${gcEsc(this._t("r_max"))} <b>${gcEsc(this._num(da.max_48h_pct, 0, "%"))}</b></span>
-      </div>`;
+      </div>
+      <div class="rk rmin">
+        <span>${gcEsc(this._t("r_min_on"))} <b>${gcEsc(this._num(ba.min_soc_ongrid, 0, "%"))}</b></span>
+        <span>${gcEsc(this._t("r_min_off"))} <b>${gcEsc(this._num(ba.min_soc_offgrid, 0, "%"))}</b></span>
+      </div>
+      <div class="hint">${gcEsc(this._t("r_min_hint", { m: this._num(Math.max(Number(ba.min_soc_floor || 10), Number(ba.min_soc_ongrid || 0)), 0, "%") }))}</div>`;
     const any = bPast.length + dPast.length + bFut.length + dFut.length;
     const note = live && !dFut.length ? `<div class="hint">${gcEsc(this._t("r_noForecast"))}</div>` : "";
     // Automatic or manual reserve: switch row, and the manual value as slider.
@@ -734,7 +742,7 @@ class SajGridChargeCard extends HTMLElement {
           <span class="ctext"><b>${gcEsc(this._t("r_auto"))}</b><small>${gcEsc(manual ? this._t("r_autoOff") : this._t("r_autoOn"))}</small></span>
           <input type="checkbox" class="toggle rtoggle" ${manual ? "" : "checked"}>
         </label>
-        ${manual ? this._slider("reserve_soc", this._t("r_soc") + (kwh != null ? ` (≈ ${this._num(kwh, 1, "kWh")})` : ""), soc, 5, 95, 1, "%", 0) : ""}
+        ${manual ? this._slider("reserve_soc", this._t("r_soc") + (kwh != null ? ` (≈ ${this._num(kwh, 1, "kWh")})` : ""), soc, Math.max(Number(ba.min_soc_floor || 10), Number(ba.min_soc_ongrid || 0)), 95, 1, "%", 0) : ""}
         ${manual && ba.manual_written && !err ? `<div class="hint">${gcEsc(this._t("r_written", { t: this._time(ba.manual_written) }))}</div>` : ""}
         ${manual && err ? `<div class="hint warn">${gcEsc(err)}</div>` : ""}`;
     }
@@ -1204,6 +1212,7 @@ class SajGridChargeCard extends HTMLElement {
       .rsec svg { width: 100%; height: auto; display: block; margin-top: 6px; }
       .rtitle { font-weight: 600; margin-bottom: 6px; }
       .rk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; color: var(--secondary-text-color); }
+      .rk.rmin { margin-top: 6px; }
       .rk b { color: var(--primary-text-color); }
       .ln { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
       .lb, .ld { fill: none; stroke-width: 2; stroke-linejoin: round; }

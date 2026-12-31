@@ -182,3 +182,10 @@ class ExpertView(unittest.TestCase):
             reg = R.CONTROL_BY_KEY[key]
             self.assertFalse(reg.writable, key)
             self.assertTrue(reg.enabled, key)
+
+
+class MinimumCharge(unittest.TestCase):
+    def test_discharge_limits_at_least_ten_percent(self) -> None:
+        self.assertEqual(R.CONTROL_BY_KEY["ongrid_discharge_depth"].min, 10)
+        off = R.CONTROL_BY_KEY["offgrid_discharge_depth"]
+        self.assertEqual((off.min, off.max), (10, 80))

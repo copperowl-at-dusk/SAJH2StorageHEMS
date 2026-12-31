@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.9.4. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.5. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -186,6 +186,8 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 **Erwartetes Verhalten:** Vergangene Wochen stehen sofort zur Verfügung, weil die Langzeitstatistik ausgewertet wird. Der Tagestyp erscheint nach 3 vollständigen Tagen.
 
 ### 4.4 Backup-Reserve
+
+**Mindestfüllstand (seit 3.9.5):** Im Experten-Dashboard stellst du zwei Untergrenzen ein, beide 10–80 %: *Mindestfüllstand netzgekoppelt* (0x3644) und *Mindestfüllstand Inselbetrieb* (0x3645, Entladegrenze bei Netzausfall). Beide werden in den Wechselrichter geschrieben, sobald der Expertenmodus entsperrt ist. Die berechnete und die manuelle Reserve gehen nie unter den Mindestfüllstand netzgekoppelt und nie unter 10 %; eine kleinere manuelle Reserve wird angehoben. Die Reserve rechnet ab dem Mindestfüllstand Inselbetrieb (verfügbar bei Netzausfall = Ladestand − Inselgrenze). Die Netzlade-Karte zeigt beide Werte. Es gilt weiter die Regel netzgekoppelt > Inselbetrieb + 5 %.
 
 **Ziel:** Genug Energie für einen Stromausfall zurückhalten.
 

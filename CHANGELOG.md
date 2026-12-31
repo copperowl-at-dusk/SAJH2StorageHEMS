@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.5 – minimum charge on the grid and off-grid
+
+- **Two new expert settings:** *Minimum charge on the grid* (0x3644) and *Minimum charge off-grid* (0x3645), 10–80 %, written to the inverter while expert mode is unlocked.
+- **At least 10 %:** the integration never writes a discharge limit below 10 % (0x3644 and 0x3645; 0x3645 at most 80 % as in the SAJ app).
+- **Reserve:** the calculated and the manual reserve never go below the on-grid minimum; a lower manual reserve is raised. The reserve counts from the off-grid limit.
+- **Grid charging card 1.5.0** shows both minimums; the manual reserve slider starts at the minimum.
+
 ## 3.9.4 – expert dashboard shows battery limits and off-grid, shadow balance tolerance
 
 - **Shadow balance tolerance:** the zero-export control overshoots briefly on load steps. Simultaneous export and discharge up to 0.1 kW per poll now counts as "of which within tolerance" (new row and counter) instead of "battery into the grid". The warning appears only if a day has more than 0.1 kWh **and** more than 1 % of its discharge from the battery into the grid. All three values are options. The card shows how often and how long battery energy went into the grid today. The balance is recounted once from the history (also after a change of the deadband).

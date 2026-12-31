@@ -646,6 +646,12 @@
       "backup_mode_soc": {
         "name": "Backup mode reserve"
       },
+      "min_soc_ongrid": {
+        "name": "Minimum charge on the grid"
+      },
+      "min_soc_offgrid": {
+        "name": "Minimum charge off-grid"
+      },
       "backup_reserve_manual_soc": {
         "name": "Backup reserve manual"
       },

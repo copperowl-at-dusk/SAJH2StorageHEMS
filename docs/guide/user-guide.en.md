@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.9.4. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.5. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -186,6 +186,8 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 **Expected behaviour:** past weeks are available at once because the long-term statistics are read. The day type appears after 3 complete days.
 
 ### 4.4 Backup reserve
+
+**Minimum charge (since 3.9.5):** in the expert dashboard you set two lower limits, both 10–80 %: *Minimum charge on the grid* (0x3644) and *Minimum charge off-grid* (0x3645, discharge limit in a power cut). Both are written to the inverter while expert mode is unlocked. The calculated and the manual reserve never go below the on-grid minimum and never below 10 %; a lower manual reserve is raised. The reserve counts from the off-grid minimum (available in a power cut = state of charge − off-grid limit). The grid charging card shows both values. The rule on-grid > off-grid + 5 % still applies.
 
 **Goal:** keep enough energy for a power cut.
 

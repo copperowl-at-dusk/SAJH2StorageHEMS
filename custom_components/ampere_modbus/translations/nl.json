@@ -646,6 +646,12 @@
       "backup_mode_soc": {
         "name": "Reserve in back-upmodus"
       },
+      "min_soc_ongrid": {
+        "name": "Minimale lading aan het net"
+      },
+      "min_soc_offgrid": {
+        "name": "Minimale lading eilandbedrijf"
+      },
       "backup_reserve_manual_soc": {
         "name": "Back-upreserve handmatig"
       },

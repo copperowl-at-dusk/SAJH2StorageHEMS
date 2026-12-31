@@ -55,15 +55,19 @@ def need_kwh(daily_loads: list[float], fallback_daily: Optional[float]) -> Optio
     return round(daily * HOURS / 24.0 * SAFETY, 2)
 
 
-def reserve_soc_for(need: float, capacity: float, offgrid_soc: Optional[float], upper_soc: Optional[float]) -> float:
+MIN_SOC_FLOOR = 10.0   # % lowest state of charge the integration ever sets as a discharge limit
+
+
+def reserve_soc_for(need: float, capacity: float, offgrid_soc: Optional[float], upper_soc: Optional[float],
+                    floor: float = MIN_SOC_FLOOR) -> float:
     """On-grid discharge limit in % that covers ``need``.
 
-    The result stays at least 5 % and at most charge upper limit − 5 % (the
-    integration's protective rule between the limits).
+    The result stays at least ``floor`` (the minimum state of charge on the grid, at least 10 %)
+    and at most charge upper limit − 5 % (the integration's protective rule between the limits).
     """
     soc = max(0.0, float(offgrid_soc or 0.0)) + need / capacity * 100.0
     top = (float(upper_soc) if upper_soc else 100.0) - 5.0
-    return round(min(top, max(5.0, soc)), 1)
+    return round(min(top, max(max(MIN_SOC_FLOOR, float(floor)), soc)), 1)
 
 
 def forecast_points(df_points: list[list[Any]], threshold: float, normal_kwh: Optional[float],

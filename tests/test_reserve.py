@@ -30,6 +30,13 @@ class ReserveTests(unittest.TestCase):
         self.assertEqual(rs.reserve_soc_for(9.6, 21.3, 0, 100), 45.1)
         self.assertEqual(rs.reserve_soc_for(30, 21.3, 0, 100), 95.0)
 
+    def test_reserve_never_below_minimum(self):
+        # small need: at least 10 % (floor of the integration), or the set minimum if higher
+        self.assertEqual(rs.reserve_soc_for(0.5, 20.0, 0, 100), 10.0)
+        self.assertEqual(rs.reserve_soc_for(0.5, 20.0, 0, 100, floor=25), 25.0)
+        self.assertEqual(rs.reserve_soc_for(0.5, 20.0, 0, 100, floor=5), 10.0)    # below 10 % never
+        self.assertEqual(rs.MIN_SOC_FLOOR, 10.0)
+
     def test_forecast_points(self):
         pts = rs.forecast_points([["a", 0.2], ["b", 0.6]], 0.5, 7.0, 9.6)
         self.assertEqual(pts, [["a", 7.0], ["b", 9.6]])

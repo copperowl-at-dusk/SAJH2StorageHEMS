@@ -305,6 +305,17 @@ async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" 
         _LOGGER.info("Dashboard %s was changed by hand and is kept; the action %s.%s sets it back.",
                      URL, DOMAIN, SERVICE_REBUILD)
 
+    if spec.expert and current is None:          # first time only
+        # Tell the administrator where the expert dashboard is (it appears only with expert mode).
+        try:
+            from homeassistant.components import persistent_notification
+
+            persistent_notification.async_create(
+                hass, t(language_of(hass), "expert_dashboard_ready", url=f"/{URL}"),
+                title="SAJ H2 Storage HEMS", notification_id=f"{DOMAIN}_expert_dashboard")
+        except Exception:  # noqa: BLE001 - the notice is a convenience
+            _LOGGER.debug("Expert dashboard notice failed", exc_info=True)
+        _LOGGER.info("Expert dashboard registered at /%s (administrators only)", URL)
     dashboards[URL] = store
     frontend.async_register_built_in_panel(
         hass, "lovelace", frontend_url_path=URL, require_admin=admin, config={"mode": "storage"},

@@ -13,13 +13,14 @@
           "pv_nominal_power_kw": "光伏额定功率（kW）",
           "inverter_nominal_power_kw": "逆变器额定功率（kW）",
           "pv_feed_in_limit_percent": "光伏馈网上限（%）",
-          "base_load_w": "基础负荷（W）",
-          "flexible_load_available_w": "可用柔性负荷（W）",
-          "max_storage_charge_power_w": "储能最大充电功率（W）",
-          "clipping_safety_reserve_w": "限发安全余量（W）",
+          "base_load_kw": "基础负荷（kW）",
+          "flexible_load_available_kw": "可用柔性负荷（kW）",
+          "max_storage_charge_power_kw": "储能最大充电功率（kW）",
+          "clipping_safety_reserve_kw": "限发安全余量（kW）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
+          "expert_password_change": "更改专家密码（需输入当前密码）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
           "dashboard_admin_only": "仅向管理员显示该仪表板",
@@ -31,7 +32,7 @@
       },
       "expert_password": {
         "title": "专家模式密码",
-        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
+        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。只保存加盐哈希值。关闭专家模式后密码仍会保留；以后只能凭当前密码更改。",
         "data": {
           "expert_password": "密码",
           "expert_password_repeat": "再次输入密码"
@@ -72,13 +73,14 @@
           "pv_nominal_power_kw": "光伏额定功率（kW）",
           "inverter_nominal_power_kw": "逆变器额定功率（kW）",
           "pv_feed_in_limit_percent": "光伏馈网上限（%）",
-          "base_load_w": "基础负荷（W）",
-          "flexible_load_available_w": "可用柔性负荷（W）",
-          "max_storage_charge_power_w": "储能最大充电功率（W）",
-          "clipping_safety_reserve_w": "限发安全余量（W）",
+          "base_load_kw": "基础负荷（kW）",
+          "flexible_load_available_kw": "可用柔性负荷（kW）",
+          "max_storage_charge_power_kw": "储能最大充电功率（kW）",
+          "clipping_safety_reserve_kw": "限发安全余量（kW）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
+          "expert_password_change": "更改专家密码（需输入当前密码）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
           "dashboard_admin_only": "仅向管理员显示该仪表板",
@@ -90,10 +92,19 @@
       },
       "expert_password": {
         "title": "专家模式密码",
-        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
+        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。只保存加盐哈希值。关闭专家模式后密码仍会保留；以后只能凭当前密码更改。",
         "data": {
           "expert_password": "密码",
           "expert_password_repeat": "再次输入密码"
+        }
+      },
+      "expert_password_change": {
+        "title": "更改专家密码",
+        "description": "先输入当前密码，再输入两次新密码。忘记密码？请删除本集成并重新设置。",
+        "data": {
+          "expert_password_current": "当前密码",
+          "expert_password": "新密码",
+          "expert_password_repeat": "再次输入新密码"
         }
       },
       "solar": {
@@ -127,6 +138,8 @@
     },
     "error": {
       "invalid_host": "无效的地址",
+      "expert_wrong_current": "当前密码错误。",
+      "expert_blocked_flow": "错误次数过多——请等待 15 分钟。",
       "expert_password_short": "密码至少需要 8 个字符。",
       "expert_password_mismatch": "两次输入的密码不一致。",
       "no_source": "请至少开启一个数据源（或先添加 Solcast）。",
@@ -426,6 +439,9 @@
       },
       "shadow_bat_to_house_grid": {
         "name": "由储存的电网电量供给家庭（影子平衡）"
+      },
+      "shadow_bat_to_house_pv": {
+        "name": "由储存的光伏电量供给家庭（影子平衡）"
       },
       "shadow_pv_to_grid": {
         "name": "光伏馈网量（影子平衡）"

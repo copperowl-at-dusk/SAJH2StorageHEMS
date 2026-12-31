@@ -83,11 +83,30 @@ def _default_for_required_string(
     return str(value)
 
 
-def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
+# Power options are entered in kW (one unit for all power fields); stored in W as before.
+KW_FIELDS = {
+    "base_load_kw": CONF_BASE_LOAD_W,
+    "flexible_load_available_kw": CONF_FLEXIBLE_LOAD_AVAILABLE_W,
+    "max_storage_charge_power_kw": CONF_MAX_STORAGE_CHARGE_POWER_W,
+    "clipping_safety_reserve_kw": CONF_CLIPPING_SAFETY_RESERVE_W,
+}
+KW_FIELDS_INV = {w: k for k, w in KW_FIELDS.items()}
+EXPERT_PW_CHANGE = "expert_password_change"     # options only: ask for a new password
+
+
+def _kw(watts: Any) -> float:
+    """W → kW for the form (3 decimals)."""
+    try:
+        return round(float(watts) / 1000.0, 3)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _data_schema(defaults: dict[str, Any] | None = None, options: bool = False) -> vol.Schema:
     """Return the config/options schema with optional defaults."""
     defaults = defaults or {}
 
-    return vol.Schema(
+    fields = dict(
         {
             vol.Required(
                 CONF_NAME,
@@ -140,32 +159,20 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 ),
             ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
             vol.Optional(
-                CONF_BASE_LOAD_W,
-                default=defaults.get(
-                    CONF_BASE_LOAD_W,
-                    DEFAULT_BASE_LOAD_W,
-                ),
+                KW_FIELDS_INV[CONF_BASE_LOAD_W],
+                default=_kw(defaults.get(CONF_BASE_LOAD_W, DEFAULT_BASE_LOAD_W)),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
             vol.Optional(
-                CONF_FLEXIBLE_LOAD_AVAILABLE_W,
-                default=defaults.get(
-                    CONF_FLEXIBLE_LOAD_AVAILABLE_W,
-                    DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W,
-                ),
+                KW_FIELDS_INV[CONF_FLEXIBLE_LOAD_AVAILABLE_W],
+                default=_kw(defaults.get(CONF_FLEXIBLE_LOAD_AVAILABLE_W, DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W)),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
             vol.Optional(
-                CONF_MAX_STORAGE_CHARGE_POWER_W,
-                default=defaults.get(
-                    CONF_MAX_STORAGE_CHARGE_POWER_W,
-                    DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
-                ),
+                KW_FIELDS_INV[CONF_MAX_STORAGE_CHARGE_POWER_W],
+                default=_kw(defaults.get(CONF_MAX_STORAGE_CHARGE_POWER_W, DEFAULT_MAX_STORAGE_CHARGE_POWER_W)),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
             vol.Optional(
-                CONF_CLIPPING_SAFETY_RESERVE_W,
-                default=defaults.get(
-                    CONF_CLIPPING_SAFETY_RESERVE_W,
-                    DEFAULT_CLIPPING_SAFETY_RESERVE_W,
-                ),
+                KW_FIELDS_INV[CONF_CLIPPING_SAFETY_RESERVE_W],
+                default=_kw(defaults.get(CONF_CLIPPING_SAFETY_RESERVE_W, DEFAULT_CLIPPING_SAFETY_RESERVE_W)),
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
 
             # Register access
@@ -216,6 +223,16 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
         }
     )
+    if options:
+        # "Change password" right after the expert switch (asks for the current password first).
+        ordered = {}
+        for key, value in fields.items():
+            ordered[key] = value
+            if key == CONF_EXPERT_WRITE:
+                ordered[vol.Optional(EXPERT_PW_CHANGE, default=False)] = cv.boolean
+        fields = ordered
+    return vol.Schema(fields)
+
 
 
 DATA_SCHEMA = _data_schema()
@@ -246,6 +263,12 @@ def is_valid_host(value: Any) -> bool:
 def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     """Normalize user-provided config values."""
     normalized = dict(user_input)
+    # Power fields come in kW and are stored in W.
+    for kw_key, w_key in KW_FIELDS.items():
+        if kw_key in normalized:
+            value = normalized.pop(kw_key)
+            normalized[w_key] = None if value in (None, "") else float(value) * 1000.0
+    normalized.pop(EXPERT_PW_CHANGE, None)
 
     # Trim text fields; an empty name falls back to the default.
     if CONF_HOST in normalized and isinstance(normalized[CONF_HOST], str):
@@ -291,19 +314,19 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def _expert_pw_schema() -> vol.Schema:
-    """Two password fields (shown as password inputs)."""
+def _expert_pw_schema(change: bool = False) -> vol.Schema:
+    """Password fields (shown as password inputs); for a change the current password first."""
     pw = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
-    return vol.Schema({vol.Optional("expert_password", default=""): pw, vol.Optional("expert_password_repeat", default=""): pw})
+    fields = {vol.Required("expert_password_current"): pw} if change else {}
+    fields.update({vol.Required("expert_password"): pw, vol.Required("expert_password_repeat"): pw})
+    return vol.Schema(fields)
 
 
-def _expert_pw_result(user_input: dict[str, Any], has_hash: bool) -> tuple[str | None, str | None]:
-    """(new hash or None to keep, error key) for the password step."""
+def _expert_pw_result(user_input: dict[str, Any]) -> tuple[str | None, str | None]:
+    """(new hash, error key) for a new password."""
     from .expert_lock import hash_password, password_problem
 
     pw, again = user_input.get("expert_password") or "", user_input.get("expert_password_repeat") or ""
-    if has_hash and not pw and not again:
-        return None, None                      # keep the stored password
     problem = password_problem(pw, again)
     if problem:
         return None, problem
@@ -354,7 +377,7 @@ class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Set the expert password (required when expert mode is switched on)."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            new_hash, error = _expert_pw_result(user_input, has_hash=False)
+            new_hash, error = _expert_pw_result(user_input)
             if error:
                 errors["base"] = error
             else:
@@ -402,32 +425,61 @@ class SajOptionsFlow(config_entries.OptionsFlow):
         """Connection, plant data, register access, grid charging and absence calendar."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            change = bool(user_input.get(EXPERT_PW_CHANGE))
             user_input = _normalize_user_input(user_input)
+            has_hash = bool(self._current().get(CONF_EXPERT_PW_HASH))
             if not is_valid_host(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
-            elif user_input.get(CONF_EXPERT_WRITE):
-                # Expert mode on: set or keep the password in the next step.
+            elif user_input.get(CONF_EXPERT_WRITE) and not has_hash:
+                # Expert mode on for the first time: a password is needed.
                 self._pending = user_input
                 return await self.async_step_expert_password()
+            elif user_input.get(CONF_EXPERT_WRITE) and change:
+                # Change only with the current password.
+                self._pending = user_input
+                return await self.async_step_expert_password_change()
             else:
-                # Expert mode off: forget the password.
-                return self._save({**user_input, CONF_EXPERT_PW_HASH: None}, user_input[CONF_NAME])
-        return self.async_show_form(step_id="general", data_schema=_data_schema(self._current()), errors=errors)
+                # Everything else saves at once; the password stays stored even when expert mode is
+                # switched off, so switching off and on again does not allow setting a new one.
+                return self._save(user_input, user_input[CONF_NAME])
+        return self.async_show_form(step_id="general", data_schema=_data_schema(self._current(), options=True),
+                                    errors=errors)
 
     async def async_step_expert_password(self, user_input: dict[str, Any] | None = None):
-        """Set the expert password, or keep the stored one (fields empty)."""
+        """Set the first expert password."""
         errors: dict[str, str] = {}
-        has_hash = bool(self._current().get(CONF_EXPERT_PW_HASH))
         if user_input is not None:
-            new_hash, error = _expert_pw_result(user_input, has_hash=has_hash)
+            new_hash, error = _expert_pw_result(user_input)
             if error:
                 errors["base"] = error
             else:
-                changes = dict(self._pending)
-                if new_hash:
-                    changes[CONF_EXPERT_PW_HASH] = new_hash
-                return self._save(changes, changes[CONF_NAME])
+                return self._save({**self._pending, CONF_EXPERT_PW_HASH: new_hash}, self._pending[CONF_NAME])
         return self.async_show_form(step_id="expert_password", data_schema=_expert_pw_schema(), errors=errors)
+
+    async def async_step_expert_password_change(self, user_input: dict[str, Any] | None = None):
+        """Change the expert password: current password first (same limit on wrong attempts as unlocking)."""
+        import time
+
+        from .expert_lock import ExpertLock
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            stored = self._current().get(CONF_EXPERT_PW_HASH)
+            hub = (self.hass.data.get(DOMAIN, {}).get(self._config_entry.entry_id) or {}).get("hub")
+            lock = getattr(hub, "expert_lock", None) or ExpertLock(stored)
+            res = lock.check(user_input.get("expert_password_current") or "", time.monotonic())
+            if res == "blocked":
+                errors["base"] = "expert_blocked_flow"
+            elif res != "ok":
+                errors["base"] = "expert_wrong_current"
+            else:
+                new_hash, error = _expert_pw_result(user_input)
+                if error:
+                    errors["base"] = error
+                else:
+                    return self._save({**self._pending, CONF_EXPERT_PW_HASH: new_hash}, self._pending[CONF_NAME])
+        return self.async_show_form(step_id="expert_password_change", data_schema=_expert_pw_schema(change=True),
+                                    errors=errors)
 
     def _own_solar_entity(self) -> str | None:
         """Entity id of this entry's own solar forecast sensor (None before its first start)."""

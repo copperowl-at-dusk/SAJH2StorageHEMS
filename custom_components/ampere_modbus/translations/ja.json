@@ -13,13 +13,14 @@
           "pv_nominal_power_kw": "太陽光の定格出力（kW）",
           "inverter_nominal_power_kw": "インバーターの定格出力（kW）",
           "pv_feed_in_limit_percent": "太陽光の売電上限（%）",
-          "base_load_w": "ベース負荷（W）",
-          "flexible_load_available_w": "利用可能な柔軟負荷（W）",
-          "max_storage_charge_power_w": "蓄電池の最大充電電力（W）",
-          "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
+          "base_load_kw": "ベース負荷（kW）",
+          "flexible_load_available_kw": "利用可能な柔軟負荷（kW）",
+          "max_storage_charge_power_kw": "蓄電池の最大充電電力（kW）",
+          "clipping_safety_reserve_kw": "出力抑制の安全余裕（kW）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
+          "expert_password_change": "エキスパートパスワードを変更（現在のパスワードが必要）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
           "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
@@ -31,7 +32,7 @@
       },
       "expert_password": {
         "title": "エキスパートモードのパスワード",
-        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。",
+        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュのみです。エキスパートモードをオフにしてもパスワードは保持され、後から変更するには現在のパスワードが必要です。",
         "data": {
           "expert_password": "パスワード",
           "expert_password_repeat": "パスワード（確認）"
@@ -72,13 +73,14 @@
           "pv_nominal_power_kw": "太陽光の定格出力（kW）",
           "inverter_nominal_power_kw": "インバーターの定格出力（kW）",
           "pv_feed_in_limit_percent": "太陽光の売電上限（%）",
-          "base_load_w": "ベース負荷（W）",
-          "flexible_load_available_w": "利用可能な柔軟負荷（W）",
-          "max_storage_charge_power_w": "蓄電池の最大充電電力（W）",
-          "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
+          "base_load_kw": "ベース負荷（kW）",
+          "flexible_load_available_kw": "利用可能な柔軟負荷（kW）",
+          "max_storage_charge_power_kw": "蓄電池の最大充電電力（kW）",
+          "clipping_safety_reserve_kw": "出力抑制の安全余裕（kW）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
+          "expert_password_change": "エキスパートパスワードを変更（現在のパスワードが必要）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
           "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
@@ -90,10 +92,19 @@
       },
       "expert_password": {
         "title": "エキスパートモードのパスワード",
-        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。",
+        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュのみです。エキスパートモードをオフにしてもパスワードは保持され、後から変更するには現在のパスワードが必要です。",
         "data": {
           "expert_password": "パスワード",
           "expert_password_repeat": "パスワード（確認）"
+        }
+      },
+      "expert_password_change": {
+        "title": "エキスパートパスワードの変更",
+        "description": "現在のパスワードを入力し、次に新しいパスワードを 2 回入力します。パスワードを忘れた場合は、統合を削除して設定し直してください。",
+        "data": {
+          "expert_password_current": "現在のパスワード",
+          "expert_password": "新しいパスワード",
+          "expert_password_repeat": "新しいパスワード（確認）"
         }
       },
       "solar": {
@@ -127,6 +138,8 @@
     },
     "error": {
       "invalid_host": "無効なアドレスです",
+      "expert_wrong_current": "現在のパスワードが違います。",
+      "expert_blocked_flow": "誤りが多すぎます――15 分お待ちください。",
       "expert_password_short": "パスワードは 8 文字以上必要です。",
       "expert_password_mismatch": "2 つのパスワードが一致しません。",
       "no_source": "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。",
@@ -426,6 +439,9 @@
       },
       "shadow_bat_to_house_grid": {
         "name": "蓄えた系統電力で家庭へ供給（シャドー収支）"
+      },
+      "shadow_bat_to_house_pv": {
+        "name": "蓄えた太陽光電力で家庭へ供給（シャドー収支）"
       },
       "shadow_pv_to_grid": {
         "name": "太陽光から系統へ売電（シャドー収支）"

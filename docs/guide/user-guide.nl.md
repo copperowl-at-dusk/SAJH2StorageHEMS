@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.1. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -296,7 +296,9 @@ data:
 - Voorbeeld: batterij 's nachts vol geladen uit het net, 's middags zonne-overschot. De batterij laadt noch ontlaadt intussen, dus *batterij naar het net* blijft 0 – de teruglevering is alleen zonnestroom. De netstroom blijft in de batterij tot het huis hem verbruikt.
 - Daarnaast de teruglevering van dit jaar ten opzichte van de forfaitaire grens van 500 kWh per kWp.
 
-**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en vijf tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Zonnestroom teruggeleverd aan het net*, *Batterij teruggeleverd aan het net*.
+**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en zes tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Huis gevoed met opgeslagen zonnestroom*, *Zonnestroom teruggeleverd aan het net*, *Batterij teruggeleverd aan het net*.
+
+**Start en bijwerken (sinds 3.9.1):** bij de eerste start wordt de balans één keer met terugwerkende kracht berekend uit de geschiedenis die Home Assistant voor de vermogens *Batterij* en *Net* van de integratie heeft opgeslagen (standaard 10 dagen, in het uitleesritme). Daarna bewegen kaart en tellers bij elke uitlezing; het lopende kwartier telt meteen mee. De herkomst van de batterij-inhoud aan het begin van de geschiedenis is onbekend – die telt als zonnestroom. Zonder geschiedenis (recorder uit of entiteiten uitgesloten) telt de balans vanaf de update.
 
 **Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
 
@@ -322,13 +324,15 @@ De opties openen als menu met drie delen; elk deel wordt apart opgeslagen.
 | Nominaal PV-vermogen | basis van de terugleveringsgrens van de zonneverschuiving en startwaarde van de zonneprognose | 8 kW |
 | Alle registers lezen | uitgebreide registertabel, gespreid en veilig voor KiwiGrid | aan |
 | **Schrijven toestaan** | bedrijfsregisters mogen worden geschreven; zonder dat wordt alles alleen gepland | **uit** |
-| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) | uit |
+| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) Het wachtwoord blijft bewaard als je hem uitzet; wijzigen kan alleen met het huidige (optie *Expertwachtwoord wijzigen*). Vergeten: integratie verwijderen en opnieuw instellen. | uit |
 | **Schrijven alleen door beheerders** | gebruikers zonder beheerdersrechten zien alles maar kunnen niets wijzigen dat naar de omvormer schrijft; automatiseringen worden niet beperkt | **aan** |
 | Tibber-woning | bijnaam van de woning (leeg = eerste) | – |
 | Sensor zonneprognose | terugval voor de PV-som over 24 u als er geen reeks is | – |
 | Afwezigheidsagenda | afspraken markeren afwezigheid | – |
 | Agenda extra verbruik | afspraken markeren tijden met meer verbruik (feesten, voorbereiding) | – |
 | Terugleveringsgrens PV, basislast, flexibele last, max. laadvermogen opslag, veiligheidsmarge clipping | opgeslagen, nog zonder effect (voor latere sturingsfuncties) | – |
+
+Alle vermogens in de opties worden in kW ingevoerd.
 
 Beide agenda's zijn **optioneel**. Zonder agenda, met een leeggemaakt veld of als een gekoppelde agenda ontbreekt, loopt alles normaal: er is dan geen afwezigheid en geen extra verbruik, en de dagbalanskaart meldt “Agenda … niet gevonden”. Het veld in de opties leegmaken verwijdert de koppeling.
 

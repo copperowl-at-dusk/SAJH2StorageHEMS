@@ -23,6 +23,7 @@ EXTRA = {
   "comm_paused": "Communicatie gepauzeerd na fouten; schrijven gaat verder na de volgende geslaagde uitlezing.",
   "dashboard_off": "Het dashboard \"PV-installatie\" is niet aangemaakt (optie \"Dashboard automatisch aanmaken\" staat uit, of een ander dashboard gebruikt het adres /saj-pv).",
   "expert_blocked": "Te veel foute pogingen – wacht {m} min.",
+  "expert_dashboard_ready": "Het dashboard \"Expert\" is ingericht: [{url}]({url}) – onderaan in de zijbalk, alleen voor beheerders. Ontbreekt het, laad de pagina dan opnieuw.",
   "expert_locked": "{name}: de expertmodus is vergrendeld – voer het wachtwoord in het expertdashboard in.",
   "expert_no_password": "Er is geen wachtwoord voor de expertmodus ingesteld – zet de expertmodus aan in de opties en stel een wachtwoord in.",
   "expert_only": "{name}: alleen beschrijfbaar in expertmodus.",

@@ -2,6 +2,17 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.1 – shadow balance right away
+
+- **History replayed once:** on the first start the shadow balance is rebuilt from the history Home Assistant has recorded for the integration's signed battery and grid power (default 10 days, at poll resolution); held values are bridged, unavailable times are skipped. Without history it counts from the update on.
+- **Live figures:** card and counters move at every poll; the running quarter hour is counted right away (before, they changed only at :00, :15, :30, :45).
+- **New counter** "House supplied with stored PV energy (shadow balance)".
+- **Expert password asked only when needed:** the options no longer ask for it on every save. It is set once when expert mode is switched on for the first time, stays stored when expert mode is switched off (so switching off and on cannot be used to set a new one), and can be changed only with the current password (option "Change expert password"; wrong attempts count towards the 15-minute pause). Forgotten: remove the integration and set it up again.
+- **Options saved again with expert mode on:** before, every save went through the password step, so closing it lost all changes (for example the inverter nominal power stayed at 6 kW).
+- **All power options in kW:** base load, flexible load, max. storage charge power and clipping reserve are entered in kW (stored as before; existing values are converted).
+- **Notice for the expert dashboard:** when it is created, a notification links to `/saj-expert`.
+- User guide (DE/EN/ZH/NL) 4.9 and 5.1 updated.
+
 ## 3.9.0 – solar residuals and learned correction (R06), battery shadow balance (R07), battery never into the grid
 
 - **Settings of the grid operator need a confirmation:** max. grid draw 0x364F (§ 14a EnWG), max. feed-in 0x3650 and the feed-in limit 0x365A–0x365C (§ 9 EEG or grid connection agreement) stay adjustable, but when a person changes one, a warning says the value must match the agreement with the grid operator; the value is written only when it is set again within 2 minutes. Every change is logged (event `grid_setting`) and shown as a notification.

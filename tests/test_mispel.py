@@ -107,3 +107,44 @@ class Shadow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiveAndReplay(unittest.TestCase):
+    def test_live_counts_running_quarter(self):
+        sb = mp.ShadowBalance()
+        # 5 minutes of grid charging (3 kW), quarter still running
+        for i in range(21):
+            sb.sample(T0 + timedelta(seconds=15 * i), 3000.0, 3000.0, 50.0, 20.0)
+        self.assertEqual(sb.totals["grid_to_bat"], 0.0)           # not closed yet
+        live = sb.live()
+        self.assertAlmostEqual(live.totals["grid_to_bat"], 0.25, places=2)
+        self.assertEqual(sb.totals["grid_to_bat"], 0.0)           # original untouched
+        # after closing, the figures equal the live ones (they only grow)
+        for i in range(21, 61):
+            sb.sample(T0 + timedelta(seconds=15 * i), 3000.0, 3000.0, 50.0, 20.0)
+        sb.sample(T0 + timedelta(minutes=15, seconds=15), 0.0, 0.0, 51.0, 20.0)
+        self.assertGreaterEqual(sb.totals["grid_to_bat"], live.totals["grid_to_bat"])
+
+    def test_replay_holds_values_across_long_gaps(self):
+        # Constant 500 W discharge to the house for 2 h: recorded only once (no change)
+        changes = [(T0, "battery", -500.0), (T0, "grid", 0.0), (T0, "soc", 80.0)]
+        end = T0 + timedelta(hours=2)
+        sb = mp.rebuild(mp.replay_points(changes, end), 20.0)
+        self.assertTrue(sb.backfilled)
+        live = sb.live()
+        self.assertAlmostEqual(live.totals["discharge"], 1.0, places=2)
+        self.assertAlmostEqual(live.totals["bat_to_house_pv"], 1.0, places=2)   # unknown origin counted as PV
+        self.assertEqual(live.totals["bat_to_grid"], 0.0)
+
+    def test_replay_gap_from_unavailable(self):
+        changes = [(T0, "battery", 1000.0), (T0, "grid", 1000.0),
+                   (T0 + timedelta(minutes=30), "battery", None),
+                   (T0 + timedelta(hours=1), "battery", 1000.0)]
+        sb = mp.rebuild(mp.replay_points(changes, T0 + timedelta(hours=1, minutes=30)), 20.0)
+        live = sb.live()
+        self.assertAlmostEqual(live.totals["grid_to_bat"], 1.0, places=2)   # 2 × 30 min at 1 kW, unavailable hour skipped
+
+    def test_backfilled_flag_stored(self):
+        sb = mp.ShadowBalance(backfilled=True)
+        self.assertTrue(mp.ShadowBalance.from_store(sb.to_store()).backfilled)
+        self.assertFalse(mp.ShadowBalance.from_store({"pool": [0, 0]}).backfilled)

@@ -6,7 +6,7 @@ from datetime import time
 
 from homeassistant.components.time import TimeEntity
 
-from .control_entity import AmpereControlEntity, hub_and_device
+from .control_entity import ControlEntity, hub_and_device
 from .registers import CONTROL
 
 
@@ -16,14 +16,14 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if hub is None:
         return False
     async_add_entities(
-        AmpereTime(hub, entry.entry_id, name, device_info, reg)
+        SajTime(hub, entry.entry_id, name, device_info, reg)
         for reg in CONTROL
         if reg.dtype == "time" and reg.access == "RW"
     )
     return True
 
 
-class AmpereTime(AmpereControlEntity, TimeEntity):
+class SajTime(ControlEntity, TimeEntity):
     """A slot start or end time (register holds hour << 8 | minute)."""
 
     _platform_key = "time"

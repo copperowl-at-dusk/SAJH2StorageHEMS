@@ -96,7 +96,7 @@ class ReserveModel:
         bsoc = _num(stored.get("backup_soc"))
         self.backup_soc = bsoc if bsoc is not None and BACKUP_MIN <= bsoc <= 100 else None
         prev = stored.get("backup_prev_mode")
-        self.backup_prev_mode = prev if prev in (0, 1, 3) else None
+        self.backup_prev_mode = prev if prev in (0, 1) else None
         thr = _num(stored.get("threshold"))
         self.threshold = thr if thr is not None and 0 <= thr <= 100 else DEFAULT_THRESHOLD
         # Watch every poll here (not through a sensor, which might be disabled).
@@ -162,12 +162,13 @@ class ReserveModel:
                 cur = _num(d.get("backup_reserve_soc"))
                 self.backup_soc = cur if cur is not None and BACKUP_MIN <= cur <= 100 else 80.0
             before = saved.get("app_mode") if saved else mode
-            if before is not None and int(before) in (0, 1, 3):
+            # Only self-use and time mode are restored (the battery never feeds the grid).
+            if before is not None and int(before) in (0, 1):
                 self.backup_prev_mode = int(before)
             await self.hub.async_write_value("backup_reserve_soc", self.backup_soc)
             want = 2
         else:
-            want = self.backup_prev_mode if self.backup_prev_mode in (0, 1, 3) else 0
+            want = self.backup_prev_mode if self.backup_prev_mode in (0, 1) else 0
         if saved:
             saved["app_mode"] = want
         elif mode is None or int(mode) != want:

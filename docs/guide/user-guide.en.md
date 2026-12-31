@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.8.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -94,7 +94,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` as *Integration*, install, restart Home Assistant.
 2. **Set up**: Settings → Devices & services → *Add integration* → SAJ H2 Storage HEMS. Enter the IP address; port 502 and unit ID 2 usually fit.
-3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
+3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/saj-pv`; the former address `/ampere-pv` and the old card types `custom:ampere-…` keep working) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
 6. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
@@ -246,6 +246,14 @@ Worked example for one quarter hour (clear-sky power 4 kW, made-up numbers):
 
 Technical description with formulas and code references: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
+**Residuals and learned correction (since 3.9.0):**
+- **Residual analysis:** every finished quarter hour compares the day-ahead forecast (P50, without correction) with the measured PV. The deviation in % of clear-sky energy is collected by time of day, sun elevation, month, sky (overcast, mixed, clear) and temperature (memory 60 days). If a group with at least 30 values is off by at least 5 % on average and clearly beyond chance (more than two standard errors), the card shows a **hint**, e.g. "12–13 h: under-estimated by 8 %". This reveals systematic errors such as shading at certain times or an over-rated output in hot weather.
+- **Effective power:** the plant tile also shows the learned peak power in % of the rated power. A value well below 100 % for months points to losses (soiling, a fault, ageing); the trend per year appears as drift after one year of data.
+- **Learned correction:** a small neural network (8 inputs: forecast relative to clear sky, sun elevation, sun position relative to the modules, season, time of day, temperature; 8 hidden units) learns from the same quarters how far the forecast is off. It is written in-house, without third-party libraries.
+- **Only when it demonstrably helps:** the network is scored before every learning step (it has not seen the quarter yet). The correction is used only after 60 days of data and only while it lowers the mean error by at least 3 %. It shifts the whole band and is limited to ±30 % of clear-sky energy. When it becomes active or is switched off again, the activity log records it with the reason.
+- **Switching off:** *Configure* → *Solar forecast* → *Learned correction of the forecast*. The residual analysis always runs.
+- **Classification:** the network is a learning model and so the first AI component in the sense of the EU AI Act; it only changes the forecast, never a write directly. The classification is in the AI chapter.
+
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 
 **Expected behaviour:** the forecast works after the first source is set up. In the first days all weights are similar; over time the most accurate source dominates. The card shows the day-ahead forecast (6–24 h lead) as a dashed line over the measured PV, with the deviation.
@@ -275,6 +283,24 @@ data:
 
 **Precedence of the PV forecast:** for the 24 h sum (target charging): external `set_forecast` (younger than 6 h) → own solar forecast (P50) → field *PV forecast sensor* → no PV. Predictive charging: own P25 → forecast interface → 7-day PV profile.
 
+### 4.9 Battery shadow balance (information only)
+
+**Result at a glance:** the daily balance card shows how much grid and PV energy the battery holds and where it goes – today, this month, this year. The row "battery into the grid" must stay at 0; otherwise a warning appears.
+
+**Principle:** at every inverter poll (about every 15 s) only flows at the same time are assigned to each other, in the same order as the Abgrenzungsoption of the MiSpeL decision, but finer than its quarter hours:
+- grid import is assigned to battery charging first: *charged from the grid* = min(import, charge); the rest of the charge is *charged from PV*.
+- export is assigned to battery discharge first: *battery into the grid* = min(export, discharge); the rest of the discharge supplies the house.
+- The rest of the export is *PV fed into the grid* = export − battery into the grid.
+- The battery content is kept in two parts (grid, PV). Discharging takes from both in proportion (mixed storage); after each quarter hour both are scaled to the measured content (state of charge × capacity), so losses are shared in proportion.
+- Example: battery charged full from the grid at night, PV surplus at noon. The battery neither charges nor discharges meanwhile, so *battery into the grid* stays at 0 – the export is PV only. The grid energy stays in the battery until the house uses it.
+- In addition, this year's feed-in against the flat-rate limit of 500 kWh per kWp.
+
+**Sensors:** *Battery grid share (shadow balance)* in % and five counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *PV fed into the grid*, *Battery fed into the grid*.
+
+**Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
+
+**Battery never into the grid:** the integration contains no settings that could discharge the battery into the grid. As app mode it writes only self-use, time mode and backup; if the inverter reports another mode, grid charging does not start.
+
 ---
 
 ## 5. All settings and their effect
@@ -295,7 +321,7 @@ The options open as a menu with three parts; each is saved on its own.
 | PV nominal power | basis of the solar shift feed-in limit and start value of the solar forecast | 8 kW |
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
-| Expert mode | expert registers writable as well | off |
+| Expert mode | device settings (voltages, MPPT, lead-acid, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) | off |
 | **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
@@ -313,6 +339,7 @@ Both calendars are **optional**. Without a calendar, with an emptied field, or w
 | Module tilt | 0 = flat, 90 = vertical | 35° |
 | Module azimuth | 0 = south, −90 = east, 90 = west | 0° |
 | Open-Meteo, Forecast.Solar | sources without account | both on |
+| Learned correction of the forecast | neural network, used only when it demonstrably lowers the error (see 4.5) | on |
 | Enter the forecast in the field *PV forecast sensor* | enters the own sensor as fallback | on if the field is empty |
 
 Changing tilt, azimuth or PV nominal power resets what the solar forecast has learned; Solcast is kept.
@@ -372,7 +399,8 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 ### 5.3 Registers and protective rules
 
 - **op** – operation registers (windows, limits, app mode): writable with *Allow writing*.
-- **expert** – only in expert mode.
+- **expert** – device settings: only in expert mode and only after entering the expert password; the unlock lasts 15 min, a restart locks again; after 5 wrong attempts a 15 min pause. Automations cannot unlock expert mode.
+- **Grid operator rules** (op, with confirmation): max. grid draw 0x364F (dimming under § 14a EnWG), max. feed-in 0x3650 and feed-in limit 0x365A–0x365C (§ 9 EEG or grid connection agreement). They stay adjustable, but the value must match the agreement with the grid operator. When a person changes the value, a warning comes first; it is written only when the same value is set again within 2 min. Every change is in the activity log and in a notification.
 - **locked** – never written (communication, protection, grid code, firmware).
 - Protective rules: charge limit 0x3646 > on-grid discharge limit 0x3644 + 5 and 0x3644 > off-grid limit 0x3645 + 5.
 - Every write is range-checked, uses read-modify-write for shared registers and is read back.
@@ -393,6 +421,8 @@ Every learning part shows a bar with percent and amount in its card. 100 % means
 | Release time | solar shift | 14 days | at once (offset 0) |
 | Error and factor per source | solar forecast | 300 values per lead class | at once (start values) |
 | Effective peak power | solar forecast | 200 values | at once (nominal power) |
+| Residual analysis | solar forecast | 30 days | hints per group from 30 values |
+| Learned correction | solar forecast | 60 days (each with at least 8 quarter hours) | from 60 days, only with at least 3 % less error |
 | Shading map | solar forecast | all sun positions of the year (about 160 at 51° N) | per position from 5 values |
 | Ageing (drift) | solar forecast | 365 days | after one year |
 | Higher demand (calendar) | daily balance, grid charging | 24 hours in higher-demand events | at once (start value 1.3) |
@@ -409,7 +439,9 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 **Tab "Activity log".** The far-right tab of the "PV system" dashboard holds the activity log with its three levels of detail (see 4.6). The overview no longer lists the events.
 
-**Dashboard "Wall display"** (`/ampere-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
+**Dashboard "Wall display"** (`/saj-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
+
+**Dashboard "Expert"** (`/saj-expert`). Administrators only, and only while expert mode is on. The card lists all device settings with register, current value and description. They can be changed only after entering the expert password; after 15 min or with **Lock** that ends. Without the card, use the actions `ampere_modbus.unlock_expert` and `ampere_modbus.lock_expert` (administrators only).
 
 **Readability.** All cards use a type scale after Apple's text styles: body 16 px, secondary 15 px, axes, legends and notes 13 px (nothing smaller), titles 20 px, key figures 22 px. Labels in charts have a rim in the card colour, so no line runs through text. The house picture uses almost the whole width and has larger print.
 
@@ -417,15 +449,16 @@ If you change the dashboard yourself (move cards, add tabs), it stays that way, 
 
 | Card | Content |
 |---|---|
-| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
-| `ampere-overview-card` | what the battery does now and why, power over time, totals, events |
-| `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
-| `ampere-shift-card` | daily decision, brake, release, history, learning progress |
-| `ampere-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
-| `ampere-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress |
-| `ampere-battery-card` | battery health, SOH, temperature, cycles |
-| `ampere-clock-card` | inverter clock and offset |
+| `saj-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
+| `saj-overview-card` | what the battery does now and why, power over time, totals, events |
+| `saj-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
+| `saj-shift-card` | daily decision, brake, release, history, learning progress |
+| `saj-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
+| `saj-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-expert-card` | device settings behind the expert password (unlock, write values, lock) |
+| `saj-balance-card` | daily balances, night need, surplus, day type, learning progress, battery shadow balance |
+| `saj-battery-card` | battery health, SOH, temperature, cycles |
+| `saj-clock-card` | inverter clock and offset |
 
 Every card finds its sensor itself and follows the language of your profile. The **?** button at the top right opens this guide at the matching section.
 
@@ -433,6 +466,8 @@ Every card finds its sensor itself and follows the language of your profile. The
 
 ## 8. Safety and running alongside other systems
 
+- **Battery never into the grid:** the integration contains no settings for discharging into the grid (see 4.9). The shadow balance keeps checking that the battery does not feed the grid.
+- **Expert password:** device settings are writable only after entering the password, grid operator rules (§ 14a EnWG, § 9 EEG) only with confirmation (see 5.3). The password is never stored in plain text, and there is no way around it – not for administrators or automations either.
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
 - **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
 - **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
@@ -756,7 +791,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
 
 **FT-26 Whole-system card: values and flow direction**
 - Goal: the card shows the right values, and the energy lines move in the right direction.
-- Precondition: card `custom:ampere-house-card` on the dashboard (overview tab).
+- Precondition: card `custom:saj-house-card` on the dashboard (overview tab).
 - Steps: look at it at three times: in daytime with sun, in the evening while discharging, and during grid charging.
 - Expected:
   - PV, state of charge, battery, meter and house load match the overview card.
@@ -782,7 +817,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - The change from step 3 is still there after the restart.
   - With "administrators only" a normal user does not see the dashboard.
   - The action "Rebuild dashboard" (Developer tools → Actions) brings back the shipped layout.
-- Where to look: sidebar, log (entries "Dashboard ampere-pv …").
+- Where to look: sidebar, log (entries "Dashboard saj-pv …").
 
 ### 12.10 Backup power (optional)
 
@@ -807,6 +842,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `actual` | % | actual on-grid discharge limit 0x3644, read from the inverter | Backup reserve written / differs |
 | `avg_price` | ct/kWh | average price of the planned grid charge | Grid charging started / adjusted / ended |
 | `below` | % | next lower step tried (5 % grid) | Automatic target state of charge changed |
+| `by_user` | – | true = changed by a person (confirmed), false = by an automation or the integration | Grid operator setting changed |
 | `capacity_kwh` | kWh | usable battery capacity used in the calculation | Automatic target state of charge changed |
 | `case` | – | case of the reason: soc = state of charge (or discharge floor + 5 %) already at the maximum, covered = need covered, partial = only partly covered, max = only the maximum covers, cost = cost criterion | Automatic target state of charge changed |
 | `caution` | 0.4–1.0 | learned caution (1.0 = as set) | Automatic target state of charge changed |
@@ -814,6 +850,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `cost_eur` | € | cost at the chosen target: grid charging + later grid energy at dear times − feed-in of spilled PV | Automatic target state of charge changed |
 | `cost_max_eur` | € | cost at the maximum | Automatic target state of charge changed |
 | `day` | date | day judged | Grid charging caution adjusted; Solar shift planned / none today; Solar shift learned |
+| `days` | days | days with at least 8 learned quarter hours | Solar forecast correction active / off |
 | `day_type` | – | day type: surplus, tight, deficit, dark (dark doldrums), learning = still learning (< 3 days) | Solar shift planned / none today |
 | `empty_kwh` | kWh | grid draw while the battery was at its discharge limit | Grid charging caution adjusted |
 | `end` | time | end of the written charge window | Grid charging started / adjusted / ended |
@@ -824,6 +861,8 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `how` | – | trigger: manual = button, auto = by itself (stored daily balance unusable, re-learned) | Learning reset / daily balance re-learned |
 | `keys` | – | registers another system changed | Another system took over |
 | `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
+| `mae_nn_pct` | % | mean absolute error of the forecast with the correction, in % of clear-sky energy (weighted, last 60 days) | Solar forecast correction active / off |
+| `mae_raw_pct` | % | the same without the correction | Solar forecast correction active / off |
 | `margin_pct` | % | effective consumption margin = margin set × caution | Automatic target state of charge changed |
 | `max` | % | maximum (target state of charge slider) | Automatic target state of charge changed |
 | `minutes` | min | duration of off-grid operation | Power cut – off-grid / grid back |
@@ -835,7 +874,10 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
 | `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
 | `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released |
+| `register` | – | address of the changed register (hexadecimal) | Grid operator setting changed |
 | `release_at` | date and time | planned release of full charge power | Solar shift planned / none today; Charging slowed / brake adjusted |
+| `result` | – | result of unlocking: ok, wrong = wrong password, blocked = too many failed attempts, no_password = no password set | Expert mode unlocked / unlock failed / locked |
+| `rule` | – | grid operator rule: 14a = § 14a EnWG (dimming the grid draw), eeg9 = § 9 EEG or grid connection agreement (feed-in limit) | Grid operator setting changed |
 | `run_ms` | ms | computing time of the search for the target | Automatic target state of charge changed |
 | `saved_pct` | % | original charge power limit 0x364D, restored after the brake | Charging slowed / brake adjusted |
 | `shift` | yes/no | shift today (true) or not (false) | Solar shift planned / none today |
@@ -851,6 +893,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `target_soc` | % | target state of charge in use (automatic or set) | Grid charging started / adjusted / ended |
 | `threshold` | ct/kWh | price threshold “worthwhile up to” or price limit | Grid charging started / adjusted / ended |
 | `to` | % · 0.4–1.0 | value after (as frm) | Automatic target state of charge changed; Grid charging caution adjusted |
+| `value` | – | value written, in the unit of the entity | Grid operator setting changed |
 | `why` | – | reason of the change: mis = mis-charge, short = battery empty | Grid charging caution adjusted |
 | `window` | – | kind of window: price, reserve (fill the reserve), hold | Grid charging started / adjusted / ended |
 <!-- log-variables:end -->

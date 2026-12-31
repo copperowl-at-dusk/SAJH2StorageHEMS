@@ -24,9 +24,11 @@ def _dict_keys(node):
 def logged_names() -> set:
     """Names passed as keywords to the log, plus the keys of the dicts spread into it."""
     out = set()
-    for name in ("gridcharge.py", "reserve_ha.py", "shift_ha.py", "balance_ha.py"):
+    for name in ("gridcharge.py", "reserve_ha.py", "shift_ha.py", "balance_ha.py", "solar_ha.py",
+                 "control_entity.py", "expert_ha.py"):
         for n in ast.walk(_tree(name)):
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("_log", "add"):
+            if isinstance(n, ast.Call) and ((isinstance(n.func, ast.Attribute) and n.func.attr in ("_log", "add"))
+                                            or (isinstance(n.func, ast.Name) and n.func.id == "_log")):
                 out |= {k.arg for k in n.keywords if k.arg}
             # _plan_data(): the dict it returns is spread into the grid charging events.
             if isinstance(n, ast.FunctionDef) and n.name == "_plan_data":

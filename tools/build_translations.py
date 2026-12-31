@@ -49,7 +49,7 @@ FIELDS = {
     "clipping_safety_reserve_w": ("Clipping safety reserve (W)", "Sicherheitsreserve Abregelung (W)", "限发安全余量（W）", "出力抑制の安全余裕（W）"),
     "extended_read": ("Read all registers (extended)", "Alle Register lesen (erweitert)", "读取全部寄存器（扩展）", "すべてのレジスタを読む（拡張）"),
     "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
-    "expert_write": ("Expert mode (expert registers writable)", "Expertenmodus (Expertenregister schreibbar)", "专家模式（可写专家寄存器）", "エキスパートモード（専門レジスタ書き込み可）"),
+    "expert_write": ("Expert mode (device settings, only with password in the expert dashboard)", "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)", "专家模式（设备设置，仅可在专家仪表板中凭密码操作）", "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）"),
     "write_admin_only": ("Writes only by administrators (users without admin rights can only read)", "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)", "仅管理员可写入（非管理员用户只能读取）", "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）"),
     "dashboard_auto": ("Create dashboard \"PV system\" in the sidebar automatically", "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen", "在侧边栏自动创建“光伏系统”仪表板", "サイドバーにダッシュボード「太陽光システム」を自動作成"),
     "dashboard_admin_only": ("Show that dashboard to administrators only", "Dieses Dashboard nur Administratoren zeigen", "仅向管理员显示该仪表板", "このダッシュボードを管理者のみに表示"),
@@ -89,6 +89,7 @@ SOLAR_FIELDS = {
     "solar_use_open_meteo": ("Open-Meteo DWD ICON (no account)", "Open-Meteo DWD ICON (ohne Konto)", "Open-Meteo DWD ICON（无需账户）", "Open-Meteo DWD ICON（アカウント不要）"),
     "pv_forecast_link": ("Enter this forecast in the field “PV forecast sensor”", "Diese Prognose im Feld „PV-Prognose-Sensor“ eintragen", "将此预测填入“光伏预测传感器”字段", "この予測を「PV 予測センサー」欄に入力"),
     "solar_use_forecast_solar": ("Forecast.Solar public (no account)", "Forecast.Solar Public (ohne Konto)", "Forecast.Solar 公共接口（无需账户）", "Forecast.Solar 公開版（アカウント不要）"),
+    "solar_nn_correction": ("Learned correction of the forecast (neural network, used only once it is clearly better)", "Gelernte Korrektur der Prognose (neuronales Netz, nur genutzt, wenn sie klar besser ist)", "预测的学习修正（神经网络，仅在明显更好时使用）", "予測の学習補正（ニューラルネット、明らかに良い場合のみ使用）"),
 }
 SOLCAST_TITLE = ("Add Solcast", "Solcast hinzufügen", "添加 Solcast", "Solcast を追加")
 SOLCAST_DESC = ("1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. A stored key is not shown again: leave the field empty to keep it, or tick “Remove Solcast”.",
@@ -100,7 +101,18 @@ SOLCAST_SITE_DESC = ("The key works. Choose the rooftop to use; the forecast inc
                      "Der Schlüssel funktioniert. Wähle die Dachfläche; ab dem nächsten Abruf fließt Solcast in die Prognose ein.",
                      "密钥有效。请选择要使用的屋顶；从下一次请求起，Solcast 将纳入预测。",
                      "キーは有効です。使用する屋根を選んでください。次回の取得から Solcast が予測に加わります。")
+EXPERT_PW_TITLE = ("Expert mode password", "Passwort für den Expertenmodus", "专家模式密码", "エキスパートモードのパスワード")
+EXPERT_PW_DESC = ("Expert settings concern only the device (voltages, MPPT, lead-acid, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. When a password is already set, leave the fields empty to keep it.",
+                  "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
+                  "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
+                  "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。")
+EXPERT_PW_FIELDS = {
+    "expert_password": ("Password", "Passwort", "密码", "パスワード"),
+    "expert_password_repeat": ("Repeat password", "Passwort wiederholen", "再次输入密码", "パスワード（確認）"),
+}
 FLOW_ERRORS = {
+    "expert_password_short": ("The password needs at least 8 characters.", "Das Passwort braucht mindestens 8 Zeichen.", "密码至少需要 8 个字符。", "パスワードは 8 文字以上必要です。"),
+    "expert_password_mismatch": ("The two passwords differ.", "Die beiden Passwörter stimmen nicht überein.", "两次输入的密码不一致。", "2 つのパスワードが一致しません。"),
     "no_source": ("Switch on at least one source (or add Solcast first).", "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).", "请至少开启一个数据源（或先添加 Solcast）。", "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。"),
     "solcast_auth": ("Solcast rejected the API key.", "Solcast hat den API-Schlüssel abgelehnt.", "Solcast 拒绝了该 API 密钥。", "Solcast が API キーを拒否しました。"),
     "solcast_connect": ("Solcast could not be reached – try again later.", "Solcast nicht erreichbar – später erneut versuchen.", "无法连接 Solcast——请稍后重试。", "Solcast に接続できません。後でもう一度お試しください。"),
@@ -244,6 +256,12 @@ SENSORS = {
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
     "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "自有光伏预测 24 小时", "独自の太陽光予測 24 時間"),
     "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
+    "shadow_grid_share": ("Battery grid share (shadow balance)", "Netzanteil im Speicher (Schattenbilanz)", "电池中电网电量占比（影子平衡）", "蓄電池の系統電力比率（シャドー収支）"),
+    "shadow_grid_to_bat": ("Battery charged from the grid (shadow balance)", "Speicher aus dem Netz geladen (Schattenbilanz)", "电池电网充电量（影子平衡）", "系統から蓄電池へ充電（シャドー収支）"),
+    "shadow_pv_to_bat": ("Battery charged from PV (shadow balance)", "Speicher aus PV geladen (Schattenbilanz)", "电池光伏充电量（影子平衡）", "太陽光から蓄電池へ充電（シャドー収支）"),
+    "shadow_bat_to_house_grid": ("House supplied with stored grid energy (shadow balance)", "Haus aus gespeichertem Netzstrom versorgt (Schattenbilanz)", "由储存的电网电量供给家庭（影子平衡）", "蓄えた系統電力で家庭へ供給（シャドー収支）"),
+    "shadow_pv_to_grid": ("PV fed into the grid (shadow balance)", "PV ins Netz eingespeist (Schattenbilanz)", "光伏馈网量（影子平衡）", "太陽光から系統へ売電（シャドー収支）"),
+    "shadow_bat_to_grid": ("Battery fed into the grid (shadow balance)", "Speicher ins Netz eingespeist (Schattenbilanz)", "电池馈网量（影子平衡）", "蓄電池から系統へ放電（シャドー収支）"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
     "backup_energy": ("Backup energy available", "Verfügbare Notstromenergie", "可用备用电能", "利用可能な非常用電力量"),
@@ -349,11 +367,8 @@ CONTROLS = {
     "discharge_slot_days": ("Discharge slot {slot} weekdays", "Entladefenster {slot} Wochentage", "放电时段 {slot} 星期", "放電時間帯 {slot} 曜日"),
     "discharge_slot_power": ("Discharge slot {slot} power", "Entladefenster {slot} Leistung", "放电时段 {slot} 功率", "放電時間帯 {slot} 電力"),
     "buzzer": ("Buzzer", "Summer", "蜂鸣器", "ブザー"),
-    "passive_mode": ("Passive charge/discharge", "Passives Laden/Entladen", "被动充放电", "パッシブ充放電"),
     "passive_grid_charge_power": ("Passive grid charge power", "Passiv Netzbezugsleistung", "被动电网取电功率", "パッシブ系統受電電力"),
-    "passive_grid_discharge_power": ("Passive grid discharge power", "Passiv Netzeinspeiseleistung", "被动馈网功率", "パッシブ売電電力"),
     "passive_bat_charge_power": ("Passive battery charge power", "Passiv Batterieladeleistung", "被动电池充电功率", "パッシブ蓄電池充電電力"),
-    "passive_bat_discharge_power": ("Passive battery discharge power", "Passiv Batterieentladeleistung", "被动电池放电功率", "パッシブ蓄電池放電電力"),
     "ongrid_discharge_depth": ("On-grid discharge limit", "Entladegrenze netzparallel", "并网放电下限", "系統連系時の放電下限"),
     "offgrid_discharge_depth": ("Off-grid discharge limit", "Entladegrenze Inselbetrieb", "离网放电下限", "自立運転時の放電下限"),
     "charge_upper_limit": ("Charge upper limit", "Ladegrenze", "充电上限", "充電上限"),
@@ -363,7 +378,6 @@ CONTROLS = {
     "grid_max_charge_power": ("Grid max import power", "Max. Netzbezugsleistung", "电网最大取电功率", "系統の最大受電電力"),
     "backup_reserve_soc": ("Backup reserve state of charge", "Backup-Reserve Ladezustand", "备用电量 SOC", "バックアップ残量の設定"),
     "tou_outside_mode": ("Mode outside time slots", "Betrieb außerhalb der Zeitfenster", "时段外运行方式", "時間帯外の運転"),
-    "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードの蓄電池売電"),
     "led_mode": ("LED ring", "LED-Ring", "LED 灯环", "LED リング"),
     "forced_charge_power": ("Forced charge power", "Zwangsladeleistung", "强制充电功率", "強制充電電力"),
 }
@@ -390,8 +404,12 @@ def build(lang_code: str) -> dict:
     out: dict = {
         # Setup dialog and options dialog share the field texts.
         "config": {
-            "step": {"user": {"title": pick(TITLE), "data": data}},
-            "error": {"already_configured": pick(ALREADY), "invalid_host": pick(INVALID_HOST)},
+            "step": {"user": {"title": pick(TITLE), "data": data},
+                     "expert_password": {"title": pick(EXPERT_PW_TITLE), "description": pick(EXPERT_PW_DESC),
+                                         "data": {k: pick(v) for k, v in EXPERT_PW_FIELDS.items()}}},
+            "error": {"already_configured": pick(ALREADY), "invalid_host": pick(INVALID_HOST),
+                      "expert_password_short": pick(FLOW_ERRORS["expert_password_short"]),
+                      "expert_password_mismatch": pick(FLOW_ERRORS["expert_password_mismatch"])},
             "abort": {"already_configured": pick(ALREADY)},
         },
         "options": {
@@ -399,6 +417,8 @@ def build(lang_code: str) -> dict:
                 "init": {"title": pick(TITLE), "description": pick(MENU_DESC),
                          "menu_options": {k: pick(v) for k, v in MENU.items()}},
                 "general": {"title": pick(MENU["general"]), "description": pick(OPTIONS_DESC), "data": data},
+                "expert_password": {"title": pick(EXPERT_PW_TITLE), "description": pick(EXPERT_PW_DESC),
+                                    "data": {k: pick(v) for k, v in EXPERT_PW_FIELDS.items()}},
                 "solar": {"title": pick(SOLAR_TITLE), "description": pick(SOLAR_DESC),
                           "data": {k: pick(v) for k, v in SOLAR_FIELDS.items()}},
                 "solcast": {"title": pick(SOLCAST_TITLE), "description": pick(SOLCAST_DESC),
@@ -426,6 +446,18 @@ def build(lang_code: str) -> dict:
             "fields": {k: {"name": pick(n), "description": pick(d)} for k, (n, d) in SERVICE_FIELDS.items()},
         }, "rebuild_dashboard": {
             "name": pick(SERVICE_REBUILD["name"]), "description": pick(SERVICE_REBUILD["description"]),
+        }, "unlock_expert": {
+            "name": pick(("Unlock expert mode", "Expertenmodus entsperren", "解锁专家模式", "エキスパートモードのロック解除")),
+            "description": pick(("Checks the expert password and unlocks the device settings for 15 minutes (administrators only).",
+                                 "Prüft das Expertenpasswort und entsperrt die Geräteeinstellungen für 15 Minuten (nur Administratoren).",
+                                 "验证专家密码并解锁设备设置 15 分钟（仅限管理员）。",
+                                 "エキスパートパスワードを確認し、機器設定を 15 分間ロック解除します（管理者のみ）。")),
+            "fields": {"password": {"name": pick(EXPERT_PW_FIELDS["expert_password"]), "description": pick(("Expert password", "Expertenpasswort", "专家密码", "エキスパートパスワード"))},
+                       "config_entry_id": {"name": pick(("System", "Anlage", "系统", "システム")), "description": pick(("Only this system (empty = all)", "Nur diese Anlage (leer = alle)", "仅此系统（留空 = 全部）", "このシステムのみ（空 = すべて）"))}},
+        }, "lock_expert": {
+            "name": pick(("Lock expert mode", "Expertenmodus sperren", "锁定专家模式", "エキスパートモードをロック")),
+            "description": pick(("Locks the device settings again at once.", "Sperrt die Geräteeinstellungen sofort wieder.", "立即重新锁定设备设置。", "機器設定をすぐに再ロックします。")),
+            "fields": {"config_entry_id": {"name": pick(("System", "Anlage", "系统", "システム")), "description": pick(("Only this system (empty = all)", "Nur diese Anlage (leer = alle)", "仅此系统（留空 = 全部）", "このシステムのみ（空 = すべて）"))}},
         }},
     }
     # Repair issue for old mode texts (title uses the first variant of the tuple).
@@ -458,15 +490,16 @@ def write_extra() -> None:
 
 # Card files and their text tables (keyed by card language: de, en, zh, ja, …).
 CARD_TABLES = {
-    "ampere-balance-card.js": ["BL_TEXT", "BL_LEARN_TEXT"],
-    "ampere-battery-card.js": ["TEXT"],
-    "ampere-clock-card.js": ["CK_TEXT"],
-    "ampere-grid-charge-card.js": ["GC_TEXT", "GC_LEARN_TEXT"],
-    "ampere-house-card.js": ["HC_TEXT"],
-    "ampere-overview-card.js": ["OV_TEXT"],
-    "ampere-shift-card.js": ["SH_TEXT", "SH_LEARN_TEXT"],
-    "ampere-solar-card.js": ["SO_TEXT", "SO_LEARN_TEXT"],
-    "ampere-wall-card.js": ["WC_TEXT"],
+    "saj-balance-card.js": ["BL_TEXT", "BL_LEARN_TEXT"],
+    "saj-battery-card.js": ["TEXT"],
+    "saj-clock-card.js": ["CK_TEXT"],
+    "saj-grid-charge-card.js": ["GC_TEXT", "GC_LEARN_TEXT"],
+    "saj-house-card.js": ["HC_TEXT"],
+    "saj-overview-card.js": ["OV_TEXT"],
+    "saj-shift-card.js": ["SH_TEXT", "SH_LEARN_TEXT"],
+    "saj-solar-card.js": ["SO_TEXT", "SO_LEARN_TEXT"],
+    "saj-wall-card.js": ["WC_TEXT"],
+    "saj-expert-card.js": ["EX_TEXT"],
 }
 
 

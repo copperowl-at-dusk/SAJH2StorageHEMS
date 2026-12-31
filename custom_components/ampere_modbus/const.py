@@ -18,6 +18,7 @@ CONF_CLIPPING_SAFETY_RESERVE_W = "clipping_safety_reserve_w"
 # Reading/writing of the complete register table
 CONF_WRITE_ENABLED = "write_enabled"
 CONF_EXPERT_WRITE = "expert_write"
+CONF_EXPERT_PW_HASH = "expert_password_hash"   # PBKDF2 hash, never the password itself
 CONF_WRITE_ADMIN_ONLY = "write_admin_only"   # changes that write to the inverter only by administrators
 DEFAULT_WRITE_ADMIN_ONLY = True
 CONF_DASHBOARD = "dashboard_auto"              # own dashboard "PV-Anlage" in the sidebar
@@ -52,6 +53,7 @@ CONF_ABSENCE_CALENDAR = "absence_calendar"
 CONF_EXTRA_CALENDAR = "extra_calendar"   # periods of higher demand (parties, preparations)
 # Own solar forecast (Open-Meteo, Forecast.Solar, Solcast; see solar_ha.py).
 CONF_SOLAR_ENABLED = "solar_forecast_enabled"
+CONF_SOLAR_NN = "solar_nn_correction"        # R06: neural correction of the solar forecast
 CONF_PV_TILT = "pv_tilt"
 CONF_PV_AZIMUTH = "pv_azimuth"
 CONF_SOLCAST_API_KEY = "solcast_api_key"

@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.8.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -94,7 +94,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` als *Integration*, installieren, Home Assistant neu starten.
 2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → SAJ H2 Storage HEMS. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
-3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/ampere-pv`) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
+3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/saj-pv`; die frühere Adresse `/ampere-pv` und die alten Kartentypen `custom:ampere-…` funktionieren weiter) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
 5. **Kalender** (optional): In Home Assistant zwei lokale Kalender anlegen, z. B. „Abwesenheit“ und „Mehrbedarf“, und unter *Konfigurieren* verknüpfen.
 6. **Einschalten**: Erst das KiwiGrid-/EKD-HEMS abschalten, dann unter *Konfigurieren* → *Verbindung, Anlage und Netzladen* **Schreiben erlauben** setzen und die gewünschte Steuerung einschalten.
@@ -246,6 +246,14 @@ Rechenbeispiel für eine Viertelstunde (Klarhimmel-Leistung 4 kW, Zahlen erfunde
 
 Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
+**Restfehler und gelernte Korrektur (seit 3.9.0):**
+- **Restfehler-Analyse:** Jede fertige Viertelstunde vergleicht die Prognose vom Vortag (P50, ohne Korrektur) mit der gemessenen PV. Die Abweichung in % der Klarhimmel-Energie wird nach Tageszeit, Sonnenhöhe, Monat, Himmel (bedeckt, wechselhaft, klar) und Temperatur gesammelt (Gedächtnis 60 Tage). Liegt eine Gruppe mit mindestens 30 Werten im Mittel mindestens 5 % daneben und klar außerhalb des Zufalls (mehr als zwei Standardfehler), zeigt die Karte einen **Hinweis**, z. B. „12–13 Uhr: unterschätzt um 8 %“. So erkennst du systematische Fehler, etwa Verschattung zu bestimmten Zeiten oder eine zu hoch angesetzte Leistung bei Hitze.
+- **Wirksame Leistung:** Die Anlagen-Kachel zeigt die gelernte Spitzenleistung auch in % der Nennleistung. Ein Wert deutlich unter 100 % über Monate deutet auf Verluste (Verschmutzung, Defekt, Alterung); den Trend pro Jahr zeigt die Drift nach einem Jahr Daten.
+- **Gelernte Korrektur:** Ein kleines neuronales Netz (8 Eingänge: Prognose im Verhältnis zum Klarhimmel, Sonnenhöhe, Sonnenstand zur Modulfläche, Jahreszeit, Tageszeit, Temperatur; 8 verdeckte Knoten) lernt aus denselben Viertelstunden, wie weit die Prognose danebenliegt. Es ist selbst geschrieben, ohne Fremdbibliotheken.
+- **Nur wenn es nachweislich hilft:** Das Netz wird vor jedem Lernschritt geprüft (es kennt die Viertelstunde noch nicht). Genutzt wird die Korrektur erst nach 60 Tagen mit Daten und nur, solange sie den mittleren Fehler um mindestens 3 % senkt. Sie verschiebt das ganze Band und ist auf ±30 % der Klarhimmel-Energie begrenzt. Wird sie aktiv oder wieder abgeschaltet, steht das mit Begründung im Protokoll.
+- **Abschalten:** *Konfigurieren* → *Solarprognose* → *Gelernte Korrektur der Prognose*. Die Restfehler-Analyse läuft immer.
+- **Einordnung:** Das Netz ist ein lernendes Modell und damit der erste KI-Baustein im Sinne des EU AI Act; es beeinflusst nur die Prognose, nie direkt einen Schreibvorgang. Die Einordnung steht im KI-Kapitel.
+
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 
 **Erwartetes Verhalten:** Nach der ersten eingerichteten Quelle arbeitet die Prognose. In den ersten Tagen sind alle Gewichte ähnlich; mit der Zeit setzt sich die genaueste Quelle durch. Die Karte zeigt gestrichelt die Tagesprognose (6–24 h Vorlauf) über der gemessenen PV und die Abweichung.
@@ -275,6 +283,24 @@ data:
 
 **Vorrang der PV-Prognose:** Für die 24-h-Summe (Ziel-Laden): externes `set_forecast` (jünger als 6 h) → eigene Solarprognose (P50) → Feld *PV-Prognose-Sensor* → ohne PV. Beim vorausschauenden Laden: eigene P25 → Prognose-Schnittstelle → 7-Tage-PV-Profil.
 
+### 4.9 Schattenbilanz des Speichers (nur zur Information)
+
+**Ergebnis auf einen Blick:** Die Tagesbilanz-Karte zeigt, wie viel Netz- und PV-Strom im Speicher steckt und wohin er geht – heute, im Monat, im Jahr. Die Zeile „Speicher ins Netz“ muss 0 bleiben; sonst erscheint eine Warnung.
+
+**Prinzip:** Bei jeder Abfrage des Wechselrichters (etwa alle 15 s) werden nur gleichzeitige Flüsse einander zugeordnet, in derselben Reihenfolge wie bei der Abgrenzungsoption der MiSpeL-Festlegung, aber feiner als deren Viertelstunden:
+- Netzbezug wird zuerst der Speicherladung zugeordnet: *aus dem Netz geladen* = min(Netzbezug, Ladung); der Rest der Ladung ist *aus PV geladen*.
+- Einspeisung wird zuerst der Speicherentladung zugeordnet: *Speicher ins Netz* = min(Einspeisung, Entladung); der Rest der Entladung versorgt das Haus.
+- Der Rest der Einspeisung ist *PV ins Netz eingespeist* = Einspeisung − Speicher ins Netz.
+- Der Speicherinhalt wird in zwei Teilen geführt (Netz, PV). Beim Entladen wird aus beiden anteilig genommen (Mischspeicher); nach jeder Viertelstunde werden beide auf den gemessenen Inhalt (Ladezustand × Kapazität) skaliert, so verteilen sich die Verluste anteilig.
+- Beispiel: Speicher nachts aus dem Netz voll geladen, mittags PV-Überschuss. Der Speicher lädt und entlädt dabei nicht, also bleibt *Speicher ins Netz* bei 0 – die Einspeisung ist reiner PV-Strom. Der Netzstrom bleibt im Speicher, bis das Haus ihn verbraucht.
+- Dazu die Einspeisung des Jahres im Vergleich zur Pauschalgrenze 500 kWh je kWp.
+
+**Sensoren:** *Netzanteil im Speicher (Schattenbilanz)* in % und fünf Zähler für die Langzeitstatistik: *Speicher aus dem Netz geladen*, *Speicher aus PV geladen*, *Haus aus gespeichertem Netzstrom versorgt*, *PV ins Netz eingespeist*, *Speicher ins Netz eingespeist*.
+
+**Rechtlicher Rahmen (Stand 31.12.2026, keine Rechtsberatung):** Die MiSpeL-Festlegung der Bundesnetzagentur (Az. 618-25-02 vom 01.10.2026, wirksam seit 21.10.2026) erlaubt gemischt beladene Speicher mit der Abgrenzungs- oder der Pauschaloption. Beide gelten nur in der Direktvermarktung, nicht bei fester Einspeisevergütung; abgerechnet wird nur mit mess- und eichrechtskonformen Zählern; bis 30.09.2027 braucht es das Einverständnis von Netz- und Messstellenbetreiber; die Pauschaloption startet erst nach der EU-Beihilfegenehmigung. Die Schattenbilanz ersetzt keine dieser Messungen – sie macht die Mengen sichtbar.
+
+**Speicher nie ins Netz:** Die Integration enthält keine Einstellungen, mit denen der Speicher ins Netz entladen werden könnte. Als Betriebsart schreibt sie nur Eigenverbrauch, Zeitsteuerung und Backup; meldet der Wechselrichter eine andere Betriebsart, startet das Netzladen nicht.
+
 ---
 
 ## 5. Alle Einstellungen und ihre Wirkung
@@ -295,7 +321,7 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | PV-Nennleistung | Bezug der Einspeisegrenze der Solarverschiebung und Startwert der Solarprognose | 8 kW |
 | Alle Register lesen | erweiterte Registertabelle, gestaffelt und KiwiGrid-verträglich | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden; ohne dies plant alles nur | **aus** |
-| Expertenmodus | zusätzlich Expertenregister schreibbar | aus |
+| Expertenmodus | Geräteeinstellungen (Spannungen, MPPT, Blei-Batterie, Inselausgang, Neustart) schreibbar – nur nach Eingabe des Expertenpassworts im Dashboard „Experte“ (15 min); beim Einschalten legst du das Passwort fest (mind. 8 Zeichen, gespeichert wird nur ein Hash) | aus |
 | **Schreiben nur durch Administratoren** | Nutzer ohne Admin-Rechte können alles sehen, aber nichts ändern, was in den Wechselrichter schreibt; Automationen sind nicht betroffen | **an** |
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
@@ -313,6 +339,7 @@ Beide Kalender sind **optional**. Ohne Kalender, mit gelöschtem Feld oder wenn 
 | Modulneigung | 0 = flach, 90 = senkrecht | 35° |
 | Modulausrichtung | 0 = Süd, −90 = Ost, 90 = West | 0° |
 | Open-Meteo, Forecast.Solar | Quellen ohne Konto | beide an |
+| Gelernte Korrektur der Prognose | neuronales Netz, nur genutzt, wenn es den Fehler nachweislich senkt (siehe 4.5) | an |
 | Prognose im Feld *PV-Prognose-Sensor* eintragen | trägt den eigenen Sensor als Ersatzwert ein | an, wenn das Feld leer ist |
 
 Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte der Solarprognose zurück; Solcast bleibt erhalten.
@@ -372,7 +399,8 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 ### 5.3 Register und Schutzregeln
 
 - **op** – Betriebsregister (Fenster, Grenzen, Betriebsart): schreibbar mit *Schreiben erlauben*.
-- **expert** – nur im Expertenmodus.
+- **expert** – Geräteeinstellungen: nur im Expertenmodus und erst nach Eingabe des Expertenpassworts; die Freigabe gilt 15 min, ein Neustart sperrt wieder; nach 5 falschen Versuchen 15 min Pause. Automationen können den Expertenmodus nicht entsperren.
+- **Vorgaben des Netzbetreibers** (op, mit Bestätigung): max. Netzbezug 0x364F (Dimmen nach § 14a EnWG), max. Einspeisung 0x3650 und Einspeisebegrenzung 0x365A–0x365C (§ 9 EEG bzw. Netzanschlussvertrag). Sie bleiben einstellbar, der Wert muss aber der Vereinbarung mit dem Netzbetreiber entsprechen. Ändert eine Person den Wert, erscheint zuerst eine Warnung; geschrieben wird erst, wenn derselbe Wert innerhalb von 2 min noch einmal gesetzt wird. Jede Änderung steht im Protokoll und als Benachrichtigung.
 - **locked** – werden nie geschrieben (Kommunikation, Schutz, Netzanschlussregeln, Firmware).
 - Schutzregeln: Ladegrenze 0x3646 > Entladegrenze netzparallel 0x3644 + 5 und 0x3644 > Inselgrenze 0x3645 + 5.
 - Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreiben bei geteilten Registern und wird zurückgelesen.
@@ -393,6 +421,8 @@ Jede lernende Komponente zeigt in ihrer Karte einen Balken mit Prozent und Menge
 | Freigabezeit | Solarverschiebung | 14 Tage | sofort (Versatz 0) |
 | Fehler und Faktor je Quelle | Solarprognose | 300 Werte je Vorlaufklasse | sofort (Startwerte) |
 | Wirksame Spitzenleistung | Solarprognose | 200 Werte | sofort (Nennleistung) |
+| Restfehler-Analyse | Solarprognose | 30 Tage | Hinweise je Gruppe ab 30 Werten |
+| Gelernte Korrektur | Solarprognose | 60 Tage (mit je mindestens 8 Viertelstunden) | ab 60 Tagen, nur bei mindestens 3 % weniger Fehler |
 | Verschattungskarte | Solarprognose | alle Sonnenpositionen des Jahres (bei 51° N rund 160) | je Position ab 5 Werten |
 | Alterung (Drift) | Solarprognose | 365 Tage | nach einem Jahr |
 | Mehrbedarf (Kalender) | Tagesbilanz, Netzladen | 24 Stunden in Mehrbedarfs-Terminen | sofort (Startwert 1,3) |
@@ -409,7 +439,9 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 **Tab „Protokoll“.** Ganz rechts im Dashboard „PV-Anlage“ steht das Aktivitätsprotokoll mit den drei Detailstufen (siehe 4.6). Die Übersicht zeigt dafür keine Ereignisliste mehr.
 
-**Dashboard „Wanddisplay“** (`/ampere-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
+**Dashboard „Wanddisplay“** (`/saj-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
+
+**Dashboard „Experte“** (`/saj-expert`). Nur für Administratoren und nur bei eingeschaltetem Expertenmodus. Die Karte zeigt alle Geräteeinstellungen mit Register, aktuellem Wert und Beschreibung. Erst nach Eingabe des Expertenpassworts lassen sie sich ändern; nach 15 min oder mit **Sperren** ist wieder Schluss. Ohne Karte gehen die Aktionen `ampere_modbus.unlock_expert` und `ampere_modbus.lock_expert` (nur Administratoren).
 
 **Lesbarkeit.** Alle Karten nutzen eine Schriftskala nach den Textstilen von Apple: Fließtext 16 px, Nebentexte 15 px, Achsen, Legenden und Hinweise 13 px (nichts kleiner), Titel 20 px, Kennzahlen 22 px. Beschriftungen in Diagrammen haben einen Rand in Kartenfarbe, damit keine Linie durch Text läuft. Das Hausbild nutzt fast die ganze Breite und hat größere Schrift.
 
@@ -417,15 +449,16 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 | Karte | Inhalt |
 |---|---|
-| `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
-| `ampere-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
-| `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
-| `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
-| `ampere-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
-| `ampere-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand |
-| `ampere-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
-| `ampere-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
+| `saj-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
+| `saj-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
+| `saj-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
+| `saj-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
+| `saj-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
+| `saj-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-expert-card` | Geräteeinstellungen hinter dem Expertenpasswort (Entsperren, Werte schreiben, Sperren) |
+| `saj-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand, Schattenbilanz des Speichers |
+| `saj-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
+| `saj-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
 
 Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der **?**-Knopf oben rechts öffnet dieses Handbuch an der passenden Stelle.
 
@@ -433,6 +466,8 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 
 ## 8. Sicherheit und Parallelbetrieb
 
+- **Speicher nie ins Netz:** Die Integration enthält keine Einstellungen für eine Entladung ins Netz (siehe 4.9). Die Schattenbilanz prüft laufend, dass der Speicher nicht einspeist.
+- **Expertenpasswort:** Geräteeinstellungen sind nur nach Eingabe des Passworts schreibbar, Vorgaben des Netzbetreibers (§ 14a EnWG, § 9 EEG) nur mit Bestätigung (siehe 5.3). Das Passwort wird nie im Klartext gespeichert, und es gibt keinen Weg daran vorbei – auch nicht für Administratoren oder Automationen.
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme.
 - **Nur Administratoren schreiben** (Option, Standard an): Register, Netzladen, Solarverschiebung, Reserve und `set_forecast` lehnen Änderungen von Nutzern ohne Admin-Rechte ab; Automationen und Skripte ohne Benutzer bleiben erlaubt. Jeder Schreibvorgang nennt den Nutzer im Log.
 - **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.
@@ -756,7 +791,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 
 **FT-26 Gesamtsystem-Karte: Werte und Flussrichtung**
 - Ziel: Die Karte zeigt die richtigen Werte, und die Energielinien laufen in die richtige Richtung.
-- Voraussetzung: Karte `custom:ampere-house-card` im Dashboard (Reiter Übersicht).
+- Voraussetzung: Karte `custom:saj-house-card` im Dashboard (Reiter Übersicht).
 - Schritte: Zu drei Zeiten ansehen: tagsüber mit Sonne, abends beim Entladen und während einer Netzladung.
 - Erwartet:
   - PV, Ladezustand, Batterie, Zähler und Hausverbrauch stimmen mit der Übersichtskarte überein.
@@ -782,7 +817,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Die Änderung aus Schritt 3 ist nach dem Neustart noch da.
   - Mit „nur Administratoren“ sieht ein normaler Benutzer das Dashboard nicht.
   - Die Aktion „Dashboard neu aufbauen“ (Entwicklerwerkzeuge → Aktionen) stellt das Auslieferungslayout wieder her.
-- Ablesen: Seitenleiste, Protokoll (Einträge „Dashboard ampere-pv …“).
+- Ablesen: Seitenleiste, Protokoll (Einträge „Dashboard saj-pv …“).
 
 ### 12.10 Notstrom (optional)
 
@@ -807,6 +842,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `actual` | % | Ist-Wert der Entladegrenze netzparallel 0x3644, vom Wechselrichter gelesen | Backup-Reserve geschrieben / abweichend |
 | `avg_price` | ct/kWh | mittlerer Preis der geplanten Netzladung | Netzladen gestartet / angepasst / beendet |
 | `below` | % | nächstniedrigere geprüfte Stufe (5-%-Raster) | Ziel-Ladezustand automatisch angepasst |
+| `by_user` | – | true = von einer Person geändert (bestätigt), false = von einer Automation oder der Integration | Netzbetreiber-Einstellung geändert |
 | `capacity_kwh` | kWh | nutzbare Batteriekapazität in der Rechnung | Ziel-Ladezustand automatisch angepasst |
 | `case` | – | Fall der Begründung: soc = Ladezustand (oder Entladegrenze + 5 %) schon am Höchstwert, covered = Bedarf gedeckt, partial = nur teilweise gedeckt, max = erst der Höchstwert deckt, cost = Kostenmaßstab | Ziel-Ladezustand automatisch angepasst |
 | `caution` | 0,4–1,0 | gelernte Vorsicht (1,0 = wie eingestellt) | Ziel-Ladezustand automatisch angepasst |
@@ -814,6 +850,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `cost_eur` | € | Kosten beim gewählten Ziel: Netzladen + spätere Netzenergie zu teuren Zeiten − Vergütung eingespeister PV | Ziel-Ladezustand automatisch angepasst |
 | `cost_max_eur` | € | Kosten beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
 | `day` | Datum | beurteilter Tag | Vorsicht beim Netzladen angepasst; Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
+| `days` | Tage | Tage mit mindestens 8 gelernten Viertelstunden | Korrektur der Solarprognose aktiv / aus |
 | `day_type` | – | Tagesart: surplus = Überschuss, tight = knapp, deficit = Mangel, dark = Dunkelflaute, learning = lernt noch (< 3 Tage) | Solarverschiebung geplant / heute keine |
 | `empty_kwh` | kWh | Netzbezug, während die Batterie an ihrer Entladegrenze stand | Vorsicht beim Netzladen angepasst |
 | `end` | Uhrzeit | Ende des geschriebenen Ladefensters | Netzladen gestartet / angepasst / beendet |
@@ -824,6 +861,8 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `how` | – | Auslöser: manual = Knopf, auto = von selbst (gespeicherte Tagesbilanz unbrauchbar, neu angelernt) | Lernstand zurückgesetzt / Tagesbilanz neu angelernt |
 | `keys` | – | Register, die ein anderes System geändert hat | Anderes System hat übernommen |
 | `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
+| `mae_nn_pct` | % | mittlerer absoluter Fehler der Prognose mit Korrektur, in % der Klarhimmel-Energie (gewichtet, letzte 60 Tage) | Korrektur der Solarprognose aktiv / aus |
+| `mae_raw_pct` | % | dasselbe ohne Korrektur | Korrektur der Solarprognose aktiv / aus |
 | `margin_pct` | % | wirksamer Verbrauchsaufschlag = eingestellter Aufschlag × Vorsicht | Ziel-Ladezustand automatisch angepasst |
 | `max` | % | Höchstwert (Schieberegler Ziel-Ladezustand) | Ziel-Ladezustand automatisch angepasst |
 | `minutes` | min | Dauer des Inselbetriebs | Stromausfall – Inselbetrieb / Netz wieder da |
@@ -835,7 +874,10 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `price` | ct/kWh | Strompreis jetzt | Netzladen gestartet / angepasst / beendet |
 | `pv_kwh` | kWh | Solarprognose der nächsten 24 h (sonst PV-Sensor aus den Optionen), zur Information; die Suche selbst rechnet mit der PV-Reihe je Viertelstunde | Ziel-Ladezustand automatisch angepasst |
 | `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben |
+| `register` | – | Adresse des geänderten Registers (hexadezimal) | Netzbetreiber-Einstellung geändert |
 | `release_at` | Zeitpunkt | geplante Freigabe der vollen Ladeleistung | Solarverschiebung geplant / heute keine; Laden gebremst / Bremse angepasst |
+| `result` | – | Ergebnis des Entsperrens: ok, wrong = falsches Passwort, blocked = zu viele Fehlversuche, no_password = kein Passwort gesetzt | Expertenmodus entsperrt / Entsperren fehlgeschlagen / gesperrt |
+| `rule` | – | Vorgabe des Netzbetreibers: 14a = § 14a EnWG (Netzbezug dimmen), eeg9 = § 9 EEG bzw. Netzanschlussvertrag (Einspeisung begrenzen) | Netzbetreiber-Einstellung geändert |
 | `run_ms` | ms | Rechenzeit der Suche nach dem Ziel | Ziel-Ladezustand automatisch angepasst |
 | `saved_pct` | % | ursprüngliche Ladeleistungsgrenze 0x364D, die nach der Bremse zurückgestellt wird | Laden gebremst / Bremse angepasst |
 | `shift` | ja/nein | heute verschieben (true) oder nicht (false) | Solarverschiebung geplant / heute keine |
@@ -851,6 +893,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `target_soc` | % | wirksamer Ziel-Ladezustand (automatisch oder eingestellt) | Netzladen gestartet / angepasst / beendet |
 | `threshold` | ct/kWh | Preisschwelle „lohnt bis“ bzw. Preisgrenze | Netzladen gestartet / angepasst / beendet |
 | `to` | % · 0,4–1,0 | Wert nachher (wie frm) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `value` | – | geschriebener Wert in der Einheit der Entität | Netzbetreiber-Einstellung geändert |
 | `why` | – | Grund der Änderung: mis = Fehlladung, short = Batterie leer | Vorsicht beim Netzladen angepasst |
 | `window` | – | Art des Fensters: price = Preis, reserve = Reserve füllen, hold = Halten | Netzladen gestartet / angepasst / beendet |
 <!-- log-variables:end -->

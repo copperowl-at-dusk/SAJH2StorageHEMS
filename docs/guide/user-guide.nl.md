@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.8.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -94,7 +94,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 
 1. **Installeren** via de Marketplace (vroeger HACS): aangepaste repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` als *Integratie*, installeren, Home Assistant herstarten.
 2. **Instellen**: Instellingen → Apparaten & diensten → *Integratie toevoegen* → SAJ H2 Storage HEMS. Vul het IP-adres in; poort 502 en unit-ID 2 kloppen meestal.
-3. **Dashboard**: komt vanzelf. Na het instellen staat in de zijbalk **PV-installatie** (adres `/ampere-pv`) met de tabbladen Overzicht · Instellingen · Zonneverschuiving · Zonneprognose · Onderhoud · Activiteitenlogboek, met de kaart van het hele systeem vooraan. Uitschakelen of alleen voor beheerders tonen: zie [hoofdstuk 7](#7-kaarten-en-dashboard). Met de hand gaat het nog steeds met [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in de editor voor de ruwe configuratie van een leeg dashboard.
+3. **Dashboard**: komt vanzelf. Na het instellen staat in de zijbalk **PV-installatie** (adres `/saj-pv`; het vroegere adres `/ampere-pv` en de oude kaarttypes `custom:ampere-…` blijven werken) met de tabbladen Overzicht · Instellingen · Zonneverschuiving · Zonneprognose · Onderhoud · Activiteitenlogboek, met de kaart van het hele systeem vooraan. Uitschakelen of alleen voor beheerders tonen: zie [hoofdstuk 7](#7-kaarten-en-dashboard). Met de hand gaat het nog steeds met [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in de editor voor de ruwe configuratie van een leeg dashboard.
 4. **Observeren**: laat het een paar dagen alleen plannen. De kaarten tonen wat er zou gebeuren en waarom.
 5. **Agenda's** (optioneel): maak in Home Assistant twee lokale agenda's aan, bijv. “Afwezigheid” en “Extra verbruik”, en koppel ze onder *Configureren*.
 6. **Inschakelen**: schakel eerst het KiwiGrid/EKD-HEMS uit, zet dan onder *Configureren* → *Verbinding, installatie en laden uit het net* **Schrijven toestaan** aan en schakel de gewenste sturing in.
@@ -247,6 +247,14 @@ Rekenvoorbeeld voor één kwartier (heldere-hemel-vermogen 4 kW, verzonnen getal
 
 Technische beschrijving met formules en verwijzingen naar de code: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md) (Engels).
 
+**Restfouten en geleerde correctie (sinds 3.9.0):**
+- **Restfoutanalyse:** elk afgerond kwartier vergelijkt de prognose van de dag ervoor (P50, zonder correctie) met de gemeten PV. De afwijking in % van de heldere-hemel-energie wordt verzameld per tijd van de dag, zonnehoogte, maand, hemel (bewolkt, wisselend, helder) en temperatuur (geheugen 60 dagen). Zit een groep met minstens 30 waarden gemiddeld minstens 5 % ernaast en duidelijk buiten het toeval (meer dan twee standaardfouten), dan toont de kaart een **hint**, bijv. "12–13 uur: 8 % onderschat". Zo zie je systematische fouten, zoals schaduw op bepaalde tijden of een te hoog vermogen bij hitte.
+- **Effectief vermogen:** de installatietegel toont het geleerde piekvermogen ook in % van het nominale vermogen. Een waarde die maandenlang duidelijk onder 100 % ligt, wijst op verliezen (vervuiling, defect, veroudering); de trend per jaar verschijnt na een jaar gegevens als drift.
+- **Geleerde correctie:** een klein neuraal netwerk (8 invoerwaarden: prognose ten opzichte van de heldere hemel, zonnehoogte, zonnestand ten opzichte van de panelen, seizoen, tijd van de dag, temperatuur; 8 verborgen knopen) leert uit dezelfde kwartieren hoever de prognose ernaast zit. Het is zelf geschreven, zonder bibliotheken van derden.
+- **Alleen als het aantoonbaar helpt:** het netwerk wordt voor elke leerstap getoetst (het kent het kwartier dan nog niet). De correctie wordt pas gebruikt na 60 dagen gegevens en alleen zolang ze de gemiddelde fout met minstens 3 % verlaagt. Ze verschuift de hele band en is begrensd tot ±30 % van de heldere-hemel-energie. Wordt ze actief of weer uitgeschakeld, dan staat dat met de reden in het activiteitenlogboek.
+- **Uitschakelen:** *Configureren* → *Zonneprognose* → *Geleerde correctie van de prognose*. De restfoutanalyse loopt altijd.
+- **Indeling:** het netwerk is een lerend model en daarmee het eerste AI-onderdeel in de zin van de EU AI Act; het verandert alleen de prognose, nooit rechtstreeks een schrijfactie. De indeling staat in het AI-hoofdstuk.
+
 **Statuslampje per bron:** groen = actueel · geel = niet actueel, wordt nog gebruikt · rood = niet bereikbaar, niet gebruikt · grijs = uit. Alleen groene en gele bronnen worden gebruikt.
 
 **Verwacht gedrag:** de prognose werkt zodra de eerste bron is ingesteld. In de eerste dagen zijn alle gewichten ongeveer gelijk; na verloop van tijd domineert de nauwkeurigste bron. De kaart toont de prognose van de dag ervoor (vooruitblik 6–24 u) als gestreepte lijn boven de gemeten PV, met de afwijking.
@@ -276,6 +284,24 @@ data:
 
 **Voorrang van de PV-prognose:** voor de som over 24 u (laden tot het doel): externe `set_forecast` (jonger dan 6 u) → eigen zonneprognose (P50) → veld *Sensor zonneprognose* → geen PV. Vooruitziend laden: eigen P25 → prognose-interface → PV-profiel van 7 dagen.
 
+### 4.9 Schaduwbalans van de batterij (alleen ter informatie)
+
+**Resultaat in één oogopslag:** de dagbalanskaart toont hoeveel net- en zonnestroom de batterij bevat en waar die heen gaat – vandaag, deze maand, dit jaar. De rij "batterij naar het net" moet 0 blijven; anders verschijnt een waarschuwing.
+
+**Principe:** bij elke uitlezing van de omvormer (ongeveer elke 15 s) worden alleen gelijktijdige stromen aan elkaar toegerekend, in dezelfde volgorde als bij de Abgrenzungsoption van de MiSpeL-vaststelling, maar fijner dan haar kwartieren:
+- afname uit het net wordt eerst toegerekend aan het laden van de batterij: *geladen uit het net* = min(afname, lading); de rest van de lading is *geladen met zonnestroom*.
+- teruglevering wordt eerst toegerekend aan het ontladen: *batterij naar het net* = min(teruglevering, ontlading); de rest van de ontlading voedt het huis.
+- De rest van de teruglevering is *zonnestroom teruggeleverd aan het net* = teruglevering − batterij naar het net.
+- De inhoud van de batterij wordt in twee delen bijgehouden (net, zon). Bij ontladen wordt naar verhouding uit beide genomen (gemengde opslag); na elk kwartier worden beide geschaald naar de gemeten inhoud (laadniveau × capaciteit), zodat de verliezen naar verhouding worden verdeeld.
+- Voorbeeld: batterij 's nachts vol geladen uit het net, 's middags zonne-overschot. De batterij laadt noch ontlaadt intussen, dus *batterij naar het net* blijft 0 – de teruglevering is alleen zonnestroom. De netstroom blijft in de batterij tot het huis hem verbruikt.
+- Daarnaast de teruglevering van dit jaar ten opzichte van de forfaitaire grens van 500 kWh per kWp.
+
+**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en vijf tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Zonnestroom teruggeleverd aan het net*, *Batterij teruggeleverd aan het net*.
+
+**Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
+
+**Batterij nooit naar het net:** de integratie bevat geen instellingen waarmee de batterij naar het net zou kunnen ontladen. Als app-modus schrijft ze alleen eigen verbruik, tijdmodus en back-up; meldt de omvormer een andere modus, dan start het laden uit het net niet.
+
 ---
 
 ## 5. Alle instellingen en hun effect
@@ -296,7 +322,7 @@ De opties openen als menu met drie delen; elk deel wordt apart opgeslagen.
 | Nominaal PV-vermogen | basis van de terugleveringsgrens van de zonneverschuiving en startwaarde van de zonneprognose | 8 kW |
 | Alle registers lezen | uitgebreide registertabel, gespreid en veilig voor KiwiGrid | aan |
 | **Schrijven toestaan** | bedrijfsregisters mogen worden geschreven; zonder dat wordt alles alleen gepland | **uit** |
-| Expertmodus | ook expertregisters beschrijfbaar | uit |
+| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) | uit |
 | **Schrijven alleen door beheerders** | gebruikers zonder beheerdersrechten zien alles maar kunnen niets wijzigen dat naar de omvormer schrijft; automatiseringen worden niet beperkt | **aan** |
 | Tibber-woning | bijnaam van de woning (leeg = eerste) | – |
 | Sensor zonneprognose | terugval voor de PV-som over 24 u als er geen reeks is | – |
@@ -314,6 +340,7 @@ Beide agenda's zijn **optioneel**. Zonder agenda, met een leeggemaakt veld of al
 | Helling van de panelen | 0 = plat, 90 = verticaal | 35° |
 | Oriëntatie van de panelen | 0 = zuid, −90 = oost, 90 = west | 0° |
 | Open-Meteo, Forecast.Solar | bronnen zonder account | beide aan |
+| Geleerde correctie van de prognose | neuraal netwerk, alleen gebruikt als het de fout aantoonbaar verlaagt (zie 4.5) | aan |
 | Prognose invullen in het veld *Sensor zonneprognose* | vult de eigen sensor in als terugval | aan als het veld leeg is |
 
 Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonneprognose heeft geleerd; Solcast blijft behouden.
@@ -373,7 +400,8 @@ Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonne
 ### 5.3 Registers en beveiligingsregels
 
 - **op** – bedrijfsregisters (vensters, grenzen, app-modus): beschrijfbaar met *Schrijven toestaan*.
-- **expert** – alleen in de expertmodus.
+- **expert** – apparaatinstellingen: alleen in de expertmodus en pas na invoer van het expertwachtwoord; de ontgrendeling duurt 15 min, een herstart vergrendelt weer; na 5 foute pogingen 15 min pauze. Automatiseringen kunnen de expertmodus niet ontgrendelen.
+- **Regels van de netbeheerder** (op, met bevestiging): max. netafname 0x364F (dimmen volgens § 14a EnWG), max. teruglevering 0x3650 en terugleverbegrenzing 0x365A–0x365C (§ 9 EEG of aansluitovereenkomst). Ze blijven instelbaar, maar de waarde moet overeenkomen met de afspraak met de netbeheerder. Wijzigt een persoon de waarde, dan verschijnt eerst een waarschuwing; geschreven wordt pas als dezelfde waarde binnen 2 min opnieuw wordt ingesteld. Elke wijziging staat in het logboek en in een melding.
 - **locked** – nooit geschreven (communicatie, beveiliging, netcode, firmware).
 - Beveiligingsregels: laadgrens 0x3646 > ontlaadgrens net 0x3644 + 5 en 0x3644 > grens eilandbedrijf 0x3645 + 5.
 - Elke schrijfactie wordt op bereik gecontroleerd, gebruikt lezen-wijzigen-schrijven voor gedeelde registers en wordt teruggelezen.
@@ -394,6 +422,8 @@ Elk lerend deel toont in zijn kaart een balk met procent en hoeveelheid. 100 % b
 | Vrijgavetijd | zonneverschuiving | 14 dagen | meteen (afwijking 0) |
 | Fout en factor per bron | zonneprognose | 300 waarden per vooruitblikklasse | meteen (startwaarden) |
 | Effectief piekvermogen | zonneprognose | 200 waarden | meteen (nominaal vermogen) |
+| Restfoutanalyse | zonneprognose | 30 dagen | hints per groep vanaf 30 waarden |
+| Geleerde correctie | zonneprognose | 60 dagen (elk met minstens 8 kwartieren) | vanaf 60 dagen, alleen bij minstens 3 % minder fout |
 | Schaduwkaart | zonneprognose | alle zonnestanden van het jaar (ongeveer 160 op 51° NB) | per stand vanaf 5 waarden |
 | Veroudering (drift) | zonneprognose | 365 dagen | na een jaar |
 | Extra verbruik (agenda) | dagbalans, laden uit het net | 24 uur in afspraken met extra verbruik | meteen (startwaarde 1,3) |
@@ -410,7 +440,9 @@ Eén waarde is één kwartier met daglicht; in de winter komen er per dag ongeve
 
 **Tabblad "Activiteitenlogboek".** Het tabblad helemaal rechts van het dashboard "PV-installatie" bevat het activiteitenlogboek met zijn drie detailniveaus (zie 4.6). Het overzicht toont de gebeurtenissen niet meer.
 
-**Dashboard "Wanddisplay"** (`/ampere-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
+**Dashboard "Wanddisplay"** (`/saj-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
+
+**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders).
 
 **Leesbaarheid.** Alle kaarten gebruiken een lettergrootteschaal naar de tekststijlen van Apple: lopende tekst 16 px, bijtekst 15 px, assen, legenda's en opmerkingen 13 px (niets kleiner), titels 20 px, kerngetallen 22 px. Labels in grafieken hebben een rand in de kleur van de kaart, zodat geen lijn door tekst loopt. Het huisbeeld gebruikt bijna de hele breedte en heeft grotere letters.
 
@@ -418,15 +450,16 @@ Wijzig je het dashboard zelf (kaarten verplaatsen, tabbladen toevoegen), dan bli
 
 | Kaart | Inhoud |
 |---|---|
-| `ampere-house-card` | het hele systeem als beeld: huis met PV, batterij, meter en Home Assistant, actuele waarden, energielijnen bewegen in de richting van de stroom, vulniveau van de batterij, PV-panelen helder naar vermogen, statusringen op omvormer en batterij, toestand van het net (netgekoppeld/eilandbedrijf) en internet, zon en maan (met fase) bewegen langs de hemel, tikken opent de details |
-| `ampere-overview-card` | wat de batterij nu doet en waarom, vermogen in de tijd, totalen, gebeurtenissen |
-| `ampere-grid-charge-card` | prijzen, drempels, plan (blauw = laden voor de prijs, oranje = laden voor de reserve, blauwgroen = vasthouden), laadniveauprognose, back-upreserve met schakelaar en terugmelding, onnodige netlading, leervoortgang |
-| `ampere-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
-| `ampere-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
-| `ampere-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang |
-| `ampere-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
-| `ampere-clock-card` | klok van de omvormer en afwijking |
+| `saj-house-card` | het hele systeem als beeld: huis met PV, batterij, meter en Home Assistant, actuele waarden, energielijnen bewegen in de richting van de stroom, vulniveau van de batterij, PV-panelen helder naar vermogen, statusringen op omvormer en batterij, toestand van het net (netgekoppeld/eilandbedrijf) en internet, zon en maan (met fase) bewegen langs de hemel, tikken opent de details |
+| `saj-overview-card` | wat de batterij nu doet en waarom, vermogen in de tijd, totalen, gebeurtenissen |
+| `saj-grid-charge-card` | prijzen, drempels, plan (blauw = laden voor de prijs, oranje = laden voor de reserve, blauwgroen = vasthouden), laadniveauprognose, back-upreserve met schakelaar en terugmelding, onnodige netlading, leervoortgang |
+| `saj-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
+| `saj-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
+| `saj-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-expert-card` | apparaatinstellingen achter het expertwachtwoord (ontgrendelen, waarden schrijven, vergrendelen) |
+| `saj-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang, schaduwbalans van de batterij |
+| `saj-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
+| `saj-clock-card` | klok van de omvormer en afwijking |
 
 Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, Duits, Engels, Chinees, Japans; andere talen krijgen Engels). De knop **?** rechtsboven opent deze handleiding bij het passende hoofdstuk.
 
@@ -434,6 +467,8 @@ Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, D
 
 ## 8. Veiligheid en samenwerking met andere systemen
 
+- **Batterij nooit naar het net:** de integratie bevat geen instellingen voor ontladen naar het net (zie 4.9). De schaduwbalans controleert doorlopend dat de batterij niet teruglevert.
+- **Expertwachtwoord:** apparaatinstellingen zijn alleen na invoer van het wachtwoord beschrijfbaar, regels van de netbeheerder (§ 14a EnWG, § 9 EEG) alleen met bevestiging (zie 5.3). Het wachtwoord wordt nooit als platte tekst opgeslagen en er is geen weg omheen – ook niet voor beheerders of automatiseringen.
 - **Schrijven staat standaard uit.** Schakel het KiwiGrid/EKD-HEMS uit voordat je een sturing inschakelt, anders overschrijven beide systemen elkaar.
 - **Alleen beheerders schrijven** (optie, standaard aan): registers, laden uit het net, zonneverschuiving, reserve en `set_forecast` weigeren wijzigingen door gebruikers zonder beheerdersrechten; automatiseringen en scripts zonder gebruiker blijven toegestaan. Elke schrijfactie noemt de gebruiker in het log.
 - **Geen schrijfstormen**: na een fout wachten laden uit het net, zonneverschuiving en reserve 5 min, daarna telkens twee keer zo lang tot 2 u; een geschonden laadniveauregel wordt pas na een wijziging opnieuw geprobeerd. Daarbovenop geldt een schrijfbudget van hoogstens 20 schrijfacties per register per uur en 150 per dag. Herstellen (laadvenster uit, oorspronkelijke modus en laadvermogen) wordt nooit door het budget geblokkeerd.
@@ -515,6 +550,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `actual` | % | werkelijke ontlaadgrens net 0x3644, uitgelezen uit de omvormer | Back-upreserve geschreven / wijkt af |
 | `avg_price` | ct/kWh | gemiddelde prijs van de geplande netlading | Laden uit het net gestart / aangepast / beëindigd |
 | `below` | % | volgende lagere geteste stap (raster van 5 %) | Automatisch doel-laadniveau gewijzigd |
+| `by_user` | – | true = door een persoon gewijzigd (bevestigd), false = door een automatisering of de integratie | Instelling van de netbeheerder gewijzigd |
 | `capacity_kwh` | kWh | bruikbare batterijcapaciteit in de berekening | Automatisch doel-laadniveau gewijzigd |
 | `case` | – | soort reden: soc = laadniveau (of ontlaadgrens + 5 %) al op het maximum, covered = behoefte gedekt, partial = slechts deels gedekt, max = alleen het maximum dekt, cost = kostencriterium | Automatisch doel-laadniveau gewijzigd |
 | `caution` | 0,4–1,0 | geleerde voorzichtigheid (1,0 = zoals ingesteld) | Automatisch doel-laadniveau gewijzigd |
@@ -522,6 +558,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `cost_eur` | € | kosten bij het gekozen doel: laden uit het net + latere netenergie op dure tijden − vergoeding teruggeleverde PV | Automatisch doel-laadniveau gewijzigd |
 | `cost_max_eur` | € | kosten bij het maximum | Automatisch doel-laadniveau gewijzigd |
 | `day` | datum | beoordeelde dag | Voorzichtigheid laden uit het net aangepast; Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
+| `days` | dagen | dagen met minstens 8 geleerde kwartieren | Correctie van de zonneprognose actief / uit |
 | `day_type` | – | dagtype: surplus = overschot, tight = krap, deficit = tekort, dark = donkere windstilte, learning = leert nog (< 3 dagen) | Zonneverschuiving gepland / vandaag niet |
 | `empty_kwh` | kWh | afname uit het net terwijl de batterij op haar ontlaadgrens stond | Voorzichtigheid laden uit het net aangepast |
 | `end` | tijdstip | einde van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
@@ -532,6 +569,8 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `how` | – | aanleiding: manual = knop, auto = vanzelf (opgeslagen dagbalans onbruikbaar, opnieuw geleerd) | Leren gereset / dagbalans opnieuw geleerd |
 | `keys` | – | registers die een ander systeem heeft gewijzigd | Ander systeem heeft de sturing overgenomen |
 | `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
+| `mae_nn_pct` | % | gemiddelde absolute fout van de prognose met correctie, in % van de heldere-hemel-energie (gewogen, laatste 60 dagen) | Correctie van de zonneprognose actief / uit |
+| `mae_raw_pct` | % | hetzelfde zonder correctie | Correctie van de zonneprognose actief / uit |
 | `margin_pct` | % | werkelijke verbruiksmarge = ingestelde marge × voorzichtigheid | Automatisch doel-laadniveau gewijzigd |
 | `max` | % | maximum (schuifregelaar doel-laadniveau) | Automatisch doel-laadniveau gewijzigd |
 | `minutes` | min | duur van het eilandbedrijf | Stroomstoring – eilandbedrijf / net hersteld |
@@ -543,7 +582,10 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
 | `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
 | `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven |
+| `register` | – | adres van het gewijzigde register (hexadecimaal) | Instelling van de netbeheerder gewijzigd |
 | `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
+| `result` | – | resultaat van het ontgrendelen: ok, wrong = verkeerd wachtwoord, blocked = te veel mislukte pogingen, no_password = geen wachtwoord ingesteld | Expertmodus ontgrendeld / ontgrendelen mislukt / vergrendeld |
+| `rule` | – | regel van de netbeheerder: 14a = § 14a EnWG (netafname dimmen), eeg9 = § 9 EEG of aansluitovereenkomst (teruglevering begrenzen) | Instelling van de netbeheerder gewijzigd |
 | `run_ms` | ms | rekentijd van de zoektocht naar het doel | Automatisch doel-laadniveau gewijzigd |
 | `saved_pct` | % | oorspronkelijke grens laadvermogen 0x364D, na de rem hersteld | Laden vertraagd / rem aangepast |
 | `shift` | ja/nee | vandaag verschuiven (true) of niet (false) | Zonneverschuiving gepland / vandaag niet |
@@ -559,6 +601,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `target_soc` | % | gebruikt doel-laadniveau (automatisch of ingesteld) | Laden uit het net gestart / aangepast / beëindigd |
 | `threshold` | ct/kWh | prijsdrempel “loont tot” of prijsgrens | Laden uit het net gestart / aangepast / beëindigd |
 | `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `value` | – | geschreven waarde, in de eenheid van de entiteit | Instelling van de netbeheerder gewijzigd |
 | `why` | – | reden van de wijziging: mis = onnodige netlading, short = batterij leeg | Voorzichtigheid laden uit het net aangepast |
 | `window` | – | soort venster: price = prijs, reserve = reserve vullen, hold = vasthouden | Laden uit het net gestart / aangepast / beëindigd |
 <!-- log-variables:end -->

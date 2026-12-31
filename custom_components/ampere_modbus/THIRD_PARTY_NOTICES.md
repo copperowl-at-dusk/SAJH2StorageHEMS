@@ -62,7 +62,7 @@ SOFTWARE.
 
 ## SunCalc (Volodymyr Agafonkin)
 
-The sun and moon position and the moon phase in `www/ampere-house-card.js` are adapted from SunCalc.
+The sun and moon position and the moon phase in `www/saj-house-card.js` are adapted from SunCalc.
 Source: https://github.com/mourner/suncalc
 
 ```

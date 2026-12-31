@@ -1,0 +1,10 @@
+# Dashboard „Experte“ für SAJ H2 Storage HEMS
+# Geräteeinstellungen des Wechselrichters (Spannungen, MPPT, Blei-Batterie, Inselausgang, Neustart).
+# Die Integration legt es nur an, wenn der Expertenmodus eingeschaltet ist, und nur für Administratoren
+# (/saj-expert). Ändern lassen sich die Werte erst nach Eingabe des Expertenpassworts (15 Minuten).
+views:
+  - title: Experte
+    path: experte
+    icon: mdi:shield-key-outline
+    cards:
+      - type: custom:saj-expert-card

@@ -1,20 +1,21 @@
 /*
- * Ampere Solar Card – own solar forecast: meta forecast with band, sources,
+ * SAJ H2 Solar Card – own solar forecast: meta forecast with band, sources,
  * measurement, source quality and the learned peak power.
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-solar-card
+ *   type: custom:saj-solar-card
  *   entity: sensor.<name>_solar_forecast_24_h   # otherwise found automatically
  *   title: Solar forecast
  *   past_hours: 24                              # measured history shown
  */
 
-const SO_VERSION = "1.0.2";
+const SO_VERSION = "1.1.0";
 
 // UI texts per card language.
 const SO_TEXT = {
   de: {
+    res_title: "Systematische Abweichungen", res_none: "Keine systematische Abweichung erkannt.", res_wait: "Sammelt noch Daten ({d} von {n} Tagen).", res_under: "{bin}: unterschätzt um {v} %", res_over: "{bin}: überschätzt um {v} %", res_unit: "Anteil der Klarhimmel-Energie, letzte 60 Tage", g_hour: "{b}–{e} Uhr", g_elev: "Sonnenhöhe {b}°", g_month: "Monat {b}", g_sky_overcast: "bedeckter Himmel", g_sky_mixed: "wechselhafter Himmel", g_sky_clear: "klarer Himmel", g_temp: "Temperatur {b} °C", nn_title: "Gelernte Korrektur (neuronales Netz)", nn_active: "aktiv: Fehler {n} % statt {r} %", nn_wait: "lernt: {d} von {need} Tagen", nn_idle: "nicht genutzt: kein klarer Vorteil (Fehler {n} % mit, {r} % ohne)", nn_off: "ausgeschaltet (Optionen der Integration)", kwp_ratio: "{p} % der Nennleistung",
     credit: "Wetterdaten: {l} (DWD ICON, Satellit), verarbeitet · {c}",
     pick_desc: "Zeigt die eigene Solarprognose mit Bandbreite, Quellen, Genauigkeit und gelernter Spitzenleistung",
     title: "Solarprognose", today: "Heute", tomorrow: "Morgen", next24: "Nächste 24 h", now: "Jetzt",
@@ -30,6 +31,7 @@ cmp_per: "Zeitraum: Prognose {f} kWh · gemessen {m} kWh · Abweichung {d} %", n
     hint: "Fett: Gewicht in der Metaprognose. Darunter der Fehler in % der Klarhimmel-Energie und der gelernte Korrekturfaktor.", no_data: "Noch keine Prognosedaten – der erste Abruf läuft.",
   },
   en: {
+    res_title: "Systematic deviations", res_none: "No systematic deviation found.", res_wait: "Still collecting data ({d} of {n} days).", res_under: "{bin}: under-estimated by {v} %", res_over: "{bin}: over-estimated by {v} %", res_unit: "share of clear-sky energy, last 60 days", g_hour: "{b}–{e} h", g_elev: "sun elevation {b}°", g_month: "month {b}", g_sky_overcast: "overcast sky", g_sky_mixed: "mixed sky", g_sky_clear: "clear sky", g_temp: "temperature {b} °C", nn_title: "Learned correction (neural network)", nn_active: "active: error {n} % instead of {r} %", nn_wait: "learning: {d} of {need} days", nn_idle: "not used: no clear gain (error {n} % with, {r} % without)", nn_off: "switched off (integration options)", kwp_ratio: "{p} % of the rated power",
     credit: "Weather data by {l} (DWD ICON, satellite), processed · {c}",
     pick_desc: "Show the own solar forecast with band, sources, accuracy and learned peak power",
     title: "Solar forecast", today: "Today", tomorrow: "Tomorrow", next24: "Next 24 h", now: "Now",
@@ -45,6 +47,7 @@ cmp_per: "Period: forecast {f} kWh · measured {m} kWh · deviation {d} %", nav_
     hint: "Bold: weight in the meta forecast. Below: the error in % of the clear-sky energy and the learned correction factor.", no_data: "No forecast data yet – the first request is running.",
   },
   zh: {
+    res_title: "系统性偏差", res_none: "未发现系统性偏差。", res_wait: "仍在收集数据（{d} / {n} 天）。", res_under: "{bin}：低估 {v} %", res_over: "{bin}：高估 {v} %", res_unit: "占晴空能量的比例，最近 60 天", g_hour: "{b}–{e} 时", g_elev: "太阳高度 {b}°", g_month: "{b} 月", g_sky_overcast: "阴天", g_sky_mixed: "多云", g_sky_clear: "晴天", g_temp: "气温 {b} °C", nn_title: "学习修正（神经网络）", nn_active: "已启用：误差 {n} %（未修正 {r} %）", nn_wait: "学习中：{d} / {need} 天", nn_idle: "未使用：没有明显改善（修正后 {n} %，未修正 {r} %）", nn_off: "已关闭（集成选项）", kwp_ratio: "额定功率的 {p} %",
     credit: "天气数据：{l}（DWD ICON、卫星），经处理 · {c}",
     pick_desc: "显示自有光伏预测，含区间、数据源、准确度和学习到的峰值功率",
     title: "光伏预测", today: "今天", tomorrow: "明天", next24: "未来 24 小时", now: "当前",
@@ -60,6 +63,7 @@ cmp_per: "该时段：预测 {f} kWh · 实测 {m} kWh · 偏差 {d} %", nav_bac
     hint: "粗体：在综合预测中的权重。下方：误差（占晴空电量的百分比）和学习到的校正系数。", no_data: "尚无预测数据——首次获取正在进行。",
   },
   ja: {
+    res_title: "系統的なずれ", res_none: "系統的なずれは見つかりません。", res_wait: "データ収集中（{n} 日中 {d} 日）。", res_under: "{bin}：{v} % 過小評価", res_over: "{bin}：{v} % 過大評価", res_unit: "快晴時エネルギーに対する割合、直近 60 日", g_hour: "{b}–{e} 時", g_elev: "太陽高度 {b}°", g_month: "{b} 月", g_sky_overcast: "曇り", g_sky_mixed: "晴れ時々曇り", g_sky_clear: "快晴", g_temp: "気温 {b} °C", nn_title: "学習補正（ニューラルネット）", nn_active: "有効：誤差 {n} %（補正なし {r} %）", nn_wait: "学習中：{need} 日中 {d} 日", nn_idle: "未使用：明確な改善なし（補正あり {n} %、なし {r} %）", nn_off: "オフ（統合のオプション）", kwp_ratio: "定格出力の {p} %",
     credit: "気象データ：{l}（DWD ICON、衛星）、加工済み · {c}",
     pick_desc: "独自の太陽光予測を幅、ソース、精度、学習したピーク出力とともに表示",
     title: "太陽光予測", today: "今日", tomorrow: "明日", next24: "今後 24 時間", now: "現在",
@@ -76,6 +80,25 @@ cmp_per: "期間：予測 {f} kWh · 実測 {m} kWh · 差 {d} %", nav_back: "�
   },
   // nl:begin SO_TEXT (generated by tools/build_translations.py)
   "nl": {
+    "res_title": "Systematische afwijkingen",
+    "res_none": "Geen systematische afwijking gevonden.",
+    "res_wait": "Verzamelt nog gegevens ({d} van {n} dagen).",
+    "res_under": "{bin}: {v} % onderschat",
+    "res_over": "{bin}: {v} % overschat",
+    "res_unit": "aandeel van de heldere-hemel-energie, laatste 60 dagen",
+    "g_hour": "{b}–{e} uur",
+    "g_elev": "zonnehoogte {b}°",
+    "g_month": "maand {b}",
+    "g_sky_overcast": "bewolkte hemel",
+    "g_sky_mixed": "wisselende bewolking",
+    "g_sky_clear": "heldere hemel",
+    "g_temp": "temperatuur {b} °C",
+    "nn_title": "Geleerde correctie (neuraal netwerk)",
+    "nn_active": "actief: fout {n} % in plaats van {r} %",
+    "nn_wait": "leert: {d} van {need} dagen",
+    "nn_idle": "niet gebruikt: geen duidelijk voordeel (fout {n} % met, {r} % zonder)",
+    "nn_off": "uitgeschakeld (opties van de integratie)",
+    "kwp_ratio": "{p} % van het nominale vermogen",
     "credit": "Weergegevens van {l} (DWD ICON, satelliet), bewerkt · {c}",
     "pick_desc": "De eigen zonneprognose tonen met band, bronnen, nauwkeurigheid en geleerd piekvermogen",
     "title": "Zonneprognose",
@@ -151,24 +174,26 @@ const soEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
 
 // Learning progress: one bar per learner (format from learning.py: id, pct, have, need, unit).
 const SO_LEARN_TEXT = {
-  de: { title: "Lernstand", days: "{h} von {n} Tagen", values: "{h} von {n} Werten", cells: "{h} von {n} Sonnenpositionen", done: "fertig gelernt – lernt laufend weiter",
+  de: { residuals: "Restfehler-Analyse", nn_correction: "Gelernte Korrektur", title: "Lernstand", days: "{h} von {n} Tagen", values: "{h} von {n} Werten", cells: "{h} von {n} Sonnenpositionen", done: "fertig gelernt – lernt laufend weiter",
         day_type: "Tagestyp (Bilanz)", load_profile: "Verbrauchsprofil je Stunde", pv_profile: "PV-Profil je Stunde", daily_load: "Tagesverbrauch (Reserve)",
         shift_offset: "Freigabezeit (Solarverschiebung)", src_open_meteo: "Fehler und Faktor Open-Meteo", src_forecast_solar: "Fehler und Faktor Forecast.Solar",
         src_solcast: "Fehler und Faktor Solcast", plant_kwp: "Wirksame Spitzenleistung", shading: "Verschattungskarte", drift: "Alterung (Drift)", extra_demand: "Mehrbedarf (Kalender)", h: "{h} von {n} Stunden" },
-  en: { title: "Learning progress", days: "{h} of {n} days", values: "{h} of {n} values", cells: "{h} of {n} sun positions", done: "fully learned – keeps learning",
+  en: { residuals: "Residual analysis", nn_correction: "Learned correction", title: "Learning progress", days: "{h} of {n} days", values: "{h} of {n} values", cells: "{h} of {n} sun positions", done: "fully learned – keeps learning",
         day_type: "Day type (balance)", load_profile: "Hourly consumption profile", pv_profile: "Hourly PV profile", daily_load: "Daily load (reserve)",
         shift_offset: "Release time (solar shift)", src_open_meteo: "Error and factor Open-Meteo", src_forecast_solar: "Error and factor Forecast.Solar",
         src_solcast: "Error and factor Solcast", plant_kwp: "Effective peak power", shading: "Shading map", drift: "Ageing (drift)", extra_demand: "Higher demand (calendar)", h: "{h} of {n} hours" },
-  zh: { title: "学习进度", days: "{h} / {n} 天", values: "{h} / {n} 个数值", cells: "{h} / {n} 个太阳位置", done: "已学完——继续学习",
+  zh: { residuals: "残差分析", nn_correction: "学习修正", title: "学习进度", days: "{h} / {n} 天", values: "{h} / {n} 个数值", cells: "{h} / {n} 个太阳位置", done: "已学完——继续学习",
         day_type: "日类型（平衡）", load_profile: "每小时用电曲线", pv_profile: "每小时光伏曲线", daily_load: "日用电量（备用）",
         shift_offset: "放开时间（光伏延后）", src_open_meteo: "Open-Meteo 误差与系数", src_forecast_solar: "Forecast.Solar 误差与系数",
         src_solcast: "Solcast 误差与系数", plant_kwp: "有效峰值功率", shading: "遮挡图", drift: "老化（漂移）", extra_demand: "高用电（日历）", h: "{h} / {n} 小时" },
-  ja: { title: "学習の進み具合", days: "{n} 日中 {h} 日", values: "{n} 件中 {h} 件", cells: "{n} 太陽位置中 {h}", done: "学習完了 – 学習は継続",
+  ja: { residuals: "残差分析", nn_correction: "学習補正", title: "学習の進み具合", days: "{n} 日中 {h} 日", values: "{n} 件中 {h} 件", cells: "{n} 太陽位置中 {h}", done: "学習完了 – 学習は継続",
         day_type: "日タイプ（収支）", load_profile: "時間別の消費プロファイル", pv_profile: "時間別の PV プロファイル", daily_load: "1 日の消費（残量）",
         shift_offset: "解除時刻（太陽光シフト）", src_open_meteo: "Open-Meteo の誤差と係数", src_forecast_solar: "Forecast.Solar の誤差と係数",
         src_solcast: "Solcast の誤差と係数", plant_kwp: "実効ピーク出力", shading: "影マップ", drift: "劣化（ドリフト）", extra_demand: "電力増加（カレンダー）", h: "{n} 時間中 {h} 時間" },
   // nl:begin SO_LEARN_TEXT (generated by tools/build_translations.py)
   "nl": {
+    "residuals": "Restfoutanalyse",
+    "nn_correction": "Geleerde correctie",
     "title": "Leervoortgang",
     "days": "{h} van {n} dagen",
     "values": "{h} van {n} waarden",
@@ -204,7 +229,7 @@ function soLearn(items, lang, esc, num) {
   return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
 }
 
-class AmpereSolarCard extends HTMLElement {
+class SajSolarCard extends HTMLElement {
   /** Default configuration for the card picker. */
   static getStubConfig() { return {}; }
 
@@ -378,6 +403,28 @@ class AmpereSolarCard extends HTMLElement {
   }
 
   /** Render the whole card. */
+  // R06: systematic deviations of the forecast and the state of the learned correction.
+  _residual(a) {
+    const r = a.residual;
+    if (!r) return "";
+    const learnDays = (r.nn && r.nn.days) || 0;
+    const binName = (h) => {
+      if (h.group === "hour") { const b = Number(h.bin); return this._t("g_hour", { b, e: b + 1 }); }
+      if (h.group === "sky") return this._t(`g_sky_${h.bin}`);
+      return this._t(`g_${h.group}`, { b: h.bin });
+    };
+    const hints = (r.hints || []).map((h) => `<li>${soEsc(this._t(h.mean_pct > 0 ? "res_under" : "res_over",
+      { bin: binName(h), v: this._num(Math.abs(h.mean_pct), 0) }))}</li>`).join("");
+    const body = hints ? `<ul class="rlist">${hints}</ul><div class="hint">${soEsc(this._t("res_unit"))}</div>`
+      : `<div class="hint">${soEsc(learnDays < 30 ? this._t("res_wait", { d: learnDays, n: 30 }) : this._t("res_none"))}</div>`;
+    const nn = r.nn || {};
+    const p = { n: this._num(nn.mae_nn_pct, 1), r: this._num(nn.mae_raw_pct, 1), d: nn.days || 0, need: nn.need_days || 60 };
+    const state = !nn.enabled ? this._t("nn_off") : nn.active ? this._t("nn_active", p)
+      : (nn.days || 0) < (nn.need_days || 60) ? this._t("nn_wait", p) : this._t("nn_idle", p);
+    return `<div class="sec"><div class="rtitle">${soEsc(this._t("res_title"))}</div>${body}
+      <div class="nnrow"><span>${soEsc(this._t("nn_title"))}</span><b class="${nn.active ? "on" : ""}">${soEsc(state)}</b></div></div>`;
+  }
+
   _render() {
     if (!this._hass || !this._config || !this.shadowRoot) return;
     const st = this._hass.states[this._entityId()];
@@ -402,9 +449,10 @@ class AmpereSolarCard extends HTMLElement {
         ${this._status(a)}
         ${this._quality(a)}
         <div class="sec plant"><div class="rtitle">${soEsc(this._t("plant"))}</div>
-          <div class="kpi wide"><span>${soEsc(this._t("kwp"))}</span><b>${soEsc(this._num(a.kwp_effective, 2))}</b><small>± ${soEsc(this._num(a.kwp_sigma, 2))} kWp</small></div>
+          <div class="kpi wide"><span>${soEsc(this._t("kwp"))}</span><b>${soEsc(this._num(a.kwp_effective, 2))}</b><small>± ${soEsc(this._num(a.kwp_sigma, 2))} kWp${a.kwp_nominal ? " · " + soEsc(this._t("kwp_ratio", { p: this._num(a.kwp_effective / a.kwp_nominal * 100, 0) })) : ""}</small></div>
           <div class="hint">${soEsc(this._t("nominal", { v: this._num(a.kwp_nominal, 1) }))} · ${soEsc((a.drift_pct_per_year == null ? this._t("drift_wait") : this._t("drift", { v: this._num(a.drift_pct_per_year, 1) })))} · ${soEsc(this._t("plant_n", { n: a.plant_samples ?? 0, r: a.plant_rejected ?? 0 }))}</div>
         </div>
+        ${this._residual(a)}
         ${soLearn(a.learning, this._lang(), soEsc, (v, d) => this._num(v, d))}
       </ha-card>${this._style()}`;
     this._rendered = true;
@@ -519,6 +567,9 @@ class AmpereSolarCard extends HTMLElement {
       .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
       .tper { font-size: 13px; color: var(--secondary-text-color); }
       .kpi.wide { display: inline-block; min-width: 200px; }
+      .rlist { margin: 0 0 4px; padding-left: 20px; } .rlist li { margin: 2px 0; }
+      .nnrow { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; font-size: 15px; }
+      .nnrow span { color: var(--secondary-text-color); } .nnrow b { font-weight: 600; } .nnrow b.on { color: var(--success-color, #2e7d32); }
       ul.lights { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
       .srow { display: flex; gap: 10px; align-items: flex-start; }
       .srow small { display: block; color: var(--secondary-text-color); font-size: 13px; }
@@ -541,7 +592,7 @@ class AmpereSolarCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -576,12 +627,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereSolarCard.prototype, "_render");
+window.__sajKeepView(SajSolarCard.prototype, "_render");
 
-if (!customElements.get("ampere-solar-card")) customElements.define("ampere-solar-card", AmpereSolarCard);
+if (!customElements.get("saj-solar-card")) customElements.define("saj-solar-card", SajSolarCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-solar-card keep working.
+if (!customElements.get("ampere-solar-card")) customElements.define("ampere-solar-card", class extends SajSolarCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-solar-card")) {
+if (!window.customCards.some((c) => c.type === "saj-solar-card")) {
   const l = soLang({ locale: { language: navigator.language } });
-  window.customCards.push({ type: "ampere-solar-card", name: `Ampere ${SO_TEXT[l].title}`, description: SO_TEXT[l].pick_desc, preview: false });
+  window.customCards.push({ type: "saj-solar-card", name: `SAJ H2 ${SO_TEXT[l].title}`, description: SO_TEXT[l].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-SOLAR-CARD %c ${SO_VERSION} `, "color:#000;background:#ffa600", "");
+console.info(`%c SAJ-SOLAR-CARD %c ${SO_VERSION} `, "color:#000;background:#ffa600", "");

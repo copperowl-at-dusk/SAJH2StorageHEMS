@@ -1,10 +1,10 @@
-"""Select entities: option registers (app mode, passive mode, …) and the feature modes."""
+"""Select entities: option registers (app mode, …) and the feature modes."""
 
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
 
-from .control_entity import AmpereControlEntity, hub_and_device
+from .control_entity import ControlEntity, hub_and_device
 from .gridcharge_entities import GridChargeModeSelect, controller_for
 from .registers import CONTROL
 
@@ -20,7 +20,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if hub is None:
         return False
     async_add_entities(
-        AmpereSelect(hub, entry.entry_id, name, device_info, reg) for reg in select_registers()
+        SajSelect(hub, entry.entry_id, name, device_info, reg) for reg in select_registers()
     )
     ctl = controller_for(hass, entry)
     if ctl is not None:
@@ -32,7 +32,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     return True
 
 
-class AmpereSelect(AmpereControlEntity, SelectEntity):
+class SajSelect(ControlEntity, SelectEntity):
     """An option register; the options are the labels of the register table."""
 
     _platform_key = "select"

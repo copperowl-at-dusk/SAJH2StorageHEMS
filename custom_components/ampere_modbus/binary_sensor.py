@@ -19,7 +19,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
-    """Set up Ampere Modbus binary sensors from a config entry."""
+    """Set up SAJ H2 binary sensors from a config entry."""
     hub_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
 
     if not hub_data or "hub" not in hub_data:
@@ -41,7 +41,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
 
     entities = [OperatingModeSensor(entry.entry_id, hub, device_info, d) for d in BINARY_SENSOR_TYPES.values()]
 
-    _LOGGER.debug("Adding %s Ampere Modbus binary sensors", len(entities))
+    _LOGGER.debug("Adding %s SAJ H2 binary sensors", len(entities))
     async_add_entities(entities)
     # Feedback of the manual backup reserve (problem while the inverter reports another value).
     reserve = hub_data.get("reserve")

@@ -44,19 +44,19 @@
 
 | 卡片 | 电脑 | 手机 |
 |---|---|---|
-| 光伏预测 `ampere-solar-card` | ![](docs/images/solar-card-desktop.zh-Hans.png) | ![](docs/images/solar-card-phone.zh-Hans.png) |
-| 总览 `ampere-overview-card` | ![](docs/images/overview-card-desktop.zh-Hans.png) | ![](docs/images/overview-card-phone.zh-Hans.png) |
-| 电网充电 `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.zh-Hans.png) | ![](docs/images/grid-charge-card-phone.zh-Hans.png) |
-| 光伏充电延后 `ampere-shift-card` | ![](docs/images/shift-card-desktop.zh-Hans.png) | ![](docs/images/shift-card-phone.zh-Hans.png) |
-| 日能量平衡 `ampere-balance-card` | ![](docs/images/balance-card-desktop.zh-Hans.png) | ![](docs/images/balance-card-phone.zh-Hans.png) |
-| 电池健康 `ampere-battery-card` | ![](docs/images/battery-card-desktop.zh-Hans.png) | ![](docs/images/battery-card-phone.zh-Hans.png) |
-| 逆变器时钟 `ampere-clock-card` | ![](docs/images/clock-card-desktop.zh-Hans.png) | ![](docs/images/clock-card-phone.zh-Hans.png) |
+| 光伏预测 `saj-solar-card` | ![](docs/images/solar-card-desktop.zh-Hans.png) | ![](docs/images/solar-card-phone.zh-Hans.png) |
+| 总览 `saj-overview-card` | ![](docs/images/overview-card-desktop.zh-Hans.png) | ![](docs/images/overview-card-phone.zh-Hans.png) |
+| 电网充电 `saj-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.zh-Hans.png) | ![](docs/images/grid-charge-card-phone.zh-Hans.png) |
+| 光伏充电延后 `saj-shift-card` | ![](docs/images/shift-card-desktop.zh-Hans.png) | ![](docs/images/shift-card-phone.zh-Hans.png) |
+| 日能量平衡 `saj-balance-card` | ![](docs/images/balance-card-desktop.zh-Hans.png) | ![](docs/images/balance-card-phone.zh-Hans.png) |
+| 电池健康 `saj-battery-card` | ![](docs/images/battery-card-desktop.zh-Hans.png) | ![](docs/images/battery-card-phone.zh-Hans.png) |
+| 逆变器时钟 `saj-clock-card` | ![](docs/images/clock-card-desktop.zh-Hans.png) | ![](docs/images/clock-card-phone.zh-Hans.png) |
 
 卡片随集成一起提供，启动时自动添加为仪表盘资源（设置 → 仪表盘 → 资源）。每张卡片会自动找到对应的传感器；所有选项都是可选的：
 
 ```yaml
-type: custom:ampere-grid-charge-card   # 另有：ampere-overview-card、ampere-shift-card、
-title: 电网充电                         #       ampere-balance-card、ampere-battery-card、ampere-clock-card
+type: custom:saj-grid-charge-card   # 另有：saj-overview-card、saj-shift-card、
+title: 电网充电                         #       saj-balance-card、saj-battery-card、saj-clock-card
 # entity: sensor.<设备>_grid_charging_plan
 # hours: 36            （电网充电：显示的电价时段）
 # history_hours: 48    （电网充电：备用电量/无风无光历史）
@@ -111,7 +111,7 @@ title: 电网充电                         #       ampere-balance-card、ampere
 ## 功能
 
 ### 总览：何时、如何以及为何
-卡片 `ampere-overview-card` 在一个页面上展示全部信息：
+卡片 `saj-overview-card` 在一个页面上展示全部信息：
 - **当前**：电池正在做什么（从电网充电、用光伏充电、放电、空闲），以及电网充电和光伏充电延后当前的理由。
 - **图表（12 / 24 / 48 小时）**：光伏、家庭、电池（+ 充电 / − 放电）和电网（+ 取电 / − 馈网），单位 kW，下方为荷电状态。电网充电时段和光伏限功率阶段以底色标出，决策以标记显示。悬停或点按可查看该时刻的数值和当时的理由。
 - **更早的时段**：◀ 和 ▶ 按一个时段前后翻页，日期框跳到某一天，“现在”返回实时视图。没有详细数据的时段（Home Assistant 默认保留 10 天）显示长期统计中的小时值。电池卡片的 SOH/温度趋势（每步 30 天）和电网充电卡片的备用电量与无风无光历史（每步 48 小时，较早时段不含预测）也有同样的导航。光伏卡片可按天浏览最近 30 天：实测功率与当时前一天的预测及各数据源对比。
@@ -205,7 +205,7 @@ data:
   ![光伏预测：信号流](docs/images/diagram-solar.zh-Hans.svg)
 - **电站模型**：卡尔曼滤波器将实测光伏与卫星辐照度（不含预测误差）比较，估算 **有效峰值功率**（组件功率 × 系统损耗（逆变器、线缆、入射角）× 卫星偏差，并非组件额定功率本身），一年数据后再给出其趋势；按太阳位置的遮挡图收集其余偏差。积雪或故障（阳光充足但光伏过低）会被剔除。
 - **交接**：P50 序列送入预测接口（`pv_kw`，供电网充电使用）；预测充电使用保守的 P25。最近 6 小时内外部发送的 `set_forecast` 优先；没有数据源数据时不交接。
-- 卡片 `ampere-solar-card`：各数据源状态灯、过去的预测（前一天）与实测对比及所示时段的偏差、带区间的综合预测、各数据源、实测值、各数据源及提前量的准确度、学习到的峰值功率。传感器 *光伏预测 24 小时* 和 *有效峰值功率*（记录，用于长期趋势）。
+- 卡片 `saj-solar-card`：各数据源状态灯、过去的预测（前一天）与实测对比及所示时段的偏差、带区间的综合预测、各数据源、实测值、各数据源及提前量的准确度、学习到的峰值功率。传感器 *光伏预测 24 小时* 和 *有效峰值功率*（记录，用于长期趋势）。
 - 隐私：Home Assistant 的位置只发送给这三个提供方；Solcast 密钥保存在选项中。
 
 ### 逆变器时钟

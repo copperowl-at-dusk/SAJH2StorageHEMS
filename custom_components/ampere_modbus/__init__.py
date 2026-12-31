@@ -24,6 +24,7 @@ from .const import (
     CONF_ABSENCE_CALENDAR,
     CONF_EXTRA_CALENDAR,
     CONF_SOLAR_ENABLED,
+    CONF_EXPERT_PW_HASH,
     CONF_EXPERT_WRITE,
     CONF_EXTENDED_READ,
     CONF_UNIT,
@@ -56,9 +57,12 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 
 # Dashboard cards shipped with the integration.
 WWW = Path(__file__).parent / "www"
-CARDS = ("ampere-battery-card.js", "ampere-grid-charge-card.js", "ampere-clock-card.js", "ampere-balance-card.js",
-         "ampere-shift-card.js", "ampere-overview-card.js", "ampere-solar-card.js", "ampere-house-card.js", "ampere-wall-card.js")
-CARD_URL = f"/{DOMAIN}/ampere-battery-card.js"
+CARDS = ("saj-battery-card.js", "saj-grid-charge-card.js", "saj-clock-card.js", "saj-balance-card.js",
+         "saj-shift-card.js", "saj-overview-card.js", "saj-solar-card.js", "saj-house-card.js", "saj-wall-card.js",
+         "saj-expert-card.js")
+# Card files up to 3.8.0; their resource entries are replaced by the new files (which also define the old tags).
+OLD_CARDS = tuple("ampere-" + n[len("saj-"):] for n in CARDS if n != "saj-expert-card.js")
+CARD_URL = f"/{DOMAIN}/saj-battery-card.js"
 
 
 async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> bool:
@@ -85,6 +89,12 @@ async def _async_lovelace_resources(hass: HomeAssistant, urls: list[str]) -> boo
     if not getattr(resources, "loaded", True):
         await resources.async_load()
         resources.loaded = True
+    # Entries of the card files up to 3.8.0 are removed (the new files define the old tags too).
+    old = {f"/{DOMAIN}/{n}" for n in OLD_CARDS}
+    for item in list(resources.async_items()):
+        if str(item.get("url", "")).split("?")[0] in old:
+            await resources.async_delete_item(item["id"])
+            _LOGGER.info("Removed old dashboard resource %s", item.get("url"))
     # One entry per card; the ?v= query changes with the file and busts the cache.
     for url in urls:
         base = url.split("?")[0]
@@ -115,20 +125,22 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         )
         await hass.http.async_register_static_paths(
             [StaticPathConfig(url, str(path), True) for url, path in files]
+            # Old file names up to 3.8.0 (resources added by hand, YAML dashboards) serve the new files.
+            + [StaticPathConfig(f"/{DOMAIN}/{o}", str(WWW / n), True) for o, n in zip(OLD_CARDS, CARDS)]
             # User guide in three languages, opened by the ? button of the cards.
             + [StaticPathConfig(f"/{DOMAIN}/help", str(WWW / "help"), False)]
         )
         hass.data[f"{DOMAIN}_card_registered"] = True
         urls = [f"{url}?v={mtime}" for (url, _), mtime in zip(files, mtimes)]
     except Exception:  # cards are optional, the integration runs without them
-        _LOGGER.warning("Could not serve the Ampere dashboard cards.", exc_info=True)
+        _LOGGER.warning("Could not serve the dashboard cards.", exc_info=True)
         return
 
     try:
         if await _async_lovelace_resources(hass, urls):
             return
     except Exception:
-        _LOGGER.warning("Could not add the Ampere cards as dashboard resources.", exc_info=True)
+        _LOGGER.warning("Could not add the dashboard cards as dashboard resources.", exc_info=True)
 
     # Fallback (dashboards in YAML mode): load through extra_module_url
     from homeassistant.components.frontend import add_extra_js_url
@@ -143,6 +155,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     await _async_register_card(hass)
     async_register_services(hass)
     async_register_dashboard_service(hass)
+    from .expert_ha import async_register_expert_services
+
+    async_register_expert_services(hass)
     return True
 
 
@@ -189,6 +204,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         expert_enabled=entry.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE),
         extended_read=entry.data.get(CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
         config_entry=entry,
+        expert_hash=entry.data.get(CONF_EXPERT_PW_HASH),
     )
 
     # Store by entry_id, not by name. Names are user-visible and may collide or be changed.
@@ -262,6 +278,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # the reserve display is optional
         _LOGGER.warning("Backup reserve model could not be set up.", exc_info=True)
 
+    # Shadow balance of the battery (grid and PV energy apart; information only, R07).
+    from .mispel_ha import ShadowBalanceModel
+
+    shadow = ShadowBalanceModel(hass, entry, hub)
+    try:
+        await shadow.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["shadow"] = shadow
+    except Exception:  # the shadow balance is optional
+        _LOGGER.warning("Shadow balance could not be set up.", exc_info=True)
+
     gridcharge = GridChargeController(hass, entry, hub, forecast)
     try:
         await gridcharge.async_setup()
@@ -285,6 +311,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await gridcharge.async_unload()
         # Solar, reserve and activity log hold timers, a hub listener and pending saves: release them too.
         for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
+                      hass.data[DOMAIN][entry.entry_id].get("shadow"),
                       hass.data[DOMAIN][entry.entry_id].get("activity")):
             if model is not None:
                 try:
@@ -343,6 +370,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     reserve = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("reserve")
     if reserve is not None:
         await reserve.async_unload()
+    shadow = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shadow")
+    if shadow is not None:
+        await shadow.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:
@@ -445,4 +475,4 @@ async def _async_shutdown_hub(hub: SajModbusHub) -> None:
         else:
             await hub.close()
     except Exception:
-        _LOGGER.warning("Error while shutting down Ampere Modbus hub.", exc_info=True)
+        _LOGGER.warning("Error while shutting down SAJ Modbus hub.", exc_info=True)

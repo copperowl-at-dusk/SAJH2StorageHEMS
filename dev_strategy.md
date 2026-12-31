@@ -34,7 +34,8 @@ Status: 3.6.0 (December 2026; first stable release 3.0.0). This document covers 
 | Migration tool for history and references after a reinstall | done (`tools/migrate_entity_ids.py`) |
 | Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), next development step |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
-| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned (3.3) |
+| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction done (3.9.0), field check open |
+| MiSpeL shadow balance of the battery (information only) and battery never into the grid | done (3.9.0); billing-grade MiSpeL only with direct marketing and calibrated meters |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
 | EEBUS interface (control box: LPC/LPP, heartbeat, failsafe) | planned (3.8); test counterpart ControlBox-Emulation |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |
@@ -235,6 +236,12 @@ Shelly Wall Display itself (header space, tap targets, which values matter at th
 Japanese stays in the app; no Japanese guide. Swedish, Vietnamese, Thai and Urdu: English is enough.
 
 **Done when (per language):** catalogue complete (`--check` passes), cards rendered at 390 px without overflow, guide anchors checked, a native speaker has reviewed the texts.
+
+### 3.13 Domain migration without "Ampere"
+
+**Why:** the project is aligned with the SAJ hardware. 3.9.0 renamed cards (`custom:saj-…-card`), dashboard addresses (`/saj-pv`, `/saj-wall`), internal classes and log texts; the old card types and addresses stay as aliases. Still named "Ampere": the domain `ampere_modbus` (config entry, entity and unique IDs, actions, events, paths `/ampere_modbus/…`), the dashboard storage files and the marker attributes `ampere_*` the cards look for.
+
+**How:** a new domain with a migration step that moves the config entry, entities, history and statistics; a repair issue for automations that still call old actions; snapshot and dry run on a copy first. Last step: remove the 3.9.0 aliases.
 
 ### Open follow-ups of finished items
 - Field tests for 3.2–3.6: backup mode on/off (also during a charge window), automatic target against a fixed target, status symbols, mis-charge figure and caution over several weeks.

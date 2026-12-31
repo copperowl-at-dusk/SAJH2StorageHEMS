@@ -53,7 +53,7 @@ def extended_sensor_registers(module_count: int = 4) -> list[Reg]:
     return out
 
 
-class AmpereRegisterSensor(CoordinatorEntity, SensorEntity):
+class RegisterSensor(CoordinatorEntity, SensorEntity):
     """Sensor for one register of registers.py."""
 
     def __init__(self, hub, entry_id: str, platform_name: str, device_info: dict[str, Any], reg: Reg) -> None:

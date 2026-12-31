@@ -1,0 +1,109 @@
+"""R07: shadow balance of the battery (grid and PV energy apart)."""
+import importlib.util
+import pathlib
+import sys
+import unittest
+from datetime import date, datetime, timedelta
+
+ROOT = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "ampere_modbus"
+spec = importlib.util.spec_from_file_location("mispel", ROOT / "mispel.py")
+mp = importlib.util.module_from_spec(spec)
+sys.modules["mispel"] = mp
+spec.loader.exec_module(mp)
+
+T0 = datetime(2027, 1, 10, 0, 0)
+
+
+def run(sb, minutes, battery_w, grid_w, soc_start, cap=20.0, start=T0, soc_rate=0.0):
+    """Polls every 15 s with constant flows; returns the end time."""
+    t = start
+    soc = soc_start
+    for i in range(minutes * 4):
+        sb.sample(t, battery_w, grid_w, soc, cap)
+        t += timedelta(seconds=15)
+        soc += soc_rate / 4
+    return t, soc
+
+
+class Shadow(unittest.TestCase):
+    def test_grid_charge_then_house(self):
+        sb = mp.ShadowBalance()
+        # Night: 2 kW from the grid into the battery for 1 h (import 2.4 kW incl. 0.4 kW house).
+        t, soc = run(sb, 60, 2000, 2400, 20.0, soc_rate=10 / 60)
+        # Evening: battery 1 kW to the house for 1 h, nothing from the grid.
+        t, soc = run(sb, 60, -1000, 0, soc, start=t, soc_rate=-5 / 60)
+        sb.sample(t + timedelta(minutes=16), 0, 0, soc, 20.0)   # close the last quarter
+        day = sb.period(T0.date(), T0.date())
+        self.assertAlmostEqual(day["grid_to_bat"], 2.0, delta=0.05)
+        self.assertAlmostEqual(day["pv_to_bat"], 0.0, delta=0.01)
+        self.assertAlmostEqual(day["bat_to_grid"], 0.0, delta=0.001)
+        self.assertGreater(day["bat_to_house_grid"], 0.3)    # part of the evening came from grid-charged energy
+        self.assertAlmostEqual(day["bat_to_house_grid"] + day["bat_to_house_pv"], 1.0, delta=0.05)
+
+    def test_pv_charge_is_pv(self):
+        sb = mp.ShadowBalance()
+        # Noon: battery charges 3 kW while 1 kW is exported (PV surplus).
+        t, soc = run(sb, 60, 3000, -1000, 40.0, start=T0.replace(hour=12), soc_rate=15 / 60)
+        sb.sample(t + timedelta(minutes=16), 0, 0, soc, 20.0)
+        day = sb.period(T0.date(), T0.date())
+        self.assertAlmostEqual(day["pv_to_bat"], 3.0, delta=0.05)
+        self.assertAlmostEqual(day["grid_to_bat"], 0.0, delta=0.01)
+        # Export while charging is not battery output.
+        self.assertAlmostEqual(day["bat_to_grid"], 0.0, delta=0.001)
+        self.assertEqual(sb.grid_share, 0.0)
+
+    def test_grid_full_then_pv_surplus_is_pv(self):
+        # Battery charged full from the grid at night, then PV surplus exported at noon.
+        sb = mp.ShadowBalance()
+        t, soc = run(sb, 60, 2000, 2000, 90.0, start=T0.replace(hour=3), soc_rate=10 / 60)
+        t, soc = run(sb, 120, 0, -3000, 100.0, start=T0.replace(hour=12))
+        sb.sample(t + timedelta(minutes=16), 0, 0, 100.0, 20.0)
+        day = sb.period(T0.date(), T0.date())
+        self.assertAlmostEqual(day["bat_to_grid"], 0.0, delta=0.001)   # the export is PV only
+        self.assertAlmostEqual(day["export"], 6.0, delta=0.05)
+        self.assertAlmostEqual(day["pv_to_grid"], 6.0, delta=0.05)
+        self.assertAlmostEqual(day["grid_to_bat"], 2.0, delta=0.05)
+        self.assertGreater(sb.grid_share, 0.05)                         # grid energy stays in the battery
+
+    def test_same_quarter_not_mixed(self):
+        # Within one quarter: 5 min battery to the house, then 5 min export with the battery idle.
+        sb = mp.ShadowBalance()
+        t, soc = run(sb, 5, -1000, 0, 50.0, start=T0.replace(hour=12))
+        t, soc = run(sb, 5, 0, -2000, soc, start=t)
+        sb.sample(t + timedelta(minutes=16), 0, 0, soc, 20.0)
+        self.assertAlmostEqual(sb.period(T0.date(), T0.date())["bat_to_grid"], 0.0, delta=0.001)
+
+    def test_battery_to_grid_is_detected(self):
+        sb = mp.ShadowBalance()
+        t, soc = run(sb, 30, -2000, -1500, 60.0, start=T0.replace(hour=18), soc_rate=-5 / 30)
+        sb.sample(t + timedelta(minutes=16), 0, 0, soc, 20.0)
+        self.assertAlmostEqual(sb.period(T0.date(), T0.date())["bat_to_grid"], 0.75, delta=0.05)
+
+    def test_pool_follows_measured_content(self):
+        sb = mp.ShadowBalance()
+        t, soc = run(sb, 60, 2000, 2000, 20.0, soc_rate=10 / 60)
+        sb.sample(t + timedelta(minutes=16), 0, 0, 30.0, 20.0)
+        self.assertAlmostEqual(sb.pool_grid + sb.pool_pv, 6.0, delta=0.01)   # 30 % of 20 kWh
+
+    def test_gap_not_bridged_and_store(self):
+        sb = mp.ShadowBalance()
+        sb.sample(T0, 2000, 2000, 20, 20)
+        sb.sample(T0 + timedelta(hours=2), 2000, 2000, 20, 20)            # 2 h gap: nothing counted
+        self.assertAlmostEqual(sum(sb.totals.values()), 0.0)
+        t, _ = run(sb, 30, 1000, 1000, 20, start=T0 + timedelta(hours=3))
+        sb.sample(t + timedelta(minutes=16), 0, 0, 22, 20)
+        again = mp.ShadowBalance.from_store(sb.to_store())
+        self.assertEqual(again.period(T0.date(), T0.date()), sb.period(T0.date(), T0.date()))
+        self.assertIsInstance(mp.ShadowBalance.from_store("broken"), mp.ShadowBalance)
+
+    def test_summary_flat_limit(self):
+        sb = mp.ShadowBalance()
+        t, soc = run(sb, 60, 0, -3000, 50, start=T0.replace(hour=12))
+        sb.sample(t + timedelta(minutes=16), 0, 0, soc, 20)
+        s = sb.summary(T0.date(), 7.6)
+        self.assertEqual(s["flat_limit_kwh"], 3800)
+        self.assertAlmostEqual(s["flat_used_pct"], 3.0 / 3800 * 100, delta=0.05)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,4 @@
-"""Ampere Modbus hub: polling, extended register blocks and all writes.
+"""SAJ Modbus hub: polling, extended register blocks and all writes.
 
 The hub is a DataUpdateCoordinator.  Every poll first reads the main values
 (core_values.py) in the proven blocks of earlier versions (KiwiGrid coexistence), then the extended
@@ -63,7 +63,7 @@ class WriteVerifyError(Exception):
 
 
 class SajModbusHub(DataUpdateCoordinator[dict]):
-    """Modbus hub for Ampere / SAJ storage systems.
+    """Modbus hub for SAJ H2 / HS2 storage systems.
 
     Hardening measures implemented:
     - one Modbus transaction at a time
@@ -105,12 +105,15 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
         expert_enabled: bool = False,
         extended_read: bool = True,
         config_entry: Any = None,
+        expert_hash: Optional[str] = None,
     ):
         """Set up polling; nothing is read until the first refresh.
 
         Args:
             write_enabled: allow writing operation registers.
-            expert_enabled: also allow expert registers (requires write_enabled).
+            expert_enabled: also allow expert registers (requires write_enabled and an unlock
+                with the expert password, see expert_lock.py).
+            expert_hash: stored hash of the expert password.
             extended_read: read the complete register table besides the main values.
         """
         coordinator_kwargs: dict[str, Any] = {}
@@ -147,6 +150,10 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
         # Extension: complete register table (registers.py)
         self.write_enabled = bool(write_enabled)
         self.expert_enabled = bool(expert_enabled)
+        # Expert registers are writable only while the expert password has unlocked them.
+        from .expert_lock import ExpertLock, GridConfirm
+        self.expert_lock = ExpertLock(expert_hash if self.expert_enabled else None)
+        self.grid_confirm = GridConfirm()
         self.extended_read = bool(extended_read)
         self._io_lock = asyncio.Lock()  # update cycle and writes never at the same time
         self._cycle: int = 0
@@ -567,10 +574,15 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
     # Writing
     # ------------------------------------------------------------------
     def can_write(self, reg: Reg) -> bool:
-        """True if the options allow writing this register (tier op, or expert in expert mode)."""
+        """True if writing this register is possible now (tier op, or expert while expert mode is unlocked)."""
         if not self.write_enabled or not reg.writable:
             return False
-        return reg.tier == "op" or (reg.tier == "expert" and self.expert_enabled)
+        return reg.tier == "op" or (reg.tier == "expert" and self.expert_unlocked)
+
+    @property
+    def expert_unlocked(self) -> bool:
+        """Expert mode on and unlocked with the password (for UNLOCK_MINUTES)."""
+        return self.expert_enabled and self.expert_lock.unlocked(time.monotonic())
 
     async def _write_words(self, address: int, words: list[int]) -> None:
         """Send words to consecutive registers (single or multiple write)."""
@@ -724,12 +736,14 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
             if not self.write_enabled:
                 raise tagged(WriteNotAllowedError, lang, "write_disabled")
             if reg.tier == "expert":
+                if self.expert_enabled:
+                    raise tagged(WriteNotAllowedError, lang, "expert_locked", name=reg.name)
                 raise tagged(WriteNotAllowedError, lang, "expert_only", name=reg.name)
             raise tagged(WriteNotAllowedError, lang, "register_locked", name=reg.name,
                          note=reg.note or t(lang, "not_released"))
 
         # Clearing the fault history erases evidence: expert mode only (acknowledging the current fault stays allowed).
-        if key == "cmd_clear_faults" and _is_one(value) and not self.expert_enabled:
+        if key == "cmd_clear_faults" and _is_one(value) and not self.expert_unlocked:
             raise tagged(WriteNotAllowedError, lang, "expert_only", name=f"{reg.name} (history)")
         if asyncio.get_running_loop().time() < self._suspend_until:
             raise tagged(WriteNotAllowedError, lang, "comm_paused")

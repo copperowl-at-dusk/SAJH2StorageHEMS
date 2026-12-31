@@ -36,3 +36,24 @@ set_forecast:
         text:
 
 rebuild_dashboard:
+
+unlock_expert:
+  fields:
+    password:
+      required: true
+      selector:
+        text:
+          type: password
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: ampere_modbus
+
+lock_expert:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: ampere_modbus

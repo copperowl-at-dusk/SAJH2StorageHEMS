@@ -86,6 +86,13 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         await self.hub.close()
         await self.inv.stop()
 
+    def _unlock_expert(self) -> None:
+        """Set an expert password and enter it, as the expert dashboard does."""
+        el = importlib.import_module("ampere_modbus.expert_lock")
+        self.hub.expert_lock = el.ExpertLock(el.hash_password("geheim123", iterations=1000))
+        import time
+        self.assertEqual(self.hub.expert_lock.unlock("geheim123", time.monotonic()), "ok")
+
     async def test_battery_health_block(self) -> None:
         core = importlib.import_module("ampere_modbus.core_values")
         data = await self.hub.read_core_step((core.BMS,))
@@ -142,6 +149,10 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(hub_mod.WriteNotAllowedError):
             await self.hub.async_write_value("pv_start_voltage", 100)
         self.hub.expert_enabled = True
+        # Expert mode on but locked: the password must be entered first.
+        with self.assertRaises(hub_mod.WriteNotAllowedError):
+            await self.hub.async_write_value("pv_start_voltage", 100)
+        self._unlock_expert()
         self.inv.registers[0x3678] = 0
         self.assertEqual(await self.hub.async_write_value("pv_start_voltage", 100), 100.0)
         with self.assertRaises(hub_mod.WriteNotAllowedError):
@@ -240,6 +251,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.inv.registers.setdefault(0x8015, 0)
         self.hub.write_enabled = True
         self.hub.expert_enabled = True
+        self._unlock_expert()
         sent = []
         orig = self.hub._write_words
 
@@ -264,7 +276,14 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
         self.inv._process = ignore_writes
         with self.assertRaises(hub_mod.WriteVerifyError):
+            await self.hub.async_write_value("app_mode", 2)
+
+    async def test_app_mode_3_is_never_written(self) -> None:
+        # Only self-use, time mode and backup are written; the battery never feeds the grid.
+        self.hub.write_enabled = True
+        with self.assertRaises(Exception):
             await self.hub.async_write_value("app_mode", 3)
+        self.assertNotEqual(self.inv.registers.get(0x3647), 3)
 
     async def test_set_time_command(self) -> None:
         from datetime import datetime

@@ -46,6 +46,13 @@ SERVICE_REBUILD = "rebuild_dashboard"
 _STATE_KEY = f"{DOMAIN}.dashboard"         # fingerprint of the layout written last
 _DATA = f"{DOMAIN}_dashboard"              # runtime state in hass.data
 
+# Second dashboard: one full screen per page for small wall displays (for example the Shelly Wall Display).
+WALL_URL_PATH = "ampere-wall"
+WALL_STORAGE_ID = "ampere-modbus-wall"
+WALL_ICON = "mdi:tablet-dashboard"
+WALL_TEMPLATE = Path(__file__).parent / "dashboard_wall.yaml"
+WALL_TITLE = {"de": "Wanddisplay", "en": "Wall display", "zh": "墙面显示屏", "ja": "壁面ディスプレイ"}
+
 # Sidebar title and the texts of the layout (tabs and headings) in the language of Home Assistant.
 TITLE = {"de": "PV-Anlage", "en": "PV system", "zh": "光伏系统", "ja": "太陽光システム"}
 TEXTS = {
@@ -99,11 +106,26 @@ def digest(layout: dict[str, Any] | None) -> str | None:
     return hashlib.sha256(json.dumps(layout, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def _load_template() -> dict[str, Any]:
-    """The shipped layout (runs in the executor: file access)."""
+class _Spec:
+    """One dashboard of the integration: address, storage, layout file, sidebar title and icon."""
+
+    def __init__(self, url: str, storage_id: str, template: Path, title: dict[str, str], icon: str,
+                 state_key: str) -> None:
+        self.url, self.storage_id, self.template = url, storage_id, template
+        self.title, self.icon, self.state_key = title, icon, state_key
+
+
+DASHBOARDS = (
+    _Spec(URL_PATH, STORAGE_ID, TEMPLATE, TITLE, ICON, _STATE_KEY),
+    _Spec(WALL_URL_PATH, WALL_STORAGE_ID, WALL_TEMPLATE, WALL_TITLE, WALL_ICON, f"{DOMAIN}.dashboard_wall"),
+)
+
+
+def _load_template(path: Path = TEMPLATE) -> dict[str, Any]:
+    """A shipped layout (runs in the executor: file access)."""
     from homeassistant.util.yaml import load_yaml_dict
 
-    return dict(load_yaml_dict(TEMPLATE))
+    return dict(load_yaml_dict(path))
 
 
 def _dashboards(hass: HomeAssistant) -> dict | None:
@@ -131,16 +153,17 @@ def _wanted(hass: HomeAssistant) -> tuple[bool, bool]:
     return want, admin
 
 
-def _state(hass: HomeAssistant) -> dict[str, Any]:
-    """Runtime state: lock, whether the panel is ours, the fingerprint store."""
-    state = hass.data.get(_DATA)
+def _state(hass: HomeAssistant, spec: "_Spec" = DASHBOARDS[0]) -> dict[str, Any]:
+    """Runtime state of one dashboard: lock, whether the panel is ours, the fingerprint store."""
+    states = hass.data.setdefault(_DATA, {})
+    state = states.get(spec.url)
     if state is None:
-        state = hass.data[_DATA] = {"lock": asyncio.Lock(), "ours": False,
-                                    "store": Store(hass, 1, _STATE_KEY)}
+        state = states[spec.url] = {"lock": asyncio.Lock(), "ours": False,
+                                    "store": Store(hass, 1, spec.state_key)}
     return state
 
 
-def _storage_class():
+def _storage_class(url: str = URL_PATH):
     """LovelaceStorage that keeps its own file but stays out of Settings → Dashboards.
 
     That list shows every dashboard with a ``config``; its edit and delete dialogs only work for
@@ -155,7 +178,7 @@ def _storage_class():
 
         @property
         def url_path(self) -> str:
-            return URL_PATH
+            return url
 
     return AmpereDashboard
 
@@ -168,93 +191,100 @@ async def _current(store: Any) -> dict[str, Any] | None:
         return None
 
 
-async def _write(hass: HomeAssistant, store: Any, layout: dict[str, Any]) -> None:
+async def _write(hass: HomeAssistant, store: Any, layout: dict[str, Any], spec: "_Spec" = DASHBOARDS[0]) -> None:
     """Save the layout and remember its fingerprint."""
     await store.async_save(layout)
-    await _state(hass)["store"].async_save({"digest": digest(layout)})
+    await _state(hass, spec)["store"].async_save({"digest": digest(layout)})
 
 
 async def async_sync_dashboard(hass: HomeAssistant) -> None:
-    """Create, update or remove the dashboard after the options of the loaded systems.
+    """Create, update or remove the dashboards after the options of the loaded systems.
 
-    Called when a system is set up or unloaded.  Never raises: the dashboard is a convenience.
+    Called when a system is set up or unloaded.  Never raises: the dashboards are a convenience.
     """
-    state = _state(hass)
-    async with state["lock"]:
-        try:
-            await _async_sync(hass, state)
-        except Exception:  # internals of Home Assistant changed: keep running without the dashboard
-            _LOGGER.warning("Could not set up the dashboard %s; paste dashboards/pv-anlage.yaml by hand instead.",
-                            URL_PATH, exc_info=True)
+    for spec in DASHBOARDS:
+        state = _state(hass, spec)
+        async with state["lock"]:
+            try:
+                await _async_sync(hass, state, spec)
+            except Exception:  # internals of Home Assistant changed: keep running without the dashboard
+                _LOGGER.warning("Could not set up the dashboard %s; paste it by hand from the folder dashboards.",
+                                spec.url, exc_info=True)
 
 
-async def _async_sync(hass: HomeAssistant, state: dict[str, Any]) -> None:
+async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" = DASHBOARDS[0]) -> None:
     from homeassistant.components import frontend
 
+    URL = spec.url
     want, admin = _wanted(hass)
     dashboards = _dashboards(hass)
     if not want:
         if state["ours"]:
-            frontend.async_remove_panel(hass, URL_PATH, warn_if_unknown=False)
+            frontend.async_remove_panel(hass, URL, warn_if_unknown=False)
             if dashboards is not None:
-                dashboards.pop(URL_PATH, None)
+                dashboards.pop(URL, None)
             state["ours"] = False
-            _LOGGER.info("Dashboard %s removed from the sidebar (its layout stays saved)", URL_PATH)
+            _LOGGER.info("Dashboard %s removed from the sidebar (its layout stays saved)", URL)
         return
     if dashboards is None:
-        _LOGGER.warning("Dashboards are not available; the dashboard %s was not created.", URL_PATH)
+        _LOGGER.warning("Dashboards are not available; the dashboard %s was not created.", URL)
         return
-    if URL_PATH in dashboards and not state["ours"]:
-        _LOGGER.info("A dashboard at /%s exists already; it is left as it is.", URL_PATH)
+    if URL in dashboards and not state["ours"]:
+        _LOGGER.info("A dashboard at /%s exists already; it is left as it is.", URL)
         return
 
     panels = hass.data.get(getattr(frontend, "DATA_PANELS", "frontend_panels"), {})
-    if URL_PATH in panels and not state["ours"]:
-        _LOGGER.info("Another panel uses /%s; the dashboard is not created.", URL_PATH)
+    if URL in panels and not state["ours"]:
+        _LOGGER.info("Another panel uses /%s; the dashboard is not created.", URL)
         return
 
     lang = _short_lang(hass)
-    item = {"id": STORAGE_ID, "url_path": URL_PATH, "title": TITLE[lang], "icon": ICON,
+    item = {"id": spec.storage_id, "url_path": URL, "title": spec.title[lang], "icon": spec.icon,
             "show_in_sidebar": True, "require_admin": admin, "mode": "storage"}
-    store = dashboards.get(URL_PATH) or _storage_class()(hass, item)
+    store = dashboards.get(URL) or _storage_class(URL)(hass, item)
 
-    template = localize(await hass.async_add_executor_job(_load_template), lang)
+    template = localize(await hass.async_add_executor_job(_load_template, spec.template), lang)
     current = await _current(store)
     known = (await state["store"].async_load() or {}).get("digest")
     if current is None:
-        await _write(hass, store, template)
-        _LOGGER.info("Dashboard %s created", URL_PATH)
+        await _write(hass, store, template, spec)
+        _LOGGER.info("Dashboard %s created", URL)
     elif digest(current) == known and digest(template) != known:
         # Unchanged by the user: take over the layout of this version.
-        await _write(hass, store, template)
-        _LOGGER.info("Dashboard %s updated to the layout of this version", URL_PATH)
+        await _write(hass, store, template, spec)
+        _LOGGER.info("Dashboard %s updated to the layout of this version", URL)
     elif digest(current) == digest(template):
         if known != digest(current):                 # same as shipped: remember it as unchanged
             await state["store"].async_save({"digest": digest(current)})
     elif digest(current) != known:
         _LOGGER.info("Dashboard %s was changed by hand and is kept; the action %s.%s sets it back.",
-                     URL_PATH, DOMAIN, SERVICE_REBUILD)
+                     URL, DOMAIN, SERVICE_REBUILD)
 
-    dashboards[URL_PATH] = store
+    dashboards[URL] = store
     frontend.async_register_built_in_panel(
-        hass, "lovelace", frontend_url_path=URL_PATH, require_admin=admin, config={"mode": "storage"},
-        sidebar_title=TITLE[lang], sidebar_icon=ICON, update=URL_PATH in panels,
+        hass, "lovelace", frontend_url_path=URL, require_admin=admin, config={"mode": "storage"},
+        sidebar_title=spec.title[lang], sidebar_icon=spec.icon, update=URL in panels,
     )
     state["ours"] = True
 
 
 async def async_rebuild_dashboard(hass: HomeAssistant) -> None:
-    """Set the dashboard back to the shipped layout (overwrites changes made by hand)."""
-    state = _state(hass)
+    """Set the dashboards back to the shipped layouts (overwrites changes made by hand)."""
     lang = language_of(hass)
     dashboards = _dashboards(hass)
-    if not state["ours"] or dashboards is None or URL_PATH not in dashboards:
+    done = 0
+    for spec in DASHBOARDS:
+        state = _state(hass, spec)
+        if not state["ours"] or dashboards is None or spec.url not in dashboards:
+            continue
+        async with state["lock"]:
+            template = localize(await hass.async_add_executor_job(_load_template, spec.template), _short_lang(hass))
+            await _write(hass, dashboards[spec.url], template, spec)
+        done += 1
+        _LOGGER.info("Dashboard %s set back to the shipped layout", spec.url)
+    if not done:
         raise ServiceValidationError(t(lang, "dashboard_off"), translation_domain=DOMAIN,
                                      translation_key="dashboard_off")
-    async with state["lock"]:
-        template = localize(await hass.async_add_executor_job(_load_template), _short_lang(hass))
-        await _write(hass, dashboards[URL_PATH], template)
-    _LOGGER.info("Dashboard %s set back to the shipped layout", URL_PATH)
 
 
 def async_register_dashboard_service(hass: HomeAssistant) -> None:

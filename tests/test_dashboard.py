@@ -52,3 +52,21 @@ def test_cards_are_shipped():
     cards = _module_value(COMP / "__init__.py", "CARDS")
     for card in set(re.findall(r"custom:([a-z-]+)", layout)):
         assert f"{card}.js" in cards, card
+
+
+def test_wall_template_equals_repo_dashboard():
+    """The shipped wall layout is the same file as dashboards/wanddisplay.yaml."""
+    assert (COMP / "dashboard_wall.yaml").read_bytes() == (ROOT / "dashboards" / "wanddisplay.yaml").read_bytes()
+
+
+def test_wall_pages_match_card():
+    """Every wall view shows one page of the wall card, and the card knows each page."""
+    layout = yaml.safe_load((COMP / "dashboard_wall.yaml").read_text(encoding="utf-8"))
+    card = (COMP / "www" / "ampere-wall-card.js").read_text(encoding="utf-8")
+    cards = _module_value(COMP / "__init__.py", "CARDS")
+    assert "ampere-wall-card.js" in cards
+    for view in layout["views"]:
+        assert view["type"] == "panel" and len(view["cards"]) == 1
+        c = view["cards"][0]
+        assert c["type"] == "custom:ampere-wall-card" and c["page"] == view["path"]
+        assert f'path: "{view["path"]}"' in card

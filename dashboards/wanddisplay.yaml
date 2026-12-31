@@ -1,0 +1,35 @@
+# Dashboard „Wanddisplay“ für SAJ H2 Storage HEMS
+# Eine Seite je Bildschirm für kleine Wanddisplays (z. B. Shelly Wall Display):
+# große Zahlen und Tasten, kein Scrollen, Seitenwechsel über die Leiste unten.
+# Die Integration legt dieses Dashboard selbst an (Seitenleiste „Wanddisplay“, /ampere-wall).
+views:
+  - path: jetzt
+    icon: mdi:home-lightning-bolt-outline
+    type: panel
+    cards:
+      - type: custom:ampere-wall-card
+        page: jetzt
+  - path: speicher
+    icon: mdi:home-battery-outline
+    type: panel
+    cards:
+      - type: custom:ampere-wall-card
+        page: speicher
+  - path: netzladen
+    icon: mdi:transmission-tower-import
+    type: panel
+    cards:
+      - type: custom:ampere-wall-card
+        page: netzladen
+  - path: prognose
+    icon: mdi:solar-power-variant-outline
+    type: panel
+    cards:
+      - type: custom:ampere-wall-card
+        page: prognose
+  - path: steuern
+    icon: mdi:toggle-switch-outline
+    type: panel
+    cards:
+      - type: custom:ampere-wall-card
+        page: steuern

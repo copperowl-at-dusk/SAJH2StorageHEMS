@@ -14,6 +14,9 @@ import solar_learn as sl  # noqa: E402
 import solar_sources as ss  # noqa: E402
 
 UTC = timezone.utc
+# Parser tests need a day inside the window of the plausibility check (3 days back … 4 ahead).
+_D = datetime.now(timezone.utc) - timedelta(days=1)
+Y, M, D = _D.year, _D.month, _D.day
 REF_LOC = (50.94, 6.96)
 
 
@@ -59,39 +62,41 @@ class ParserTests(unittest.TestCase):
 
     def test_open_meteo_values_belong_to_preceding_quarter(self):
         """A value stamped 10:15 is the mean of 10:00–10:15."""
-        t0 = int(datetime(2026, 12, 28, 10, 15, tzinfo=UTC).timestamp())
+        t0 = int(datetime(Y, M, D, 10, 15, tzinfo=UTC).timestamp())
         data = {"minutely_15": {"time": [t0, t0 + 900], "global_tilted_irradiance": [300.0, None],
                                 "temperature_2m": [2.0, 2.1], "wind_speed_10m": [3.0, 3.0]}}
         out = ss.parse_open_meteo(data)
-        q = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
+        q = datetime(Y, M, D, 10, 0, tzinfo=UTC)
         self.assertEqual(out[q]["poa"], 300.0)
         self.assertEqual(out[q]["temp"], 2.0)
         self.assertEqual(len(out), 1)
 
     def test_satellite_ten_minutes_to_quarters(self):
         """10-minute satellite values are averaged into quarter hours."""
-        t = int(datetime(2026, 12, 28, 10, 10, tzinfo=UTC).timestamp())
+        t = int(datetime(Y, M, D, 10, 10, tzinfo=UTC).timestamp())
         data = {"hourly": {"time": [t, t + 600, t + 1200], "global_tilted_irradiance": [100.0, 200.0, 300.0]}}
         out = ss.parse_open_meteo(data)
-        q = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
+        q = datetime(Y, M, D, 10, 0, tzinfo=UTC)
         # 10:00–10:10 → 100 (10 min), 10:10–10:15 → 200 (5 min)
         self.assertAlmostEqual(out[q]["poa"], (100 * 600 + 200 * 300) / 900)
 
     def test_forecast_solar_hours_to_quarters(self):
         """Wh of the hour ending at the stamp, local time with the zone from the message."""
-        data = {"result": {"watt_hours_period": {"2026-12-28 10:00:00": 400, "2026-12-28 11:00:00": 800}},
+        data = {"result": {"watt_hours_period": {f"{Y}-{M:02d}-{D:02d} 10:00:00": 400, f"{Y}-{M:02d}-{D:02d} 11:00:00": 800}},
                 "message": {"info": {"timezone": "Europe/Berlin"}}}
         out = ss.parse_forecast_solar(data)
         # 10:00–11:00 local = 09:00–10:00 UTC, 800 Wh → 0.2 kWh per quarter
-        self.assertAlmostEqual(out[datetime(2026, 12, 28, 9, 0, tzinfo=UTC)], 0.2)
+        from zoneinfo import ZoneInfo
+        q = datetime(Y, M, D, 10, 0, tzinfo=ZoneInfo("Europe/Berlin")).astimezone(UTC)
+        self.assertAlmostEqual(out[q], 0.2)
         self.assertAlmostEqual(sum(out.values()), 1.2)
 
     def test_solcast_half_hours(self):
         """kW of the 30-minute period ending at period_end → kWh per quarter, with P10/P90."""
         data = {"forecasts": [{"pv_estimate": 2.0, "pv_estimate10": 1.0, "pv_estimate90": 3.0,
-                               "period_end": "2026-12-28T10:30:00.0000000Z", "period": "PT30M"}]}
+                               "period_end": f"{Y}-{M:02d}-{D:02d}T10:30:00.0000000Z", "period": "PT30M"}]}
         out, band = ss.parse_solcast(data)
-        q = datetime(2026, 12, 28, 10, 0, tzinfo=UTC)
+        q = datetime(Y, M, D, 10, 0, tzinfo=UTC)
         self.assertAlmostEqual(out[q], 0.5)
         self.assertAlmostEqual(band[q][1], 0.75)
 

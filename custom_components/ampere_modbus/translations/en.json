@@ -439,6 +439,9 @@
       },
       "backup_reserve_auto": {
         "name": "Backup reserve automatic"
+      },
+      "gridcharge_adapt_caution": {
+        "name": "Grid charging learn caution"
       }
     },
     "select": {
@@ -674,6 +677,9 @@
       },
       "reg_forced_charge_power": {
         "name": "Forced charge power"
+      },
+      "gridcharge_feedin_price": {
+        "name": "Grid charging feed-in tariff"
       }
     },
     "button": {

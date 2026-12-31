@@ -126,6 +126,7 @@ class PlanResult:
     empty_at: Optional[datetime] = None  # without grid charging the battery would be empty here
     shortfall_kwh: float = 0.0           # house energy the battery could not cover (forecast)
     shortfall_after_kwh: Optional[float] = None   # the same with the planned grid charging
+    spill_after_kwh: Optional[float] = None       # PV fed in because the battery is full (with the plan)
     reserve_need_kwh: float = 0.0        # energy missing up to the reserve
     reserve_slots: list[PriceSlot] = field(default_factory=list)   # intervals charged for the reserve
     reserve_until: Optional[datetime] = None
@@ -457,6 +458,7 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
     res.empty_at = base.first_empty
     res.shortfall_kwh = round(sum(base.unserved), 2)
     res.shortfall_after_kwh = round(sum(after.unserved), 2)
+    res.spill_after_kwh = round(sum(after.spilled), 2)
     res.target_eff = float(inp.target_soc)
     # Battery-side energy per interval → grid energy and cost.
     chosen, energy, cost = [], 0.0, 0.0
@@ -536,7 +538,8 @@ def auto_target(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) ->
     return auto_target_why(kw, step, tol_kwh)[0]
 
 
-def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) -> tuple[float, dict[str, Any]]:
+def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05,
+                    feedin_price: Optional[float] = None) -> tuple[float, dict[str, Any]]:
     """Automatic target plus the numbers that explain it (for the activity log).
 
     The set target is the maximum. Charging above the lowest target that covers the forecast as well as
@@ -550,6 +553,8 @@ def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05
         "covered" (no grid energy at expensive times is left), "partial" (charging more would not lower
         what is left) or "max" (only the maximum covers the forecast). Further keys: max, short (kWh from
         the grid at expensive times with the target), short_max, below (next lower step), short_below, pv_kwh.
+        With ``feedin_price`` (ct/kWh) > 0 the cheapest step is chosen instead (case "cost", see
+        ``_cheapest_target``).
     """
     hi = float(kw["target_soc"])
     floor = float(kw.get("discharge_floor", 10.0))
@@ -563,13 +568,20 @@ def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05
     steps = [lo + i * step for i in range(int((hi - lo) // step) + 1)]
     if steps[-1] < hi:
         steps.append(hi)
-    cache: dict[float, float] = {}
+    cache: dict[float, PlanResult] = {}
+
+    def run(t: float) -> PlanResult:
+        if t not in cache:
+            cache[t] = plan(PlanInput(**{**kw, "target_soc": t}))
+        return cache[t]
 
     def short(t: float) -> float:
-        if t not in cache:
-            r = plan(PlanInput(**{**kw, "target_soc": t}))
-            cache[t] = r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
-        return cache[t]
+        r = run(t)
+        return r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
+
+    # Cost criterion when a feed-in tariff is set: the cheapest step, not only the lowest that covers.
+    if feedin_price is not None and feedin_price > 0:
+        return _cheapest_target(steps, run, short, float(feedin_price), hi, pv)
 
     s_max = short(hi)
     best = s_max + tol_kwh              # coverage of the maximum
@@ -595,6 +607,42 @@ def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05
     return target, why
 
 
+def _cost_eur(r: PlanResult, short_kwh: float, feedin_ct: float) -> Optional[float]:
+    """Cost of a plan in €: grid charging + later grid energy at the dear price − feed-in of spilled PV."""
+    dear = r.reference_price if r.reference_price is not None else r.avg_price
+    if dear is None:
+        return None
+    return r.est_cost_eur + short_kwh * dear / 100.0 - (r.spill_after_kwh or 0.0) * feedin_ct / 100.0
+
+
+def _cheapest_target(steps: list[float], run, short, feedin_ct: float, hi: float, pv) -> tuple[float, dict[str, Any]]:
+    """Cost criterion: of all steps the one with the lowest cost (ties: the lower target).
+
+    Charging more from the grid lowers the later grid energy at dear prices but can push PV out of
+    the battery, which is then fed in at the (low) feed-in tariff. Each step is one plan run.
+    """
+    costs = {}
+    for t in steps:
+        c = _cost_eur(run(t), short(t), feedin_ct)
+        if c is not None:
+            costs[t] = c
+    if not costs:
+        return hi, {"case": "max", "max": hi}
+    best = min(costs.values())
+    target = min(t for t, c in costs.items() if c <= best + 0.005)
+    r, r_max = run(target), run(hi)
+    why = {"case": "cost", "max": hi, "feedin_ct": feedin_ct, "cost_eur": round(costs[target], 2),
+           "cost_max_eur": round(costs.get(hi, costs[target]), 2), "short": round(short(target), 2),
+           "short_max": round(short(hi), 2), "spill_kwh": round(r.spill_after_kwh or 0.0, 2),
+           "spill_max_kwh": round(r_max.spill_after_kwh or 0.0, 2), "grid_kwh": round(r.grid_kwh, 2),
+           "pv_kwh": round(float(pv), 1) if isinstance(pv, (int, float)) else None}
+    i = steps.index(target)
+    if i > 0 and steps[i - 1] in costs:
+        why["below"] = steps[i - 1]
+        why["cost_below_eur"] = round(costs[steps[i - 1]], 2)
+    return target, why
+
+
 def target_why_parts(why: dict[str, Any]) -> list:
     """Language-neutral reason of the automatic target for the activity log (i18n parts)."""
     try:
@@ -605,6 +653,14 @@ def target_why_parts(why: dict[str, Any]) -> list:
     case = why.get("case")
     if case == "soc":
         return [msg("at_why_soc", max=fnum(why.get("max"), 0))]
+    if case == "cost":
+        parts = [msg("at_why_cost", c=fnum(why.get("cost_eur"), 2), fi=fnum(why.get("feedin_ct"), 1))]
+        if why.get("cost_max_eur") is not None and why["cost_max_eur"] - why["cost_eur"] > 0.005:
+            parts.append(msg("at_why_cost_max", max=fnum(why.get("max"), 0), cm=fnum(why["cost_max_eur"], 2),
+                             sp=fnum(why.get("spill_max_kwh"), 1)))
+        if why.get("cost_below_eur") is not None and why["cost_below_eur"] - why["cost_eur"] > 0.005:
+            parts.append(msg("at_why_cost_below", b=fnum(why["below"], 0), cb=fnum(why["cost_below_eur"], 2)))
+        return parts
     if case == "covered":
         parts = [msg("at_why_covered_pv", pv=fnum(why["pv_kwh"], 1)) if why.get("pv_kwh") else msg("at_why_covered")]
     elif case == "partial":

@@ -121,6 +121,7 @@ class SimResult:
     soc: list[float] = field(default_factory=list)        # state of charge at each step start, %
     unserved: list[float] = field(default_factory=list)   # grid energy for the house per step, kWh
     charged: list[float] = field(default_factory=list)    # battery-side energy from grid charging per step, kWh
+    spilled: list[float] = field(default_factory=list)    # PV surplus that did not fit into the battery per step, kWh
     soc_end: Optional[float] = None
     first_empty: Optional[datetime] = None                 # first step the battery cannot cover the house
     min_soc: Optional[float] = None
@@ -204,12 +205,13 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None,
         pv = (pv_kw if pv_kw is not None else inp.profile.pv[t.hour]) * hours
         net = load - pv
         unserved = 0.0
+        spill = 0.0
         held = t in holds and add <= 0
         if (add > 0 or held) and net > 0:
             # While charging from the grid (or holding) the house is supplied from the grid.
             unserved = net
         elif held:
-            pass      # holding: PV surplus is not stored (counted conservatively as lost)
+            spill = -net if net < 0 else 0.0   # holding: PV surplus is not stored (fed in)
         elif net > 0:
             # The battery covers the rest of the house down to its floor.
             avail = max(0.0, e - floor_e) * eta
@@ -219,9 +221,13 @@ def simulate(inp: SimInput, charges: Optional[dict[datetime, float]] = None,
             if unserved > 1e-6 and res.first_empty is None:
                 res.first_empty = t
         else:
-            # PV surplus charges the battery up to 100 %.
-            e = min(cap, e - net * eta)
+            # PV surplus charges the battery up to 100 %; the rest is fed into the grid.
+            room = max(0.0, cap - e)
+            stored = min(room, -net * eta)
+            spill = -net - stored / eta if eta > 0 else 0.0
+            e += stored
         res.unserved.append(round(unserved, 4))
+        res.spilled.append(round(max(0.0, spill), 4))
         soc = e / cap * 100.0
         if res.min_soc is None or soc < res.min_soc:
             res.min_soc, res.min_at = round(soc, 1), t_next

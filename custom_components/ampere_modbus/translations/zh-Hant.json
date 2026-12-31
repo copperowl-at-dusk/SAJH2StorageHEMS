@@ -439,6 +439,9 @@
       },
       "backup_reserve_auto": {
         "name": "备用电量自动"
+      },
+      "gridcharge_adapt_caution": {
+        "name": "電網充電學習謹慎度"
       }
     },
     "select": {
@@ -674,6 +677,9 @@
       },
       "reg_forced_charge_power": {
         "name": "强制充电功率"
+      },
+      "gridcharge_feedin_price": {
+        "name": "電網充電饋網電價"
       }
     },
     "button": {

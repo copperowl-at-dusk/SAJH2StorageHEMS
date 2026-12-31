@@ -37,7 +37,7 @@ const OV_TEXT = {
     notFound: "Kein Sensor „Aktivitätsprotokoll“ gefunden. Bitte Integration ab Version 2.1.0b1 verwenden oder entity angeben.",
     today: "Heute", yesterday: "Gestern",
     ev_grid_start: "Netzladen gestartet", ev_grid_change: "Netzladen angepasst", ev_grid_stop: "Netzladen beendet",
-    ev_grid_override: "Anderes System hat übernommen", ev_grid_problem: "Netzladen: Problem", ev_grid_target_auto: "Ziel-Ladezustand automatisch angepasst", d_target_auto: "{f} → {t} % (höchstens {m} %)",
+    ev_grid_override: "Anderes System hat übernommen", ev_grid_problem: "Netzladen: Problem", ev_grid_target_auto: "Ziel-Ladezustand automatisch angepasst", ev_grid_caution: "Vorsicht beim Netzladen angepasst", d_caution: "Vorsicht {f} → {t}", d_target_auto: "{f} → {t} % (höchstens {m} %)",
     ev_shift_decision_on: "Solarverschiebung geplant", ev_shift_decision_off: "Heute keine Solarverschiebung",
     ev_shift_brake: "Laden gebremst (Solarverschiebung)", ev_shift_change: "Bremse angepasst",
     ev_shift_release: "Volle Ladeleistung freigegeben", ev_shift_override: "Ladeleistungsgrenze von außen geändert", ev_shift_learn: "Solarverschiebung gelernt",
@@ -70,7 +70,7 @@ const OV_TEXT = {
     notFound: "No “activity log” sensor found. Use integration 2.1.0b1 or newer, or set entity.",
     today: "Today", yesterday: "Yesterday",
     ev_grid_start: "Grid charging started", ev_grid_change: "Grid charging adjusted", ev_grid_stop: "Grid charging ended",
-    ev_grid_override: "Another system took over", ev_grid_problem: "Grid charging: problem", ev_grid_target_auto: "Automatic target state of charge changed", d_target_auto: "{f} → {t} % (at most {m} %)",
+    ev_grid_override: "Another system took over", ev_grid_problem: "Grid charging: problem", ev_grid_target_auto: "Automatic target state of charge changed", ev_grid_caution: "Grid charging caution adjusted", d_caution: "caution {f} → {t}", d_target_auto: "{f} → {t} % (at most {m} %)",
     ev_shift_decision_on: "Solar shift planned", ev_shift_decision_off: "No solar shift today",
     ev_shift_brake: "Charging slowed (solar shift)", ev_shift_change: "Brake adjusted",
     ev_shift_release: "Full charge power released", ev_shift_override: "Charge power limit changed elsewhere", ev_shift_learn: "Solar shift learned",
@@ -102,7 +102,7 @@ const OV_TEXT = {
     notFound: "未找到“运行记录”传感器。请使用 2.1.0b1 或更新版本的集成，或设置 entity。",
     today: "今天", yesterday: "昨天",
     ev_grid_start: "电网充电已开始", ev_grid_change: "电网充电已调整", ev_grid_stop: "电网充电已结束",
-    ev_grid_override: "其他系统已接管", ev_grid_problem: "电网充电：问题", ev_grid_target_auto: "自动目标荷电状态已调整", d_target_auto: "{f} → {t} %（上限 {m} %）",
+    ev_grid_override: "其他系统已接管", ev_grid_problem: "电网充电：问题", ev_grid_target_auto: "自动目标荷电状态已调整", ev_grid_caution: "电网充电谨慎度已调整", d_caution: "谨慎度 {f} → {t}", d_target_auto: "{f} → {t} %（上限 {m} %）",
     ev_shift_decision_on: "已计划光伏充电延后", ev_shift_decision_off: "今天不延后光伏充电",
     ev_shift_brake: "充电已限功率（光伏充电延后）", ev_shift_change: "限功率已调整",
     ev_shift_release: "已放开全部充电功率", ev_shift_override: "充电功率上限已被外部修改", ev_shift_learn: "光伏充电延后已学习",
@@ -136,7 +136,7 @@ const OV_TEXT = {
     notFound: "「動作ログ」センサーが見つかりません。統合 2.1.0b1 以降を使うか、entity を指定してください。",
     today: "今日", yesterday: "昨日",
     ev_grid_start: "系統充電を開始", ev_grid_change: "系統充電を調整", ev_grid_stop: "系統充電を終了",
-    ev_grid_override: "別のシステムが制御を引き継ぎました", ev_grid_problem: "系統充電：問題", ev_grid_target_auto: "目標充電率を自動調整", d_target_auto: "{f} → {t} %（上限 {m} %）",
+    ev_grid_override: "別のシステムが制御を引き継ぎました", ev_grid_problem: "系統充電：問題", ev_grid_target_auto: "目標充電率を自動調整", ev_grid_caution: "系統充電の慎重度を調整", d_caution: "慎重度 {f} → {t}", d_target_auto: "{f} → {t} %（上限 {m} %）",
     ev_shift_decision_on: "太陽光充電シフトを予定", ev_shift_decision_off: "今日は太陽光充電シフトなし",
     ev_shift_brake: "充電を抑制（太陽光充電シフト）", ev_shift_change: "抑制を調整",
     ev_shift_release: "充電電力の制限を解除", ev_shift_override: "充電電力の上限が外部で変更", ev_shift_learn: "太陽光充電シフトを学習",
@@ -482,6 +482,8 @@ class AmpereOverviewCard extends HTMLElement {
       bits.push(this._t("d_reserve", { t: this._num(d.target, 0), a: this._num(d.actual, 0) }));
     } else if (e.src === "grid" && e.kind === "target_auto") {
       bits.push(this._t("d_target_auto", { f: d.frm != null ? this._num(d.frm, 0) : "–", t: this._num(d.to, 0), m: this._num(d.max, 0) }));
+    } else if (e.src === "grid" && e.kind === "caution") {
+      bits.push(this._t("d_caution", { f: this._num(d.frm, 1), t: this._num(d.to, 1) }));
     } else if (e.src === "system" && e.kind === "reserve_set") {
       bits.push(this._t("d_reserve_set", { t: this._num(d.target, 0) }));
     } else if (d.how) {

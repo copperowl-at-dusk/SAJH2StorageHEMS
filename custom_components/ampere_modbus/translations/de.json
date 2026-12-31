@@ -439,6 +439,9 @@
       },
       "backup_reserve_auto": {
         "name": "Backup-Reserve automatisch"
+      },
+      "gridcharge_adapt_caution": {
+        "name": "Netzladen Vorsicht lernen"
       }
     },
     "select": {
@@ -674,6 +677,9 @@
       },
       "reg_forced_charge_power": {
         "name": "Zwangsladeleistung"
+      },
+      "gridcharge_feedin_price": {
+        "name": "Netzladen Einspeisevergütung"
       }
     },
     "button": {

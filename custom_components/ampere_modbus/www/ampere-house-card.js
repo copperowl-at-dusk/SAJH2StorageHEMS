@@ -15,10 +15,11 @@
  * direction of a line is its positive flow direction.
  */
 
-const HC_VERSION = "1.0.0";
+const HC_VERSION = "1.1.0";
 const HC_ACCENT = "var(--primary-color, #03a9f4)";
 const HC_TEXT = {
   de: {
+    v_pv: "PV", v_bat: "Speicher", v_house: "Haus", v_grid: "Netz", v_inv: "Wechselrichter",
     pick_desc: "Haus mit PV, Speicher und Home Assistant – Live-Werte und Energiefluss",
     title: "Gesamtsystem", charge: "lädt", discharge: "entlädt", idle: "Ruhe", import: "Bezug", export: "Einspeisung",
     offline: "keine Verbindung", online: "verbunden", ac: "AC",
@@ -30,6 +31,7 @@ const HC_TEXT = {
     summary: "PV {pv}, Speicher {soc} ({bat}), Netz {grid}, Haus {house}",
   },
   en: {
+    v_pv: "PV", v_bat: "Battery", v_house: "House", v_grid: "Grid", v_inv: "Inverter",
     pick_desc: "House with PV, battery and Home Assistant – live values and energy flow",
     title: "Whole system", charge: "charging", discharge: "discharging", idle: "idle", import: "import", export: "export",
     offline: "no connection", online: "connected", ac: "AC",
@@ -41,6 +43,7 @@ const HC_TEXT = {
     summary: "PV {pv}, battery {soc} ({bat}), grid {grid}, house {house}",
   },
   zh: {
+    v_pv: "光伏", v_bat: "电池", v_house: "家庭", v_grid: "电网", v_inv: "逆变器",
     pick_desc: "带光伏、储能和 Home Assistant 的房屋——实时数值与能量流",
     title: "整体系统", charge: "充电", discharge: "放电", idle: "静置", import: "购电", export: "馈网",
     offline: "无连接", online: "已连接", ac: "交流",
@@ -52,6 +55,7 @@ const HC_TEXT = {
     summary: "光伏 {pv}，电池 {soc}（{bat}），电网 {grid}，家庭 {house}",
   },
   ja: {
+    v_pv: "太陽光", v_bat: "蓄電池", v_house: "家", v_grid: "系統", v_inv: "インバーター",
     pick_desc: "太陽光・蓄電池・Home Assistant のある家 – ライブ値とエネルギーの流れ",
     title: "システム全体", charge: "充電中", discharge: "放電中", idle: "待機", import: "買電", export: "売電",
     offline: "接続なし", online: "接続中", ac: "AC",
@@ -230,6 +234,7 @@ class AmpereHouseCard extends HTMLElement {
           <div class="pic" id="pic"></div>
           <svg class="over" viewBox="0 0 1200 900" id="over" aria-hidden="false"></svg>
         </div>
+        <div class="vals" id="vals"></div>
         <div class="plan" id="plan"></div>
       </ha-card>${this._style()}`;
     // Tap areas: open the details of the matching entity.
@@ -439,6 +444,15 @@ class AmpereHouseCard extends HTMLElement {
       if (el) { el.classList.add("data"); el.classList.toggle("live", ok); el.classList.toggle("down", !ok); }
     }
     this._pill("net", [priceOk ? this._t("tib_ok") : this._t("tib_bad")], priceOk ? "info" : "imp");
+    this._list([
+      ["pv", "mdi:solar-power-variant", this._t("v_pv"), this._kw(pv), "", pv !== null && pv >= HC_IDLE_W ? "sun" : ""],
+      ["soc", "mdi:home-battery-outline", this._t("v_bat"), soc === null ? "–" : `${Math.round(soc)} %`,
+        `${batState} ${bat !== null && Math.abs(bat) >= HC_IDLE_W ? this._kw(bat) : ""}`.trim(), "ok"],
+      ["house", "mdi:home-lightning-bolt-outline", this._t("v_house"), this._kw(house), "", ""],
+      ["grid", "mdi:transmission-tower", this._t("v_grid"), island ? "–" : this._kw(grid), island ? this._t("grid_cut") : gridWord,
+        island ? "" : grid !== null && grid <= -HC_IDLE_W ? "ok" : grid !== null && grid >= HC_IDLE_W ? "imp" : ""],
+      ["plan", "mdi:sine-wave", this._t("v_inv"), invWord, "", ""],
+    ]);
     conn.textContent = online ? this._t("online") : this._t("offline");
     conn.className = `pill ${online ? "on" : "off"}`;
     // Plan text of grid charging in the viewer's language.
@@ -451,11 +465,24 @@ class AmpereHouseCard extends HTMLElement {
       grid: `${gridWord} ${this._kw(grid)}`.trim(), house: this._kw(house) }));
   }
 
+  /** Values as a list in large print (shown instead of the small pills on narrow screens). */
+  _list(rows) {
+    const box = this.shadowRoot.getElementById("vals");
+    if (!box) return;
+    const html = rows.map(([key, icon, label, value, sub, tone]) => `
+      <button class="v ${tone}" data-k="${hcEsc(key)}"><ha-icon icon="${icon}"></ha-icon>
+        <span class="vl">${hcEsc(label)}</span><b>${hcEsc(value)}</b>${sub ? `<small>${hcEsc(sub)}</small>` : ""}</button>`).join("");
+    if (box.dataset.html === html) return;
+    box.dataset.html = html;
+    box.innerHTML = html;
+    box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => this._more(b.dataset.k)));
+  }
+
   /** CSS of the card (theme variables, accessibility layer, flow animation). */
   _style() {
     return `<style>
       :host { display: block; }
-      ha-card { overflow: hidden; }
+      ha-card { display: block; overflow: hidden; container-type: inline-size; }
       .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px;
         background: ${HC_ACCENT}; color: #fff; }
       .tgrp { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -493,6 +520,22 @@ class AmpereHouseCard extends HTMLElement {
       .data.down { stroke: #b3261e; opacity: .7; }
       @keyframes hc-flow { to { stroke-dashoffset: -27; } }   /* one period of the 16 11 dashes */
       @keyframes hc-data { to { stroke-dashoffset: -30; } }   /* two periods of the 9 6 dashes */
+      /* Narrow screens (phones): the pills would be too small to read, so the values come as a list. */
+      .vals { display: none; }
+      @container (max-width: 600px) {
+        .val { display: none; }
+        .vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px 0; }
+        .v { font: inherit; color: var(--primary-text-color); background: var(--secondary-background-color, #f3f3f3);
+          border: 0; border-radius: 12px; padding: 10px 12px; text-align: left; cursor: pointer;
+          display: grid; grid-template-columns: auto 1fr; grid-template-areas: "i l" "i b" "i s"; column-gap: 10px; align-items: center; }
+        .v ha-icon { grid-area: i; --mdc-icon-size: 28px; color: var(--secondary-text-color); }
+        .v .vl { grid-area: l; font-size: 1em; color: var(--secondary-text-color); }
+        .v b { grid-area: b; font-size: 1.55em; line-height: 1.15; }
+        .v small { grid-area: s; font-size: .95em; color: var(--secondary-text-color); }
+        .v:last-child { grid-column: 1 / -1; }
+        .v.sun b { color: #e07a1f; } .v.ok b { color: #1b7f3a; } .v.imp b { color: #d9480f; }
+        .plan { font-size: 1.05em; }
+      }
       @media (prefers-reduced-motion: reduce) {
         .ln.flow, .data.live, .pulse { animation: none; }
       }

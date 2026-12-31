@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.3.1 – readable on the phone
+
+- **Whole system card on narrow screens:** below 600 px card width (phones) the small value labels in the picture are replaced by a list in large print under the picture – PV, battery (state of charge, charging/discharging), house, grid (import/export) and inverter state. Tapping a value opens its details. Wider screens look as before.
+- Plan text slightly larger on phones.
+
 ## 3.3.0 – wall display dashboard
 
 - **New dashboard "Wanddisplay"** (sidebar, `/ampere-wall`) for small wall displays such as the Shelly Wall Display: five pages – Now, Battery, Grid charging, Forecast, Control – each filling exactly one screen, with large figures and large buttons, no scrolling. A bar at the bottom switches between the pages.

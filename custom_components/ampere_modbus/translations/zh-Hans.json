@@ -646,6 +646,12 @@
       "backup_mode_soc": {
         "name": "备用模式备用电量"
       },
+      "min_soc_ongrid": {
+        "name": "并网最低电量"
+      },
+      "min_soc_offgrid": {
+        "name": "离网最低电量"
+      },
       "backup_reserve_manual_soc": {
         "name": "手动备用电量"
       },

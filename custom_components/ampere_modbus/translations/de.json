@@ -646,6 +646,12 @@
       "backup_mode_soc": {
         "name": "Reserve im Backup-Modus"
       },
+      "min_soc_ongrid": {
+        "name": "Mindestfüllstand netzgekoppelt"
+      },
+      "min_soc_offgrid": {
+        "name": "Mindestfüllstand Inselbetrieb"
+      },
       "backup_reserve_manual_soc": {
         "name": "Backup-Reserve manuell"
       },

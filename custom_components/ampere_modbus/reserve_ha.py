@@ -29,10 +29,11 @@ from .i18n import language_of, tagged
 from .registers import RegisterValueError
 from .learning import DAILY_LOAD_DAYS
 from .learning import item as learning_item
-from .reserve import DailyLoadLearner, backup_kwh, forecast_points, need_kwh, reserve_soc_for
+from .reserve import MIN_SOC_FLOOR, DailyLoadLearner, backup_kwh, forecast_points, need_kwh, reserve_soc_for
 
 DEFAULT_THRESHOLD = 50.0   # % dark-doldrums probability
-MANUAL_MIN, MANUAL_MAX = 5.0, 95.0      # % range of the manual reserve (0x3644)
+MANUAL_MIN, MANUAL_MAX = MIN_SOC_FLOOR, 95.0   # % range of the manual reserve (0x3644)
+MIN_SOC_MAX = 80.0                       # % highest minimum state of charge (range of the SAJ app)
 BACKUP_MIN = 10.0                       # % lowest reserve in backup mode (0x3651)
 REWRITE_EVERY = timedelta(minutes=10)   # first rewrite after another system changed a confirmed value
 REWRITE_MAX = timedelta(hours=6)        # the interval doubles with every further change, up to this
@@ -83,6 +84,9 @@ class ReserveModel:
         self.backup_on = False
         self.backup_soc: Optional[float] = None
         self.backup_prev_mode: Optional[int] = None    # app mode to go back to when backup is switched off
+        # Minimum state of charge set in the expert dashboard (None = not set; then the inverter value counts).
+        self.min_ongrid: Optional[float] = None
+        self.min_offgrid: Optional[float] = None
 
     async def async_setup(self) -> None:
         """Load learned daily loads and the threshold."""
@@ -97,6 +101,9 @@ class ReserveModel:
         self.backup_soc = bsoc if bsoc is not None and BACKUP_MIN <= bsoc <= 100 else None
         prev = stored.get("backup_prev_mode")
         self.backup_prev_mode = prev if prev in (0, 1) else None
+        for attr in ("min_ongrid", "min_offgrid"):
+            v = _num(stored.get(attr))
+            setattr(self, attr, v if v is not None and MIN_SOC_FLOOR <= v <= MIN_SOC_MAX else None)
         thr = _num(stored.get("threshold"))
         self.threshold = thr if thr is not None and 0 <= thr <= 100 else DEFAULT_THRESHOLD
         # Watch every poll here (not through a sensor, which might be disabled).
@@ -107,7 +114,8 @@ class ReserveModel:
         """Stored state."""
         return {"learner": self.learner.to_store(), "threshold": self.threshold,
                 "manual": self.manual, "manual_soc": self.manual_soc, "backup_on": self.backup_on,
-                "backup_soc": self.backup_soc, "backup_prev_mode": self.backup_prev_mode}
+                "backup_soc": self.backup_soc, "backup_prev_mode": self.backup_prev_mode,
+                "min_ongrid": self.min_ongrid, "min_offgrid": self.min_offgrid}
 
     async def async_unload(self) -> None:
         """Stop watching and save at once (a reload reads the store right away)."""
@@ -193,12 +201,47 @@ class ReserveModel:
         """A new choice by the user: forget failures and fights of the old target."""
         self._fail_count, self._retry_at, self._rule_block, self._fights = 0, None, None, 0
 
+    def floor_ongrid(self) -> float:
+        """Lowest on-grid discharge limit the integration writes: the set minimum, at least 10 %."""
+        return max(MIN_SOC_FLOOR, self.min_ongrid or MIN_SOC_FLOOR)
+
+    def effective_min(self, key: str) -> Optional[float]:
+        """The minimum shown on the cards: set value, else the inverter value."""
+        own = self.min_ongrid if key == "ongrid_discharge_depth" else self.min_offgrid
+        return own if own is not None else _num((self.hub.data or {}).get(key))
+
+    async def async_set_min_soc(self, key: str, value: float, user_id: Optional[str] = None) -> None:
+        """Set a minimum state of charge (expert dashboard) and write it to the inverter.
+
+        Off-grid: 0x3645 is written directly.  On-grid: the minimum is the lowest value 0x3644
+        may take – it is written directly unless the manual reserve holds a higher value; a lower
+        manual reserve is raised to it.
+        """
+        fv = float(value)
+        if not math.isfinite(fv):
+            raise ha_error(tagged(ValueError, language_of(self.hass), "value_not_finite", name=key))
+        fv = float(round(max(MIN_SOC_FLOOR, min(MIN_SOC_MAX, fv))))
+        if key == "offgrid_discharge_depth":
+            await self.hub.async_write_value(key, fv, user_id=user_id)
+            self.min_offgrid = fv
+        else:
+            self.min_ongrid = fv
+            if self.manual:
+                if self.manual_soc is None or self.manual_soc < fv:
+                    self.manual_soc = fv
+                    self._reset_backoff()
+                    await self.async_apply(raise_errors=True)
+            else:
+                await self.hub.async_write_value(key, fv, user_id=user_id)
+        await self._async_save_now()
+        self._notify()
+
     async def async_set_manual_soc(self, value: float) -> None:
         """Set the manual reserve (on-grid discharge limit in %) and write it if manual is on."""
         fv = float(value)
         if not math.isfinite(fv):
             raise ha_error(tagged(ValueError, language_of(self.hass), "value_not_finite", name="manual_soc"))
-        self.manual_soc = float(round(max(MANUAL_MIN, min(MANUAL_MAX, fv))))
+        self.manual_soc = float(round(max(self.floor_ongrid(), min(MANUAL_MAX, fv))))
         self.manual_error = None
         self._reset_backoff()
         await self._async_save_now()
@@ -476,12 +519,14 @@ class ReserveModel:
         # preferably: learned night load per hour × 12 h (daily balance) × 1.2, else daily load
         learned = (self.balance.info.get("need_12h_kwh") if self.balance else None)
         need = round(learned * 1.2, 2) if learned else need_kwh(self.learner.values, self.fallback_daily())
-        soc_needed = reserve_soc_for(need, cap, offgrid, upper) if need and cap else None
+        soc_needed = reserve_soc_for(need, cap, offgrid, upper, self.floor_ongrid()) if need and cap else None
         # Preview from the dark-doldrums series of the outer control loop.
         df = self.forecast.get("dunkelflaute") if self.forecast else None
         pts = df.points(dt_util.now()) if df else []
         return {
             "kwh": now_kwh, "capacity": cap, "ongrid": ongrid, "offgrid": offgrid,
+            "min_ongrid": self.effective_min("ongrid_discharge_depth"),
+            "min_offgrid": self.effective_min("offgrid_discharge_depth"),
             "need": need, "soc_needed": soc_needed,
             "points": forecast_points(pts, self.threshold / 100.0, now_kwh,
                                       backup_kwh(soc_needed, offgrid, cap) if soc_needed else None),
@@ -534,6 +579,9 @@ class BackupReserveSensor(CoordinatorEntity, SensorEntity):
             "ampere_backup_reserve": True,
             "reserve_soc": s["ongrid"],
             "offgrid_soc": s["offgrid"],
+            "min_soc_ongrid": s["min_ongrid"],
+            "min_soc_offgrid": s["min_offgrid"],
+            "min_soc_floor": MIN_SOC_FLOOR,
             "capacity_kwh": s["capacity"],
             "need_12h_kwh": s["need"],
             "need_source": "night" if self.model.balance and self.model.balance.info.get("need_12h_kwh") else "daily",
@@ -788,3 +836,63 @@ class BackupModeSocNumber(NumberEntity):
         """Store (and write while the backup mode is on)."""
         await async_check_user(self)
         await self.model.async_set_backup_soc(value)
+
+
+class MinSocNumber(NumberEntity):
+    """Minimum state of charge on the grid (0x3644) or in off-grid operation (0x3645), expert dashboard.
+
+    At least 10 %, at most 80 % (range of the SAJ app).  Written only while expert mode is unlocked.
+    The on-grid minimum is also the lowest value of the manual and the calculated reserve.
+    """
+
+    _attr_should_poll = False
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = MIN_SOC_FLOOR
+    _attr_native_max_value = MIN_SOC_MAX
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_has_entity_name = True
+
+    def __init__(self, model: ReserveModel, key: str, entry_id: str, device_info: dict[str, Any]) -> None:
+        self.model, self.key = model, key
+        ongrid = key == "ongrid_discharge_depth"
+        self._attr_translation_key = "min_soc_ongrid" if ongrid else "min_soc_offgrid"
+        self._attr_icon = "mdi:battery-arrow-down-outline" if ongrid else "mdi:home-battery-outline"
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_{self._attr_translation_key}"
+        self._attr_device_info = device_info
+        self._register = "0x3644" if ongrid else "0x3645"
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self.model.async_add_listener(self.async_write_ha_state))
+        add = getattr(self.model.hub, "async_add_listener", None)
+        if callable(add):
+            self.async_on_remove(add(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Optional[float]:
+        return self.model.effective_min(self.key)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        hub = self.model.hub
+        return {"tier": "expert", "register": self._register,
+                "writable_now": bool(getattr(hub, "expert_unlocked", False) and getattr(hub, "write_enabled", False)),
+                "plausible": True, "inverter_value": _num((hub.data or {}).get(self.key)),
+                "description": "Mindestfüllstand netzgekoppelt (untere Grenze der Reserve)"
+                if self.key == "ongrid_discharge_depth" else "Mindestfüllstand Inselbetrieb (Entladegrenze bei Netzausfall)"}
+
+    async def async_set_native_value(self, value: float) -> None:
+        user_id = await async_check_user(self)
+        hub = self.model.hub
+        if not (getattr(hub, "expert_unlocked", False) and getattr(hub, "write_enabled", False)):
+            raise ha_error(tagged(PermissionError, language_of(self.hass), "expert_locked", name=self.name or self.key))
+        try:
+            await self.model.async_set_min_soc(self.key, value, user_id=user_id)
+        except RegisterValueError as err:
+            raise ha_error(err) from err
+        except Exception as err:  # noqa: BLE001 - write refusals of the hub (rules, budget) as a message
+            from .hub import WriteNotAllowedError
+
+            if isinstance(err, WriteNotAllowedError):
+                raise ha_error(err) from err
+            raise

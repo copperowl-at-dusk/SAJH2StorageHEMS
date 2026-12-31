@@ -646,6 +646,12 @@
       "backup_mode_soc": {
         "name": "バックアップモードの予備容量"
       },
+      "min_soc_ongrid": {
+        "name": "系統連系時の最低残量"
+      },
+      "min_soc_offgrid": {
+        "name": "自立運転時の最低残量"
+      },
       "backup_reserve_manual_soc": {
         "name": "バックアップ残量（手動）"
       },

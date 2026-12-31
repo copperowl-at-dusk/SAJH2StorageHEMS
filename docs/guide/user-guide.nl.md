@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.4. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.5. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -187,6 +187,8 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 **Verwacht gedrag:** voorbije weken zijn meteen beschikbaar omdat de langetermijnstatistieken worden gelezen. Het dagtype verschijnt na 3 volledige dagen.
 
 ### 4.4 Back-upreserve
+
+**Minimale lading (sinds 3.9.5):** in het expertdashboard stel je twee ondergrenzen in, beide 10–80 %: *Minimale lading aan het net* (0x3644) en *Minimale lading eilandbedrijf* (0x3645, ontlaadgrens bij stroomuitval). Beide worden in de omvormer geschreven zodra de expertmodus ontgrendeld is. De berekende en de handmatige reserve komen nooit onder de minimale lading aan het net en nooit onder 10 %; een lagere handmatige reserve wordt verhoogd. De reserve telt vanaf de minimale lading eilandbedrijf (beschikbaar bij stroomuitval = laadtoestand − eilandgrens). De netlaadkaart toont beide waarden. De regel net > eiland + 5 % blijft gelden.
 
 **Doel:** genoeg energie bewaren voor een stroomstoring.
 

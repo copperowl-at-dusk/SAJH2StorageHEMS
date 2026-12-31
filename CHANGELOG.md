@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.7.0 – Dutch
+
+- **Dutch (Nederlands)** in the whole app: setup and options dialogs, entity names, error and activity-log messages, all nine cards, dashboard titles and the house picture. Dutch and Flemish (`nl`, `nl-BE`) profiles get it automatically; numbers use a decimal comma.
+- **Dutch user guide** (chapters 1–11, in-app help page with diagrams); the field tests link to the English appendix.
+- **Further languages made simple:** each language is a catalogue `tools/lang/<code>.json` (English text → translation). `tools/build_translations.py` generates the translation file, the runtime texts (`i18n_extra.py`) and the card texts; `tools/i18n_catalog.py --check <code>` lists gaps, a unit test fails on them.
+- Roadmap: new section 3.12 "Further languages" (next: Italian and Spanish, then French, Portuguese (Brazil), Polish).
+- Guides: the wall display item moved into the outlook list where it belongs.
+
 ## 3.6.0 – grid charging without contradicting PV
 
 - **Mis-charge figure per day:** grid energy charged into the battery overnight (12:00 to 12:00) that the next day's PV then had to push to the grid because the battery was full (SOC ≥ 98 %). Shown for the last 14 days in the grid charging card ("from grid", "PV when full", "mis-charge"), together with grid draw on an empty battery.

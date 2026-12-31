@@ -12,7 +12,7 @@ Status: 3.6.0 (December 2026; first stable release 3.0.0). This document covers 
 | Part 2a – learned daily balance (night need, solar surplus, day type, absences) | done (1.9.0b1) |
 | Part 2b – self-adapting solar charge shifting to the midday peak | done (1.9.0b3), field test FT-19 (0x364D) open |
 | Learning survives restarts, manual and automatic re-learn | done (1.9.0b6) |
-| Multilingual UI (en/de/zh-Hans/ja), accessibility (Apple HIG, WCAG AA) | done (1.9.0b4–b5) |
+| Multilingual UI (en/de/zh-Hans/ja), accessibility (Apple HIG, WCAG AA) | done (1.9.0b4–b5); Dutch app and guide done (3.7.0), further languages planned (3.12) |
 | Forecast interface `set_forecast` (PV, dark-doldrums probability) | done (1.8.0b1) |
 | Overview card and activity log (when, how and why the battery charged) | done (2.1.0b1) |
 | Predictive grid charging from a state-of-charge forecast (optional) | done (2.1.0b2), field test FT-08 open |
@@ -217,6 +217,25 @@ The integration acts as the EEBUS counterpart of a control box (Steuerbox). It r
 The wall display dashboard (3.3.0) shows five full-screen pages. Open: tune pages and operation on the
 Shelly Wall Display itself (header space, tap targets, which values matter at the wall).
 
+### 3.12 Further languages
+
+**Why:** SAJ sells the H2 mainly through its subsidiaries in Germany, the Netherlands, Belgium, Italy, Spain, the UK and Australia. English and German cover only part of them. (SAJ publishes no installed base per country; the order below follows its subsidiaries and focus markets.)
+
+**How:** every language beyond the four inline ones is a catalogue `tools/lang/<code>.json` (English text → translation). `tools/build_translations.py` writes from it the Home Assistant translation file, `i18n_extra.py` (runtime messages) and a generated block in each card text table; `tools/i18n_catalog.py --check <code>` lists missing entries, and a unit test fails on gaps. The guide is a translated `docs/guide/user-guide.<code>.md`; `tools/build_docs.py` builds help page, diagrams and house picture.
+
+| Stage | Language | App | Guide |
+|---|---|---|---|
+| 1 | Dutch (nl, also Flemish) | done (3.7.0) | done (3.7.0, chapters 1–11; field tests link to English) |
+| 1 | Italian (it) | planned | planned |
+| 1 | Spanish (es) | planned | planned |
+| 2 | French (fr, Belgium) | planned | later |
+| 2 | Portuguese (pt-BR) | planned | later |
+| 2 | Polish (pl) | planned | – |
+
+Japanese stays in the app; no Japanese guide. Swedish, Vietnamese, Thai and Urdu: English is enough.
+
+**Done when (per language):** catalogue complete (`--check` passes), cards rendered at 390 px without overflow, guide anchors checked, a native speaker has reviewed the texts.
+
 ### Open follow-ups of finished items
 - Field tests for 3.2–3.6: backup mode on/off (also during a charge window), automatic target against a fixed target, status symbols, mis-charge figure and caution over several weeks.
 - AI chapter (Appendix B, EU AI Act): independent check against the original texts, then EN/ZH; add the automatic target (search over plan runs) and the learned caution (bounded statistical adjustment) as rule-based automation, not AI.
@@ -232,4 +251,4 @@ Shelly Wall Display itself (header space, tap targets, which values matter at th
    - `tools/build_translations.py`
    - migration check against the previous release
    - update the changelog
-4. Documentation in English, German and Simplified Chinese with screenshots in each language. The UI is in English, German, Simplified Chinese and Japanese; other languages get English.
+4. Documentation in English, German, Simplified Chinese and Dutch with screenshots in each language. The UI is in English, German, Simplified Chinese, Japanese and Dutch; other languages get English. Texts of further languages live in `tools/lang/<code>.json` (see 3.12).

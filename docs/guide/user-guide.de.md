@@ -1,4 +1,4 @@
-[English](user-guide.en.md) · **Deutsch** · [简体中文](user-guide.zh-Hans.md)
+[English](user-guide.en.md) · **Deutsch** · [简体中文](user-guide.zh-Hans.md) · [Nederlands](user-guide.nl.md)
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
@@ -474,9 +474,10 @@ Geplant (siehe [dev_strategy.md](../../dev_strategy.md)):
 - EEBUS-Schnittstelle zur Steuerbox: Die Integration empfängt Leistungsgrenzen des Netzbetreibers (Bezug nach § 14a EnWG, Einspeisung nach § 9 EEG) mit Heartbeat und Failsafe und begrenzt danach Netzladen und Einspeisung. Kopplung im Einrichtungsassistenten.
 - Steuerbare Verbrauchseinrichtungen nach § 14a EnWG und Abrechnung gemischter Speicher (MiSpeL) als Ablösung des EKD-HEMS.
 - Vollständige Unabhängigkeit vom ursprünglichen Code: die Verbindungsverwaltung neu schreiben, nach dem Laufzeittest von 3.0.0.
+- Wanddisplay weiter verfeinern (Seiten, Bedienung am Shelly Wall Display).
+- Weitere Sprachen: zuerst Niederländisch, danach Italienisch und Spanisch.
 
 ---
-- Wanddisplay weiter verfeinern (Seiten, Bedienung am Shelly Wall Display).
 
 ## 11. Begriffe
 

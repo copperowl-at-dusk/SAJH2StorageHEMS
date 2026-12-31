@@ -1,4 +1,4 @@
-**English** · [Deutsch](README.de.md) · [简体中文](README.zh-Hans.md)
+**English** · [Deutsch](README.de.md) · [简体中文](README.zh-Hans.md) · [Handleiding (NL)](docs/guide/user-guide.nl.md)
 
 # SAJ H2 Storage HEMS
 
@@ -14,8 +14,8 @@ Local Home Assistant integration for **SAJ hybrid inverters of the H2 series** w
 | Controls (optional) | charge/discharge slots, limits, app mode – writing is **off** until you enable it |
 | Plans | grid charging at cheap Tibber prices, filling a raised reserve, holding the charge in cheap hours, solar charge shifting into the midday peak, backup reserve for dark doldrums |
 | Learns | daily balance from Home Assistant's long-term statistics (night need, solar surplus, day type), with absence and higher-demand calendars; an own solar forecast that weights its sources by accuracy |
-| Shows | eight dashboard cards for PC and phone, in four languages, accessible (Apple HIG / WCAG AA) |
-| Languages | German, English, Simplified Chinese, Japanese; others fall back to English |
+| Shows | eight dashboard cards for PC and phone, in five languages, accessible (Apple HIG / WCAG AA) |
+| Languages | German, English, Dutch, Simplified Chinese, Japanese; others fall back to English |
 
 **User guide** (system, settings, expected behaviour, concept): [docs/guide/user-guide.en.md](docs/guide/user-guide.en.md) – in Home Assistant through the **?** button of every card. Open field tests: [Appendix A](docs/guide/user-guide.en.md#12-appendix-a--field-tests-open-tests).
 
@@ -238,7 +238,7 @@ Every write is range-checked, uses read-modify-write for shared registers and is
 
 ## Languages and accessibility
 
-- The integration follows the Home Assistant system language; the cards and error messages follow each viewer's profile language. Supported: German, English, Simplified Chinese (also used for Traditional Chinese) and Japanese; all others fall back to English.
+- The integration follows the Home Assistant system language; the cards and error messages follow each viewer's profile language. Supported: German, English, Dutch, Simplified Chinese (also used for Traditional Chinese) and Japanese; all others fall back to English.
 - Technical names of expert/locked registers and their option values (e.g. app mode "Self-use") stay English, so they match the SAJ protocol; register descriptions are German (from the register table).
 - Cards follow Apple's Human Interface Guidelines and WCAG AA, checked during development with an automated audit in light and dark theme: contrast ≥ 4.5:1, text ≥ 11 px, touch targets ≥ 44 px, labelled controls, visible focus, no motion with *reduce motion*.
 
@@ -287,7 +287,7 @@ For detailed logs add `custom_components.ampere_modbus: debug` to `logger:` in `
 | `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | sun position, clear sky, PV model · provider requests and parsing · error statistics, Kalman filter, meta forecast (pure) · solar forecast in HA |
 | `flows.py` · `activity.py` | signed energy flows (pure) · activity log and overview sensors |
 | `forecast.py` · `forecast_ha.py` | forecast input and the `set_forecast` action |
-| `i18n.py` | runtime texts in four languages, language-neutral messages |
+| `i18n.py` | runtime texts in five languages (Dutch from `tools/lang/nl.json`), language-neutral messages |
 | `legacy.py` | upgrade check for old mode texts (repair issue) |
 | `www/*.js` | the five cards (no third-party code) |
 

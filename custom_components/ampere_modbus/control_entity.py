@@ -25,11 +25,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # Operation registers with their own translated name (translation key "reg_<key>").
 TRANSLATED_REGS = frozenset({
-    "charge_slot_enable", "discharge_slot_enable", "buzzer", "passive_mode", "passive_grid_charge_power",
-    "passive_grid_discharge_power", "passive_bat_charge_power", "passive_bat_discharge_power",
+    "charge_slot_enable", "discharge_slot_enable", "buzzer", "passive_grid_charge_power",
+    "passive_bat_charge_power",   # passive discharge registers are commented out (battery never to grid)
     "ongrid_discharge_depth", "offgrid_discharge_depth", "charge_upper_limit", "app_mode",
     "bat_charge_power_limit", "bat_discharge_power_limit", "grid_max_charge_power", "backup_reserve_soc",
-    "tou_outside_mode", "tou_allow_grid_discharge", "led_mode", "forced_charge_power",
+    "tou_outside_mode", "led_mode", "forced_charge_power",
 })
 # Slot registers share one text per field with the slot number as placeholder.
 _SLOT_RE = re.compile(r"^(charge|discharge)(\d)_(start|end|days|power)$")

@@ -395,6 +395,21 @@
       "solar_kwp": {
         "name": "有效峰值功率"
       },
+      "shadow_grid_share": {
+        "name": "电池中电网电量占比（影子平衡）"
+      },
+      "shadow_grid_to_bat": {
+        "name": "电池电网充电量（影子平衡）"
+      },
+      "shadow_pv_to_bat": {
+        "name": "电池光伏充电量（影子平衡）"
+      },
+      "shadow_bat_to_house_grid": {
+        "name": "由储存的电网电量供给家庭（影子平衡）"
+      },
+      "shadow_bat_to_grid": {
+        "name": "电池馈网量（影子平衡）"
+      },
       "inverter_clock_offset": {
         "name": "逆变器时钟偏差"
       },
@@ -494,20 +509,11 @@
       "reg_buzzer": {
         "name": "蜂鸣器"
       },
-      "reg_passive_mode": {
-        "name": "被动充放电"
-      },
       "reg_passive_grid_charge_power": {
         "name": "被动电网取电功率"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "被动馈网功率"
-      },
       "reg_passive_bat_charge_power": {
         "name": "被动电池充电功率"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "被动电池放电功率"
       },
       "reg_ongrid_discharge_depth": {
         "name": "并网放电下限"
@@ -535,9 +541,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "分时模式电池馈网"
       },
       "reg_led_mode": {
         "name": "LED 灯环"
@@ -631,20 +634,11 @@
       "reg_buzzer": {
         "name": "蜂鸣器"
       },
-      "reg_passive_mode": {
-        "name": "被动充放电"
-      },
       "reg_passive_grid_charge_power": {
         "name": "被动电网取电功率"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "被动馈网功率"
-      },
       "reg_passive_bat_charge_power": {
         "name": "被动电池充电功率"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "被动电池放电功率"
       },
       "reg_ongrid_discharge_depth": {
         "name": "并网放电下限"
@@ -672,9 +666,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "分时模式电池馈网"
       },
       "reg_led_mode": {
         "name": "LED 灯环"
@@ -740,20 +731,11 @@
       "reg_buzzer": {
         "name": "蜂鸣器"
       },
-      "reg_passive_mode": {
-        "name": "被动充放电"
-      },
       "reg_passive_grid_charge_power": {
         "name": "被动电网取电功率"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "被动馈网功率"
-      },
       "reg_passive_bat_charge_power": {
         "name": "被动电池充电功率"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "被动电池放电功率"
       },
       "reg_ongrid_discharge_depth": {
         "name": "并网放电下限"
@@ -781,9 +763,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "时段外运行方式"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "分时模式电池馈网"
       },
       "reg_led_mode": {
         "name": "LED 灯环"

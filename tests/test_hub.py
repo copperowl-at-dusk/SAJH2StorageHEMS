@@ -264,7 +264,14 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
         self.inv._process = ignore_writes
         with self.assertRaises(hub_mod.WriteVerifyError):
+            await self.hub.async_write_value("app_mode", 2)
+
+    async def test_passive_mode_is_never_written(self) -> None:
+        # Passive mode could discharge the battery into the grid: the write is refused.
+        self.hub.write_enabled = True
+        with self.assertRaises(Exception):
             await self.hub.async_write_value("app_mode", 3)
+        self.assertNotEqual(self.inv.registers.get(0x3647), 3)
 
     async def test_set_time_command(self) -> None:
         from datetime import datetime

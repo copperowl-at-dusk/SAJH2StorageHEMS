@@ -34,7 +34,8 @@ Status: 3.6.0 (December 2026; first stable release 3.0.0). This document covers 
 | Migration tool for history and references after a reinstall | done (`tools/migrate_entity_ids.py`) |
 | Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), next development step |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
-| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned (3.3) |
+| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction done (3.9.0), field check open |
+| MiSpeL shadow balance of the battery (information only) and battery never into the grid | done (3.9.0); billing-grade MiSpeL only with direct marketing and calibrated meters |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
 | EEBUS interface (control box: LPC/LPP, heartbeat, failsafe) | planned (3.8); test counterpart ControlBox-Emulation |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |

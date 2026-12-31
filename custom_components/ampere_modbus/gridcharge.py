@@ -64,7 +64,7 @@ PRICE_RETRY = timedelta(minutes=1)     # retry after a price error
 PROBLEM_DELAY = timedelta(minutes=3)   # a problem is logged once it lasts this long
 NOT_PROBLEMS = {"gc_import_limited"}    # hints shown in the card, not logged as problems
 REENGAGE_SOC = 3.0            # % – hysteresis against on/off at the target
-RESTORABLE_MODES = (0, 1, 2, 3)   # app modes we can restore safely
+RESTORABLE_MODES = (0, 1, 2)      # app modes we can restore safely (passive 3 is never written: battery to grid)
 FRESH_KEYS = ["charge_slot_enable", "app_mode", "tou_outside_mode"]  # read before each change
 
 SETTINGS_DEFAULTS: dict[str, Any] = {

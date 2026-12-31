@@ -283,6 +283,23 @@ data:
 
 **Vorrang der PV-Prognose:** Für die 24-h-Summe (Ziel-Laden): externes `set_forecast` (jünger als 6 h) → eigene Solarprognose (P50) → Feld *PV-Prognose-Sensor* → ohne PV. Beim vorausschauenden Laden: eigene P25 → Prognose-Schnittstelle → 7-Tage-PV-Profil.
 
+### 4.9 Schattenbilanz des Speichers (nur zur Information)
+
+**Ergebnis auf einen Blick:** Die Tagesbilanz-Karte zeigt, wie viel Netz- und PV-Strom im Speicher steckt und wohin er geht – heute, im Monat, im Jahr. Die Zeile „Speicher ins Netz“ muss 0 bleiben; sonst erscheint eine Warnung.
+
+**Prinzip:** Bei jeder Abfrage des Wechselrichters (etwa alle 15 s) werden nur gleichzeitige Flüsse einander zugeordnet, in derselben Reihenfolge wie bei der Abgrenzungsoption der MiSpeL-Festlegung, aber feiner als deren Viertelstunden:
+- Netzbezug wird zuerst der Speicherladung zugeordnet: *aus dem Netz geladen* = min(Netzbezug, Ladung); der Rest der Ladung ist *aus PV geladen*.
+- Einspeisung wird zuerst der Speicherentladung zugeordnet: *Speicher ins Netz* = min(Einspeisung, Entladung); der Rest der Entladung versorgt das Haus.
+- Der Speicherinhalt wird in zwei Teilen geführt (Netz, PV). Beim Entladen wird aus beiden anteilig genommen (Mischspeicher); nach jeder Viertelstunde werden beide auf den gemessenen Inhalt (Ladezustand × Kapazität) skaliert, so verteilen sich die Verluste anteilig.
+- Beispiel: Speicher nachts aus dem Netz voll geladen, mittags PV-Überschuss. Der Speicher lädt und entlädt dabei nicht, also bleibt *Speicher ins Netz* bei 0 – die Einspeisung ist reiner PV-Strom. Der Netzstrom bleibt im Speicher, bis das Haus ihn verbraucht.
+- Dazu die Einspeisung des Jahres im Vergleich zur Pauschalgrenze 500 kWh je kWp.
+
+**Sensoren:** *Netzanteil im Speicher (Schattenbilanz)* in % und vier Zähler für die Langzeitstatistik: *Speicher aus dem Netz geladen*, *Speicher aus PV geladen*, *Haus aus gespeichertem Netzstrom versorgt*, *Speicher ins Netz eingespeist*.
+
+**Rechtlicher Rahmen (Stand 31.12.2026, keine Rechtsberatung):** Die MiSpeL-Festlegung der Bundesnetzagentur (Az. 618-25-02 vom 01.10.2026, wirksam seit 21.10.2026) erlaubt gemischt beladene Speicher mit der Abgrenzungs- oder der Pauschaloption. Beide gelten nur in der Direktvermarktung, nicht bei fester Einspeisevergütung; abgerechnet wird nur mit mess- und eichrechtskonformen Zählern; bis 30.09.2027 braucht es das Einverständnis von Netz- und Messstellenbetreiber; die Pauschaloption startet erst nach der EU-Beihilfegenehmigung. Die Schattenbilanz ersetzt keine dieser Messungen – sie macht die Mengen sichtbar.
+
+**Speicher nie ins Netz:** Die Register, mit denen der Speicher ins Netz entladen könnte (0x3636 Passivbetrieb, 0x3638 Passiv-Einspeiseleistung, 0x363A Passiv-Entladeleistung, 0x3660 Zeitsteuerung Batterie ins Netz), sind in der Implementierung auskommentiert. Die Betriebsart Passiv (3) wird nie geschrieben und nie wiederhergestellt; zeigt der Wechselrichter sie an, verweigert das Netzladen den Start.
+
 ---
 
 ## 5. Alle Einstellungen und ihre Wirkung
@@ -434,7 +451,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 | `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
 | `ampere-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
 | `ampere-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand |
+| `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand, Schattenbilanz des Speichers |
 | `ampere-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
 | `ampere-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
 
@@ -444,6 +461,7 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 
 ## 8. Sicherheit und Parallelbetrieb
 
+- **Speicher nie ins Netz:** Die Register für eine Entladung ins Netz sind auskommentiert, die Betriebsart Passiv wird nie geschrieben (siehe 4.9). Die Schattenbilanz prüft laufend, dass der Speicher nicht einspeist.
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme.
 - **Nur Administratoren schreiben** (Option, Standard an): Register, Netzladen, Solarverschiebung, Reserve und `set_forecast` lehnen Änderungen von Nutzern ohne Admin-Rechte ab; Automationen und Skripte ohne Benutzer bleiben erlaubt. Jeder Schreibvorgang nennt den Nutzer im Log.
 - **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.

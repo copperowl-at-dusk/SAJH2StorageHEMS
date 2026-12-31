@@ -395,6 +395,21 @@
       "solar_kwp": {
         "name": "Effective peak power"
       },
+      "shadow_grid_share": {
+        "name": "Battery grid share (shadow balance)"
+      },
+      "shadow_grid_to_bat": {
+        "name": "Battery charged from the grid (shadow balance)"
+      },
+      "shadow_pv_to_bat": {
+        "name": "Battery charged from PV (shadow balance)"
+      },
+      "shadow_bat_to_house_grid": {
+        "name": "House supplied with stored grid energy (shadow balance)"
+      },
+      "shadow_bat_to_grid": {
+        "name": "Battery fed into the grid (shadow balance)"
+      },
       "inverter_clock_offset": {
         "name": "Inverter clock offset"
       },
@@ -494,20 +509,11 @@
       "reg_buzzer": {
         "name": "Buzzer"
       },
-      "reg_passive_mode": {
-        "name": "Passive charge/discharge"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passive grid charge power"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passive grid discharge power"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passive battery charge power"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passive battery discharge power"
       },
       "reg_ongrid_discharge_depth": {
         "name": "On-grid discharge limit"
@@ -535,9 +541,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Mode outside time slots"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Time mode battery to grid"
       },
       "reg_led_mode": {
         "name": "LED ring"
@@ -631,20 +634,11 @@
       "reg_buzzer": {
         "name": "Buzzer"
       },
-      "reg_passive_mode": {
-        "name": "Passive charge/discharge"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passive grid charge power"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passive grid discharge power"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passive battery charge power"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passive battery discharge power"
       },
       "reg_ongrid_discharge_depth": {
         "name": "On-grid discharge limit"
@@ -672,9 +666,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Mode outside time slots"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Time mode battery to grid"
       },
       "reg_led_mode": {
         "name": "LED ring"
@@ -740,20 +731,11 @@
       "reg_buzzer": {
         "name": "Buzzer"
       },
-      "reg_passive_mode": {
-        "name": "Passive charge/discharge"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passive grid charge power"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passive grid discharge power"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passive battery charge power"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passive battery discharge power"
       },
       "reg_ongrid_discharge_depth": {
         "name": "On-grid discharge limit"
@@ -781,9 +763,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Mode outside time slots"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Time mode battery to grid"
       },
       "reg_led_mode": {
         "name": "LED ring"

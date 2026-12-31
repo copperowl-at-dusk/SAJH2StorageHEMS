@@ -284,6 +284,23 @@ data:
 
 **Voorrang van de PV-prognose:** voor de som over 24 u (laden tot het doel): externe `set_forecast` (jonger dan 6 u) → eigen zonneprognose (P50) → veld *Sensor zonneprognose* → geen PV. Vooruitziend laden: eigen P25 → prognose-interface → PV-profiel van 7 dagen.
 
+### 4.9 Schaduwbalans van de batterij (alleen ter informatie)
+
+**Resultaat in één oogopslag:** de dagbalanskaart toont hoeveel net- en zonnestroom de batterij bevat en waar die heen gaat – vandaag, deze maand, dit jaar. De rij "batterij naar het net" moet 0 blijven; anders verschijnt een waarschuwing.
+
+**Principe:** bij elke uitlezing van de omvormer (ongeveer elke 15 s) worden alleen gelijktijdige stromen aan elkaar toegerekend, in dezelfde volgorde als bij de Abgrenzungsoption van de MiSpeL-vaststelling, maar fijner dan haar kwartieren:
+- afname uit het net wordt eerst toegerekend aan het laden van de batterij: *geladen uit het net* = min(afname, lading); de rest van de lading is *geladen met zonnestroom*.
+- teruglevering wordt eerst toegerekend aan het ontladen: *batterij naar het net* = min(teruglevering, ontlading); de rest van de ontlading voedt het huis.
+- De inhoud van de batterij wordt in twee delen bijgehouden (net, zon). Bij ontladen wordt naar verhouding uit beide genomen (gemengde opslag); na elk kwartier worden beide geschaald naar de gemeten inhoud (laadniveau × capaciteit), zodat de verliezen naar verhouding worden verdeeld.
+- Voorbeeld: batterij 's nachts vol geladen uit het net, 's middags zonne-overschot. De batterij laadt noch ontlaadt intussen, dus *batterij naar het net* blijft 0 – de teruglevering is alleen zonnestroom. De netstroom blijft in de batterij tot het huis hem verbruikt.
+- Daarnaast de teruglevering van dit jaar ten opzichte van de forfaitaire grens van 500 kWh per kWp.
+
+**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en vier tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Batterij teruggeleverd aan het net*.
+
+**Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
+
+**Batterij nooit naar het net:** de registers waarmee de batterij naar het net zou kunnen ontladen (0x3636 passieve modus, 0x3638 passief terugleververmogen, 0x363A passief ontlaadvermogen, 0x3660 tijdmodus batterij naar net) zijn in de implementatie uitgecommentarieerd. App-modus passief (3) wordt nooit geschreven of hersteld; meldt de omvormer die, dan weigert het laden uit het net te starten.
+
 ---
 
 ## 5. Alle instellingen en hun effect
@@ -435,7 +452,7 @@ Wijzig je het dashboard zelf (kaarten verplaatsen, tabbladen toevoegen), dan bli
 | `ampere-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
 | `ampere-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
 | `ampere-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang |
+| `ampere-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang, schaduwbalans van de batterij |
 | `ampere-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
 | `ampere-clock-card` | klok van de omvormer en afwijking |
 
@@ -445,6 +462,7 @@ Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, D
 
 ## 8. Veiligheid en samenwerking met andere systemen
 
+- **Batterij nooit naar het net:** de registers voor ontladen naar het net zijn uitgecommentarieerd, app-modus passief wordt nooit geschreven (zie 4.9). De schaduwbalans controleert doorlopend dat de batterij niet teruglevert.
 - **Schrijven staat standaard uit.** Schakel het KiwiGrid/EKD-HEMS uit voordat je een sturing inschakelt, anders overschrijven beide systemen elkaar.
 - **Alleen beheerders schrijven** (optie, standaard aan): registers, laden uit het net, zonneverschuiving, reserve en `set_forecast` weigeren wijzigingen door gebruikers zonder beheerdersrechten; automatiseringen en scripts zonder gebruiker blijven toegestaan. Elke schrijfactie noemt de gebruiker in het log.
 - **Geen schrijfstormen**: na een fout wachten laden uit het net, zonneverschuiving en reserve 5 min, daarna telkens twee keer zo lang tot 2 u; een geschonden laadniveauregel wordt pas na een wijziging opnieuw geprobeerd. Daarbovenop geldt een schrijfbudget van hoogstens 20 schrijfacties per register per uur en 150 per dag. Herstellen (laadvenster uit, oorspronkelijke modus en laadvermogen) wordt nooit door het budget geblokkeerd.

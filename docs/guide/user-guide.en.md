@@ -283,6 +283,23 @@ data:
 
 **Precedence of the PV forecast:** for the 24 h sum (target charging): external `set_forecast` (younger than 6 h) → own solar forecast (P50) → field *PV forecast sensor* → no PV. Predictive charging: own P25 → forecast interface → 7-day PV profile.
 
+### 4.9 Battery shadow balance (information only)
+
+**Result at a glance:** the daily balance card shows how much grid and PV energy the battery holds and where it goes – today, this month, this year. The row "battery into the grid" must stay at 0; otherwise a warning appears.
+
+**Principle:** at every inverter poll (about every 15 s) only flows at the same time are assigned to each other, in the same order as the Abgrenzungsoption of the MiSpeL decision, but finer than its quarter hours:
+- grid import is assigned to battery charging first: *charged from the grid* = min(import, charge); the rest of the charge is *charged from PV*.
+- export is assigned to battery discharge first: *battery into the grid* = min(export, discharge); the rest of the discharge supplies the house.
+- The battery content is kept in two parts (grid, PV). Discharging takes from both in proportion (mixed storage); after each quarter hour both are scaled to the measured content (state of charge × capacity), so losses are shared in proportion.
+- Example: battery charged full from the grid at night, PV surplus at noon. The battery neither charges nor discharges meanwhile, so *battery into the grid* stays at 0 – the export is PV only. The grid energy stays in the battery until the house uses it.
+- In addition, this year's feed-in against the flat-rate limit of 500 kWh per kWp.
+
+**Sensors:** *Battery grid share (shadow balance)* in % and four counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *Battery fed into the grid*.
+
+**Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
+
+**Battery never into the grid:** the registers that could discharge the battery into the grid (0x3636 passive mode, 0x3638 passive grid feed-in power, 0x363A passive battery discharge power, 0x3660 time mode battery to grid) are commented out in the implementation. App mode passive (3) is never written or restored; if the inverter reports it, grid charging refuses to start.
+
 ---
 
 ## 5. All settings and their effect
@@ -434,7 +451,7 @@ If you change the dashboard yourself (move cards, add tabs), it stays that way, 
 | `ampere-shift-card` | daily decision, brake, release, history, learning progress |
 | `ampere-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
 | `ampere-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress |
+| `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress, battery shadow balance |
 | `ampere-battery-card` | battery health, SOH, temperature, cycles |
 | `ampere-clock-card` | inverter clock and offset |
 
@@ -444,6 +461,7 @@ Every card finds its sensor itself and follows the language of your profile. The
 
 ## 8. Safety and running alongside other systems
 
+- **Battery never into the grid:** the registers for discharging into the grid are commented out, app mode passive is never written (see 4.9). The shadow balance keeps checking that the battery does not feed the grid.
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
 - **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
 - **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.

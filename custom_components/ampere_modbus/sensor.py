@@ -132,6 +132,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     activity = hub_data.get("activity")
     if activity is not None:
         entities.append(ActivitySensor(activity, entry.entry_id, device_info))
+    # Shadow balance of the battery (information only).
+    shadow = hub_data.get("shadow")
+    if shadow is not None:
+        from .mispel_ha import entities as shadow_entities
+
+        entities += shadow_entities(shadow, entry.entry_id, device_info)
 
     async_add_entities(entities)
     return True

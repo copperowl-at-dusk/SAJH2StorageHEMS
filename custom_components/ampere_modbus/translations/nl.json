@@ -395,6 +395,21 @@
       "solar_kwp": {
         "name": "Effectief piekvermogen"
       },
+      "shadow_grid_share": {
+        "name": "Netaandeel in de batterij (schaduwbalans)"
+      },
+      "shadow_grid_to_bat": {
+        "name": "Batterij geladen uit het net (schaduwbalans)"
+      },
+      "shadow_pv_to_bat": {
+        "name": "Batterij geladen met zonnestroom (schaduwbalans)"
+      },
+      "shadow_bat_to_house_grid": {
+        "name": "Huis gevoed met opgeslagen netstroom (schaduwbalans)"
+      },
+      "shadow_bat_to_grid": {
+        "name": "Batterij teruggeleverd aan het net (schaduwbalans)"
+      },
       "inverter_clock_offset": {
         "name": "Afwijking klok omvormer"
       },
@@ -494,20 +509,11 @@
       "reg_buzzer": {
         "name": "Zoemer"
       },
-      "reg_passive_mode": {
-        "name": "Passief laden/ontladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passief afnamevermogen net"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passief terugleververmogen net"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passief laadvermogen batterij"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passief ontlaadvermogen batterij"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Ontlaadgrens net"
@@ -535,9 +541,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Modus buiten de tijdvensters"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Tijdmodus batterij naar net"
       },
       "reg_led_mode": {
         "name": "Ledring"
@@ -631,20 +634,11 @@
       "reg_buzzer": {
         "name": "Zoemer"
       },
-      "reg_passive_mode": {
-        "name": "Passief laden/ontladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passief afnamevermogen net"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passief terugleververmogen net"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passief laadvermogen batterij"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passief ontlaadvermogen batterij"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Ontlaadgrens net"
@@ -672,9 +666,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Modus buiten de tijdvensters"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Tijdmodus batterij naar net"
       },
       "reg_led_mode": {
         "name": "Ledring"
@@ -740,20 +731,11 @@
       "reg_buzzer": {
         "name": "Zoemer"
       },
-      "reg_passive_mode": {
-        "name": "Passief laden/ontladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passief afnamevermogen net"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passief terugleververmogen net"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passief laadvermogen batterij"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passief ontlaadvermogen batterij"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Ontlaadgrens net"
@@ -781,9 +763,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Modus buiten de tijdvensters"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Tijdmodus batterij naar net"
       },
       "reg_led_mode": {
         "name": "Ledring"

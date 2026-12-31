@@ -262,6 +262,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # the reserve display is optional
         _LOGGER.warning("Backup reserve model could not be set up.", exc_info=True)
 
+    # Shadow balance of the battery (grid and PV energy apart; information only, R07).
+    from .mispel_ha import ShadowBalanceModel
+
+    shadow = ShadowBalanceModel(hass, entry, hub)
+    try:
+        await shadow.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["shadow"] = shadow
+    except Exception:  # the shadow balance is optional
+        _LOGGER.warning("Shadow balance could not be set up.", exc_info=True)
+
     gridcharge = GridChargeController(hass, entry, hub, forecast)
     try:
         await gridcharge.async_setup()
@@ -285,6 +295,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await gridcharge.async_unload()
         # Solar, reserve and activity log hold timers, a hub listener and pending saves: release them too.
         for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
+                      hass.data[DOMAIN][entry.entry_id].get("shadow"),
                       hass.data[DOMAIN][entry.entry_id].get("activity")):
             if model is not None:
                 try:
@@ -343,6 +354,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     reserve = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("reserve")
     if reserve is not None:
         await reserve.async_unload()
+    shadow = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shadow")
+    if shadow is not None:
+        await shadow.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

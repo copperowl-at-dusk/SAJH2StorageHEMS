@@ -395,6 +395,21 @@
       "solar_kwp": {
         "name": "実効ピーク出力"
       },
+      "shadow_grid_share": {
+        "name": "蓄電池の系統電力比率（シャドー収支）"
+      },
+      "shadow_grid_to_bat": {
+        "name": "系統から蓄電池へ充電（シャドー収支）"
+      },
+      "shadow_pv_to_bat": {
+        "name": "太陽光から蓄電池へ充電（シャドー収支）"
+      },
+      "shadow_bat_to_house_grid": {
+        "name": "蓄えた系統電力で家庭へ供給（シャドー収支）"
+      },
+      "shadow_bat_to_grid": {
+        "name": "蓄電池から系統へ放電（シャドー収支）"
+      },
       "inverter_clock_offset": {
         "name": "インバーターの時計のずれ"
       },
@@ -494,20 +509,11 @@
       "reg_buzzer": {
         "name": "ブザー"
       },
-      "reg_passive_mode": {
-        "name": "パッシブ充放電"
-      },
       "reg_passive_grid_charge_power": {
         "name": "パッシブ系統受電電力"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "パッシブ売電電力"
-      },
       "reg_passive_bat_charge_power": {
         "name": "パッシブ蓄電池充電電力"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "パッシブ蓄電池放電電力"
       },
       "reg_ongrid_discharge_depth": {
         "name": "系統連系時の放電下限"
@@ -535,9 +541,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"
@@ -631,20 +634,11 @@
       "reg_buzzer": {
         "name": "ブザー"
       },
-      "reg_passive_mode": {
-        "name": "パッシブ充放電"
-      },
       "reg_passive_grid_charge_power": {
         "name": "パッシブ系統受電電力"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "パッシブ売電電力"
-      },
       "reg_passive_bat_charge_power": {
         "name": "パッシブ蓄電池充電電力"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "パッシブ蓄電池放電電力"
       },
       "reg_ongrid_discharge_depth": {
         "name": "系統連系時の放電下限"
@@ -672,9 +666,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"
@@ -740,20 +731,11 @@
       "reg_buzzer": {
         "name": "ブザー"
       },
-      "reg_passive_mode": {
-        "name": "パッシブ充放電"
-      },
       "reg_passive_grid_charge_power": {
         "name": "パッシブ系統受電電力"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "パッシブ売電電力"
-      },
       "reg_passive_bat_charge_power": {
         "name": "パッシブ蓄電池充電電力"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "パッシブ蓄電池放電電力"
       },
       "reg_ongrid_discharge_depth": {
         "name": "系統連系時の放電下限"
@@ -781,9 +763,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "時間帯外の運転"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "時間帯モードの蓄電池売電"
       },
       "reg_led_mode": {
         "name": "LED リング"

@@ -395,6 +395,21 @@
       "solar_kwp": {
         "name": "Wirksame Spitzenleistung"
       },
+      "shadow_grid_share": {
+        "name": "Netzanteil im Speicher (Schattenbilanz)"
+      },
+      "shadow_grid_to_bat": {
+        "name": "Speicher aus dem Netz geladen (Schattenbilanz)"
+      },
+      "shadow_pv_to_bat": {
+        "name": "Speicher aus PV geladen (Schattenbilanz)"
+      },
+      "shadow_bat_to_house_grid": {
+        "name": "Haus aus gespeichertem Netzstrom versorgt (Schattenbilanz)"
+      },
+      "shadow_bat_to_grid": {
+        "name": "Speicher ins Netz eingespeist (Schattenbilanz)"
+      },
       "inverter_clock_offset": {
         "name": "Uhrzeitabweichung Wechselrichter"
       },
@@ -494,20 +509,11 @@
       "reg_buzzer": {
         "name": "Summer"
       },
-      "reg_passive_mode": {
-        "name": "Passives Laden/Entladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passiv Netzbezugsleistung"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passiv Netzeinspeiseleistung"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passiv Batterieladeleistung"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passiv Batterieentladeleistung"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Entladegrenze netzparallel"
@@ -535,9 +541,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Betrieb außerhalb der Zeitfenster"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Zeitsteuerung Batterie ins Netz"
       },
       "reg_led_mode": {
         "name": "LED-Ring"
@@ -631,20 +634,11 @@
       "reg_buzzer": {
         "name": "Summer"
       },
-      "reg_passive_mode": {
-        "name": "Passives Laden/Entladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passiv Netzbezugsleistung"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passiv Netzeinspeiseleistung"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passiv Batterieladeleistung"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passiv Batterieentladeleistung"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Entladegrenze netzparallel"
@@ -672,9 +666,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Betrieb außerhalb der Zeitfenster"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Zeitsteuerung Batterie ins Netz"
       },
       "reg_led_mode": {
         "name": "LED-Ring"
@@ -740,20 +731,11 @@
       "reg_buzzer": {
         "name": "Summer"
       },
-      "reg_passive_mode": {
-        "name": "Passives Laden/Entladen"
-      },
       "reg_passive_grid_charge_power": {
         "name": "Passiv Netzbezugsleistung"
       },
-      "reg_passive_grid_discharge_power": {
-        "name": "Passiv Netzeinspeiseleistung"
-      },
       "reg_passive_bat_charge_power": {
         "name": "Passiv Batterieladeleistung"
-      },
-      "reg_passive_bat_discharge_power": {
-        "name": "Passiv Batterieentladeleistung"
       },
       "reg_ongrid_discharge_depth": {
         "name": "Entladegrenze netzparallel"
@@ -781,9 +763,6 @@
       },
       "reg_tou_outside_mode": {
         "name": "Betrieb außerhalb der Zeitfenster"
-      },
-      "reg_tou_allow_grid_discharge": {
-        "name": "Zeitsteuerung Batterie ins Netz"
       },
       "reg_led_mode": {
         "name": "LED-Ring"

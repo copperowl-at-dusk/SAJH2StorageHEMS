@@ -245,6 +245,11 @@ SENSORS = {
     "flow_house": ("House consumption", "Hausverbrauch", "家庭用电", "家庭の消費電力"),
     "solar_forecast": ("Solar forecast 24 h", "Solarprognose 24 h", "自有光伏预测 24 小时", "独自の太陽光予測 24 時間"),
     "solar_kwp": ("Effective peak power", "Wirksame Spitzenleistung", "有效峰值功率", "実効ピーク出力"),
+    "shadow_grid_share": ("Battery grid share (shadow balance)", "Netzanteil im Speicher (Schattenbilanz)", "电池中电网电量占比（影子平衡）", "蓄電池の系統電力比率（シャドー収支）"),
+    "shadow_grid_to_bat": ("Battery charged from the grid (shadow balance)", "Speicher aus dem Netz geladen (Schattenbilanz)", "电池电网充电量（影子平衡）", "系統から蓄電池へ充電（シャドー収支）"),
+    "shadow_pv_to_bat": ("Battery charged from PV (shadow balance)", "Speicher aus PV geladen (Schattenbilanz)", "电池光伏充电量（影子平衡）", "太陽光から蓄電池へ充電（シャドー収支）"),
+    "shadow_bat_to_house_grid": ("House supplied with stored grid energy (shadow balance)", "Haus aus gespeichertem Netzstrom versorgt (Schattenbilanz)", "由储存的电网电量供给家庭（影子平衡）", "蓄えた系統電力で家庭へ供給（シャドー収支）"),
+    "shadow_bat_to_grid": ("Battery fed into the grid (shadow balance)", "Speicher ins Netz eingespeist (Schattenbilanz)", "电池馈网量（影子平衡）", "蓄電池から系統へ放電（シャドー収支）"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),
     "backup_energy": ("Backup energy available", "Verfügbare Notstromenergie", "可用备用电能", "利用可能な非常用電力量"),
@@ -350,11 +355,14 @@ CONTROLS = {
     "discharge_slot_days": ("Discharge slot {slot} weekdays", "Entladefenster {slot} Wochentage", "放电时段 {slot} 星期", "放電時間帯 {slot} 曜日"),
     "discharge_slot_power": ("Discharge slot {slot} power", "Entladefenster {slot} Leistung", "放电时段 {slot} 功率", "放電時間帯 {slot} 電力"),
     "buzzer": ("Buzzer", "Summer", "蜂鸣器", "ブザー"),
-    "passive_mode": ("Passive charge/discharge", "Passives Laden/Entladen", "被动充放电", "パッシブ充放電"),
+    # battery to grid, commented out in registers.py:
+    # "passive_mode": ("Passive charge/discharge", "Passives Laden/Entladen", "被动充放电", "パッシブ充放電"),
     "passive_grid_charge_power": ("Passive grid charge power", "Passiv Netzbezugsleistung", "被动电网取电功率", "パッシブ系統受電電力"),
-    "passive_grid_discharge_power": ("Passive grid discharge power", "Passiv Netzeinspeiseleistung", "被动馈网功率", "パッシブ売電電力"),
+    # battery to grid, commented out in registers.py:
+    # "passive_grid_discharge_power": ("Passive grid discharge power", "Passiv Netzeinspeiseleistung", "被动馈网功率", "パッシブ売電電力"),
     "passive_bat_charge_power": ("Passive battery charge power", "Passiv Batterieladeleistung", "被动电池充电功率", "パッシブ蓄電池充電電力"),
-    "passive_bat_discharge_power": ("Passive battery discharge power", "Passiv Batterieentladeleistung", "被动电池放电功率", "パッシブ蓄電池放電電力"),
+    # battery to grid, commented out in registers.py:
+    # "passive_bat_discharge_power": ("Passive battery discharge power", "Passiv Batterieentladeleistung", "被动电池放电功率", "パッシブ蓄電池放電電力"),
     "ongrid_discharge_depth": ("On-grid discharge limit", "Entladegrenze netzparallel", "并网放电下限", "系統連系時の放電下限"),
     "offgrid_discharge_depth": ("Off-grid discharge limit", "Entladegrenze Inselbetrieb", "离网放电下限", "自立運転時の放電下限"),
     "charge_upper_limit": ("Charge upper limit", "Ladegrenze", "充电上限", "充電上限"),
@@ -364,7 +372,8 @@ CONTROLS = {
     "grid_max_charge_power": ("Grid max import power", "Max. Netzbezugsleistung", "电网最大取电功率", "系統の最大受電電力"),
     "backup_reserve_soc": ("Backup reserve state of charge", "Backup-Reserve Ladezustand", "备用电量 SOC", "バックアップ残量の設定"),
     "tou_outside_mode": ("Mode outside time slots", "Betrieb außerhalb der Zeitfenster", "时段外运行方式", "時間帯外の運転"),
-    "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードの蓄電池売電"),
+    # battery to grid, commented out in registers.py:
+    # "tou_allow_grid_discharge": ("Time mode battery to grid", "Zeitsteuerung Batterie ins Netz", "分时模式电池馈网", "時間帯モードの蓄電池売電"),
     "led_mode": ("LED ring", "LED-Ring", "LED 灯环", "LED リング"),
     "forced_charge_power": ("Forced charge power", "Zwangsladeleistung", "强制充电功率", "強制充電電力"),
 }

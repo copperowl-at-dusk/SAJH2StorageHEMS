@@ -41,7 +41,9 @@ class TableTest(unittest.TestCase):
         documented = {x.address for x in R.CONTROL}
         # Implemented control area (the battery never feeds the grid: registers for that are not part of it).
         expected = (set(range(0x3604, 0x3636)) | {0x3637, 0x3639, 0x363B} | set(range(0x3642, 0x3648))
-                    | set(range(0x364D, 0x3660)) | set(range(0x3661, 0x367D)))
+                    | set(range(0x364D, 0x3660)) | set(range(0x3661, 0x3678)))
+        # Not part of it: PV/MPPT parameters 0x3678–0x367C (string design, installer).
+        self.assertFalse(documented & set(range(0x3678, 0x367D)))
         self.assertEqual(expected - documented, set())
 
     def test_app_mode_3_not_writable(self) -> None:

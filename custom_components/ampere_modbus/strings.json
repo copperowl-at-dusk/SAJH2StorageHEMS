@@ -32,7 +32,7 @@
       },
       "expert_password": {
         "title": "Expert mode password",
-        "description": "Expert settings concern only the device (PV and MPPT voltages, restart). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
+        "description": "Expert settings concern only the device (battery wake-up, restart, clearing the fault history). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
         "data": {
           "expert_password": "Password",
           "expert_password_repeat": "Repeat password"
@@ -92,7 +92,7 @@
       },
       "expert_password": {
         "title": "Expert mode password",
-        "description": "Expert settings concern only the device (PV and MPPT voltages, restart). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
+        "description": "Expert settings concern only the device (battery wake-up, restart, clearing the fault history). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
         "data": {
           "expert_password": "Password",
           "expert_password_repeat": "Repeat password"

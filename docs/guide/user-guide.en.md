@@ -323,7 +323,7 @@ The options open as a menu with three parts; each is saved on its own.
 | PV nominal power | basis of the solar shift feed-in limit and start value of the solar forecast | 8 kW |
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
-| Expert mode | device settings (PV and MPPT voltages, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) The password stays stored when you switch it off; it can be changed only with the current one (option *Change expert password*). Forgotten: remove the integration and set it up again. | off |
+| Expert mode | device settings (battery wake-up, restart, clearing the fault history) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) The password stays stored when you switch it off; it can be changed only with the current one (option *Change expert password*). Forgotten: remove the integration and set it up again. | off |
 | **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
@@ -407,6 +407,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 - **Plausibility:** if the inverter reports a value outside the documented range for an expert setting, this device most likely does not use the register; it is then not written.
 - **Read only – battery limits:** charge and cut-off voltages, low-voltage warning, high-voltage protection, charge and discharge current limits, capacity, float and equalize voltage (0x3652–0x3659, 0x3664/0x3665). The SAJ protocol lists them for lead-acid, but the SAJ app uses them for high-voltage lithium batteries too. They belong to the BMS and the installer and are only shown; change them only in the SAJ app.
 - **Read only – off-grid:** 0x3668–0x366A are shown as raw values. The protocol does not describe 0/1; some devices report 0 V and 0 Hz although backup (UPS) is on in the app. Backup is switched in the SAJ app.
+- **Not included – PV/MPPT:** PV start and cut-off voltage, MPPT voltage range and scan interval (0x3678–0x367C) belong to the PV string design and the installer and are not part of the integration.
 - **Grid operator rules** (op, with confirmation): max. grid draw 0x364F (dimming under § 14a EnWG), max. feed-in 0x3650 and feed-in limit 0x365A–0x365C (§ 9 EEG or grid connection agreement). They stay adjustable, but the value must match the agreement with the grid operator. When a person changes the value, a warning comes first; it is written only when the same value is set again within 2 min. Every change is in the activity log and in a notification.
 - **locked** – never written (communication, protection, grid code, firmware).
 - Protective rules: charge limit 0x3646 > on-grid discharge limit 0x3644 + 5 and 0x3644 > off-grid limit 0x3645 + 5.

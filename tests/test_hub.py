@@ -94,18 +94,15 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.hub.expert_lock.unlock("geheim123", time.monotonic()), "ok")
 
     async def test_implausible_expert_value_not_written(self) -> None:
-        R = hub_mod.CONTROL_BY_KEY
+        R = importlib.import_module("ampere_modbus.registers")
         self.hub.write_enabled = True
         self.hub.expert_enabled = True
         self._unlock_expert()
-        reg = R["mppt_voltage_high"]
-        self.assertIsNotNone(reg.max)
-        # value read far above the documented maximum: register most likely not used -> not written
-        self.hub.data = {"mppt_voltage_high": reg.max + 1000}
+        reg = R.Reg("test_volt", 0x9999, "Test", access="RW", tier="expert", min=180, max=620)
+        # value read far outside the documented range: register most likely not used -> not writable
+        self.hub.data = {"test_volt": 0}
         self.assertFalse(self.hub.can_write(reg))
-        with self.assertRaises(hub_mod.WriteNotAllowedError):
-            await self.hub.async_write_value("mppt_voltage_high", reg.max)
-        self.hub.data = {"mppt_voltage_high": reg.max}
+        self.hub.data = {"test_volt": 460.8}
         self.assertTrue(self.hub.can_write(reg))
 
     async def test_offgrid_registers_never_written(self) -> None:
@@ -170,14 +167,14 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             await self.hub.async_write_value("ongrid_discharge_depth", 98)
         # Expertenregister nur mit Expertenmodus, gesperrte nie
         with self.assertRaises(hub_mod.WriteNotAllowedError):
-            await self.hub.async_write_value("pv_start_voltage", 100)
+            await self.hub.async_write_value("bat_auto_wake", 1)
         self.hub.expert_enabled = True
         # Expert mode on but locked: the password must be entered first.
         with self.assertRaises(hub_mod.WriteNotAllowedError):
-            await self.hub.async_write_value("pv_start_voltage", 100)
+            await self.hub.async_write_value("bat_auto_wake", 1)
         self._unlock_expert()
-        self.inv.registers[0x3678] = 0
-        self.assertEqual(await self.hub.async_write_value("pv_start_voltage", 100), 100.0)
+        self.inv.registers[0x3643] = 0
+        self.assertEqual(await self.hub.async_write_value("bat_auto_wake", 1), 1)
         with self.assertRaises(hub_mod.WriteNotAllowedError):
             await self.hub.async_write_value("pv_input_mode", 1)
         with self.assertRaises(hub_mod.WriteNotAllowedError):

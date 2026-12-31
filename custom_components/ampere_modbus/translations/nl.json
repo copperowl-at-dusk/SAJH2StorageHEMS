@@ -32,7 +32,7 @@
       },
       "expert_password": {
         "title": "Wachtwoord expertmodus",
-        "description": "Expertinstellingen gaan alleen over het apparaat (PV- en MPPT-spanningen, herstart). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Het wachtwoord blijft bewaard als de expertmodus wordt uitgezet; later wijzigen kan alleen met het huidige.",
+        "description": "Expertinstellingen gaan alleen over het apparaat (batterij wekken, herstart, foutgeschiedenis wissen). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Het wachtwoord blijft bewaard als de expertmodus wordt uitgezet; later wijzigen kan alleen met het huidige.",
         "data": {
           "expert_password": "Wachtwoord",
           "expert_password_repeat": "Wachtwoord herhalen"
@@ -92,7 +92,7 @@
       },
       "expert_password": {
         "title": "Wachtwoord expertmodus",
-        "description": "Expertinstellingen gaan alleen over het apparaat (PV- en MPPT-spanningen, herstart). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Het wachtwoord blijft bewaard als de expertmodus wordt uitgezet; later wijzigen kan alleen met het huidige.",
+        "description": "Expertinstellingen gaan alleen over het apparaat (batterij wekken, herstart, foutgeschiedenis wissen). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Het wachtwoord blijft bewaard als de expertmodus wordt uitgezet; later wijzigen kan alleen met het huidige.",
         "data": {
           "expert_password": "Wachtwoord",
           "expert_password_repeat": "Wachtwoord herhalen"

@@ -2,8 +2,8 @@
  * SAJ H2 Expert Card – device settings behind the expert password
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
- * Shows the expert registers (device-only settings: voltages, MPPT,
- * off-grid output, restart). They are writable only after the expert password
+ * Shows the expert registers (device-only settings: battery wake-up, restart and clearing the fault
+ * history). They are writable only after the expert password
  * was entered here (action ampere_modbus.unlock_expert, 15 minutes).
  *
  *   type: custom:saj-expert-card

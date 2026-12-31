@@ -6,6 +6,7 @@ All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-rel
 
 - **Battery limits read only:** 0x3652–0x3659 and 0x3664/0x3665 are listed for lead-acid in the SAJ protocol, but the SAJ app uses them as the limits of high-voltage lithium batteries too (cut-off and charge voltages, low-voltage warning, current limits, capacity, float/equalize voltage). They are now shown as sensors with the app's names and ranges (180–620 V, 0–50 A, 0–1000 Ah) and can no longer be written, not even in expert mode.
 - **Off-grid registers read only:** 0x3668–0x366A are shown as raw values. The protocol gives no meaning for 0/1, and an ASP 10KW-3P-X E2 reports 0 / 0 V / 0 Hz while backup (UPS) is on in the SAJ app. Backup is switched in the SAJ app.
+- **PV/MPPT parameters removed:** PV start and cut-off voltage, MPPT voltage range and scan interval (0x3678–0x367C) are no longer part of the integration; they belong to the PV string design and the installer.
 - **Plausibility check for expert settings:** a register whose read value is outside the documented range is shown as "most likely not used by this device" and is not written.
 - Entities of the former number/select controls of these registers become unavailable after the update and can be deleted.
 

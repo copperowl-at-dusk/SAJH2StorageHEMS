@@ -458,6 +458,8 @@ CONTROL += [
     r("return_freq_hysteresis", 0x3642, "Return Frequency Hysteresis", "Rückkehr-Frequenzhysterese (Australien FCAS)",
       scale=0.01, unit="Hz", access="RW", tier="locked", min=0, max=0.15, step=0.01, default=0.15,
       note="gesperrt: Netzanschlussregel (Frequenzschutz)"),
+    # 0x3678–0x367C (PV start/cut-off voltage, MPPT voltage range and scan interval) are not part of the
+    # integration: they belong to the PV string design and the installer.
     r("bat_auto_wake", 0x3643, "Battery Auto Wake-up", "automatisches Wecken der Batterie", access="RW", tier="expert",
       options={0: "Off", 1: "On"}, default=0),
     r("ongrid_discharge_depth", 0x3644, "On-Grid Discharge Limit", "Entladegrenze netzparallel (SOC)", unit="%",
@@ -551,11 +553,6 @@ CONTROL += [
       access="RW", tier="op", min=10, max=100, step=0.1, default=20),
     r("inverter_stop", 0x3677, "Inverter Stop", "Wechselrichter abschalten (1 = aus)", access="RW", tier="locked",
       note="gesperrt: Wiedereinschalten per Modbus nicht dokumentiert"),
-    r("pv_start_voltage", 0x3678, "PV Start Voltage", "PV-Startspannung", scale=0.1, unit="V", access="RW", tier="expert", min=0, max=650, step=0.1, default=120),
-    r("pv_shutdown_voltage", 0x3679, "PV Cut-off Voltage", "PV-Abschaltspannung", scale=0.1, unit="V", access="RW", tier="expert", min=0, max=650, step=0.1, default=70),
-    r("mppt_voltage_high", 0x367A, "MPPT Max Voltage", "MPPT-Maximalspannung", scale=0.1, unit="V", access="RW", tier="expert", min=90, max=500, step=0.1, default=500),
-    r("mppt_voltage_low", 0x367B, "MPPT Min Voltage", "MPPT-Minimalspannung", scale=0.1, unit="V", access="RW", tier="expert", min=90, max=500, step=0.1, default=90),
-    r("mppt_scan_interval", 0x367C, "MPPT Scan Interval", "MPPT-Suchintervall", unit="min", access="RW", tier="expert", min=3, max=30000, step=1, default=30),
 ]
 
 # ----------------------------------------------------------------------

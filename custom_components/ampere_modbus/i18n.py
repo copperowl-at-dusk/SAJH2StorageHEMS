@@ -122,6 +122,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "“专家”仪表板已设置：[{url}]({url})——位于侧边栏底部，仅限管理员。如未显示，请重新加载页面。",
         "ja": "ダッシュボード「エキスパート」を設定しました：[{url}]({url})――サイドバーの下部、管理者のみ。表示されない場合はページを再読み込みしてください。",
     },
+    "register_implausible": {
+        "de": "{name}: Der Wechselrichter meldet {value} – außerhalb des dokumentierten Bereichs. Das Register wird von diesem Gerät vermutlich nicht genutzt und wird deshalb nicht geschrieben.",
+        "en": "{name}: the inverter reports {value} – outside the documented range. This device most likely does not use the register, so it is not written.",
+        "zh-Hans": "{name}：逆变器报告的值为 {value}——超出文档范围。该设备很可能不使用此寄存器，因此不会写入。",
+        "ja": "{name}：インバーターの報告値は {value} で、文書の範囲外です。この機器ではおそらく使われていないレジスタのため、書き込みません。",
+    },
     "expert_unlocked_msg": {
         "de": "Expertenmodus für {m} min entsperrt.",
         "en": "Expert mode unlocked for {m} min.",
@@ -673,6 +679,7 @@ EXCEPTION_KEYS = (
     "fc_start_missing", "fc_start_tz", "fc_start_future", "fc_step", "fc_list", "fc_too_many",
     "fc_not_number", "fc_range", "fc_nothing", "fc_no_system",
     "expert_locked", "expert_wrong_password", "expert_blocked", "expert_no_password", "grid_confirm_14a", "grid_confirm_eeg9",
+    "register_implausible",
 )
 
 

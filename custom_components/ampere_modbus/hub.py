@@ -577,7 +577,35 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
         """True if writing this register is possible now (tier op, or expert while expert mode is unlocked)."""
         if not self.write_enabled or not reg.writable:
             return False
+        if reg.tier == "expert" and not self.plausible(reg):
+            return False
         return reg.tier == "op" or (reg.tier == "expert" and self.expert_unlocked)
+
+    # Registers that only make sense together: if one reads implausible, none of them is written.
+    PLAUSIBLE_GROUPS = (("offgrid_enable", "offgrid_voltage", "offgrid_frequency"),)
+
+    def _in_range(self, reg: Reg) -> bool:
+        value = (self.data or {}).get(reg.key)
+        if not isinstance(value, (int, float)):
+            return True                      # not read yet / not numeric: decided elsewhere
+        if reg.min is not None and value < reg.min - 1e-9:
+            return False
+        if reg.max is not None and value > reg.max + 1e-9:
+            return False
+        return True
+
+    def plausible(self, reg: Reg) -> bool:
+        """False if the inverter reports a value outside the documented range for this register (or its group).
+
+        A value such as 0 V for the off-grid voltage (documented 220–240 V) means the register is most
+        likely not used by this model or firmware; writing it could have an undocumented effect.
+        """
+        if not self._in_range(reg):
+            return False
+        for group in self.PLAUSIBLE_GROUPS:
+            if reg.key in group:
+                return all(self._in_range(CONTROL_BY_KEY[k]) for k in group if k in CONTROL_BY_KEY)
+        return True
 
     @property
     def expert_unlocked(self) -> bool:
@@ -735,6 +763,9 @@ class SajModbusHub(DataUpdateCoordinator[dict]):
         if not self.can_write(reg):
             if not self.write_enabled:
                 raise tagged(WriteNotAllowedError, lang, "write_disabled")
+            if reg.tier == "expert" and not self.plausible(reg):
+                raise tagged(WriteNotAllowedError, lang, "register_implausible", name=reg.name,
+                             value=(self.data or {}).get(reg.key))
             if reg.tier == "expert":
                 if self.expert_enabled:
                     raise tagged(WriteNotAllowedError, lang, "expert_locked", name=reg.name)

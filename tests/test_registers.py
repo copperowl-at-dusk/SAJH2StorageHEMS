@@ -40,8 +40,10 @@ class TableTest(unittest.TestCase):
     def test_complete_control_area(self) -> None:
         documented = {x.address for x in R.CONTROL}
         # Implemented control area (the battery never feeds the grid: registers for that are not part of it).
+        # Not part of it either: lead-acid batteries 0x3652–0x3659, float/equalize charge 0x3664/0x3665.
         expected = (set(range(0x3604, 0x3636)) | {0x3637, 0x3639, 0x363B} | set(range(0x3642, 0x3648))
-                    | set(range(0x364D, 0x3660)) | set(range(0x3661, 0x367D)))
+                    | set(range(0x364D, 0x3652)) | set(range(0x365A, 0x3660)) | set(range(0x3661, 0x3664))
+                    | set(range(0x3666, 0x367D)))
         self.assertEqual(expected - documented, set())
 
     def test_app_mode_3_not_writable(self) -> None:
@@ -152,3 +154,11 @@ class RulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoLeadAcid(unittest.TestCase):
+    def test_lead_acid_registers_removed(self) -> None:
+        addrs = {r.address for r in R.CONTROL_BY_KEY.values()}
+        for a in list(range(0x3652, 0x365A)) + [0x3664, 0x3665]:
+            self.assertNotIn(a, addrs, hex(a))
+        self.assertFalse([k for k in R.CONTROL_BY_KEY if k.startswith("leadacid")])

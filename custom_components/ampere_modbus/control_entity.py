@@ -147,6 +147,7 @@ class ControlEntity(CoordinatorEntity):
             "register": f"0x{self.reg.address:04X}",
             "tier": self.reg.tier,
             "writable_now": self.hub.can_write(self.reg),
+            "plausible": self.hub.plausible(self.reg),
             "description": self.reg.desc,
         }
 

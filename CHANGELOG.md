@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.3 – no lead-acid registers, plausibility check
+
+- **Lead-acid registers removed:** 0x3652–0x3659 and float/equalize charge 0x3664/0x3665 are no longer part of the integration (the supported storage systems use lithium batteries with their own BMS). Their entities become unavailable after the update and can be deleted.
+- **Plausibility check for expert settings:** if the inverter reports a value outside the documented range (for example 0 V for the off-grid voltage), the register is shown as "most likely not used by this device" and is not written. The three off-grid registers are checked together.
+
 ## 3.9.2 – expert settings visible
 
 - **Expert dashboard shows the settings:** the expert entities started disabled, so the card found none and only showed the hint. They are now enabled automatically while expert mode is on and hidden again when it is off (entities a user disabled stay disabled); the card's hint explains the steps.

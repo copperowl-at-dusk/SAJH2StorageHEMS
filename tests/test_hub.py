@@ -93,6 +93,22 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         import time
         self.assertEqual(self.hub.expert_lock.unlock("geheim123", time.monotonic()), "ok")
 
+    async def test_implausible_offgrid_group_not_written(self) -> None:
+        R = hub_mod.CONTROL_BY_KEY
+        self.hub.write_enabled = True
+        self.hub.expert_enabled = True
+        self._unlock_expert()
+        # 0 V / 0 Hz: register not used by this device -> the whole off-grid group stays unwritten
+        self.hub.data = {"offgrid_enable": 0, "offgrid_voltage": 0.0, "offgrid_frequency": 0.0}
+        for key in ("offgrid_enable", "offgrid_voltage", "offgrid_frequency"):
+            self.assertFalse(self.hub.can_write(R[key]), key)
+        with self.assertRaises(hub_mod.WriteNotAllowedError):
+            await self.hub.async_write_value("offgrid_enable", 1)
+        # documented values -> writable after unlocking
+        self.hub.data = {"offgrid_enable": 1, "offgrid_voltage": 230.0, "offgrid_frequency": 50.0}
+        for key in ("offgrid_enable", "offgrid_voltage", "offgrid_frequency"):
+            self.assertTrue(self.hub.can_write(R[key]), key)
+
     async def test_battery_health_block(self) -> None:
         core = importlib.import_module("ampere_modbus.core_values")
         data = await self.hub.read_core_step((core.BMS,))

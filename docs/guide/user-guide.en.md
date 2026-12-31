@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.9.2. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.3. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -323,7 +323,7 @@ The options open as a menu with three parts; each is saved on its own.
 | PV nominal power | basis of the solar shift feed-in limit and start value of the solar forecast | 8 kW |
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
-| Expert mode | device settings (voltages, MPPT, lead-acid, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) The password stays stored when you switch it off; it can be changed only with the current one (option *Change expert password*). Forgotten: remove the integration and set it up again. | off |
+| Expert mode | device settings (voltages, MPPT, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) The password stays stored when you switch it off; it can be changed only with the current one (option *Change expert password*). Forgotten: remove the integration and set it up again. | off |
 | **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
@@ -404,6 +404,7 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 
 - **op** – operation registers (windows, limits, app mode): writable with *Allow writing*.
 - **expert** – device settings: only in expert mode and only after entering the expert password; the unlock lasts 15 min, a restart locks again; after 5 wrong attempts a 15 min pause. Automations cannot unlock expert mode.
+- **Plausibility:** if the inverter reports a value outside the documented range for an expert setting (e.g. 0 V for the off-grid voltage, documented 220–240 V), this device most likely does not use the register. It is then not written; for off-grid operation this applies to all three registers together. Registers for lead-acid batteries (0x3652–0x3659, float and equalize charge 0x3664/0x3665) are not part of the integration.
 - **Grid operator rules** (op, with confirmation): max. grid draw 0x364F (dimming under § 14a EnWG), max. feed-in 0x3650 and feed-in limit 0x365A–0x365C (§ 9 EEG or grid connection agreement). They stay adjustable, but the value must match the agreement with the grid operator. When a person changes the value, a warning comes first; it is written only when the same value is set again within 2 min. Every change is in the activity log and in a notification.
 - **locked** – never written (communication, protection, grid code, firmware).
 - Protective rules: charge limit 0x3646 > on-grid discharge limit 0x3644 + 5 and 0x3644 > off-grid limit 0x3645 + 5.

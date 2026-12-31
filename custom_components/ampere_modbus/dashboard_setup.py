@@ -29,7 +29,9 @@ from homeassistant.helpers.storage import Store
 from .const import (
     CONF_DASHBOARD,
     CONF_DASHBOARD_ADMIN,
+    CONF_EXPERT_WRITE,
     DEFAULT_DASHBOARD,
+    DEFAULT_EXPERT_WRITE,
     DEFAULT_DASHBOARD_ADMIN,
     DOMAIN,
 )
@@ -53,6 +55,12 @@ WALL_OLD_URL_PATH = "ampere-wall"
 WALL_STORAGE_ID = "ampere-modbus-wall"
 WALL_ICON = "mdi:tablet-dashboard"
 WALL_TEMPLATE = Path(__file__).parent / "dashboard_wall.yaml"
+# Third dashboard: device settings behind the expert password, only with expert mode and only for administrators.
+EXPERT_URL_PATH = "saj-expert"
+EXPERT_STORAGE_ID = "saj-h2-expert"
+EXPERT_ICON = "mdi:shield-key-outline"
+EXPERT_TEMPLATE = Path(__file__).parent / "dashboard_expert.yaml"
+EXPERT_TITLE = {"de": "Experte", "en": "Expert", "zh": "专家", "ja": "エキスパート", "nl": "Expert"}
 WALL_TITLE = {"de": "Wanddisplay", "en": "Wall display", "zh": "墙面显示屏", "ja": "壁面ディスプレイ", "nl": "Wanddisplay"}
 
 # Sidebar title and the texts of the layout (tabs and headings) in the language of Home Assistant.
@@ -67,6 +75,7 @@ TEXTS = {
     "Wartung": {"en": "Maintenance", "zh": "维护", "ja": "メンテナンス", "nl": "Onderhoud"},
     "Batteriespeicher": {"en": "Battery storage", "zh": "电池储能", "ja": "蓄電池", "nl": "Thuisbatterij"},
     "Uhrzeit": {"en": "Clock", "zh": "时钟", "ja": "時計", "nl": "Klok"},
+    "Experte": {"en": "Expert", "zh": "专家", "ja": "エキスパート", "nl": "Expert"},
     "Protokoll": {"en": "Activity log", "zh": "日志", "ja": "アクティビティログ", "nl": "Activiteitenlogboek"},
 }
 
@@ -126,16 +135,19 @@ class _Spec:
     """One dashboard of the integration: address, storage, layout file, sidebar title and icon."""
 
     def __init__(self, url: str, storage_id: str, template: Path, title: dict[str, str], icon: str,
-                 state_key: str, old_url: str | None = None) -> None:
+                 state_key: str, old_url: str | None = None, expert: bool = False) -> None:
         self.url, self.storage_id, self.template = url, storage_id, template
         self.title, self.icon, self.state_key = title, icon, state_key
         self.old_url = old_url   # former address, served as a hidden alias (not in the sidebar)
+        self.expert = expert     # only with expert mode, always for administrators only
 
 
 DASHBOARDS = (
     _Spec(URL_PATH, STORAGE_ID, TEMPLATE, TITLE, ICON, _STATE_KEY, OLD_URL_PATH),
     _Spec(WALL_URL_PATH, WALL_STORAGE_ID, WALL_TEMPLATE, WALL_TITLE, WALL_ICON, f"{DOMAIN}.dashboard_wall",
           WALL_OLD_URL_PATH),
+    _Spec(EXPERT_URL_PATH, EXPERT_STORAGE_ID, EXPERT_TEMPLATE, EXPERT_TITLE, EXPERT_ICON,
+          f"{DOMAIN}.dashboard_expert", expert=True),
 )
 
 
@@ -162,9 +174,12 @@ def _dashboards(hass: HomeAssistant) -> dict | None:
     return getattr(data, "dashboards", None)
 
 
-def _wanted(hass: HomeAssistant) -> tuple[bool, bool]:
+def _wanted(hass: HomeAssistant, spec: "_Spec | None" = None) -> tuple[bool, bool]:
     """(dashboard wanted, only for administrators) from the options of the loaded systems."""
     entries = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id in hass.data.get(DOMAIN, {})]
+    if spec is not None and spec.expert:
+        return any(e.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE) and e.data.get(CONF_DASHBOARD, DEFAULT_DASHBOARD)
+                   for e in entries), True
     want = any(e.data.get(CONF_DASHBOARD, DEFAULT_DASHBOARD) for e in entries)
     admin = any(e.data.get(CONF_DASHBOARD_ADMIN, DEFAULT_DASHBOARD_ADMIN)
                 for e in entries if e.data.get(CONF_DASHBOARD, DEFAULT_DASHBOARD))
@@ -234,7 +249,7 @@ async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" 
     from homeassistant.components import frontend
 
     URL = spec.url
-    want, admin = _wanted(hass)
+    want, admin = _wanted(hass, spec)
     dashboards = _dashboards(hass)
     if not want:
         if state["ours"]:

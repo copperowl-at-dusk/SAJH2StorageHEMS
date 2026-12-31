@@ -836,7 +836,7 @@
       "fields": {
         "password": {
           "name": "Wachtwoord",
-          "description": "Expert password"
+          "description": "Expertwachtwoord"
         },
         "config_entry_id": {
           "name": "Systeem",

@@ -499,6 +499,7 @@ CARD_TABLES = {
     "saj-shift-card.js": ["SH_TEXT", "SH_LEARN_TEXT"],
     "saj-solar-card.js": ["SO_TEXT", "SO_LEARN_TEXT"],
     "saj-wall-card.js": ["WC_TEXT"],
+    "saj-expert-card.js": ["EX_TEXT"],
 }
 
 

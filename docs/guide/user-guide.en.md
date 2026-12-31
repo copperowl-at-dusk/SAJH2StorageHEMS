@@ -321,7 +321,7 @@ The options open as a menu with three parts; each is saved on its own.
 | PV nominal power | basis of the solar shift feed-in limit and start value of the solar forecast | 8 kW |
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
-| Expert mode | expert registers writable as well | off |
+| Expert mode | device settings (voltages, MPPT, lead-acid, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) | off |
 | **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
@@ -399,7 +399,8 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 ### 5.3 Registers and protective rules
 
 - **op** – operation registers (windows, limits, app mode): writable with *Allow writing*.
-- **expert** – only in expert mode.
+- **expert** – device settings: only in expert mode and only after entering the expert password; the unlock lasts 15 min, a restart locks again; after 5 wrong attempts a 15 min pause. Automations cannot unlock expert mode.
+- **Grid operator rules** (op, with confirmation): max. grid draw 0x364F (dimming under § 14a EnWG), max. feed-in 0x3650 and feed-in limit 0x365A–0x365C (§ 9 EEG or grid connection agreement). They stay adjustable, but the value must match the agreement with the grid operator. When a person changes the value, a warning comes first; it is written only when the same value is set again within 2 min. Every change is in the activity log and in a notification.
 - **locked** – never written (communication, protection, grid code, firmware).
 - Protective rules: charge limit 0x3646 > on-grid discharge limit 0x3644 + 5 and 0x3644 > off-grid limit 0x3645 + 5.
 - Every write is range-checked, uses read-modify-write for shared registers and is read back.
@@ -440,6 +441,8 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 **Dashboard "Wall display"** (`/saj-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
 
+**Dashboard "Expert"** (`/saj-expert`). Administrators only, and only while expert mode is on. The card lists all device settings with register, current value and description. They can be changed only after entering the expert password; after 15 min or with **Lock** that ends. Without the card, use the actions `ampere_modbus.unlock_expert` and `ampere_modbus.lock_expert` (administrators only).
+
 **Readability.** All cards use a type scale after Apple's text styles: body 16 px, secondary 15 px, axes, legends and notes 13 px (nothing smaller), titles 20 px, key figures 22 px. Labels in charts have a rim in the card colour, so no line runs through text. The house picture uses almost the whole width and has larger print.
 
 If you change the dashboard yourself (move cards, add tabs), it stays that way, also after updates. As long as you change nothing, an update brings the new layout. The action **Rebuild dashboard** (`ampere_modbus.rebuild_dashboard`, administrators only) sets it back to the layout of the installed version on purpose. It does not appear in the list under Settings → Dashboards, because the integration manages it. If you pasted the dashboard by hand earlier, delete the old one or switch the option off.
@@ -452,6 +455,7 @@ If you change the dashboard yourself (move cards, add tabs), it stays that way, 
 | `saj-shift-card` | daily decision, brake, release, history, learning progress |
 | `saj-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
 | `saj-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-expert-card` | device settings behind the expert password (unlock, write values, lock) |
 | `saj-balance-card` | daily balances, night need, surplus, day type, learning progress, battery shadow balance |
 | `saj-battery-card` | battery health, SOH, temperature, cycles |
 | `saj-clock-card` | inverter clock and offset |
@@ -463,6 +467,7 @@ Every card finds its sensor itself and follows the language of your profile. The
 ## 8. Safety and running alongside other systems
 
 - **Battery never into the grid:** the integration contains no settings for discharging into the grid (see 4.9). The shadow balance keeps checking that the battery does not feed the grid.
+- **Expert password:** device settings are writable only after entering the password, grid operator rules (§ 14a EnWG, § 9 EEG) only with confirmation (see 5.3). The password is never stored in plain text, and there is no way around it – not for administrators or automations either.
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
 - **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
 - **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
@@ -837,6 +842,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `actual` | % | actual on-grid discharge limit 0x3644, read from the inverter | Backup reserve written / differs |
 | `avg_price` | ct/kWh | average price of the planned grid charge | Grid charging started / adjusted / ended |
 | `below` | % | next lower step tried (5 % grid) | Automatic target state of charge changed |
+| `by_user` | – | true = changed by a person (confirmed), false = by an automation or the integration | Grid operator setting changed |
 | `capacity_kwh` | kWh | usable battery capacity used in the calculation | Automatic target state of charge changed |
 | `case` | – | case of the reason: soc = state of charge (or discharge floor + 5 %) already at the maximum, covered = need covered, partial = only partly covered, max = only the maximum covers, cost = cost criterion | Automatic target state of charge changed |
 | `caution` | 0.4–1.0 | learned caution (1.0 = as set) | Automatic target state of charge changed |
@@ -868,7 +874,10 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
 | `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
 | `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released |
+| `register` | – | address of the changed register (hexadecimal) | Grid operator setting changed |
 | `release_at` | date and time | planned release of full charge power | Solar shift planned / none today; Charging slowed / brake adjusted |
+| `result` | – | result of unlocking: ok, wrong = wrong password, blocked = too many failed attempts, no_password = no password set | Expert mode unlocked / unlock failed / locked |
+| `rule` | – | grid operator rule: 14a = § 14a EnWG (dimming the grid draw), eeg9 = § 9 EEG or grid connection agreement (feed-in limit) | Grid operator setting changed |
 | `run_ms` | ms | computing time of the search for the target | Automatic target state of charge changed |
 | `saved_pct` | % | original charge power limit 0x364D, restored after the brake | Charging slowed / brake adjusted |
 | `shift` | yes/no | shift today (true) or not (false) | Solar shift planned / none today |
@@ -884,6 +893,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `target_soc` | % | target state of charge in use (automatic or set) | Grid charging started / adjusted / ended |
 | `threshold` | ct/kWh | price threshold “worthwhile up to” or price limit | Grid charging started / adjusted / ended |
 | `to` | % · 0.4–1.0 | value after (as frm) | Automatic target state of charge changed; Grid charging caution adjusted |
+| `value` | – | value written, in the unit of the entity | Grid operator setting changed |
 | `why` | – | reason of the change: mis = mis-charge, short = battery empty | Grid charging caution adjusted |
 | `window` | – | kind of window: price, reserve (fill the reserve), hold | Grid charging started / adjusted / ended |
 <!-- log-variables:end -->

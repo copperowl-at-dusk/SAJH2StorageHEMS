@@ -322,7 +322,7 @@ De opties openen als menu met drie delen; elk deel wordt apart opgeslagen.
 | Nominaal PV-vermogen | basis van de terugleveringsgrens van de zonneverschuiving en startwaarde van de zonneprognose | 8 kW |
 | Alle registers lezen | uitgebreide registertabel, gespreid en veilig voor KiwiGrid | aan |
 | **Schrijven toestaan** | bedrijfsregisters mogen worden geschreven; zonder dat wordt alles alleen gepland | **uit** |
-| Expertmodus | ook expertregisters beschrijfbaar | uit |
+| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) | uit |
 | **Schrijven alleen door beheerders** | gebruikers zonder beheerdersrechten zien alles maar kunnen niets wijzigen dat naar de omvormer schrijft; automatiseringen worden niet beperkt | **aan** |
 | Tibber-woning | bijnaam van de woning (leeg = eerste) | – |
 | Sensor zonneprognose | terugval voor de PV-som over 24 u als er geen reeks is | – |
@@ -400,7 +400,8 @@ Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonne
 ### 5.3 Registers en beveiligingsregels
 
 - **op** – bedrijfsregisters (vensters, grenzen, app-modus): beschrijfbaar met *Schrijven toestaan*.
-- **expert** – alleen in de expertmodus.
+- **expert** – apparaatinstellingen: alleen in de expertmodus en pas na invoer van het expertwachtwoord; de ontgrendeling duurt 15 min, een herstart vergrendelt weer; na 5 foute pogingen 15 min pauze. Automatiseringen kunnen de expertmodus niet ontgrendelen.
+- **Regels van de netbeheerder** (op, met bevestiging): max. netafname 0x364F (dimmen volgens § 14a EnWG), max. teruglevering 0x3650 en terugleverbegrenzing 0x365A–0x365C (§ 9 EEG of aansluitovereenkomst). Ze blijven instelbaar, maar de waarde moet overeenkomen met de afspraak met de netbeheerder. Wijzigt een persoon de waarde, dan verschijnt eerst een waarschuwing; geschreven wordt pas als dezelfde waarde binnen 2 min opnieuw wordt ingesteld. Elke wijziging staat in het logboek en in een melding.
 - **locked** – nooit geschreven (communicatie, beveiliging, netcode, firmware).
 - Beveiligingsregels: laadgrens 0x3646 > ontlaadgrens net 0x3644 + 5 en 0x3644 > grens eilandbedrijf 0x3645 + 5.
 - Elke schrijfactie wordt op bereik gecontroleerd, gebruikt lezen-wijzigen-schrijven voor gedeelde registers en wordt teruggelezen.
@@ -441,6 +442,8 @@ Eén waarde is één kwartier met daglicht; in de winter komen er per dag ongeve
 
 **Dashboard "Wanddisplay"** (`/saj-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
 
+**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders).
+
 **Leesbaarheid.** Alle kaarten gebruiken een lettergrootteschaal naar de tekststijlen van Apple: lopende tekst 16 px, bijtekst 15 px, assen, legenda's en opmerkingen 13 px (niets kleiner), titels 20 px, kerngetallen 22 px. Labels in grafieken hebben een rand in de kleur van de kaart, zodat geen lijn door tekst loopt. Het huisbeeld gebruikt bijna de hele breedte en heeft grotere letters.
 
 Wijzig je het dashboard zelf (kaarten verplaatsen, tabbladen toevoegen), dan blijft het zo, ook na updates. Zolang je niets wijzigt, brengt een update de nieuwe indeling. De actie **Dashboard opnieuw opbouwen** (`ampere_modbus.rebuild_dashboard`, alleen beheerders) zet het bewust terug naar de indeling van de geïnstalleerde versie. Het staat niet in de lijst onder Instellingen → Dashboards, omdat de integratie het beheert. Heb je het dashboard eerder met de hand geplakt, verwijder dan het oude of schakel de optie uit.
@@ -453,6 +456,7 @@ Wijzig je het dashboard zelf (kaarten verplaatsen, tabbladen toevoegen), dan bli
 | `saj-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
 | `saj-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
 | `saj-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-expert-card` | apparaatinstellingen achter het expertwachtwoord (ontgrendelen, waarden schrijven, vergrendelen) |
 | `saj-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang, schaduwbalans van de batterij |
 | `saj-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
 | `saj-clock-card` | klok van de omvormer en afwijking |
@@ -464,6 +468,7 @@ Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, D
 ## 8. Veiligheid en samenwerking met andere systemen
 
 - **Batterij nooit naar het net:** de integratie bevat geen instellingen voor ontladen naar het net (zie 4.9). De schaduwbalans controleert doorlopend dat de batterij niet teruglevert.
+- **Expertwachtwoord:** apparaatinstellingen zijn alleen na invoer van het wachtwoord beschrijfbaar, regels van de netbeheerder (§ 14a EnWG, § 9 EEG) alleen met bevestiging (zie 5.3). Het wachtwoord wordt nooit als platte tekst opgeslagen en er is geen weg omheen – ook niet voor beheerders of automatiseringen.
 - **Schrijven staat standaard uit.** Schakel het KiwiGrid/EKD-HEMS uit voordat je een sturing inschakelt, anders overschrijven beide systemen elkaar.
 - **Alleen beheerders schrijven** (optie, standaard aan): registers, laden uit het net, zonneverschuiving, reserve en `set_forecast` weigeren wijzigingen door gebruikers zonder beheerdersrechten; automatiseringen en scripts zonder gebruiker blijven toegestaan. Elke schrijfactie noemt de gebruiker in het log.
 - **Geen schrijfstormen**: na een fout wachten laden uit het net, zonneverschuiving en reserve 5 min, daarna telkens twee keer zo lang tot 2 u; een geschonden laadniveauregel wordt pas na een wijziging opnieuw geprobeerd. Daarbovenop geldt een schrijfbudget van hoogstens 20 schrijfacties per register per uur en 150 per dag. Herstellen (laadvenster uit, oorspronkelijke modus en laadvermogen) wordt nooit door het budget geblokkeerd.
@@ -545,6 +550,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `actual` | % | werkelijke ontlaadgrens net 0x3644, uitgelezen uit de omvormer | Back-upreserve geschreven / wijkt af |
 | `avg_price` | ct/kWh | gemiddelde prijs van de geplande netlading | Laden uit het net gestart / aangepast / beëindigd |
 | `below` | % | volgende lagere geteste stap (raster van 5 %) | Automatisch doel-laadniveau gewijzigd |
+| `by_user` | – | true = door een persoon gewijzigd (bevestigd), false = door een automatisering of de integratie | Instelling van de netbeheerder gewijzigd |
 | `capacity_kwh` | kWh | bruikbare batterijcapaciteit in de berekening | Automatisch doel-laadniveau gewijzigd |
 | `case` | – | soort reden: soc = laadniveau (of ontlaadgrens + 5 %) al op het maximum, covered = behoefte gedekt, partial = slechts deels gedekt, max = alleen het maximum dekt, cost = kostencriterium | Automatisch doel-laadniveau gewijzigd |
 | `caution` | 0,4–1,0 | geleerde voorzichtigheid (1,0 = zoals ingesteld) | Automatisch doel-laadniveau gewijzigd |
@@ -576,7 +582,10 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
 | `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
 | `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven |
+| `register` | – | adres van het gewijzigde register (hexadecimaal) | Instelling van de netbeheerder gewijzigd |
 | `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
+| `result` | – | resultaat van het ontgrendelen: ok, wrong = verkeerd wachtwoord, blocked = te veel mislukte pogingen, no_password = geen wachtwoord ingesteld | Expertmodus ontgrendeld / ontgrendelen mislukt / vergrendeld |
+| `rule` | – | regel van de netbeheerder: 14a = § 14a EnWG (netafname dimmen), eeg9 = § 9 EEG of aansluitovereenkomst (teruglevering begrenzen) | Instelling van de netbeheerder gewijzigd |
 | `run_ms` | ms | rekentijd van de zoektocht naar het doel | Automatisch doel-laadniveau gewijzigd |
 | `saved_pct` | % | oorspronkelijke grens laadvermogen 0x364D, na de rem hersteld | Laden vertraagd / rem aangepast |
 | `shift` | ja/nee | vandaag verschuiven (true) of niet (false) | Zonneverschuiving gepland / vandaag niet |
@@ -592,6 +601,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `target_soc` | % | gebruikt doel-laadniveau (automatisch of ingesteld) | Laden uit het net gestart / aangepast / beëindigd |
 | `threshold` | ct/kWh | prijsdrempel “loont tot” of prijsgrens | Laden uit het net gestart / aangepast / beëindigd |
 | `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `value` | – | geschreven waarde, in de eenheid van de entiteit | Instelling van de netbeheerder gewijzigd |
 | `why` | – | reden van de wijziging: mis = onnodige netlading, short = batterij leeg | Voorzichtigheid laden uit het net aangepast |
 | `window` | – | soort venster: price = prijs, reserve = reserve vullen, hold = vasthouden | Laden uit het net gestart / aangepast / beëindigd |
 <!-- log-variables:end -->

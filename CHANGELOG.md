@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.3.0 – wall display dashboard
+
+- **New dashboard "Wanddisplay"** (sidebar, `/ampere-wall`) for small wall displays such as the Shelly Wall Display: five pages – Now, Battery, Grid charging, Forecast, Control – each filling exactly one screen, with large figures and large buttons, no scrolling. A bar at the bottom switches between the pages.
+- **New card `custom:ampere-wall-card`** (option `page`). Sizes follow the smaller side of the screen, so the text stays readable on any display. Redraws only when a shown value changes (light on slow displays). Tapping a value opens its details; the Control page switches grid charging, solar shift, backup mode and the automatic reserve.
+- The integration creates and updates the wall dashboard like the PV dashboard; the action `ampere_modbus.rebuild_dashboard` sets both back. Layout also in `dashboards/wanddisplay.yaml`.
+- Tests: solar parser tests no longer depend on the current date.
+
 ## 3.2.4 – clearer source status in the solar card
 
 - **Solcast waits for daylight:** Solcast is only asked in daylight and within its daily quota. Before its first answer (for example right after a setup in the evening) or when today's quota is used up, the card now shows a grey light "waiting for daylight" instead of red "not reachable".

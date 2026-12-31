@@ -94,6 +94,7 @@ EXTRA = {
   "reason_stop": "Home Assistant stopt",
   "reason_time": "vrijgavetijd bereikt",
   "reason_unload": "integratie wordt gestopt",
+  "register_implausible": "{name}: de omvormer meldt {value} – buiten het gedocumenteerde bereik. Dit apparaat gebruikt het register waarschijnlijk niet, daarom wordt het niet geschreven.",
   "register_locked": "{name} is vergrendeld ({note}).",
   "sh_active": "Verschuiving actief: vol laadvermogen vanaf {time}.",
   "sh_brake_failed": "De rem kon niet worden ingesteld: {error}",

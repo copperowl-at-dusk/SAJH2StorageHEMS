@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.9.2. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.3. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -323,7 +323,7 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | PV-Nennleistung | Bezug der Einspeisegrenze der Solarverschiebung und Startwert der Solarprognose | 8 kW |
 | Alle Register lesen | erweiterte Registertabelle, gestaffelt und KiwiGrid-verträglich | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden; ohne dies plant alles nur | **aus** |
-| Expertenmodus | Geräteeinstellungen (Spannungen, MPPT, Blei-Batterie, Inselausgang, Neustart) schreibbar – nur nach Eingabe des Expertenpassworts im Dashboard „Experte“ (15 min); beim Einschalten legst du das Passwort fest (mind. 8 Zeichen, gespeichert wird nur ein Hash) Das Passwort bleibt beim Ausschalten gespeichert; ändern lässt es sich nur mit dem bisherigen (Option *Expertenpasswort ändern*). Vergessen: Integration entfernen und neu einrichten. | aus |
+| Expertenmodus | Geräteeinstellungen (Batterie aus dem Ruhezustand wecken, Neustart, Fehlerhistorie löschen) schreibbar – nur nach Eingabe des Expertenpassworts im Dashboard „Experte“ (15 min); beim Einschalten legst du das Passwort fest (mind. 8 Zeichen, gespeichert wird nur ein Hash) Das Passwort bleibt beim Ausschalten gespeichert; ändern lässt es sich nur mit dem bisherigen (Option *Expertenpasswort ändern*). Vergessen: Integration entfernen und neu einrichten. | aus |
 | **Schreiben nur durch Administratoren** | Nutzer ohne Admin-Rechte können alles sehen, aber nichts ändern, was in den Wechselrichter schreibt; Automationen sind nicht betroffen | **an** |
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
@@ -404,6 +404,10 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 
 - **op** – Betriebsregister (Fenster, Grenzen, Betriebsart): schreibbar mit *Schreiben erlauben*.
 - **expert** – Geräteeinstellungen: nur im Expertenmodus und erst nach Eingabe des Expertenpassworts; die Freigabe gilt 15 min, ein Neustart sperrt wieder; nach 5 falschen Versuchen 15 min Pause. Automationen können den Expertenmodus nicht entsperren.
+- **Plausibilität:** Meldet der Wechselrichter für eine Experteneinstellung einen Wert außerhalb des dokumentierten Bereichs, nutzt dieses Gerät das Register vermutlich nicht; es wird dann nicht geschrieben.
+- **Nur lesen – Batteriegrenzen:** Lade- und Entladeschlussspannung, Unterspannungswarnung, Überspannungsschutz, Lade- und Entladestromgrenze, Kapazität sowie Erhaltungs- und Ausgleichsladespannung (0x3652–0x3659, 0x3664/0x3665). Das SAJ-Protokoll führt sie für Blei-Säure, die SAJ-App nutzt sie aber auch für Hochvolt-Lithiumbatterien. Sie gehören dem BMS und dem Installateur und werden nur angezeigt; ändern nur über die SAJ-App.
+- **Nur lesen – Inselbetrieb:** 0x3668–0x366A werden als Rohwerte angezeigt. Die Bedeutung von 0/1 beschreibt das Protokoll nicht; manche Geräte melden 0 V und 0 Hz, obwohl Notstrom (UPS) in der App eingeschaltet ist. Notstrom wird in der SAJ-App geschaltet.
+- **Nicht enthalten – PV/MPPT:** PV-Start- und Abschaltspannung, MPPT-Spannungsbereich und Suchintervall (0x3678–0x367C) gehören zur Auslegung der PV-Strings und zum Installateur und sind nicht Teil der Integration.
 - **Vorgaben des Netzbetreibers** (op, mit Bestätigung): max. Netzbezug 0x364F (Dimmen nach § 14a EnWG), max. Einspeisung 0x3650 und Einspeisebegrenzung 0x365A–0x365C (§ 9 EEG bzw. Netzanschlussvertrag). Sie bleiben einstellbar, der Wert muss aber der Vereinbarung mit dem Netzbetreiber entsprechen. Ändert eine Person den Wert, erscheint zuerst eine Warnung; geschrieben wird erst, wenn derselbe Wert innerhalb von 2 min noch einmal gesetzt wird. Jede Änderung steht im Protokoll und als Benachrichtigung.
 - **locked** – werden nie geschrieben (Kommunikation, Schutz, Netzanschlussregeln, Firmware).
 - Schutzregeln: Ladegrenze 0x3646 > Entladegrenze netzparallel 0x3644 + 5 und 0x3644 > Inselgrenze 0x3645 + 5.

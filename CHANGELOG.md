@@ -10,6 +10,7 @@ All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-rel
 - **Expert password asked only when needed:** the options no longer ask for it on every save. It is set once when expert mode is switched on for the first time, stays stored when expert mode is switched off (so switching off and on cannot be used to set a new one), and can be changed only with the current password (option "Change expert password"; wrong attempts count towards the 15-minute pause). Forgotten: remove the integration and set it up again.
 - **Options saved again with expert mode on:** before, every save went through the password step, so closing it lost all changes (for example the inverter nominal power stayed at 6 kW).
 - **All power options in kW:** base load, flexible load, max. storage charge power and clipping reserve are entered in kW (stored as before; existing values are converted).
+- **Expert dashboard shows the settings:** the expert entities started disabled, so the card found none and only showed the hint. They are now enabled automatically while expert mode is on and hidden again when it is off (entities a user disabled stay disabled); the card's hint explains the steps.
 - **Notice for the expert dashboard:** when it is created, a notification links to `/saj-expert`.
 - User guide (DE/EN/ZH/NL) 4.9 and 5.1 updated.
 

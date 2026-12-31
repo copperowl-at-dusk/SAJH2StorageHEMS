@@ -9,6 +9,8 @@ registered as dashboard resources.
 
 from __future__ import annotations
 
+import re
+
 import logging
 from pathlib import Path
 from typing import Any
@@ -302,6 +304,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # solar shifting is optional
         _LOGGER.warning("Solar charge shifting could not be set up.", exc_info=True)
 
+    # Expert settings are shown only with expert mode (they start disabled; enable or hide them now).
+    try:
+        _sync_expert_entities(hass, entry, bool(entry.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE)))
+    except Exception:  # noqa: BLE001 - visibility only
+        _LOGGER.debug("Expert entities could not be synced", exc_info=True)
+
     # Entities last, so they find all controllers in hass.data.
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -338,6 +346,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.async_create_task(async_sync_dashboard(hass))
 
     return True
+
+
+def _expert_unique_ids(entry_id: str) -> list[str]:
+    """Unique-id prefixes of the control entities of expert registers."""
+    from .registers import CONTROL_BY_KEY
+
+    keys = [k for k, r in CONTROL_BY_KEY.items() if r.tier == "expert" and r.writable]
+    keys.append("cmd_clear_faults_1")          # "Clear fault history" button (expert only)
+    return [f"{DOMAIN}_{entry_id}_{pk}_{k}" for k in keys for pk in ("number", "select", "time", "button", "switch")]
+
+
+def _sync_expert_entities(hass: HomeAssistant, entry: ConfigEntry, expert_on: bool) -> None:
+    """Enable the expert entities with expert mode, hide them again without it.
+
+    Only entries the integration disabled are touched; an entity the user disabled stays disabled.
+    """
+    from homeassistant.helpers import entity_registry as er
+
+    reg = er.async_get(hass)
+    prefixes = _expert_unique_ids(entry.entry_id)
+    for ent in er.async_entries_for_config_entry(reg, entry.entry_id):
+        uid = ent.unique_id or ""
+        if not any(uid == p or re.fullmatch(re.escape(p) + r"_-?\d+", uid) for p in prefixes):
+            continue
+        if expert_on and ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            reg.async_update_entity(ent.entity_id, disabled_by=None)
+        elif not expert_on and ent.disabled_by is None:
+            reg.async_update_entity(ent.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
 
 
 async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:

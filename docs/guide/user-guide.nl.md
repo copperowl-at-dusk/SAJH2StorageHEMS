@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.1. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.2. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)

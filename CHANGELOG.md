@@ -2,6 +2,10 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.2 – expert settings visible
+
+- **Expert dashboard shows the settings:** the expert entities started disabled, so the card found none and only showed the hint. They are now enabled automatically while expert mode is on and hidden again when it is off (entities a user disabled stay disabled); the card's hint explains the steps.
+
 ## 3.9.1 – shadow balance right away
 
 - **History replayed once:** on the first start the shadow balance is rebuilt from the history Home Assistant has recorded for the integration's signed battery and grid power (default 10 days, at poll resolution); held values are bridged, unavailable times are skipped. Without history it counts from the update on.

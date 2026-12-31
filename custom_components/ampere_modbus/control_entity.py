@@ -125,7 +125,9 @@ class ControlEntity(CoordinatorEntity):
         self._attr_unique_id = f"{DOMAIN}_{entry_id}_{self._platform_key}_{reg.key}"
         # Settings section; only operation registers are enabled by default.
         self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_entity_registry_enabled_default = reg.enabled and reg.tier == "op"
+        # Expert registers only with expert mode (switched on/off later by _sync_expert_entities).
+        self._attr_entity_registry_enabled_default = (reg.enabled and reg.tier == "op") or (
+            reg.tier == "expert" and bool(getattr(hub, "expert_enabled", False)))
         self._attr_icon = "mdi:tune-variant" if reg.tier == "op" else "mdi:wrench-cog"
 
     @property

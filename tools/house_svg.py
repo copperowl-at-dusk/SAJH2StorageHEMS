@@ -155,10 +155,14 @@ def house_svg(lang: str) -> str:
         add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="#cfe3f5" stroke="#6d6458" stroke-width="2.5"/>'
             f'<line x1="{x + w / 2}" y1="{y}" x2="{x + w / 2}" y2="{y + h}" stroke="#6d6458" stroke-width="2"/>'
             f'<line x1="{x}" y1="{y + h / 2}" x2="{x + w}" y2="{y + h / 2}" stroke="#6d6458" stroke-width="2"/>')
-    window(330, 350, 80, 66); window(520, 350, 80, 66)
-    window(310, 505, 80, 66)
-    add(f'<rect x="500" y="515" width="62" height="117" rx="4" fill="#9a6b43" stroke="#6d6458" stroke-width="2.5"/><circle cx="550" cy="578" r="3.5" fill="#f0d9a0"/>')
-    for t_, y in ((T["dg"], DG_T + 26), (T["eg"], EG_T + 26), (T["kg"], KG_T + 26)):
+    # Attic floor: three windows evenly between the PV line (x 290) and the router (x 760).
+    for wx in (340, 475, 610):
+        window(wx, 350, 80, 66)
+    # Ground floor: window, door, window (left of the house load).
+    window(325, 505, 80, 66)
+    add(f'<rect x="455" y="515" width="62" height="117" rx="4" fill="#9a6b43" stroke="#6d6458" stroke-width="2.5"/><circle cx="505" cy="578" r="3.5" fill="#f0d9a0"/>')
+    window(570, 505, 80, 66)
+    for t_, y in ((T["dg"], DG_T + 26), (T["eg"], EG_T + 26), (T["kg"], KG_T + 20)):
         add(f'<text x="{X0 + 14}" y="{y + 2}" font-size="18" font-weight="600" fill="#6d6458">{esc(t_)}</text>')
     for x in (X0 + 40, X1 - 160):   # basement light shafts
         add(f'<rect x="{x}" y="{KG_T + 6}" width="120" height="0" />')
@@ -200,7 +204,7 @@ def house_svg(lang: str) -> str:
         add(f'<circle cx="{x + w / 2}" cy="{y + 24}" r="12" fill="#fff3b0" stroke="#d08b00" stroke-width="1.6"/>'
             f'<rect x="{x + w / 2 - 6}" y="{y + 36}" width="12" height="8" fill="#9aa0a6"/>')
 
-    INV = (185, 668, 190, 182); BAT = (405, 668, 170, 182); MTR = (600, 668, 160, 182); PI = (785, 668, 160, 140)
+    INV = (185, 676, 190, 176); BAT = (405, 676, 170, 176); MTR = (600, 676, 160, 176); PI = (785, 676, 160, 136)
     RTR = (760, 325, 160, 100); LOAD = (690, 478, 180, 150)
     device(*INV, T["inv"], "#eaf6ee", "#1b7f3a", inv_icon)
     device(*BAT, T["bat"], "#eaf6ee", "#1b7f3a", bat_icon)
@@ -225,12 +229,12 @@ def house_svg(lang: str) -> str:
     path([(735, MTR[1]), (735, LOAD[1] + LOAD[3])], EL, 5, pid="ln-load")                    # meter → house load
     path([(MTR[0] + MTR[2], 830), (px, 830), (px, GROUND)], EL, 5, pid="ln-grid")          # meter → grid (below the Raspberry Pi)
     # Data (information): inverter ↔ router (Modbus TCP), Raspberry Pi ↔ router (LAN), router ↔ Internet
-    path([(345, inv_y), (345, 652), (880, 652), (880, RTR[1] + RTR[3])], INFO, 3, "9 6", hops=(735,), pid="ln-modbus")
+    path([(345, inv_y), (345, 656), (880, 656), (880, RTR[1] + RTR[3])], INFO, 3, "9 6", hops=(735,), pid="ln-modbus")
     path([(908, PI[1]), (908, RTR[1] + RTR[3])], INFO, 3, "9 6", pid="ln-pi")
     path([(RTR[0] + RTR[2], 375), (965, 375), (965, cy + 62)], INFO, 3, "9 6", pid="ln-net")
     # Line labels
     tag(290, 445, T["dc"], EL); tag(390, 712, T["dc"], EL); tag(470, 860, T["ac"], EL); tag(735, 648, T["ac"], EL); tag(1030, 830, T["ac"], EL)
-    tag(560, 652, T["modbus"], INFO); tag(908, 560, T["lan"], INFO); tag(965, 300, T["lan"], INFO)
+    tag(560, 656, T["modbus"], INFO); tag(908, 560, T["lan"], INFO); tag(965, 300, T["lan"], INFO)
 
     # Legend
     ly = H - 8

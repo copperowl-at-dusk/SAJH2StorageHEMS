@@ -86,12 +86,12 @@ const hcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
 // Places of the live values and of the tap areas in picture coordinates (viewBox 1200 × 900).
 const HC_SPOTS = {
   pv: { x: 790, y: 118, box: [232, 140, 646, 160], key: "pv" },
-  inv: { x: 280, y: 758, box: [185, 668, 190, 182], key: "plan" },
-  bat: { x: 490, y: 758, box: [405, 668, 170, 182], key: "soc" },
-  meter: { x: 680, y: 758, box: [600, 668, 160, 182], key: "grid" },
+  inv: { x: 280, y: 762, box: [185, 676, 190, 176], key: "plan" },
+  bat: { x: 490, y: 762, box: [405, 676, 170, 176], key: "soc" },
+  meter: { x: 680, y: 762, box: [600, 676, 160, 176], key: "grid" },
   load: { x: 780, y: 560, box: [690, 478, 180, 150], key: "house" },
   grid: { x: 1085, y: 372, box: [1040, 400, 120, 240], key: "grid" },
-  ha: { box: [785, 668, 160, 140], key: "activity" },          // tap only: opens the activity log
+  ha: { box: [785, 676, 160, 136], key: "activity" },          // tap only: opens the activity log
   net: { x: 1065, y: 244, box: [930, 60, 270, 200], key: "plan" },
 };
 
@@ -456,22 +456,23 @@ class AmpereHouseCard extends HTMLElement {
   /** CSS of the card (theme variables, accessibility layer, flow animation). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
       :host { display: block; }
       ha-card { overflow: hidden; }
       .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px;
         background: ${HC_ACCENT}; color: #fff; }
       .tgrp { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .title { font-size: 1.1em; font-weight: 600; }
+      .title { font-size: 20px; font-weight: 600; }
       .help { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
         border: 1.5px solid currentColor; color: inherit; text-decoration: none; font-weight: 700; min-width: 28px; }
       .help:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-      .pill { font-size: .85em; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.92); }
+      .pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.92); }
       .pill.on { color: #1b7f3a; } .pill.off { color: #b3261e; }
       .stage { position: relative; width: 100%; aspect-ratio: 4 / 3; }
       .pic, .over { position: absolute; inset: 0; width: 100%; height: 100%; }
       .pic svg { width: 100%; height: 100%; display: block; }
       .pic .ttl { display: none; }   /* the card header already shows the title */
-      .plan { padding: 10px 16px 14px; color: var(--primary-text-color); line-height: 1.4; font-size: .95em; }
+      .plan { padding: 10px 16px 14px; color: var(--primary-text-color); line-height: 1.4; font-size: 15px; }
       .err { padding: 12px 16px; color: var(--error-color, #db4437); }
       .hit { fill: transparent; cursor: pointer; }
       .hit:focus-visible { outline: none; stroke: ${HC_ACCENT}; stroke-width: 4; }

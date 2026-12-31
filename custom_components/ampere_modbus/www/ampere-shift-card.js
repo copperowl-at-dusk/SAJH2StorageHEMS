@@ -367,6 +367,7 @@ class AmpereShiftCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
@@ -377,15 +378,15 @@ class AmpereShiftCard extends HTMLElement {
       .learn { padding: 8px 18px 12px; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: .92em; }
+      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
       .lbar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; margin: 3px 0 2px; }
       .lbar i { display: block; height: 100%; background: ${SH_ACCENT}; border-radius: 3px; }
-      .lrow small { color: var(--secondary-text-color); font-size: .82em; }
+      .lrow small { color: var(--secondary-text-color); font-size: 13px; }
       ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; color: var(--secondary-text-color); }
       .head { background: ${SH_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
       .htop { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-      .title { font-size: 1.2em; font-weight: 600; }
+      .title { font-size: 20px; font-weight: 600; }
       .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
       .hmsg { margin-top: 6px; line-height: 1.35; opacity: .95; }
       .segs { display: flex; gap: 6px; padding: 12px 18px 4px; max-width: 360px; }
@@ -395,8 +396,8 @@ class AmpereShiftCard extends HTMLElement {
       .layout { display: block; } .col { min-width: 0; padding: 8px 18px; }
       .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
       .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
-      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
-      .kpi b { font-size: 1.2em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: 13px; }
+      .kpi b { font-size: 22px; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
       .tl { margin-top: 10px; } .tl svg { width: 100%; height: auto; display: block; }
       .track { fill: var(--secondary-background-color, rgba(127,127,127,.12)); }
       .pvw { fill: ${SH_SUN}; opacity: .35; } .brk { fill: ${SH_ACCENT}; }
@@ -404,13 +405,13 @@ class AmpereShiftCard extends HTMLElement {
       .act { stroke: var(--success-color, #43a047); stroke-width: 2.5; }
       .lat { stroke: var(--error-color, #db4437); stroke-width: 1.2; opacity: .8; }
       .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .6; }
-      .tick { fill: var(--secondary-text-color); font-size: 10px; }
-      .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .8em; color: var(--secondary-text-color); margin-top: 2px; }
+      .tick { fill: var(--secondary-text-color); font-size: 13px; }
+      .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--secondary-text-color); margin-top: 2px; }
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
       .ln { display: inline-block; width: 12px; height: 0; border-top: 2px solid var(--primary-text-color); margin-right: 5px; vertical-align: 3px; }
       .ln.dash { border-top-style: dashed; } .ln.act { border-color: var(--success-color, #43a047); } .ln.lat { border-color: var(--error-color, #db4437); }
-      .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
-      .srow { padding: 6px 0; } .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
+      .hint { color: var(--secondary-text-color); font-size: 15px; line-height: 1.35; margin-bottom: 6px; }
+      .srow { padding: 6px 0; } .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; }
       input[type="range"] { width: 100%; accent-color: ${SH_ACCENT}; margin: 6px 0 0; }
       .ctrl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px;
               border-radius: 10px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); cursor: pointer; }
@@ -418,10 +419,10 @@ class AmpereShiftCard extends HTMLElement {
       .toggle { appearance: none; width: 40px; height: 22px; border-radius: 11px; background: var(--disabled-text-color, #bbb); position: relative; flex: 0 0 auto; }
       .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .2s; }
       .toggle:checked { background: ${SH_ACCENT}; } .toggle:checked::after { left: 21px; }
-      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: .9em; }
+      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: 15px; }
       .hist { padding: 6px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .htitle { font-weight: 600; margin: 6px 0; }
-      table { width: 100%; border-collapse: collapse; font-size: .9em; }
+      table { width: 100%; border-collapse: collapse; font-size: 15px; }
       th { text-align: left; color: var(--secondary-text-color); font-weight: 500; padding: 4px 6px 4px 0; }
       td { padding: 4px 6px 4px 0; border-top: 1px solid var(--divider-color, rgba(127,127,127,.15)); }
       @container (min-width: 700px) {
@@ -432,7 +433,7 @@ class AmpereShiftCard extends HTMLElement {
       @container (max-width: 420px) { .why { display: none; } .head, .segs, .col, .hist { padding-left: 14px; padding-right: 14px; } }
       .reset { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
                padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
-      .rinfo, .rq { color: var(--secondary-text-color); font-size: .9em; flex: 1 1 200px; }
+      .rinfo, .rq { color: var(--secondary-text-color); font-size: 15px; flex: 1 1 200px; }
       .rbtns { display: flex; gap: 8px; }
       .rb { min-height: 44px; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; background: transparent;
             color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
@@ -455,8 +456,8 @@ class AmpereShiftCard extends HTMLElement {
         .kpi, .tile { background: var(--amp-tile); }
         .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
         .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
-        .tick, .small { font-size: 11px; fill: var(--amp-label); }
-        .limit-t, .thr-t { font-size: 11px; }
+        .tick, .small { font-size: 13px; fill: var(--amp-label); }
+        .limit-t, .thr-t { font-size: 13px; }
         .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
         .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
         .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
@@ -468,7 +469,7 @@ class AmpereShiftCard extends HTMLElement {
           outline: 2px solid var(--amp-fill); outline-offset: 2px; }
       }
       /* Sizes apply in every browser. */
-      .tick, .small, .limit-t, .thr-t { font-size: 11px; }
+      .tick, .small, .limit-t, .thr-t { font-size: 13px; }
       .seg, .b { min-height: 44px; }
       .ctrl { min-height: 44px; box-sizing: border-box; }
       input[type="range"] { height: 44px; margin: 0; }

@@ -736,6 +736,7 @@ class AmpereOverviewCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
@@ -746,24 +747,24 @@ class AmpereOverviewCard extends HTMLElement {
       ha-card { overflow: hidden; display: block; }
       .head { background: ${OV_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
       .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      .htitle { font-size: 1.25em; font-weight: 600; }
-      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: .85em;
+      .htitle { font-size: 20px; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: 13px;
               padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-      .why { margin-top: 6px; font-size: .92em; line-height: 1.35; opacity: .95; }
+      .why { margin-top: 6px; font-size: 15px; line-height: 1.35; opacity: .95; }
       .why span { font-weight: 600; margin-right: 6px; }
       .why span::after { content: ":"; }
       .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 18px 4px; }
       .kpi, .sum { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
-      .kpi span, .sum span { display: block; color: var(--secondary-text-color); font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .kpi b, .sum b { font-size: 1.2em; } .kpi small, .sum small { color: var(--secondary-text-color); margin-left: 3px; }
-      .sum em { display: block; font-style: normal; font-size: .8em; color: var(--secondary-text-color); }
+      .kpi span, .sum span { display: block; color: var(--secondary-text-color); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .kpi b, .sum b { font-size: 22px; } .kpi small, .sum small { color: var(--secondary-text-color); margin-left: 3px; }
+      .sum em { display: block; font-style: normal; font-size: 13px; color: var(--secondary-text-color); }
       .segs { display: flex; gap: 6px; padding: 8px 18px 0; max-width: 360px; }
       .nav { display: flex; gap: 6px; align-items: center; padding: 8px 18px 0; flex-wrap: wrap; }
       .nb { min-width: 44px; padding: 0 10px; margin-top: 0; }
       .nb:disabled { opacity: .35; cursor: default; }
       .nav-date { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color);
         background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); color-scheme: light dark; }
-      .period { padding: 4px 18px 0; font-size: 12px; color: var(--secondary-text-color); }
+      .period { padding: 4px 18px 0; font-size: 13px; color: var(--secondary-text-color); }
       .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
              color: var(--primary-text-color); padding: 6px; border-radius: 10px; font: inherit; cursor: pointer; }
       .seg.on { background: ${OV_ACCENT}; border-color: ${OV_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
@@ -773,7 +774,7 @@ class AmpereOverviewCard extends HTMLElement {
       .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
       .grid.h { stroke-dasharray: 2 3; }
       .axis { stroke: var(--secondary-text-color); stroke-width: .8; opacity: .7; }
-      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .tick { fill: var(--secondary-text-color); font-size: 13px; }
       .ln { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
       .ln.pv { stroke: ${OV_COLOR.pv}; } .ln.house { stroke: ${OV_COLOR.house}; stroke-width: 1.4; opacity: .8; }
       .ln.battery { stroke: ${OV_COLOR.battery}; stroke-width: 2.2; } .ln.grid { stroke: ${OV_COLOR.grid}; }
@@ -791,10 +792,10 @@ class AmpereOverviewCard extends HTMLElement {
       .hit { fill: transparent; cursor: crosshair; }
       .tip { position: absolute; top: 8px; pointer-events: none; background: var(--card-background-color, #fff);
              color: var(--primary-text-color); border: 1px solid var(--divider-color, rgba(127,127,127,.3));
-             border-radius: 8px; padding: 6px 9px; font-size: .82em; line-height: 1.45; box-shadow: 0 2px 8px rgba(0,0,0,.18);
+             border-radius: 8px; padding: 6px 9px; font-size: 13px; line-height: 1.45; box-shadow: 0 2px 8px rgba(0,0,0,.18);
              max-width: 260px; }
       .tip .tb { margin-top: 3px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); padding-top: 3px; }
-      .legend { display: flex; gap: 6px 14px; font-size: .8em; color: var(--secondary-text-color); margin-top: 4px; flex-wrap: wrap; }
+      .legend { display: flex; gap: 6px 14px; font-size: 13px; color: var(--secondary-text-color); margin-top: 4px; flex-wrap: wrap; }
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
       .sw.pv { background: ${OV_COLOR.pv}; } .sw.house { background: ${OV_COLOR.house}; opacity: .8; }
       .sw.battery { background: ${OV_COLOR.battery}; } .sw.grid { background: ${OV_COLOR.grid}; }
@@ -804,16 +805,16 @@ class AmpereOverviewCard extends HTMLElement {
       .evsec { padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 8px; }
       .rtitle { font-weight: 600; margin-bottom: 4px; }
       ul { list-style: none; margin: 0; padding: 0; }
-      li.day { font-size: .8em; font-weight: 600; color: var(--secondary-text-color); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: .03em; }
+      li.day { font-size: 13px; font-weight: 600; color: var(--secondary-text-color); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: .03em; }
       li.ev { display: grid; grid-template-columns: 46px 14px 1fr; align-items: start; gap: 4px; padding: 6px 0;
               border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.12)); }
-      li.ev time { font-variant-numeric: tabular-nums; color: var(--secondary-text-color); font-size: .9em; padding-top: 1px; }
+      li.ev time { font-variant-numeric: tabular-nums; color: var(--secondary-text-color); font-size: 15px; padding-top: 1px; }
       li.ev .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: ${OV_SRC_COLOR.system}; }
       li.ev.grid .dot { background: ${OV_SRC_COLOR.grid}; } li.ev.shift .dot { background: ${OV_SRC_COLOR.shift}; }
       li.ev.warn .dot { background: var(--error-color, #db4437); }
       li.ev b { display: block; font-weight: 600; }
-      li.ev small { display: block; color: var(--secondary-text-color); font-size: .85em; margin-top: 1px; }
-      li.ev p { margin: 2px 0 0; font-size: .9em; line-height: 1.35; }
+      li.ev small { display: block; color: var(--secondary-text-color); font-size: 13px; margin-top: 1px; }
+      li.ev p { margin: 2px 0 0; font-size: 15px; line-height: 1.35; }
       .b { margin-top: 8px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
            color: var(--primary-text-color); padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; }
       .nodata, .notfound { padding: 12px 0; color: var(--secondary-text-color); }
@@ -842,7 +843,7 @@ class AmpereOverviewCard extends HTMLElement {
         .tick { fill: var(--amp-label); }
       }
       /* Sizes apply in every browser. */
-      .tick { font-size: 11px; }
+      .tick { font-size: 13px; }
       .seg, .b { min-height: 44px; }
       .seg:focus-visible, .b:focus-visible, .nav-date:focus-visible { outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {

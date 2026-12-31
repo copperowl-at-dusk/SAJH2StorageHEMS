@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.0.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.8.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -17,6 +17,7 @@ Stand: Version 3.0.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, w
 10. [Ausblick](#10-ausblick)
 11. [Begriffe](#11-begriffe)
 12. [Anhang A – Feldtests (offene Tests)](#12-anhang-a--feldtests-offene-tests)
+13. [Anhang B – Variablen im Protokoll](#13-anhang-b--variablen-im-protokoll)
 
 ---
 
@@ -66,26 +67,26 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 **Zwischengrößen**
 
-| Größe | Bedeutung | Erzeugt von | genutzt von |
-|---|---|---|---|
-| Metaprognose P10 … P90 | PV-Leistung je 15 min mit Bandbreite | Solarprognose | Prognose-Schnittstelle, Karte |
-| `pv_kw` (P50) | erwartete PV-Leistung | Prognose-Schnittstelle | Netzladen (24-h-Summe) |
-| P25 | vorsichtige PV-Leistung | Solarprognose | vorausschauendes Laden |
-| Verbrauchsprofil je Stunde | mittlerer Hausverbrauch und PV je Tagesstunde | Tagesbilanz | vorausschauendes Laden |
-| Tagestyp | Überschuss · knapp · Defizit · Dunkelflaute | Tagesbilanz | Solarverschiebung |
-| Nachtbedarf | Verbrauch vom PV-Ende bis zum nächsten PV-Beginn | Tagesbilanz | Backup-Reserve |
-| Mehrbedarfsfaktor | wie viel mehr das Haus in Mehrbedarfs-Terminen braucht | Tagesbilanz | vorausschauendes Laden |
-| Frist der Reserve | Zeitpunkt, bis zu dem eine angehobene Reserve erreicht sein soll | Netzladen | Netzladen |
+| Größe | Bedeutung | Erzeugt von | genutzt von | Im Protokoll |
+|---|---|---|---|---|
+| Metaprognose P10 … P90 | PV-Leistung je 15 min mit Bandbreite | Solarprognose | Prognose-Schnittstelle, Karte | – |
+| `pv_kw` (P50) | erwartete PV-Leistung | Prognose-Schnittstelle | Netzladen (24-h-Summe) | [`pv_kwh`](#v-pv_kwh) |
+| P25 | vorsichtige PV-Leistung | Solarprognose | vorausschauendes Laden | – |
+| Verbrauchsprofil je Stunde | mittlerer Hausverbrauch und PV je Tagesstunde | Tagesbilanz | vorausschauendes Laden | – |
+| Tagestyp | Überschuss · knapp · Defizit · Dunkelflaute | Tagesbilanz | Solarverschiebung | [`day_type`](#v-day_type) |
+| Nachtbedarf | Verbrauch vom PV-Ende bis zum nächsten PV-Beginn | Tagesbilanz | Backup-Reserve | – |
+| Mehrbedarfsfaktor | wie viel mehr das Haus in Mehrbedarfs-Terminen braucht | Tagesbilanz | vorausschauendes Laden | – |
+| Frist der Reserve | Zeitpunkt, bis zu dem eine angehobene Reserve erreicht sein soll | Netzladen | Netzladen | – |
 
 **Ausgangsgrößen**
 
-| Ausgang | Register | Wer schreibt | Bedingung |
-|---|---|---|---|
-| Ladefenster 7 (Start, Ende, Wochentag, Leistung), Maske, Betriebsart, Betrieb außerhalb der Fenster | 0x3604, 0x3647, 0x365F und Fenster 7 | Netzladen (auch Reserve füllen; Halten mit 1 % Leistung) | *Schreiben erlauben* + Schalter *Netzladen Steuerung* |
-| Ladeleistungsgrenze Batterie | 0x364D | Solarverschiebung | *Schreiben erlauben* + Schalter *Solarverschiebung Steuerung* |
-| Entladegrenze netzparallel | 0x3644 | Backup-Reserve (manuell) | *Schreiben erlauben* + *Backup-Reserve automatisch* aus |
-| Uhrzeit | Zeitregister | Knopf *Uhrzeit synchronisieren* | *Schreiben erlauben* |
-| Sensoren, Karten, Aktivitätsprotokoll | – | alle | immer |
+| Ausgang | Register | Wer schreibt | Bedingung | Im Protokoll |
+|---|---|---|---|---|
+| Ladefenster 7 (Start, Ende, Wochentag, Leistung), Maske, Betriebsart, Betrieb außerhalb der Fenster | 0x3604, 0x3647, 0x365F und Fenster 7 | Netzladen (auch Reserve füllen; Halten mit 1 % Leistung) | *Schreiben erlauben* + Schalter *Netzladen Steuerung* | [`start`](#v-start), [`end`](#v-end), [`pct`](#v-pct), [`window`](#v-window) |
+| Ladeleistungsgrenze Batterie | 0x364D | Solarverschiebung | *Schreiben erlauben* + Schalter *Solarverschiebung Steuerung* | [`pct`](#v-pct), [`saved_pct`](#v-saved_pct) |
+| Entladegrenze netzparallel | 0x3644 | Backup-Reserve (manuell) | *Schreiben erlauben* + *Backup-Reserve automatisch* aus | [`target`](#v-target), [`actual`](#v-actual) |
+| Uhrzeit | Zeitregister | Knopf *Uhrzeit synchronisieren* | *Schreiben erlauben* | – |
+| Sensoren, Karten, Aktivitätsprotokoll | – | alle | immer | – |
 
 ---
 
@@ -251,7 +252,7 @@ Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https:/
 
 ### 4.6 Aktivitätsprotokoll und Übersicht
 
-Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen. Mit ◀ und ▶ oder dem Datumsfeld lassen sich frühere Zeiträume ansehen; ältere Tage ohne Detailwerte erscheinen als Stundenwerte aus der Langzeitstatistik. Dasselbe gilt für den SOH-/Temperaturverlauf der Batteriekarte und den Reserve-/Dunkelflaute-Verlauf der Netzladekarte. In der Solarkarte geht das tageweise für die letzten 30 Tage, mit Messung gegen die damalige Prognose. Seit 3.5.0 hat das Protokoll einen **eigenen Tab** („Protokoll“, ganz rechts) mit drei **Detailstufen**: Stufe 1 *Ergebnisse* (was passiert ist, mit den wichtigsten Zahlen), Stufe 2 *Begründung* (dazu der Grund in Worten), Stufe 3 *Zustandsdaten* (dazu alle Variablen und Zwischenergebnisse, die zur Entscheidung geführt haben, als `Name = Wert`). Der Browser merkt sich die gewählte Stufe. So bleibt jede Regel nachvollziehbar.
+Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen. Mit ◀ und ▶ oder dem Datumsfeld lassen sich frühere Zeiträume ansehen; ältere Tage ohne Detailwerte erscheinen als Stundenwerte aus der Langzeitstatistik. Dasselbe gilt für den SOH-/Temperaturverlauf der Batteriekarte und den Reserve-/Dunkelflaute-Verlauf der Netzladekarte. In der Solarkarte geht das tageweise für die letzten 30 Tage, mit Messung gegen die damalige Prognose. Seit 3.5.0 hat das Protokoll einen **eigenen Tab** („Protokoll“, ganz rechts) mit drei **Detailstufen**: Stufe 1 *Ergebnisse* (was passiert ist, mit den wichtigsten Zahlen), Stufe 2 *Begründung* (dazu der Grund in Worten), Stufe 3 *Zustandsdaten* (dazu alle Variablen und Zwischenergebnisse, die zur Entscheidung geführt haben, als `Name = Wert`). Jede Variable ist in [Anhang B](#13-anhang-b--variablen-im-protokoll) erklärt; in der Karte führt ein Tipp auf den Namen direkt zur Erklärung. Der Browser merkt sich die gewählte Stufe. So bleibt jede Regel nachvollziehbar.
 
 ### 4.7 Uhrzeit und Batteriezustand
 
@@ -322,49 +323,49 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 
 **Netzladen**
 
-| Entität | Wirkung | Bereich, Standard |
-|---|---|---|
-| Netzladen Modus | Aus · Preisgrenze · Automatisch | Aus |
-| Netzladen Steuerung | schreibt den Plan in Ladefenster 7 | aus |
-| Netzladen vorausschauend | Ladezustand vorausrechnen statt Lücke zum Ziel füllen | aus |
-| Netzladen Preisgrenze | Schwelle im Modus *Preisgrenze* | −20 … 100 ct/kWh, 22 |
-| Netzladen Ziel-Ladezustand | Obergrenze der Netzladung | 10 … 100 %, 80 |
-| Netzladen Ladeleistung | Leistung im Ladefenster | 0,5 … 20 kW, 3 |
-| Netzladen Mindestabstand | Vorteil, den ein Intervall mindestens bringen muss | 0 … 30 ct/kWh, 5 |
-| Netzladen Wirkungsgrad | Verluste beim Laden und Entladen | 60 … 100 %, 90 |
-| Netzladen PV-Anrechnung | Anteil der PV-Prognose, der das Ziel senkt | 0 … 100 %, 50 |
-| Netzladen Preiszuschlag | fester Aufschlag auf jeden Tibber-Preis | −20 … 40 ct/kWh, 0 |
-| Netzladen Verbrauchszuschlag | Sicherheitszuschlag auf den gelernten Verbrauch | 0 … 50 %, 10 |
-| Netzladen Ziel-Ladezustand automatisch | Ziel aus der Prognose; *Ziel-Ladezustand* wird zum Höchstwert (nur vorausschauend) | aus |
-| Netzladen Vorsicht lernen | passt Verbrauchszuschlag und PV-Prognose nach Fehlladung und Engpass an | an |
-| Netzladen Einspeisevergütung | Kostenmaßstab für das automatische Ziel (0 = aus) | 0 … 50 ct/kWh, 0 |
-| Netzladen Reserve füllen | lädt eine angehobene Reserve aus dem Netz, unabhängig vom Preis | an |
-| Netzladen Reserve erreichen in | Zeit ab dem Anheben der Reserve | 1 … 48 h, 12 |
-| Netzladen Höchstpreis Reserve | kein Reserve-Laden über diesem Preis (0 = ohne Grenze) | 0 … 100 ct/kWh, 0 |
-| Netzladen Halten in Billigphasen | hält die Ladung in günstigen Intervallen, wenn es sich lohnt (nur vorausschauend) | an |
+| Entität | Wirkung | Bereich, Standard | Im Protokoll |
+|---|---|---|---|
+| Netzladen Modus | Aus · Preisgrenze · Automatisch | Aus | [`mode`](#v-mode) |
+| Netzladen Steuerung | schreibt den Plan in Ladefenster 7 | aus | – |
+| Netzladen vorausschauend | Ladezustand vorausrechnen statt Lücke zum Ziel füllen | aus | – |
+| Netzladen Preisgrenze | Schwelle im Modus *Preisgrenze* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
+| Netzladen Ziel-Ladezustand | Obergrenze der Netzladung | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
+| Netzladen Ladeleistung | Leistung im Ladefenster | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Netzladen Mindestabstand | Vorteil, den ein Intervall mindestens bringen muss | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
+| Netzladen Wirkungsgrad | Verluste beim Laden und Entladen | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
+| Netzladen PV-Anrechnung | Anteil der PV-Prognose, der das Ziel senkt | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |
+| Netzladen Preiszuschlag | fester Aufschlag auf jeden Tibber-Preis | −20 … 40 ct/kWh, 0 | [`price`](#v-price) |
+| Netzladen Verbrauchszuschlag | Sicherheitszuschlag auf den gelernten Verbrauch | 0 … 50 %, 10 | [`margin_pct`](#v-margin_pct) |
+| Netzladen Ziel-Ladezustand automatisch | Ziel aus der Prognose; *Ziel-Ladezustand* wird zum Höchstwert (nur vorausschauend) | aus | [`frm`](#v-frm), [`to`](#v-to), [`case`](#v-case) |
+| Netzladen Vorsicht lernen | passt Verbrauchszuschlag und PV-Prognose nach Fehlladung und Engpass an | an | [`caution`](#v-caution), [`why`](#v-why), [`mis_kwh`](#v-mis_kwh) |
+| Netzladen Einspeisevergütung | Kostenmaßstab für das automatische Ziel (0 = aus) | 0 … 50 ct/kWh, 0 | [`feedin_ct`](#v-feedin_ct), [`cost_eur`](#v-cost_eur) |
+| Netzladen Reserve füllen | lädt eine angehobene Reserve aus dem Netz, unabhängig vom Preis | an | [`window`](#v-window) |
+| Netzladen Reserve erreichen in | Zeit ab dem Anheben der Reserve | 1 … 48 h, 12 | – |
+| Netzladen Höchstpreis Reserve | kein Reserve-Laden über diesem Preis (0 = ohne Grenze) | 0 … 100 ct/kWh, 0 | – |
+| Netzladen Halten in Billigphasen | hält die Ladung in günstigen Intervallen, wenn es sich lohnt (nur vorausschauend) | an | [`window`](#v-window) |
 
 **Solarverschiebung**
 
-| Entität | Wirkung | Bereich, Standard |
-|---|---|---|
-| Solarverschiebung Modus | Aus · Automatisch | Aus |
-| Solarverschiebung Steuerung | schreibt die Bremse in 0x364D | aus |
-| Solarverschiebung Bremsleistung | Ladeleistung während der Bremse | 0,2 … 6 kW, 1 |
-| Solarverschiebung späteste Freigabe | Uhrzeit, ab der nie mehr gebremst wird | 11 … 16 h, 14 |
-| Solarverschiebung Einspeisegrenze | Freigabe, wenn die Einspeisung diesen Anteil der PV-Nennleistung erreicht | 30 … 100 %, 60 |
-| Solarverschiebung Lernstand zurücksetzen | löscht Versatz und Verlauf | Knopf |
+| Entität | Wirkung | Bereich, Standard | Im Protokoll |
+|---|---|---|---|
+| Solarverschiebung Modus | Aus · Automatisch | Aus | [`shift`](#v-shift), [`day_type`](#v-day_type) |
+| Solarverschiebung Steuerung | schreibt die Bremse in 0x364D | aus | – |
+| Solarverschiebung Bremsleistung | Ladeleistung während der Bremse | 0,2 … 6 kW, 1 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Solarverschiebung späteste Freigabe | Uhrzeit, ab der nie mehr gebremst wird | 11 … 16 h, 14 | [`release_at`](#v-release_at) |
+| Solarverschiebung Einspeisegrenze | Freigabe, wenn die Einspeisung diesen Anteil der PV-Nennleistung erreicht | 30 … 100 %, 60 | [`reason`](#v-reason) |
+| Solarverschiebung Lernstand zurücksetzen | löscht Versatz und Verlauf | Knopf | [`how`](#v-how) |
 
 **Backup-Reserve und Tagesbilanz**
 
-| Entität | Wirkung | Bereich, Standard |
-|---|---|---|
-| Backup-Reserve automatisch | an = berechnete Vorschau, aus = Wert von Hand wird geschrieben | an |
-| Backup-Modus | Betriebsart Backup (0x3647 = 2) ein/aus | aus |
-| Reserve im Backup-Modus | Reserve im Backup-Modus (0x3651) | 10 … 100 % |
-| Backup-Reserve manuell | Entladegrenze netzparallel in % | 5 … 95 % |
-| Dunkelflaute-Schwelle | ab dieser Wahrscheinlichkeit erhöht die Vorschau die Reserve | 0 … 100 %, 50 |
-| Tagesbilanz neu anlernen | alle gelernten Tage verwerfen und neu auswerten | Knopf |
-| Uhrzeit synchronisieren · Uhrzeit abrufen | Uhr des Wechselrichters stellen bzw. lesen | Knöpfe |
+| Entität | Wirkung | Bereich, Standard | Im Protokoll |
+|---|---|---|---|
+| Backup-Reserve automatisch | an = berechnete Vorschau, aus = Wert von Hand wird geschrieben | an | – |
+| Backup-Modus | Betriebsart Backup (0x3647 = 2) ein/aus | aus | [`mode`](#v-mode) |
+| Reserve im Backup-Modus | Reserve im Backup-Modus (0x3651) | 10 … 100 % | [`soc`](#v-soc) |
+| Backup-Reserve manuell | Entladegrenze netzparallel in % | 5 … 95 % | [`target`](#v-target), [`actual`](#v-actual) |
+| Dunkelflaute-Schwelle | ab dieser Wahrscheinlichkeit erhöht die Vorschau die Reserve | 0 … 100 %, 50 | – |
+| Tagesbilanz neu anlernen | alle gelernten Tage verwerfen und neu auswerten | Knopf | [`how`](#v-how) |
+| Uhrzeit synchronisieren · Uhrzeit abrufen | Uhr des Wechselrichters stellen bzw. lesen | Knöpfe | – |
 
 **Wichtige Sensoren:** Netzladen Plan · Solarverschiebung · Tagesbilanz · Nachtbedarf · Backup-Reserve · Verfügbare Notstromenergie · Backup-Reserve nicht bestätigt · PV-Prognose 24 h · Dunkelflaute-Wahrscheinlichkeit · Solarprognose 24 h · Wirksame Spitzenleistung · Aktivitätsprotokoll · Batteriezustand · Uhrzeitabweichung Wechselrichter · vier Fluss-Sensoren (PV, Batterie, Netz, Haus).
 
@@ -794,3 +795,62 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - In der Gesamtsystem-Karte steht am Hausanschluss „Inselbetrieb“, der Ring am Wechselrichter ist blau, und die Netzleitung ist grau („Netz getrennt“).
 - Ablesen: Aktivitätsprotokoll, Übersichtskarte, Netzladen-Karte.
 
+---
+
+## 13. Anhang B – Variablen im Protokoll
+
+Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert` zeigt. In der Protokoll-Karte ist jeder Name ein Verweis auf seine Zeile hier; im Handbuch findest du ihn mit der Suche des Browsers. Die Tabellen in [2.2](#22-architektur-mit-ein--und-ausgangsgrößen) und [5.2](#52-entitäten-zum-bedienen) nennen in der Spalte *Im Protokoll*, welche Variablen zu einer Größe oder Einstellung gehören. Zahlen ohne Wert (leer) lässt das Protokoll weg.
+
+<!-- log-variables:begin (generated by tools/build_docs.py from tools/log_variables.py) -->
+| Variable | Einheit | Bedeutung | Ereignis |
+|---|---|---|---|
+| `actual` | % | Ist-Wert der Entladegrenze netzparallel 0x3644, vom Wechselrichter gelesen | Backup-Reserve geschrieben / abweichend |
+| `avg_price` | ct/kWh | mittlerer Preis der geplanten Netzladung | Netzladen gestartet / angepasst / beendet |
+| `below` | % | nächstniedrigere geprüfte Stufe (5-%-Raster) | Ziel-Ladezustand automatisch angepasst |
+| `capacity_kwh` | kWh | nutzbare Batteriekapazität in der Rechnung | Ziel-Ladezustand automatisch angepasst |
+| `case` | – | Fall der Begründung: soc = Ladezustand (oder Entladegrenze + 5 %) schon am Höchstwert, covered = Bedarf gedeckt, partial = nur teilweise gedeckt, max = erst der Höchstwert deckt, cost = Kostenmaßstab | Ziel-Ladezustand automatisch angepasst |
+| `caution` | 0,4–1,0 | gelernte Vorsicht (1,0 = wie eingestellt) | Ziel-Ladezustand automatisch angepasst |
+| `cost_below_eur` | € | Kosten der nächstniedrigeren Stufe (Kostenmaßstab) | Ziel-Ladezustand automatisch angepasst |
+| `cost_eur` | € | Kosten beim gewählten Ziel: Netzladen + spätere Netzenergie zu teuren Zeiten − Vergütung eingespeister PV | Ziel-Ladezustand automatisch angepasst |
+| `cost_max_eur` | € | Kosten beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
+| `day` | Datum | beurteilter Tag | Vorsicht beim Netzladen angepasst; Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
+| `day_type` | – | Tagesart: surplus = Überschuss, tight = knapp, deficit = Mangel, dark = Dunkelflaute, learning = lernt noch (< 3 Tage) | Solarverschiebung geplant / heute keine |
+| `empty_kwh` | kWh | Netzbezug, während die Batterie an ihrer Entladegrenze stand | Vorsicht beim Netzladen angepasst |
+| `end` | Uhrzeit | Ende des geschriebenen Ladefensters | Netzladen gestartet / angepasst / beendet |
+| `feedin_ct` | ct/kWh | eingestellte Einspeisevergütung | Ziel-Ladezustand automatisch angepasst |
+| `frm` | % · 0,4–1,0 | Wert vorher: Ziel-Ladezustand (Ziel automatisch) bzw. Vorsicht (Vorsicht angepasst) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `full_time` | Uhrzeit | Uhrzeit, zu der die Batterie voll war (leer = nicht voll geworden) | Solarverschiebung gelernt |
+| `grid_kwh` | kWh | geplante Netzenergie (Netzladen, Ziel automatisch); bei der Vorsicht: nachts aus dem Netz in die Batterie geladen | Netzladen gestartet / angepasst / beendet; Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `how` | – | Auslöser: manual = Knopf, auto = von selbst (gespeicherte Tagesbilanz unbrauchbar, neu angelernt) | Lernstand zurückgesetzt / Tagesbilanz neu angelernt |
+| `keys` | – | Register, die ein anderes System geändert hat | Anderes System hat übernommen |
+| `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
+| `margin_pct` | % | wirksamer Verbrauchsaufschlag = eingestellter Aufschlag × Vorsicht | Ziel-Ladezustand automatisch angepasst |
+| `max` | % | Höchstwert (Schieberegler Ziel-Ladezustand) | Ziel-Ladezustand automatisch angepasst |
+| `minutes` | min | Dauer des Inselbetriebs | Stromausfall – Inselbetrieb / Netz wieder da |
+| `mis_kwh` | kWh | Fehlladung des Tages = kleinerer Wert von grid_kwh und spill_kwh | Vorsicht beim Netzladen angepasst |
+| `mode` | – | Netzladen: off / limit (Preisgrenze) / auto; Backup-Modus: App-Modus 0x3647 (ein: 2 = Backup; aus: vorheriger Modus 0/1/3) | Netzladen gestartet / angepasst / beendet; Backup-Modus ein / aus |
+| `need_kwh` | kWh | fehlende Energie bis zum Ziel-Ladezustand | Netzladen gestartet / angepasst / beendet |
+| `offset_min` | min | gelernter Versatz der Freigabezeit | Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
+| `pct` | % | Netzladen: Leistung des Ladefensters in % der Nennleistung (Halten: 1 %); Solarverschiebung: Ladeleistungsgrenze 0x364D in % der Nennleistung | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst; Volle Ladeleistung freigegeben; Ladeleistungsgrenze von außen geändert |
+| `price` | ct/kWh | Strompreis jetzt | Netzladen gestartet / angepasst / beendet |
+| `pv_kwh` | kWh | Solarprognose der nächsten 24 h (sonst PV-Sensor aus den Optionen), zur Information; die Suche selbst rechnet mit der PV-Reihe je Viertelstunde | Ziel-Ladezustand automatisch angepasst |
+| `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben |
+| `release_at` | Zeitpunkt | geplante Freigabe der vollen Ladeleistung | Solarverschiebung geplant / heute keine; Laden gebremst / Bremse angepasst |
+| `run_ms` | ms | Rechenzeit der Suche nach dem Ziel | Ziel-Ladezustand automatisch angepasst |
+| `saved_pct` | % | ursprüngliche Ladeleistungsgrenze 0x364D, die nach der Bremse zurückgestellt wird | Laden gebremst / Bremse angepasst |
+| `shift` | ja/nein | heute verschieben (true) oder nicht (false) | Solarverschiebung geplant / heute keine |
+| `short` | kWh | Netzenergie laut Vorhersage beim gewählten Ziel: zu teuren Zeiten sowie Hausverbrauch aus dem Netz während Lade- oder Haltefenstern | Ziel-Ladezustand automatisch angepasst |
+| `short_below` | kWh | dasselbe bei der nächstniedrigeren Stufe | Ziel-Ladezustand automatisch angepasst |
+| `short_max` | kWh | dasselbe beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
+| `soc` | % | Ladezustand der Batterie; beim Backup-Modus: Reserve im Backup-Modus 0x3651 | Netzladen gestartet / angepasst / beendet; Ziel-Ladezustand automatisch angepasst; Stromausfall – Inselbetrieb / Netz wieder da; Backup-Modus ein / aus |
+| `spill_kwh` | kWh | PV, die bei voller Batterie eingespeist wird (Ziel automatisch: laut Vorhersage; Vorsicht: gemessen bei Ladezustand ≥ 98 %) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `spill_max_kwh` | kWh | dasselbe beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
+| `start` | Uhrzeit | Beginn des geschriebenen Ladefensters | Netzladen gestartet / angepasst / beendet |
+| `surplus_kwh` | kWh | mittlerer Solarüberschuss der letzten 7 Tage zu Hause (ohne Tage mit Mehrbedarf) | Solarverschiebung geplant / heute keine |
+| `target` | % | Soll-Wert der Entladegrenze netzparallel 0x3644 (Reserve von Hand) | Backup-Reserve geschrieben / abweichend |
+| `target_soc` | % | wirksamer Ziel-Ladezustand (automatisch oder eingestellt) | Netzladen gestartet / angepasst / beendet |
+| `threshold` | ct/kWh | Preisschwelle „lohnt bis“ bzw. Preisgrenze | Netzladen gestartet / angepasst / beendet |
+| `to` | % · 0,4–1,0 | Wert nachher (wie frm) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `why` | – | Grund der Änderung: mis = Fehlladung, short = Batterie leer | Vorsicht beim Netzladen angepasst |
+| `window` | – | Art des Fensters: price = Preis, reserve = Reserve füllen, hold = Halten | Netzladen gestartet / angepasst / beendet |
+<!-- log-variables:end -->

@@ -450,8 +450,17 @@ def markdown(md: str) -> str:
     out: list[str] = []
     lines = md.split("\n")
     i = 0
+    inventory = False          # inside the generated list of log variables: rows get an id (#v-name)
     while i < len(lines):
         line = lines[i]
+        if line.startswith("<!--"):
+            # Comments mark generated parts; the inventory rows become link targets.
+            if "log-variables:begin" in line:
+                inventory = True
+            elif "log-variables:end" in line:
+                inventory = False
+            i += 1
+            continue
         if line.startswith("```"):
             j = i + 1
             while j < len(lines) and not lines[j].startswith("```"):
@@ -475,7 +484,10 @@ def markdown(md: str) -> str:
                 i += 1
             head, body = rows[0], [r for r in rows[2:]]
             t = "<div class=tw><table><thead><tr>" + "".join(f"<th>{_inline(c)}</th>" for c in head) + "</tr></thead><tbody>"
-            t += "".join("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in body)
+            def row_id(r):
+                m = re.fullmatch(r"`([a-z_]+)`", r[0]) if inventory else None
+                return f' id="v-{m.group(1)}"' if m else ""
+            t += "".join(f"<tr{row_id(r)}>" + "".join(f"<td>{_inline(c)}</td>" for c in r) + "</tr>" for r in body)
             out.append(t + "</tbody></table></div>")
             continue
         if re.match(r"^\s*([-*]|\d+\.) ", line):
@@ -527,6 +539,7 @@ pre {{ background:var(--code); padding:12px; border-radius:8px; overflow:auto; }
 .tw {{ overflow-x:auto; }} table {{ border-collapse:collapse; margin: 10px 0; min-width: 60%; }}
 th, td {{ border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }} th {{ background:var(--code); }}
 img {{ max-width:100%; height:auto; border-radius:8px; border:1px solid var(--line); }}
+tr:target td {{ background: color-mix(in srgb, var(--accent) 16%, transparent); }}
 blockquote {{ margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--accent); background: var(--code); border-radius: 0 8px 8px 0; }}
 :focus-visible {{ outline: 3px solid var(--accent); outline-offset: 2px; }}
 </style></head><body><main>
@@ -547,8 +560,22 @@ location.replace(page + ".html" + location.hash);
 """
 
 
+def write_inventory() -> None:
+    """Write the table of log variables (tools/log_variables.py) into every guide between its markers."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import log_variables  # noqa: E402 - tool next to this one
+    for lang in log_variables.LANGS:
+        path = GUIDE / f"user-guide.{lang}.md"
+        md = path.read_text(encoding="utf-8")
+        new = re.sub(r"(<!-- log-variables:begin[^\n]*-->\n).*?(\n<!-- log-variables:end -->)",
+                      lambda m: m.group(1) + log_variables.table(lang) + m.group(2), md, flags=re.S)
+        if new != md:
+            path.write_text(new, encoding="utf-8")
+
+
 def main() -> None:
     """Write the diagrams and the help pages."""
+    write_inventory()
     IMAGES.mkdir(parents=True, exist_ok=True)
     HELP.mkdir(parents=True, exist_ok=True)
     for lang in LANGS:

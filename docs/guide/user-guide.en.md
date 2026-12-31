@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.0.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.8.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -17,6 +17,7 @@ Version 3.0.0. This guide describes the whole system: what it does, how it decid
 10. [Outlook](#10-outlook)
 11. [Terms](#11-terms)
 12. [Appendix A – Field tests (open tests)](#12-appendix-a--field-tests-open-tests)
+13. [Appendix B – Variables in the activity log](#13-appendix-b--variables-in-the-activity-log)
 
 ---
 
@@ -66,26 +67,26 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 **Intermediate quantities**
 
-| Quantity | Meaning | Made by | used by |
-|---|---|---|---|
-| Meta forecast P10 … P90 | PV power per 15 min with band | solar forecast | forecast interface, card |
-| `pv_kw` (P50) | expected PV power | forecast interface | grid charging (24 h sum) |
-| P25 | cautious PV power | solar forecast | predictive charging |
-| Hourly consumption profile | mean house load and PV per hour of day | daily balance | predictive charging |
-| Day type | surplus · tight · deficit · dark doldrums | daily balance | solar shift |
-| Night need | load from PV end to the next PV start | daily balance | backup reserve |
-| Higher-demand factor | how much more the house uses during higher-demand events | daily balance | predictive charging |
-| Reserve deadline | time by which a raised reserve should be reached | grid charging | grid charging |
+| Quantity | Meaning | Made by | used by | In the log |
+|---|---|---|---|---|
+| Meta forecast P10 … P90 | PV power per 15 min with band | solar forecast | forecast interface, card | – |
+| `pv_kw` (P50) | expected PV power | forecast interface | grid charging (24 h sum) | [`pv_kwh`](#v-pv_kwh) |
+| P25 | cautious PV power | solar forecast | predictive charging | – |
+| Hourly consumption profile | mean house load and PV per hour of day | daily balance | predictive charging | – |
+| Day type | surplus · tight · deficit · dark doldrums | daily balance | solar shift | [`day_type`](#v-day_type) |
+| Night need | load from PV end to the next PV start | daily balance | backup reserve | – |
+| Higher-demand factor | how much more the house uses during higher-demand events | daily balance | predictive charging | – |
+| Reserve deadline | time by which a raised reserve should be reached | grid charging | grid charging | – |
 
 **Outputs**
 
-| Output | Register | Written by | Condition |
-|---|---|---|---|
-| Charge window 7 (start, end, weekday, power), mask, app mode, operation outside the windows | 0x3604, 0x3647, 0x365F and window 7 | grid charging (also filling the reserve; holding at 1 % power) | *Allow writing* + switch *Grid charging control* |
-| Battery charge power limit | 0x364D | solar shift | *Allow writing* + switch *Solar shift control* |
-| On-grid discharge limit | 0x3644 | backup reserve (manual) | *Allow writing* + *Backup reserve automatic* off |
-| Clock | time registers | button *Sync inverter time* | *Allow writing* |
-| Sensors, cards, activity log | – | all | always |
+| Output | Register | Written by | Condition | In the log |
+|---|---|---|---|---|
+| Charge window 7 (start, end, weekday, power), mask, app mode, operation outside the windows | 0x3604, 0x3647, 0x365F and window 7 | grid charging (also filling the reserve; holding at 1 % power) | *Allow writing* + switch *Grid charging control* | [`start`](#v-start), [`end`](#v-end), [`pct`](#v-pct), [`window`](#v-window) |
+| Battery charge power limit | 0x364D | solar shift | *Allow writing* + switch *Solar shift control* | [`pct`](#v-pct), [`saved_pct`](#v-saved_pct) |
+| On-grid discharge limit | 0x3644 | backup reserve (manual) | *Allow writing* + *Backup reserve automatic* off | [`target`](#v-target), [`actual`](#v-actual) |
+| Clock | time registers | button *Sync inverter time* | *Allow writing* | – |
+| Sensors, cards, activity log | – | all | always | – |
 
 ---
 
@@ -251,7 +252,7 @@ Technical description with formulas and code references: [SOLAR_FORECAST.md](htt
 
 ### 4.6 Activity log and overview
 
-Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card. The solar card does this day by day for the last 30 days, measured against the forecast of that time. Since 3.5.0 the log has its **own tab** ("Activity log", far right) with three **levels of detail**: level 1 *Results* (what happened, with the key figures), level 2 *Reasons* (plus the reason in words), level 3 *State data* (plus every variable and intermediate result that led to the decision, as `name = value`). The browser remembers the chosen level. So every rule stays traceable.
+Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card. The solar card does this day by day for the last 30 days, measured against the forecast of that time. Since 3.5.0 the log has its **own tab** ("Activity log", far right) with three **levels of detail**: level 1 *Results* (what happened, with the key figures), level 2 *Reasons* (plus the reason in words), level 3 *State data* (plus every variable and intermediate result that led to the decision, as `name = value`). Every variable is explained in [Appendix B](#13-appendix-b--variables-in-the-activity-log); in the card, tapping a name opens its explanation. The browser remembers the chosen level. So every rule stays traceable.
 
 ### 4.7 Clock and battery health
 
@@ -322,49 +323,49 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 
 **Grid charging**
 
-| Entity | Effect | Range, default |
-|---|---|---|
-| Grid charging mode | off · price limit · automatic | off |
-| Grid charging control | writes the plan to charge window 7 | off |
-| Grid charging predictive | forecast the state of charge instead of filling the gap to the target | off |
-| Grid charging price limit | threshold in mode *Price limit* | −20 … 100 ct/kWh, 22 |
-| Grid charging target state of charge | upper limit of grid charging | 10 … 100 %, 80 |
-| Grid charging power | power in the charge window | 0.5 … 20 kW, 3 |
-| Grid charging minimum spread | advantage an interval must bring at least | 0 … 30 ct/kWh, 5 |
-| Grid charging efficiency | losses when charging and discharging | 60 … 100 %, 90 |
-| Grid charging PV credit | share of the PV forecast that lowers the target | 0 … 100 %, 50 |
-| Grid charging price surcharge | fixed surcharge on every Tibber price | −20 … 40 ct/kWh, 0 |
-| Grid charging consumption margin | safety margin on the learned load | 0 … 50 %, 10 |
-| Grid charging target automatic | target from the forecast; *target state of charge* becomes the maximum (predictive only) | off |
-| Grid charging learn caution | adjusts consumption margin and PV forecast after mis-charges and shortfalls | on |
-| Grid charging feed-in tariff | cost criterion for the automatic target (0 = off) | 0 … 50 ct/kWh, 0 |
-| Grid charging fill reserve | charges a raised reserve from the grid, whatever the price | on |
-| Grid charging reserve reached within | time from raising the reserve | 1 … 48 h, 12 |
-| Grid charging reserve price cap | no reserve charging above this price (0 = no cap) | 0 … 100 ct/kWh, 0 |
-| Grid charging hold in cheap hours | keeps the charge in cheap intervals if it pays off (predictive only) | on |
+| Entity | Effect | Range, default | In the log |
+|---|---|---|---|
+| Grid charging mode | off · price limit · automatic | off | [`mode`](#v-mode) |
+| Grid charging control | writes the plan to charge window 7 | off | – |
+| Grid charging predictive | forecast the state of charge instead of filling the gap to the target | off | – |
+| Grid charging price limit | threshold in mode *Price limit* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
+| Grid charging target state of charge | upper limit of grid charging | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
+| Grid charging power | power in the charge window | 0.5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Grid charging minimum spread | advantage an interval must bring at least | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
+| Grid charging efficiency | losses when charging and discharging | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
+| Grid charging PV credit | share of the PV forecast that lowers the target | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |
+| Grid charging price surcharge | fixed surcharge on every Tibber price | −20 … 40 ct/kWh, 0 | [`price`](#v-price) |
+| Grid charging consumption margin | safety margin on the learned load | 0 … 50 %, 10 | [`margin_pct`](#v-margin_pct) |
+| Grid charging target automatic | target from the forecast; *target state of charge* becomes the maximum (predictive only) | off | [`frm`](#v-frm), [`to`](#v-to), [`case`](#v-case) |
+| Grid charging learn caution | adjusts consumption margin and PV forecast after mis-charges and shortfalls | on | [`caution`](#v-caution), [`why`](#v-why), [`mis_kwh`](#v-mis_kwh) |
+| Grid charging feed-in tariff | cost criterion for the automatic target (0 = off) | 0 … 50 ct/kWh, 0 | [`feedin_ct`](#v-feedin_ct), [`cost_eur`](#v-cost_eur) |
+| Grid charging fill reserve | charges a raised reserve from the grid, whatever the price | on | [`window`](#v-window) |
+| Grid charging reserve reached within | time from raising the reserve | 1 … 48 h, 12 | – |
+| Grid charging reserve price cap | no reserve charging above this price (0 = no cap) | 0 … 100 ct/kWh, 0 | – |
+| Grid charging hold in cheap hours | keeps the charge in cheap intervals if it pays off (predictive only) | on | [`window`](#v-window) |
 
 **Solar shift**
 
-| Entity | Effect | Range, default |
-|---|---|---|
-| Solar shift mode | off · automatic | off |
-| Solar shift control | writes the brake to 0x364D | off |
-| Solar shift brake power | charge power during the brake | 0.2 … 6 kW, 1 |
-| Solar shift latest release | time after which it never brakes | 11 … 16 h, 14 |
-| Solar shift feed-in limit | release when export reaches this share of the PV nominal power | 30 … 100 %, 60 |
-| Reset solar shift learning | clears offset and history | button |
+| Entity | Effect | Range, default | In the log |
+|---|---|---|---|
+| Solar shift mode | off · automatic | off | [`shift`](#v-shift), [`day_type`](#v-day_type) |
+| Solar shift control | writes the brake to 0x364D | off | – |
+| Solar shift brake power | charge power during the brake | 0.2 … 6 kW, 1 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Solar shift latest release | time after which it never brakes | 11 … 16 h, 14 | [`release_at`](#v-release_at) |
+| Solar shift feed-in limit | release when export reaches this share of the PV nominal power | 30 … 100 %, 60 | [`reason`](#v-reason) |
+| Reset solar shift learning | clears offset and history | button | [`how`](#v-how) |
 
 **Backup reserve and daily balance**
 
-| Entity | Effect | Range, default |
-|---|---|---|
-| Backup reserve automatic | on = calculated preview, off = the value by hand is written | on |
-| Backup mode | app mode Backup (0x3647 = 2) on/off | off |
-| Backup mode reserve | reserve in backup mode (0x3651) | 10 … 100 % |
-| Backup reserve manual | on-grid discharge limit in % | 5 … 95 % |
-| Dark-doldrums threshold | from this probability the preview raises the reserve | 0 … 100 %, 50 |
-| Re-learn daily balance | discard all learned days and evaluate again | button |
-| Sync inverter time · Read inverter time | set or read the inverter clock | buttons |
+| Entity | Effect | Range, default | In the log |
+|---|---|---|---|
+| Backup reserve automatic | on = calculated preview, off = the value by hand is written | on | – |
+| Backup mode | app mode Backup (0x3647 = 2) on/off | off | [`mode`](#v-mode) |
+| Backup mode reserve | reserve in backup mode (0x3651) | 10 … 100 % | [`soc`](#v-soc) |
+| Backup reserve manual | on-grid discharge limit in % | 5 … 95 % | [`target`](#v-target), [`actual`](#v-actual) |
+| Dark-doldrums threshold | from this probability the preview raises the reserve | 0 … 100 %, 50 | – |
+| Re-learn daily balance | discard all learned days and evaluate again | button | [`how`](#v-how) |
+| Sync inverter time · Read inverter time | set or read the inverter clock | buttons | – |
 
 **Main sensors:** grid charging plan · solar charge shifting · daily balance · night need · backup reserve · backup energy available · backup reserve not confirmed · PV forecast 24 h · dark-doldrums probability · solar forecast 24 h · effective peak power · activity log · battery health · inverter clock offset · four flow sensors (PV, battery, grid, house).
 
@@ -793,3 +794,63 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - The overview card marks the time, and the available backup energy matches the state of charge.
   - In the whole-system card the house connection shows "island mode", the inverter ring is blue and the grid line is grey ("grid disconnected").
 - Where to look: activity log, overview card, grid charging card.
+
+---
+
+## 13. Appendix B – Variables in the activity log
+
+This list explains every variable that level 3 of the activity log shows as `name = value`. In the activity log card each name links to its row here; in the guide you can find it with the browser's search. The tables in [2.2](#22-architecture-with-inputs-and-outputs) and [5.2](#52-entities-you-operate) name in the column *In the log* which variables belong to a quantity or setting. Values that are empty are left out of the log.
+
+<!-- log-variables:begin (generated by tools/build_docs.py from tools/log_variables.py) -->
+| Variable | Unit | Meaning | Event |
+|---|---|---|---|
+| `actual` | % | actual on-grid discharge limit 0x3644, read from the inverter | Backup reserve written / differs |
+| `avg_price` | ct/kWh | average price of the planned grid charge | Grid charging started / adjusted / ended |
+| `below` | % | next lower step tried (5 % grid) | Automatic target state of charge changed |
+| `capacity_kwh` | kWh | usable battery capacity used in the calculation | Automatic target state of charge changed |
+| `case` | – | case of the reason: soc = state of charge (or discharge floor + 5 %) already at the maximum, covered = need covered, partial = only partly covered, max = only the maximum covers, cost = cost criterion | Automatic target state of charge changed |
+| `caution` | 0.4–1.0 | learned caution (1.0 = as set) | Automatic target state of charge changed |
+| `cost_below_eur` | € | cost of the next lower step (cost criterion) | Automatic target state of charge changed |
+| `cost_eur` | € | cost at the chosen target: grid charging + later grid energy at dear times − feed-in of spilled PV | Automatic target state of charge changed |
+| `cost_max_eur` | € | cost at the maximum | Automatic target state of charge changed |
+| `day` | date | day judged | Grid charging caution adjusted; Solar shift planned / none today; Solar shift learned |
+| `day_type` | – | day type: surplus, tight, deficit, dark (dark doldrums), learning = still learning (< 3 days) | Solar shift planned / none today |
+| `empty_kwh` | kWh | grid draw while the battery was at its discharge limit | Grid charging caution adjusted |
+| `end` | time | end of the written charge window | Grid charging started / adjusted / ended |
+| `feedin_ct` | ct/kWh | feed-in tariff set | Automatic target state of charge changed |
+| `frm` | % · 0.4–1.0 | value before: target state of charge (automatic target) or caution (caution adjusted) | Automatic target state of charge changed; Grid charging caution adjusted |
+| `full_time` | time | time the battery became full (empty = did not get full) | Solar shift learned |
+| `grid_kwh` | kWh | planned grid energy (grid charging, automatic target); for the caution: charged from the grid into the battery overnight | Grid charging started / adjusted / ended; Automatic target state of charge changed; Grid charging caution adjusted |
+| `how` | – | trigger: manual = button, auto = by itself (stored daily balance unusable, re-learned) | Learning reset / daily balance re-learned |
+| `keys` | – | registers another system changed | Another system took over |
+| `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
+| `margin_pct` | % | effective consumption margin = margin set × caution | Automatic target state of charge changed |
+| `max` | % | maximum (target state of charge slider) | Automatic target state of charge changed |
+| `minutes` | min | duration of off-grid operation | Power cut – off-grid / grid back |
+| `mis_kwh` | kWh | mis-charge of the day = smaller of grid_kwh and spill_kwh | Grid charging caution adjusted |
+| `mode` | – | grid charging: off / limit (price limit) / auto; backup mode: app mode 0x3647 (on: 2 = backup; off: previous mode 0/1/3) | Grid charging started / adjusted / ended; Backup mode on / off |
+| `need_kwh` | kWh | energy missing up to the target state of charge | Grid charging started / adjusted / ended |
+| `offset_min` | min | learned offset of the release time | Solar shift planned / none today; Solar shift learned |
+| `pct` | % | grid charging: charge window power in % of rated power (hold: 1 %); solar shift: charge power limit 0x364D in % of rated power | Grid charging started / adjusted / ended; Charging slowed / brake adjusted; Full charge power released; Charge power limit changed elsewhere |
+| `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
+| `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
+| `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released |
+| `release_at` | date and time | planned release of full charge power | Solar shift planned / none today; Charging slowed / brake adjusted |
+| `run_ms` | ms | computing time of the search for the target | Automatic target state of charge changed |
+| `saved_pct` | % | original charge power limit 0x364D, restored after the brake | Charging slowed / brake adjusted |
+| `shift` | yes/no | shift today (true) or not (false) | Solar shift planned / none today |
+| `short` | kWh | grid energy forecast at the chosen target: at dear times plus house consumption from the grid during charge or hold windows | Automatic target state of charge changed |
+| `short_below` | kWh | the same at the next lower step | Automatic target state of charge changed |
+| `short_max` | kWh | the same at the maximum | Automatic target state of charge changed |
+| `soc` | % | state of charge of the battery; for backup mode: reserve in backup mode 0x3651 | Grid charging started / adjusted / ended; Automatic target state of charge changed; Power cut – off-grid / grid back; Backup mode on / off |
+| `spill_kwh` | kWh | PV fed in because the battery is full (automatic target: forecast; caution: measured at state of charge ≥ 98 %) | Automatic target state of charge changed; Grid charging caution adjusted |
+| `spill_max_kwh` | kWh | the same at the maximum | Automatic target state of charge changed |
+| `start` | time | start of the written charge window | Grid charging started / adjusted / ended |
+| `surplus_kwh` | kWh | average solar surplus of the last 7 days at home (without days of higher demand) | Solar shift planned / none today |
+| `target` | % | target on-grid discharge limit 0x3644 (manual reserve) | Backup reserve written / differs |
+| `target_soc` | % | target state of charge in use (automatic or set) | Grid charging started / adjusted / ended |
+| `threshold` | ct/kWh | price threshold “worthwhile up to” or price limit | Grid charging started / adjusted / ended |
+| `to` | % · 0.4–1.0 | value after (as frm) | Automatic target state of charge changed; Grid charging caution adjusted |
+| `why` | – | reason of the change: mis = mis-charge, short = battery empty | Grid charging caution adjusted |
+| `window` | – | kind of window: price, reserve (fill the reserve), hold | Grid charging started / adjusted / ended |
+<!-- log-variables:end -->

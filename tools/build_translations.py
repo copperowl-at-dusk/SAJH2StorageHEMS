@@ -249,6 +249,7 @@ SENSORS = {
     "shadow_grid_to_bat": ("Battery charged from the grid (shadow balance)", "Speicher aus dem Netz geladen (Schattenbilanz)", "电池电网充电量（影子平衡）", "系統から蓄電池へ充電（シャドー収支）"),
     "shadow_pv_to_bat": ("Battery charged from PV (shadow balance)", "Speicher aus PV geladen (Schattenbilanz)", "电池光伏充电量（影子平衡）", "太陽光から蓄電池へ充電（シャドー収支）"),
     "shadow_bat_to_house_grid": ("House supplied with stored grid energy (shadow balance)", "Haus aus gespeichertem Netzstrom versorgt (Schattenbilanz)", "由储存的电网电量供给家庭（影子平衡）", "蓄えた系統電力で家庭へ供給（シャドー収支）"),
+    "shadow_pv_to_grid": ("PV fed into the grid (shadow balance)", "PV ins Netz eingespeist (Schattenbilanz)", "光伏馈网量（影子平衡）", "太陽光から系統へ売電（シャドー収支）"),
     "shadow_bat_to_grid": ("Battery fed into the grid (shadow balance)", "Speicher ins Netz eingespeist (Schattenbilanz)", "电池馈网量（影子平衡）", "蓄電池から系統へ放電（シャドー収支）"),
     "inverter_clock_offset": ("Inverter clock offset", "Uhrzeitabweichung Wechselrichter", "逆变器时钟偏差", "インバーターの時計のずれ"),
     "backup_reserve": ("Backup reserve", "Backup-Reserve", "备用电量", "バックアップ残量"),

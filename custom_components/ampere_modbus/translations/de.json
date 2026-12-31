@@ -407,6 +407,9 @@
       "shadow_bat_to_house_grid": {
         "name": "Haus aus gespeichertem Netzstrom versorgt (Schattenbilanz)"
       },
+      "shadow_pv_to_grid": {
+        "name": "PV ins Netz eingespeist (Schattenbilanz)"
+      },
       "shadow_bat_to_grid": {
         "name": "Speicher ins Netz eingespeist (Schattenbilanz)"
       },

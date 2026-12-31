@@ -290,11 +290,12 @@ data:
 **Principle:** at every inverter poll (about every 15 s) only flows at the same time are assigned to each other, in the same order as the Abgrenzungsoption of the MiSpeL decision, but finer than its quarter hours:
 - grid import is assigned to battery charging first: *charged from the grid* = min(import, charge); the rest of the charge is *charged from PV*.
 - export is assigned to battery discharge first: *battery into the grid* = min(export, discharge); the rest of the discharge supplies the house.
+- The rest of the export is *PV fed into the grid* = export − battery into the grid.
 - The battery content is kept in two parts (grid, PV). Discharging takes from both in proportion (mixed storage); after each quarter hour both are scaled to the measured content (state of charge × capacity), so losses are shared in proportion.
 - Example: battery charged full from the grid at night, PV surplus at noon. The battery neither charges nor discharges meanwhile, so *battery into the grid* stays at 0 – the export is PV only. The grid energy stays in the battery until the house uses it.
 - In addition, this year's feed-in against the flat-rate limit of 500 kWh per kWp.
 
-**Sensors:** *Battery grid share (shadow balance)* in % and four counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *Battery fed into the grid*.
+**Sensors:** *Battery grid share (shadow balance)* in % and five counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *PV fed into the grid*, *Battery fed into the grid*.
 
 **Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
 

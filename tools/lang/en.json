@@ -423,6 +423,8 @@
  "Own solar forecast on",
  "PV",
  "PV at full",
+ "PV fed into the grid",
+ "PV fed into the grid (shadow balance)",
  "PV feed-in limit (%)",
  "PV flow",
  "PV flow text",

@@ -61,6 +61,7 @@ class Shadow(unittest.TestCase):
         day = sb.period(T0.date(), T0.date())
         self.assertAlmostEqual(day["bat_to_grid"], 0.0, delta=0.001)   # the export is PV only
         self.assertAlmostEqual(day["export"], 6.0, delta=0.05)
+        self.assertAlmostEqual(day["pv_to_grid"], 6.0, delta=0.05)
         self.assertAlmostEqual(day["grid_to_bat"], 2.0, delta=0.05)
         self.assertGreater(sb.grid_share, 0.05)                         # grid energy stays in the battery
 

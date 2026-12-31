@@ -407,6 +407,9 @@
       "shadow_bat_to_house_grid": {
         "name": "House supplied with stored grid energy (shadow balance)"
       },
+      "shadow_pv_to_grid": {
+        "name": "PV fed into the grid (shadow balance)"
+      },
       "shadow_bat_to_grid": {
         "name": "Battery fed into the grid (shadow balance)"
       },

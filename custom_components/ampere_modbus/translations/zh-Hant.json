@@ -407,6 +407,9 @@
       "shadow_bat_to_house_grid": {
         "name": "由储存的电网电量供给家庭（影子平衡）"
       },
+      "shadow_pv_to_grid": {
+        "name": "光伏馈网量（影子平衡）"
+      },
       "shadow_bat_to_grid": {
         "name": "电池馈网量（影子平衡）"
       },

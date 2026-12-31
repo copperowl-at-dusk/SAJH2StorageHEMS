@@ -145,7 +145,8 @@ class ShadowEnergySensor(_Base):
     _attr_suggested_display_precision = 2
 
     ICONS = {"grid_to_bat": "mdi:transmission-tower-import", "pv_to_bat": "mdi:solar-power",
-             "bat_to_house_grid": "mdi:home-import-outline", "bat_to_grid": "mdi:transmission-tower-export"}
+             "bat_to_house_grid": "mdi:home-import-outline", "pv_to_grid": "mdi:solar-power-variant",
+             "bat_to_grid": "mdi:transmission-tower-export"}
 
     def __init__(self, model, entry_id, device_info, field: str) -> None:
         super().__init__(model, entry_id, device_info, field)

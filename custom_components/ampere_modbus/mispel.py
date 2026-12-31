@@ -14,7 +14,8 @@ than its quarter hours, so moments that only share a quarter are not mixed up):
 * grid import goes first to battery charging:   grid→battery = min(import, charge)
 * the rest of the charge comes from PV:          PV→battery   = charge − grid→battery
 * export is first assigned to battery discharge: battery→grid = min(export, discharge)
-* the rest of the discharge supplies the house.
+* the rest of the discharge supplies the house;
+* the rest of the export is PV fed into the grid: PV→grid = export − battery→grid.
 
 Example: a battery charged full from the grid at night, then PV surplus at noon.
 The battery neither charges nor discharges while the surplus is exported, so
@@ -40,7 +41,7 @@ PAUSCHAL_KWH_PER_KWP = 500.0   # Pauschaloption: eligible feed-in up to 500 kWh 
 
 # Fields of a day (kWh).
 FIELDS = ("import", "export", "charge", "discharge", "grid_to_bat", "pv_to_bat", "bat_to_grid",
-          "bat_to_house_grid", "bat_to_house_pv")
+          "bat_to_house_grid", "bat_to_house_pv", "pv_to_grid")
 
 
 def _quarter(t: datetime) -> datetime:
@@ -142,7 +143,7 @@ class ShadowBalance:
         d = q.start.date().isoformat()
         day = self.days.setdefault(d, {f: 0.0 for f in FIELDS})
         add = {"import": imp, "export": exp, "charge": chg, "discharge": dis, "grid_to_bat": grid_to_bat,
-               "pv_to_bat": pv_to_bat, "bat_to_grid": bat_to_grid,
+               "pv_to_bat": pv_to_bat, "bat_to_grid": bat_to_grid, "pv_to_grid": max(0.0, exp - bat_to_grid),
                "bat_to_house_grid": to_house * share, "bat_to_house_pv": to_house * (1 - share)}
         for k, v in add.items():
             day[k] += v

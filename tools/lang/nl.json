@@ -423,6 +423,8 @@
  "Own solar forecast on": "Eigen zonneprognose aan",
  "PV": "PV",
  "PV at full": "PV bij volle batterij",
+ "PV fed into the grid": "zonnestroom teruggeleverd aan het net",
+ "PV fed into the grid (shadow balance)": "Zonnestroom teruggeleverd aan het net (schaduwbalans)",
  "PV feed-in limit (%)": "Terugleveringsgrens PV (%)",
  "PV flow": "Energiestroom PV",
  "PV flow text": "Energiestroom PV tekst",

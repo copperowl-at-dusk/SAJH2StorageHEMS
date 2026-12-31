@@ -291,11 +291,12 @@ data:
 **Principe:** bij elke uitlezing van de omvormer (ongeveer elke 15 s) worden alleen gelijktijdige stromen aan elkaar toegerekend, in dezelfde volgorde als bij de Abgrenzungsoption van de MiSpeL-vaststelling, maar fijner dan haar kwartieren:
 - afname uit het net wordt eerst toegerekend aan het laden van de batterij: *geladen uit het net* = min(afname, lading); de rest van de lading is *geladen met zonnestroom*.
 - teruglevering wordt eerst toegerekend aan het ontladen: *batterij naar het net* = min(teruglevering, ontlading); de rest van de ontlading voedt het huis.
+- De rest van de teruglevering is *zonnestroom teruggeleverd aan het net* = teruglevering − batterij naar het net.
 - De inhoud van de batterij wordt in twee delen bijgehouden (net, zon). Bij ontladen wordt naar verhouding uit beide genomen (gemengde opslag); na elk kwartier worden beide geschaald naar de gemeten inhoud (laadniveau × capaciteit), zodat de verliezen naar verhouding worden verdeeld.
 - Voorbeeld: batterij 's nachts vol geladen uit het net, 's middags zonne-overschot. De batterij laadt noch ontlaadt intussen, dus *batterij naar het net* blijft 0 – de teruglevering is alleen zonnestroom. De netstroom blijft in de batterij tot het huis hem verbruikt.
 - Daarnaast de teruglevering van dit jaar ten opzichte van de forfaitaire grens van 500 kWh per kWp.
 
-**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en vier tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Batterij teruggeleverd aan het net*.
+**Sensoren:** *Netaandeel in de batterij (schaduwbalans)* in % en vijf tellers voor de langetermijnstatistieken: *Batterij geladen uit het net*, *Batterij geladen met zonnestroom*, *Huis gevoed met opgeslagen netstroom*, *Zonnestroom teruggeleverd aan het net*, *Batterij teruggeleverd aan het net*.
 
 **Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
 

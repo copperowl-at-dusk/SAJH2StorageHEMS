@@ -869,10 +869,10 @@
       "message": "{name}: {written} geschreven, {read} teruggelezen. Een ander systeem (bijv. KiwiGrid-HEMS) overschrijft mogelijk de waarde."
     },
     "soc_rule_upper": {
-      "message": "Laadgrens {upper} % moet groter zijn dan ontlaadgrens net {ongrid} % + 5."
+      "message": "Laadgrens {upper} % moet hoger zijn dan ontlaadgrens net {ongrid} % + 5."
     },
     "soc_rule_ongrid": {
-      "message": "Ontlaadgrens net {ongrid} % moet groter zijn dan grens eilandbedrijf {offgrid} % + 5."
+      "message": "Ontlaadgrens net {ongrid} % moet hoger zijn dan grens eilandbedrijf {offgrid} % + 5."
     },
     "clock_read_failed": {
       "message": "De tijd van de omvormer kon niet worden gelezen: {error}"

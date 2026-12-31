@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.6.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.8.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -17,6 +17,7 @@ Versie 3.6.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe he
 10. [Vooruitblik](#10-vooruitblik)
 11. [Begrippen](#11-begrippen)
 12. [Bijlage A – Veldtests](#12-bijlage-a--veldtests)
+13. [Bijlage B – Variabelen in het activiteitenlogboek](#13-bijlage-b--variabelen-in-het-activiteitenlogboek)
 
 ---
 
@@ -66,26 +67,26 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 
 **Tussengrootheden**
 
-| Grootheid | Betekenis | Gemaakt door | gebruikt door |
-|---|---|---|---|
-| Metaprognose P10 … P90 | PV-vermogen per 15 min met band | zonneprognose | prognose-interface, kaart |
-| `pv_kw` (P50) | verwacht PV-vermogen | prognose-interface | laden uit het net (som over 24 u) |
-| P25 | voorzichtig PV-vermogen | zonneprognose | vooruitziend laden |
-| Verbruiksprofiel per uur | gemiddeld huisverbruik en PV per uur van de dag | dagbalans | vooruitziend laden |
-| Dagtype | overschot · krap · tekort · donkere windstilte | dagbalans | zonneverschuiving |
-| Nachtverbruik | verbruik van einde PV tot het volgende begin van PV | dagbalans | back-upreserve |
-| Factor extra verbruik | hoeveel meer het huis verbruikt tijdens afspraken met extra verbruik | dagbalans | vooruitziend laden |
-| Termijn reserve | tijdstip waarop een verhoogde reserve bereikt moet zijn | laden uit het net | laden uit het net |
+| Grootheid | Betekenis | Gemaakt door | gebruikt door | In het logboek |
+|---|---|---|---|---|
+| Metaprognose P10 … P90 | PV-vermogen per 15 min met band | zonneprognose | prognose-interface, kaart | – |
+| `pv_kw` (P50) | verwacht PV-vermogen | prognose-interface | laden uit het net (som over 24 u) | [`pv_kwh`](#v-pv_kwh) |
+| P25 | voorzichtig PV-vermogen | zonneprognose | vooruitziend laden | – |
+| Verbruiksprofiel per uur | gemiddeld huisverbruik en PV per uur van de dag | dagbalans | vooruitziend laden | – |
+| Dagtype | overschot · krap · tekort · donkere windstilte | dagbalans | zonneverschuiving | [`day_type`](#v-day_type) |
+| Nachtverbruik | verbruik van einde PV tot het volgende begin van PV | dagbalans | back-upreserve | – |
+| Factor extra verbruik | hoeveel meer het huis verbruikt tijdens afspraken met extra verbruik | dagbalans | vooruitziend laden | – |
+| Termijn reserve | tijdstip waarop een verhoogde reserve bereikt moet zijn | laden uit het net | laden uit het net | – |
 
 **Uitvoer**
 
-| Uitvoer | Register | Geschreven door | Voorwaarde |
-|---|---|---|---|
-| Laadvenster 7 (begin, einde, weekdag, vermogen), masker, app-modus, bedrijf buiten de vensters | 0x3604, 0x3647, 0x365F en venster 7 | laden uit het net (ook reserve vullen; vasthouden met 1 % vermogen) | *Schrijven toestaan* + schakelaar *Laden uit het net sturing* |
-| Grens laadvermogen batterij | 0x364D | zonneverschuiving | *Schrijven toestaan* + schakelaar *Zonneverschuiving sturing* |
-| Ontlaadgrens net | 0x3644 | back-upreserve (handmatig) | *Schrijven toestaan* + *Back-upreserve automatisch* uit |
-| Klok | tijdregisters | knop *Tijd omvormer gelijkzetten* | *Schrijven toestaan* |
-| Sensoren, kaarten, activiteitenlogboek | – | alle | altijd |
+| Uitvoer | Register | Geschreven door | Voorwaarde | In het logboek |
+|---|---|---|---|---|
+| Laadvenster 7 (begin, einde, weekdag, vermogen), masker, app-modus, bedrijf buiten de vensters | 0x3604, 0x3647, 0x365F en venster 7 | laden uit het net (ook reserve vullen; vasthouden met 1 % vermogen) | *Schrijven toestaan* + schakelaar *Laden uit het net sturing* | [`start`](#v-start), [`end`](#v-end), [`pct`](#v-pct), [`window`](#v-window) |
+| Grens laadvermogen batterij | 0x364D | zonneverschuiving | *Schrijven toestaan* + schakelaar *Zonneverschuiving sturing* | [`pct`](#v-pct), [`saved_pct`](#v-saved_pct) |
+| Ontlaadgrens net | 0x3644 | back-upreserve (handmatig) | *Schrijven toestaan* + *Back-upreserve automatisch* uit | [`target`](#v-target), [`actual`](#v-actual) |
+| Klok | tijdregisters | knop *Tijd omvormer gelijkzetten* | *Schrijven toestaan* | – |
+| Sensoren, kaarten, activiteitenlogboek | – | alle | altijd | – |
 
 ---
 
@@ -252,7 +253,7 @@ Technische beschrijving met formules en verwijzingen naar de code: [SOLAR_FORECA
 
 ### 4.6 Activiteitenlogboek en overzicht
 
-Elke beslissing wordt met haar reden gelogd (7 dagen, blijft bewaard na een herstart): laden uit het net gestart en gewijzigd (de plantekst noemt de oorzaak: prijs, reserve of vasthouden), beëindigd (met de reden: plan, fout, ander systeem, sturing uit, herstart); dagbeslissing, rem en vrijgave van de zonneverschuiving; leerstappen; overname door een ander systeem; problemen. De overzichtskaart toont PV, huis, batterij en net over 12/24/48 u met gearceerde laad- en remfasen. Met ◀ en ▶ of het datumveld kun je eerdere perioden bekijken; oudere dagen zonder gedetailleerde waarden verschijnen als uurwaarden uit de langetermijnstatistieken. Hetzelfde geldt voor het verloop van SOH/temperatuur in de batterijkaart en de geschiedenis van reserve en donkere windstilte in de kaart Laden uit het net. De zonnekaart doet dat dag voor dag voor de laatste 30 dagen, gemeten tegen de prognose van dat moment. Sinds 3.5.0 heeft het activiteitenlogboek een **eigen tabblad** ("Activiteitenlogboek", helemaal rechts) met drie **detailniveaus**: niveau 1 *Resultaten* (wat er gebeurde, met de kerngetallen), niveau 2 *Redenen* (plus de reden in woorden), niveau 3 *Toestandsgegevens* (plus elke variabele en elk tussenresultaat dat tot de beslissing leidde, als `naam = waarde`). De browser onthoudt het gekozen niveau. Zo blijft elke regel navolgbaar.
+Elke beslissing wordt met haar reden gelogd (7 dagen, blijft bewaard na een herstart): laden uit het net gestart en gewijzigd (de plantekst noemt de oorzaak: prijs, reserve of vasthouden), beëindigd (met de reden: plan, fout, ander systeem, sturing uit, herstart); dagbeslissing, rem en vrijgave van de zonneverschuiving; leerstappen; overname door een ander systeem; problemen. De overzichtskaart toont PV, huis, batterij en net over 12/24/48 u met gearceerde laad- en remfasen. Met ◀ en ▶ of het datumveld kun je eerdere perioden bekijken; oudere dagen zonder gedetailleerde waarden verschijnen als uurwaarden uit de langetermijnstatistieken. Hetzelfde geldt voor het verloop van SOH/temperatuur in de batterijkaart en de geschiedenis van reserve en donkere windstilte in de kaart Laden uit het net. De zonnekaart doet dat dag voor dag voor de laatste 30 dagen, gemeten tegen de prognose van dat moment. Sinds 3.5.0 heeft het activiteitenlogboek een **eigen tabblad** ("Activiteitenlogboek", helemaal rechts) met drie **detailniveaus**: niveau 1 *Resultaten* (wat er gebeurde, met de kerngetallen), niveau 2 *Redenen* (plus de reden in woorden), niveau 3 *Toestandsgegevens* (plus elke variabele en elk tussenresultaat dat tot de beslissing leidde, als `naam = waarde`). Elke variabele wordt uitgelegd in [bijlage B](#13-bijlage-b--variabelen-in-het-activiteitenlogboek); in de kaart opent een tik op de naam meteen de uitleg. De browser onthoudt het gekozen niveau. Zo blijft elke regel navolgbaar.
 
 ### 4.7 Klok en batterijgezondheid
 
@@ -323,49 +324,49 @@ Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonne
 
 **Laden uit het net**
 
-| Entiteit | Effect | Bereik, standaard |
-|---|---|---|
-| Laden uit het net modus | uit · prijsgrens · automatisch | uit |
-| Laden uit het net sturing | schrijft het plan naar laadvenster 7 | uit |
-| Laden uit het net vooruitziend | laadniveau voorspellen in plaats van het gat tot het doel te vullen | uit |
-| Laden uit het net prijsgrens | drempel in de modus *Prijsgrens* | −20 … 100 ct/kWh, 22 |
-| Laden uit het net doel-laadniveau | bovengrens van het laden uit het net | 10 … 100 %, 80 |
-| Laadvermogen net | vermogen in het laadvenster | 0,5 … 20 kW, 3 |
-| Laden uit het net minimaal prijsverschil | voordeel dat een interval minstens moet opleveren | 0 … 30 ct/kWh, 5 |
-| Laden uit het net rendement | verliezen bij laden en ontladen | 60 … 100 %, 90 |
-| Laden uit het net: zonneprognose meetellen | aandeel van de zonneprognose dat het doel verlaagt | 0 … 100 %, 50 |
-| Laden uit het net prijsopslag | vaste opslag op elke Tibber-prijs | −20 … 40 ct/kWh, 0 |
-| Laden uit het net verbruiksmarge | veiligheidsmarge op het geleerde verbruik | 0 … 50 %, 10 |
-| Laden uit het net doel automatisch | doel uit de prognose; *doel-laadniveau* wordt het maximum (alleen vooruitziend) | uit |
-| Laden uit het net voorzichtigheid leren | past verbruiksmarge en zonneprognose aan na onnodige netladingen en tekorten | aan |
-| Laden uit het net terugleververgoeding | kostencriterium voor het automatische doel (0 = uit) | 0 … 50 ct/kWh, 0 |
-| Laden uit het net reserve vullen | laadt een verhoogde reserve uit het net, ongeacht de prijs | aan |
-| Reserve uit het net bereikt binnen | tijd vanaf het verhogen van de reserve | 1 … 48 u, 12 |
-| Laden uit het net maximumprijs reserve | boven deze prijs geen laden voor de reserve (0 = geen grens) | 0 … 100 ct/kWh, 0 |
-| Laden uit het net vasthouden in goedkope uren | houdt de lading vast in goedkope intervallen als dat loont (alleen vooruitziend) | aan |
+| Entiteit | Effect | Bereik, standaard | In het logboek |
+|---|---|---|---|
+| Laden uit het net modus | uit · prijsgrens · automatisch | uit | [`mode`](#v-mode) |
+| Laden uit het net sturing | schrijft het plan naar laadvenster 7 | uit | – |
+| Laden uit het net vooruitziend | laadniveau voorspellen in plaats van het gat tot het doel te vullen | uit | – |
+| Laden uit het net prijsgrens | drempel in de modus *Prijsgrens* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
+| Laden uit het net doel-laadniveau | bovengrens van het laden uit het net | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
+| Laadvermogen net | vermogen in het laadvenster | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Laden uit het net minimaal prijsverschil | voordeel dat een interval minstens moet opleveren | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
+| Laden uit het net rendement | verliezen bij laden en ontladen | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
+| Laden uit het net: zonneprognose meetellen | aandeel van de zonneprognose dat het doel verlaagt | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |
+| Laden uit het net prijsopslag | vaste opslag op elke Tibber-prijs | −20 … 40 ct/kWh, 0 | [`price`](#v-price) |
+| Laden uit het net verbruiksmarge | veiligheidsmarge op het geleerde verbruik | 0 … 50 %, 10 | [`margin_pct`](#v-margin_pct) |
+| Laden uit het net doel automatisch | doel uit de prognose; *doel-laadniveau* wordt het maximum (alleen vooruitziend) | uit | [`frm`](#v-frm), [`to`](#v-to), [`case`](#v-case) |
+| Laden uit het net voorzichtigheid leren | past verbruiksmarge en zonneprognose aan na onnodige netladingen en tekorten | aan | [`caution`](#v-caution), [`why`](#v-why), [`mis_kwh`](#v-mis_kwh) |
+| Laden uit het net terugleververgoeding | kostencriterium voor het automatische doel (0 = uit) | 0 … 50 ct/kWh, 0 | [`feedin_ct`](#v-feedin_ct), [`cost_eur`](#v-cost_eur) |
+| Laden uit het net reserve vullen | laadt een verhoogde reserve uit het net, ongeacht de prijs | aan | [`window`](#v-window) |
+| Reserve uit het net bereikt binnen | tijd vanaf het verhogen van de reserve | 1 … 48 u, 12 | – |
+| Laden uit het net maximumprijs reserve | boven deze prijs geen laden voor de reserve (0 = geen grens) | 0 … 100 ct/kWh, 0 | – |
+| Laden uit het net vasthouden in goedkope uren | houdt de lading vast in goedkope intervallen als dat loont (alleen vooruitziend) | aan | [`window`](#v-window) |
 
 **Zonneverschuiving**
 
-| Entiteit | Effect | Bereik, standaard |
-|---|---|---|
-| Zonneverschuiving modus | uit · automatisch | uit |
-| Zonneverschuiving sturing | schrijft de rem naar 0x364D | uit |
-| Zonneverschuiving remvermogen | laadvermogen tijdens de rem | 0,2 … 6 kW, 1 |
-| Zonneverschuiving laatste vrijgave | tijd waarna nooit wordt afgeremd | 11 … 16 u, 14 |
-| Zonneverschuiving terugleveringsgrens | vrijgave als de teruglevering dit aandeel van het nominale PV-vermogen bereikt | 30 … 100 %, 60 |
-| Leren van de zonneverschuiving resetten | wist afwijking en geschiedenis | knop |
+| Entiteit | Effect | Bereik, standaard | In het logboek |
+|---|---|---|---|
+| Zonneverschuiving modus | uit · automatisch | uit | [`shift`](#v-shift), [`day_type`](#v-day_type) |
+| Zonneverschuiving sturing | schrijft de rem naar 0x364D | uit | – |
+| Zonneverschuiving remvermogen | laadvermogen tijdens de rem | 0,2 … 6 kW, 1 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Zonneverschuiving laatste vrijgave | tijd waarna nooit wordt afgeremd | 11 … 16 u, 14 | [`release_at`](#v-release_at) |
+| Zonneverschuiving terugleveringsgrens | vrijgave als de teruglevering dit aandeel van het nominale PV-vermogen bereikt | 30 … 100 %, 60 | [`reason`](#v-reason) |
+| Leren van de zonneverschuiving resetten | wist afwijking en geschiedenis | knop | [`how`](#v-how) |
 
 **Back-upreserve en dagbalans**
 
-| Entiteit | Effect | Bereik, standaard |
-|---|---|---|
-| Back-upreserve automatisch | aan = berekend voorbeeld, uit = de handmatige waarde wordt geschreven | aan |
-| Back-upmodus | app-modus Back-up (0x3647 = 2) aan/uit | uit |
-| Reserve in back-upmodus | reserve in de back-upmodus (0x3651) | 10 … 100 % |
-| Back-upreserve handmatig | ontlaadgrens net in % | 5 … 95 % |
-| Drempel donkere windstilte | vanaf deze kans verhoogt het voorbeeld de reserve | 0 … 100 %, 50 |
-| Dagbalans opnieuw leren | alle geleerde dagen verwerpen en opnieuw evalueren | knop |
-| Tijd omvormer gelijkzetten · Tijd omvormer lezen | klok van de omvormer instellen of lezen | knoppen |
+| Entiteit | Effect | Bereik, standaard | In het logboek |
+|---|---|---|---|
+| Back-upreserve automatisch | aan = berekend voorbeeld, uit = de handmatige waarde wordt geschreven | aan | – |
+| Back-upmodus | app-modus Back-up (0x3647 = 2) aan/uit | uit | [`mode`](#v-mode) |
+| Reserve in back-upmodus | reserve in de back-upmodus (0x3651) | 10 … 100 % | [`soc`](#v-soc) |
+| Back-upreserve handmatig | ontlaadgrens net in % | 5 … 95 % | [`target`](#v-target), [`actual`](#v-actual) |
+| Drempel donkere windstilte | vanaf deze kans verhoogt het voorbeeld de reserve | 0 … 100 %, 50 | – |
+| Dagbalans opnieuw leren | alle geleerde dagen verwerpen en opnieuw evalueren | knop | [`how`](#v-how) |
+| Tijd omvormer gelijkzetten · Tijd omvormer lezen | klok van de omvormer instellen of lezen | knoppen | – |
 
 **Belangrijkste sensoren:** laadplan net · zonne-laadverschuiving · dagbalans · nachtverbruik · back-upreserve · beschikbare back-upenergie · back-upreserve niet bevestigd · PV-prognose 24 u · kans op donkere windstilte · zonneprognose 24 u · effectief piekvermogen · activiteitenlogboek · batterijgezondheid · afwijking klok omvormer · vier stroomsensoren (PV, batterij, net, huis).
 
@@ -501,3 +502,63 @@ Gepland (zie [dev_strategy.md](../../dev_strategy.md), Engels):
 ## 12. Bijlage A – Veldtests
 
 De veldtests (FT-01 … FT-25) met stappen en verwachte resultaten staan in de [Engelse handleiding, bijlage A](user-guide.en.md#12-appendix-a--field-tests-open-tests). Ze kunnen alleen op de echte installatie worden uitgevoerd; resultaten worden per test-ID gemeld.
+
+---
+
+## 13. Bijlage B – Variabelen in het activiteitenlogboek
+
+Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als `naam = waarde` toont. In de kaart van het activiteitenlogboek linkt elke naam naar zijn rij hier; in de handleiding vind je hem met de zoekfunctie van de browser. De tabellen in [2.2](#22-architectuur-met-invoer-en-uitvoer) en [5.2](#52-entiteiten-die-je-bedient) noemen in de kolom *In het logboek* welke variabelen bij een grootheid of instelling horen. Lege waarden laat het logboek weg.
+
+<!-- log-variables:begin (generated by tools/build_docs.py from tools/log_variables.py) -->
+| Variabele | Eenheid | Betekenis | Gebeurtenis |
+|---|---|---|---|
+| `actual` | % | werkelijke ontlaadgrens net 0x3644, uitgelezen uit de omvormer | Back-upreserve geschreven / wijkt af |
+| `avg_price` | ct/kWh | gemiddelde prijs van de geplande netlading | Laden uit het net gestart / aangepast / beëindigd |
+| `below` | % | volgende lagere geteste stap (raster van 5 %) | Automatisch doel-laadniveau gewijzigd |
+| `capacity_kwh` | kWh | bruikbare batterijcapaciteit in de berekening | Automatisch doel-laadniveau gewijzigd |
+| `case` | – | soort reden: soc = laadniveau (of ontlaadgrens + 5 %) al op het maximum, covered = behoefte gedekt, partial = slechts deels gedekt, max = alleen het maximum dekt, cost = kostencriterium | Automatisch doel-laadniveau gewijzigd |
+| `caution` | 0,4–1,0 | geleerde voorzichtigheid (1,0 = zoals ingesteld) | Automatisch doel-laadniveau gewijzigd |
+| `cost_below_eur` | € | kosten van de volgende lagere stap (kostencriterium) | Automatisch doel-laadniveau gewijzigd |
+| `cost_eur` | € | kosten bij het gekozen doel: laden uit het net + latere netenergie op dure tijden − vergoeding teruggeleverde PV | Automatisch doel-laadniveau gewijzigd |
+| `cost_max_eur` | € | kosten bij het maximum | Automatisch doel-laadniveau gewijzigd |
+| `day` | datum | beoordeelde dag | Voorzichtigheid laden uit het net aangepast; Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
+| `day_type` | – | dagtype: surplus = overschot, tight = krap, deficit = tekort, dark = donkere windstilte, learning = leert nog (< 3 dagen) | Zonneverschuiving gepland / vandaag niet |
+| `empty_kwh` | kWh | afname uit het net terwijl de batterij op haar ontlaadgrens stond | Voorzichtigheid laden uit het net aangepast |
+| `end` | tijdstip | einde van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
+| `feedin_ct` | ct/kWh | ingestelde terugleververgoeding | Automatisch doel-laadniveau gewijzigd |
+| `frm` | % · 0,4–1,0 | waarde ervoor: doel-laadniveau (automatisch doel) of voorzichtigheid (voorzichtigheid aangepast) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `full_time` | tijdstip | tijdstip waarop de batterij vol was (leeg = niet vol geworden) | Zonneverschuiving geleerd |
+| `grid_kwh` | kWh | geplande netenergie (laden uit het net, automatisch doel); bij de voorzichtigheid: 's nachts uit het net in de batterij geladen | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `how` | – | aanleiding: manual = knop, auto = vanzelf (opgeslagen dagbalans onbruikbaar, opnieuw geleerd) | Leren gereset / dagbalans opnieuw geleerd |
+| `keys` | – | registers die een ander systeem heeft gewijzigd | Ander systeem heeft de sturing overgenomen |
+| `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
+| `margin_pct` | % | werkelijke verbruiksmarge = ingestelde marge × voorzichtigheid | Automatisch doel-laadniveau gewijzigd |
+| `max` | % | maximum (schuifregelaar doel-laadniveau) | Automatisch doel-laadniveau gewijzigd |
+| `minutes` | min | duur van het eilandbedrijf | Stroomstoring – eilandbedrijf / net hersteld |
+| `mis_kwh` | kWh | onnodige netlading van de dag = kleinste van grid_kwh en spill_kwh | Voorzichtigheid laden uit het net aangepast |
+| `mode` | – | laden uit het net: off / limit (prijsgrens) / auto; back-upmodus: app-modus 0x3647 (aan: 2 = back-up; uit: vorige modus 0/1/3) | Laden uit het net gestart / aangepast / beëindigd; Back-upmodus aan / uit |
+| `need_kwh` | kWh | ontbrekende energie tot het doel-laadniveau | Laden uit het net gestart / aangepast / beëindigd |
+| `offset_min` | min | geleerde afwijking van de vrijgavetijd | Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
+| `pct` | % | laden uit het net: vermogen van het laadvenster in % van het nominale vermogen (vasthouden: 1 %); zonneverschuiving: grens laadvermogen 0x364D in % van het nominale vermogen | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast; Vol laadvermogen vrijgegeven; Grens laadvermogen elders gewijzigd |
+| `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
+| `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
+| `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven |
+| `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
+| `run_ms` | ms | rekentijd van de zoektocht naar het doel | Automatisch doel-laadniveau gewijzigd |
+| `saved_pct` | % | oorspronkelijke grens laadvermogen 0x364D, na de rem hersteld | Laden vertraagd / rem aangepast |
+| `shift` | ja/nee | vandaag verschuiven (true) of niet (false) | Zonneverschuiving gepland / vandaag niet |
+| `short` | kWh | netenergie volgens de prognose bij het gekozen doel: op dure tijden plus huisverbruik uit het net tijdens laad- of vasthoudvensters | Automatisch doel-laadniveau gewijzigd |
+| `short_below` | kWh | hetzelfde bij de volgende lagere stap | Automatisch doel-laadniveau gewijzigd |
+| `short_max` | kWh | hetzelfde bij het maximum | Automatisch doel-laadniveau gewijzigd |
+| `soc` | % | laadniveau van de batterij; bij de back-upmodus: reserve in back-upmodus 0x3651 | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Stroomstoring – eilandbedrijf / net hersteld; Back-upmodus aan / uit |
+| `spill_kwh` | kWh | PV die wordt teruggeleverd omdat de batterij vol is (automatisch doel: prognose; voorzichtigheid: gemeten bij laadniveau ≥ 98 %) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `spill_max_kwh` | kWh | hetzelfde bij het maximum | Automatisch doel-laadniveau gewijzigd |
+| `start` | tijdstip | begin van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
+| `surplus_kwh` | kWh | gemiddeld zonne-overschot van de afgelopen 7 dagen thuis (zonder dagen met extra verbruik) | Zonneverschuiving gepland / vandaag niet |
+| `target` | % | doelwaarde ontlaadgrens net 0x3644 (handmatige reserve) | Back-upreserve geschreven / wijkt af |
+| `target_soc` | % | gebruikt doel-laadniveau (automatisch of ingesteld) | Laden uit het net gestart / aangepast / beëindigd |
+| `threshold` | ct/kWh | prijsdrempel “loont tot” of prijsgrens | Laden uit het net gestart / aangepast / beëindigd |
+| `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `why` | – | reden van de wijziging: mis = onnodige netlading, short = batterij leeg | Voorzichtigheid laden uit het net aangepast |
+| `window` | – | soort venster: price = prijs, reserve = reserve vullen, hold = vasthouden | Laden uit het net gestart / aangepast / beëindigd |
+<!-- log-variables:end -->

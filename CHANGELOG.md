@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.8.0 – log variables explained
+
+- **Inventory of the activity-log variables:** new Appendix B in the user guide (DE/EN/ZH/NL) explains every variable that level 3 of the activity log shows as `name = value` – meaning, unit and the events that carry it. Each row has its own anchor (`#v-<name>`).
+- **Variable names link to the guide:** in the activity log card (level 3) every name opens its row in Appendix B.
+- **Tables reference the variables:** the tables of intermediate quantities and outputs (2.2) and of the entities you operate (5.2) have a new column "In the log".
+- Single source `tools/log_variables.py`; `tools/build_docs.py` writes the table into every guide. A unit test fails if the code logs a variable that is not listed.
+- Guides: version line updated.
+
 ## 3.7.0 – Dutch
 
 - **Dutch (Nederlands)** in the whole app: setup and options dialogs, entity names, error and activity-log messages, all nine cards, dashboard titles and the house picture. Dutch and Flemish (`nl`, `nl-BE`) profiles get it automatically; numbers use a decimal comma.

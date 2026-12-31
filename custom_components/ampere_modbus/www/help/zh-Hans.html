@@ -19,7 +19,7 @@ blockquote { margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--acc
 </style></head><body><main>
 <nav class="lang" aria-label="Language"><a href="de.html" lang="de">Deutsch</a> <a href="en.html" lang="en">English</a> <a href="zh-Hans.html" lang="zh-Hans" aria-current=page>简体中文</a> <a href="nl.html" lang="nl">Nederlands</a></nav>
 <h1 id="saj-h2-storage-hems-用户手册">SAJ H2 Storage HEMS 用户手册</h1>
-<p>版本 3.9.3。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
+<p>版本 3.9.4。本手册介绍整个系统：它做什么、如何决策、每项设置的作用以及预期行为。在 Home Assistant 中，可通过每张卡片上的 <b>?</b> 按钮打开。</p>
 <h2 id="目录">目录</h2>
 <ol><li><a href="#1-概览">概览</a></li><li><a href="#2-整体系统">整体系统</a></li><li><a href="#3-入门">入门</a></li><li><a href="#4-各功能的概念与规则">各功能的概念与规则</a></li><li><a href="#5-全部设置及其作用">全部设置及其作用</a></li><li><a href="#6-学习进度">学习进度</a></li><li><a href="#7-卡片与仪表板">卡片与仪表板</a></li><li><a href="#8-安全与并行运行">安全与并行运行</a></li><li><a href="#9-故障排除">故障排除</a></li><li><a href="#10-展望">展望</a></li><li><a href="#11-术语">术语</a></li><li><a href="#12-附录-a--现场测试待测项目">附录 A – 现场测试（待测项目）</a></li><li><a href="#13-附录-b--日志中的变量">附录 B – 日志中的变量</a></li></ol>
 <hr>
@@ -155,7 +155,7 @@ data:
 <ul><li><b>在侧边栏自动创建“光伏系统”仪表板</b>（开）：关闭后从侧边栏移除，布局仍会保存。</li><li><b>仅向管理员显示该仪表板</b>（关）。有多套系统时，只要其中一套开启即生效。</li></ul>
 <p><b>“日志”标签页。</b> “光伏系统”仪表板最右侧的标签页是带三个详细程度的活动日志（见 4.6）。概览不再列出事件。</p>
 <p><b>“墙面显示屏”仪表板</b>（<code>/saj-wall</code>）。适用于 Shelly Wall Display 等小型墙面显示屏：五个页面（现在、电池、电网充电、预测、控制），每页正好一屏，大号数字和按钮，无需滚动；底部栏切换页面。集成会像“光伏系统”仪表板一样自动创建。</p>
-<p><b>“专家”仪表板</b>（<code>/saj-expert</code>）。仅限管理员，且仅在专家模式开启时。卡片列出所有设备设置及其寄存器、当前值和说明。只有输入专家密码后才能更改；15 分钟后或点击 <b>锁定</b> 即结束。不用卡片时，可使用操作 <code>ampere_modbus.unlock_expert</code> 和 <code>ampere_modbus.lock_expert</code>（仅限管理员）。</p>
+<p><b>“专家”仪表板</b>（<code>/saj-expert</code>）。仅限管理员，且仅在专家模式开启时。卡片列出所有设备设置及其寄存器、当前值和说明。只有输入专家密码后才能更改；15 分钟后或点击 <b>锁定</b> 即结束。不用卡片时，可使用操作 <code>ampere_modbus.unlock_expert</code> 和 <code>ampere_modbus.lock_expert</code>（仅限管理员）。下方的 <b>“仅显示——电池限值和离网”</b> 部分显示 5.3 中的数值；解锁前也可见，且无法在此更改。</p>
 <p><b>可读性。</b> 所有卡片采用参照 Apple 文本样式的字号：正文 16 px，次要文字 15 px，坐标轴、图例和说明 13 px（不再更小），标题 20 px，关键数值 22 px。图表中的标注带卡片颜色的描边，线条不会穿过文字。房屋图几乎占满宽度，字更大。</p>
 <p>如果你自己修改了仪表板（移动卡片、添加标签页），它会保持不变，更新后也是如此。只要你没有修改，更新时会采用新布局。操作 <b>重建仪表板</b>（<code>ampere_modbus.rebuild_dashboard</code>，仅限管理员）会有意将其恢复为已安装版本的布局。它不会出现在 设置 → 仪表板 的列表中，因为由集成自行管理。如果你之前手动粘贴过仪表板，可以删除旧的，或关闭该选项。</p>
 <div class=tw><table><thead><tr><th>卡片</th><th>内容</th></tr></thead><tbody><tr><td><code>saj-house-card</code></td><td>整体系统示意图：带光伏、储能、电表和 Home Assistant 的房屋，实时数值，能量线按流向移动，储能电量显示，光伏组件按功率变亮，逆变器和储能的状态环，电网（并网/离网运行）和互联网状态，太阳和月亮（含月相）在天空中移动，点击打开详情</td></tr><tr><td><code>saj-overview-card</code></td><td>电池当前在做什么及原因、功率随时间变化、合计、事件</td></tr><tr><td><code>saj-grid-charge-card</code></td><td>电价、阈值、计划（蓝色 = 按电价充电，橙色 = 为备用电量充电，青绿色 = 保持）、荷电状态预测、带开关和反馈的备用电量、学习进度</td></tr><tr><td><code>saj-shift-card</code></td><td>每日决定、限制、放开、历史、学习进度</td></tr><tr><td><code>saj-solar-card</code></td><td>综合预测、带状态灯的数据源、预测与实测对比、准确度、电站、学习进度</td></tr><tr><td><code>saj-wall-card</code></td><td>墙面显示屏的一页（选项 <code>page</code>：jetzt、speicher、netzladen、prognose、steuern）</td></tr><tr><td><code>saj-expert-card</code></td><td>受专家密码保护的设备设置（解锁、写入数值、锁定）</td></tr><tr><td><code>saj-balance-card</code></td><td>每日平衡、夜间需求、盈余、日类型、学习进度、电池影子平衡</td></tr><tr><td><code>saj-battery-card</code></td><td>电池状态、SOH、温度、循环</td></tr><tr><td><code>saj-clock-card</code></td><td>逆变器时钟及偏差</td></tr></tbody></table></div>

@@ -307,6 +307,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Expert settings are shown only with expert mode (they start disabled; enable or hide them now).
     try:
         _sync_expert_entities(hass, entry, bool(entry.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE)))
+        _enable_view_entities(hass, entry)
     except Exception:  # noqa: BLE001 - visibility only
         _LOGGER.debug("Expert entities could not be synced", exc_info=True)
 
@@ -355,6 +356,20 @@ def _expert_unique_ids(entry_id: str) -> list[str]:
     keys = [k for k, r in CONTROL_BY_KEY.items() if r.tier == "expert" and r.writable]
     keys.append("cmd_clear_faults_1")          # "Clear fault history" button (expert only)
     return [f"{DOMAIN}_{entry_id}_{pk}_{k}" for k in keys for pk in ("number", "select", "time", "button", "switch")]
+
+
+def _enable_view_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Enable the read-only sensors the expert dashboard shows (battery limits, off-grid), if the integration
+    disabled them earlier; an entity the user disabled stays disabled."""
+    from homeassistant.helpers import entity_registry as er
+
+    from .registers import EXPERT_VIEW_KEYS
+
+    reg = er.async_get(hass)
+    wanted = {f"{DOMAIN}_{entry.entry_id}_reg_{k}" for k in EXPERT_VIEW_KEYS}
+    for ent in er.async_entries_for_config_entry(reg, entry.entry_id):
+        if ent.unique_id in wanted and ent.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            reg.async_update_entity(ent.entity_id, disabled_by=None)
 
 
 def _sync_expert_entities(hass: HomeAssistant, entry: ConfigEntry, expert_on: bool) -> None:

@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.3. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.4. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -450,7 +450,7 @@ Eén waarde is één kwartier met daglicht; in de winter komen er per dag ongeve
 
 **Dashboard "Wanddisplay"** (`/saj-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
 
-**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders).
+**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders). Daaronder toont het onderdeel **"Alleen lezen – batterijgrenzen en eilandbedrijf"** de waarden uit 5.3; ze zijn ook vóór het ontgrendelen zichtbaar en kunnen daar niet worden gewijzigd.
 
 **Leesbaarheid.** Alle kaarten gebruiken een lettergrootteschaal naar de tekststijlen van Apple: lopende tekst 16 px, bijtekst 15 px, assen, legenda's en opmerkingen 13 px (niets kleiner), titels 20 px, kerngetallen 22 px. Labels in grafieken hebben een rand in de kleur van de kaart, zodat geen lijn door tekst loopt. Het huisbeeld gebruikt bijna de hele breedte en heeft grotere letters.
 

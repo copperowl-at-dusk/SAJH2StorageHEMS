@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.4 – expert dashboard shows battery limits and off-grid
+
+- The expert dashboard has a section **"Read only – battery limits and off-grid"** with the battery limits (0x3652–0x3659, 0x3664/0x3665) and the off-grid registers (0x3668–0x366A), each with register and current value. They are shown before unlocking too and cannot be changed there.
+- These sensors are enabled automatically (also the off-grid ones that started disabled); a sensor the user disabled stays disabled.
+
 ## 3.9.3 – battery limits and off-grid read only, plausibility check
 
 - **Battery limits read only:** 0x3652–0x3659 and 0x3664/0x3665 are listed for lead-acid in the SAJ protocol, but the SAJ app uses them as the limits of high-voltage lithium batteries too (cut-off and charge voltages, low-voltage warning, current limits, capacity, float/equalize voltage). They are now shown as sensors with the app's names and ranges (180–620 V, 0–50 A, 0–1000 Ah) and can no longer be written, not even in expert mode.

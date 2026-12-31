@@ -441,7 +441,7 @@
         "name": "备用电量自动"
       },
       "gridcharge_adapt_caution": {
-        "name": "電網充電學習謹慎度"
+        "name": "电网充电学习谨慎度"
       }
     },
     "select": {
@@ -576,6 +576,9 @@
       "gridcharge_reserve_max_price": {
         "name": "电网充电备用电量价格上限"
       },
+      "gridcharge_feedin_price": {
+        "name": "电网充电上网电价"
+      },
       "shift_brake_kw": {
         "name": "光伏充电延后限制功率"
       },
@@ -677,9 +680,6 @@
       },
       "reg_forced_charge_power": {
         "name": "强制充电功率"
-      },
-      "gridcharge_feedin_price": {
-        "name": "電網充電饋網電價"
       }
     },
     "button": {

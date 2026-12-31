@@ -441,7 +441,7 @@
         "name": "バックアップ残量の自動設定"
       },
       "gridcharge_adapt_caution": {
-        "name": "系統充電の慎重度を学習"
+        "name": "系統充電の慎重さを学習"
       }
     },
     "select": {
@@ -576,6 +576,9 @@
       "gridcharge_reserve_max_price": {
         "name": "予備容量充電の上限価格"
       },
+      "gridcharge_feedin_price": {
+        "name": "系統充電の売電単価"
+      },
       "shift_brake_kw": {
         "name": "太陽光充電シフトの抑制電力"
       },
@@ -677,9 +680,6 @@
       },
       "reg_forced_charge_power": {
         "name": "強制充電電力"
-      },
-      "gridcharge_feedin_price": {
-        "name": "系統充電の売電価格"
       }
     },
     "button": {

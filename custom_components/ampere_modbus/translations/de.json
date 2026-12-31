@@ -576,6 +576,9 @@
       "gridcharge_reserve_max_price": {
         "name": "Netzladen Höchstpreis Reserve"
       },
+      "gridcharge_feedin_price": {
+        "name": "Netzladen Einspeisevergütung"
+      },
       "shift_brake_kw": {
         "name": "Solarverschiebung Bremsleistung"
       },
@@ -677,9 +680,6 @@
       },
       "reg_forced_charge_power": {
         "name": "Zwangsladeleistung"
-      },
-      "gridcharge_feedin_price": {
-        "name": "Netzladen Einspeisevergütung"
       }
     },
     "button": {

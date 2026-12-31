@@ -136,6 +136,19 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - How: charge window 7 at 1 % power. The window ends in the inverter at the written time, even if Home Assistant fails.
 - PV surplus during a hold interval is counted as not stored, to stay on the safe side.
 
+**Automatic target state of charge** (switch *Grid charging target automatic*, predictive only):
+- The *target state of charge* slider becomes the **maximum**. The plan searches, in 5 % steps, the lowest target that avoids as much expensive grid power as the maximum. Charging more would only buy grid power that the sun delivers the next day anyway.
+- The search runs at most every 15 min or when prices, maximum, state of charge or caution change. Its run time is in the attribute `target_auto_ms` of the plan sensor.
+- Each change is logged with a **reason**, for example: "With this target the forecast shows the battery lasting without expensive grid power until PV refills it (PV forecast 7.6 kWh) … At 65 % another 1.4 kWh would come from the grid at expensive times." Level 3 of the log shows all numbers behind it.
+- The SOC forecast of the card shows the automatic target (dashed), the maximum (dotted) and, in beige between them, the **reserved PV storage**.
+
+**Cost criterion** (slider *Grid charging feed-in tariff*, 0 = off): with a feed-in tariff set, the automatic target takes the **cheapest** of all steps: cost of grid charging + later grid energy at expensive times − tariff for PV fed in with a full battery. So the plan does not charge expensively at night when the energy would have to be fed in for a few cents the next day. The reason names the cost of the chosen target and its neighbours.
+
+**Mis-charge and learned caution** (switch *Grid charging learn caution*, default on):
+- **Mis-charge** per day = the smaller of "charged into the battery from the grid at night" (12:00 the day before to 12:00) and "PV fed in during the day because the battery was full" (state of charge ≥ 98 %). The card shows the last days and the 14-day total.
+- **Shortfall** per day = grid energy while the battery stood at its discharge limit.
+- After each day the integration adjusts the **caution**: after a mis-charge (from 0.5 kWh) without shortfall one step less, after a shortfall (from 1 kWh) without mis-charge one step more. Caution 1.0 = as set; it drops to 0.4 at most. Less caution makes the consumption margin smaller (margin × caution) and uses a PV forecast between P25 and P50 instead of the cautious P25.
+- Every adjustment is logged with its reason. Off = consumption margin and PV forecast as set.
 **Expected behaviour:**
 - At night or at midday with low prices a charge block appears; the card shows price, threshold and advantage.
 - If, per the forecast, the battery lasts until the end of the known prices (predictive mode only), nothing is planned ("Battery lasts").
@@ -182,6 +195,8 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 **By hand:** switch *Backup reserve automatic* off, set *Backup reserve manual* (5–95 %, the card shows the kWh). The integration writes 0x3644 and checks the protective rules (value > off-grid limit + 5 and < charge limit − 5). If another system changes the value, it writes again after 10 min, with doubling intervals up to 6 h if it keeps changing.
 
 **Fill the reserve:** if the new reserve is above the state of charge, grid charging charges the missing energy from the grid by the deadline (switch *Grid charging fill reserve*, see 4.1). The inverter itself does not charge below 0x3644, except in app mode Backup.
+
+**Backup mode** (switch *Backup mode*, slider *Backup mode reserve*): sets the app mode 0x3647 to Backup (value 2) and writes the reserve 0x3651 (at least 10 %). Off restores the previous app mode. During a grid charge window the integration keeps the request and applies it after the window. The card shows for each limit with ✓, ⚠ or ✗ and the time whether the inverter confirmed the value.
 
 **Expected behaviour:** back on *automatic*, the last written value stays in the inverter. Without *Allow writing* the card says "Writing is off".
 
@@ -236,7 +251,7 @@ Technical description with formulas and code references: [SOLAR_FORECAST.md](htt
 
 ### 4.6 Activity log and overview
 
-Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card. The solar card does this day by day for the last 30 days, measured against the forecast of that time.
+Every decision is logged with its reason (7 days, survives restarts): grid charging started and changed (the plan text names the cause: price, reserve or hold), ended (with the reason: plan, error, another system, control off, restart); daily decision, brake and release of the solar shift; learning steps; take-over by another system; problems. The overview card shows PV, house, battery and grid over 12/24/48 h with charge and brake phases shaded. With ◀ and ▶ or the date field you can look at earlier periods; older days without detailed values appear as hourly values from the long-term statistics. The same applies to the SOH/temperature trend of the battery card and the reserve/dark-doldrums history of the grid-charge card. The solar card does this day by day for the last 30 days, measured against the forecast of that time. Since 3.5.0 the log has its **own tab** ("Activity log", far right) with three **levels of detail**: level 1 *Results* (what happened, with the key figures), level 2 *Reasons* (plus the reason in words), level 3 *State data* (plus every variable and intermediate result that led to the decision, as `name = value`). The browser remembers the chosen level. So every rule stays traceable.
 
 ### 4.7 Clock and battery health
 
@@ -320,6 +335,9 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Grid charging PV credit | share of the PV forecast that lowers the target | 0 … 100 %, 50 |
 | Grid charging price surcharge | fixed surcharge on every Tibber price | −20 … 40 ct/kWh, 0 |
 | Grid charging consumption margin | safety margin on the learned load | 0 … 50 %, 10 |
+| Grid charging target automatic | target from the forecast; *target state of charge* becomes the maximum (predictive only) | off |
+| Grid charging learn caution | adjusts consumption margin and PV forecast after mis-charges and shortfalls | on |
+| Grid charging feed-in tariff | cost criterion for the automatic target (0 = off) | 0 … 50 ct/kWh, 0 |
 | Grid charging fill reserve | charges a raised reserve from the grid, whatever the price | on |
 | Grid charging reserve reached within | time from raising the reserve | 1 … 48 h, 12 |
 | Grid charging reserve price cap | no reserve charging above this price (0 = no cap) | 0 … 100 ct/kWh, 0 |
@@ -341,6 +359,8 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Entity | Effect | Range, default |
 |---|---|---|
 | Backup reserve automatic | on = calculated preview, off = the value by hand is written | on |
+| Backup mode | app mode Backup (0x3647 = 2) on/off | off |
+| Backup mode reserve | reserve in backup mode (0x3651) | 10 … 100 % |
 | Backup reserve manual | on-grid discharge limit in % | 5 … 95 % |
 | Dark-doldrums threshold | from this probability the preview raises the reserve | 0 … 100 %, 50 |
 | Re-learn daily balance | discard all learned days and evaluate again | button |
@@ -386,6 +406,12 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 - **Create dashboard "PV system" in the sidebar automatically** (on): off takes it out of the sidebar; the layout stays saved.
 - **Show that dashboard to administrators only** (off). With several systems it applies as soon as one has it on.
 
+**Tab "Activity log".** The far-right tab of the "PV system" dashboard holds the activity log with its three levels of detail (see 4.6). The overview no longer lists the events.
+
+**Dashboard "Wall display"** (`/ampere-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
+
+**Readability.** All cards use a type scale after Apple's text styles: body 16 px, secondary 15 px, axes, legends and notes 13 px (nothing smaller), titles 20 px, key figures 22 px. Labels in charts have a rim in the card colour, so no line runs through text. The house picture uses almost the whole width and has larger print.
+
 If you change the dashboard yourself (move cards, add tabs), it stays that way, also after updates. As long as you change nothing, an update brings the new layout. The action **Rebuild dashboard** (`ampere_modbus.rebuild_dashboard`, administrators only) sets it back to the layout of the installed version on purpose. It does not appear in the list under Settings → Dashboards, because the integration manages it. If you pasted the dashboard by hand earlier, delete the old one or switch the option off.
 
 | Card | Content |
@@ -395,6 +421,7 @@ If you change the dashboard yourself (move cards, add tabs), it stays that way, 
 | `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
 | `ampere-shift-card` | daily decision, brake, release, history, learning progress |
 | `ampere-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
+| `ampere-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
 | `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress |
 | `ampere-battery-card` | battery health, SOH, temperature, cycles |
 | `ampere-clock-card` | inverter clock and offset |
@@ -449,6 +476,7 @@ Planned (see [dev_strategy.md](../../dev_strategy.md)):
 - Full independence from the original code: write the connection handling anew, after the runtime test of 3.0.0.
 
 ---
+- Refine the wall display further (pages, operation on the Shelly Wall Display).
 
 ## 11. Terms
 

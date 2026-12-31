@@ -136,6 +136,19 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter zur geschriebenen Uhrzeit, auch wenn Home Assistant ausfällt.
 - PV-Überschuss in einem Halte-Intervall rechnet die Planung vorsichtig als nicht gespeichert.
 
+**Automatischer Ziel-Ladezustand** (Schalter *Netzladen Ziel-Ladezustand automatisch*, nur vorausschauend):
+- Der Regler *Ziel-Ladezustand* wird zum **Höchstwert**. Die Planung sucht in 5-%-Schritten das niedrigste Ziel, das laut Prognose genauso viel teuren Netzstrom vermeidet wie der Höchstwert. Mehr zu laden brächte nur Netzstrom, den die Sonne am nächsten Tag ohnehin liefert.
+- Gesucht wird höchstens alle 15 min oder wenn sich Preise, Höchstwert, Ladezustand oder Vorsicht ändern. Die Rechenzeit steht im Attribut `target_auto_ms` des Plan-Sensors.
+- Jede Änderung steht mit **Begründung** im Protokoll, zum Beispiel: „Mit diesem Ziel reicht der Speicher laut Prognose ohne teuren Netzstrom, bis PV ihn wieder füllt (PV-Prognose 7,6 kWh) … Mit 65 % kämen 1,4 kWh mehr zu teuren Zeiten aus dem Netz.“ Stufe 3 des Protokolls zeigt alle Zahlen dahinter.
+- Die Ladezustandsprognose der Karte zeigt das automatische Ziel (gestrichelt), den Höchstwert (gepunktet) und dazwischen beige die **reservierte PV-Speicherung**.
+
+**Kostenmaßstab** (Regler *Netzladen Einspeisevergütung*, 0 = aus): Ist eine Einspeisevergütung eingetragen, nimmt das automatische Ziel unter allen Stufen die **günstigste**: Kosten des Netzladens + späterer Netzbezug zu teuren Zeiten − Vergütung für PV, die bei vollem Speicher eingespeist wird. So lädt die Planung nachts nicht teuer, wenn der Strom am nächsten Tag für wenige Cent eingespeist werden müsste. Die Begründung nennt die Kosten des gewählten Ziels und der Nachbarn.
+
+**Fehlladung und Vorsicht lernen** (Schalter *Netzladen Vorsicht lernen*, Standard an):
+- **Fehlladung** je Tag = der kleinere Wert aus „nachts aus dem Netz in den Speicher geladen“ (12 Uhr des Vortags bis 12 Uhr) und „PV am Tag eingespeist, weil der Speicher voll war“ (Ladezustand ≥ 98 %). Die Karte zeigt die letzten Tage und die Summe über 14 Tage.
+- **Engpass** je Tag = Netzbezug, während der Speicher an seiner Entladegrenze stand.
+- Nach jedem Tag passt die Integration die **Vorsicht** an: nach einer Fehlladung (ab 0,5 kWh) ohne Engpass eine Stufe weniger, nach einem Engpass (ab 1 kWh) ohne Fehlladung eine Stufe mehr. Vorsicht 1,0 = wie eingestellt; sie sinkt höchstens bis 0,4. Weniger Vorsicht verkleinert den Verbrauchszuschlag (Zuschlag × Vorsicht) und rechnet mit einer PV-Prognose zwischen P25 und P50 statt mit der vorsichtigen P25.
+- Jede Anpassung steht mit Grund im Protokoll. Aus = Verbrauchszuschlag und PV-Prognose wie eingestellt.
 **Erwartetes Verhalten:**
 - Nachts oder mittags bei Niedrigpreisen erscheint ein Ladeblock; die Karte zeigt Preis, Schwelle und Vorteil.
 - Reicht die Batterie laut Vorhersage bis zum Ende der bekannten Preise (nur vorausschauend), plant sie nichts („Speicher reicht“).
@@ -182,6 +195,8 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 **Von Hand:** Schalter *Backup-Reserve automatisch* aus, Regler *Backup-Reserve manuell* setzen (5–95 %, die Karte zeigt die kWh). Die Integration schreibt 0x3644 und prüft die Schutzregeln (Wert > Inselgrenze + 5 und < Ladegrenze − 5). Ändert ein anderes System den Wert, schreibt sie nach 10 min neu, bei weiteren Änderungen in doppelt so langen Abständen bis 6 h.
 
 **Reserve füllen:** Liegt die neue Reserve über dem Ladezustand, lädt das Netzladen die fehlende Energie bis zur Frist aus dem Netz (Schalter *Netzladen Reserve füllen*, siehe 4.1). Der Wechselrichter selbst lädt unterhalb von 0x3644 nicht nach, außer in der Betriebsart Backup.
+
+**Backup-Modus** (Schalter *Backup-Modus*, Regler *Reserve im Backup-Modus*): schaltet die Betriebsart 0x3647 auf Backup (Wert 2) und schreibt die Reserve 0x3651 (mindestens 10 %). Aus stellt die vorherige Betriebsart wieder her. Läuft gerade ein Netzladefenster, merkt sich die Integration den Wunsch und stellt ihn nach dem Fenster ein. Die Karte zeigt für jede Grenze mit ✓, ⚠ oder ✗ und Uhrzeit, ob der Wechselrichter den Wert bestätigt hat.
 
 **Erwartetes Verhalten:** Zurück auf *automatisch* bleibt der zuletzt geschriebene Wert im Wechselrichter stehen. Ohne *Schreiben erlauben* zeigt die Karte „Schreiben ist ausgeschaltet“.
 
@@ -236,7 +251,7 @@ Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https:/
 
 ### 4.6 Aktivitätsprotokoll und Übersicht
 
-Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen. Mit ◀ und ▶ oder dem Datumsfeld lassen sich frühere Zeiträume ansehen; ältere Tage ohne Detailwerte erscheinen als Stundenwerte aus der Langzeitstatistik. Dasselbe gilt für den SOH-/Temperaturverlauf der Batteriekarte und den Reserve-/Dunkelflaute-Verlauf der Netzladekarte. In der Solarkarte geht das tageweise für die letzten 30 Tage, mit Messung gegen die damalige Prognose.
+Jede Entscheidung landet mit Begründung im Aktivitätsprotokoll (7 Tage, übersteht Neustarts): Netzladen gestartet und angepasst (der Plantext nennt den Anlass: Preis, Reserve oder Halten), beendet (mit Grund: Plan, Fehler, anderes System, Steuerung aus, Neustart); Tagesentscheidung, Bremse und Freigabe der Solarverschiebung; Lernschritte; Übernahme durch ein anderes System; Probleme. Die Übersichtskarte zeigt dazu PV, Haus, Batterie und Netz über 12/24/48 h mit hinterlegten Lade- und Bremsphasen. Mit ◀ und ▶ oder dem Datumsfeld lassen sich frühere Zeiträume ansehen; ältere Tage ohne Detailwerte erscheinen als Stundenwerte aus der Langzeitstatistik. Dasselbe gilt für den SOH-/Temperaturverlauf der Batteriekarte und den Reserve-/Dunkelflaute-Verlauf der Netzladekarte. In der Solarkarte geht das tageweise für die letzten 30 Tage, mit Messung gegen die damalige Prognose. Seit 3.5.0 hat das Protokoll einen **eigenen Tab** („Protokoll“, ganz rechts) mit drei **Detailstufen**: Stufe 1 *Ergebnisse* (was passiert ist, mit den wichtigsten Zahlen), Stufe 2 *Begründung* (dazu der Grund in Worten), Stufe 3 *Zustandsdaten* (dazu alle Variablen und Zwischenergebnisse, die zur Entscheidung geführt haben, als `Name = Wert`). Der Browser merkt sich die gewählte Stufe. So bleibt jede Regel nachvollziehbar.
 
 ### 4.7 Uhrzeit und Batteriezustand
 
@@ -320,6 +335,9 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Netzladen PV-Anrechnung | Anteil der PV-Prognose, der das Ziel senkt | 0 … 100 %, 50 |
 | Netzladen Preiszuschlag | fester Aufschlag auf jeden Tibber-Preis | −20 … 40 ct/kWh, 0 |
 | Netzladen Verbrauchszuschlag | Sicherheitszuschlag auf den gelernten Verbrauch | 0 … 50 %, 10 |
+| Netzladen Ziel-Ladezustand automatisch | Ziel aus der Prognose; *Ziel-Ladezustand* wird zum Höchstwert (nur vorausschauend) | aus |
+| Netzladen Vorsicht lernen | passt Verbrauchszuschlag und PV-Prognose nach Fehlladung und Engpass an | an |
+| Netzladen Einspeisevergütung | Kostenmaßstab für das automatische Ziel (0 = aus) | 0 … 50 ct/kWh, 0 |
 | Netzladen Reserve füllen | lädt eine angehobene Reserve aus dem Netz, unabhängig vom Preis | an |
 | Netzladen Reserve erreichen in | Zeit ab dem Anheben der Reserve | 1 … 48 h, 12 |
 | Netzladen Höchstpreis Reserve | kein Reserve-Laden über diesem Preis (0 = ohne Grenze) | 0 … 100 ct/kWh, 0 |
@@ -341,6 +359,8 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Entität | Wirkung | Bereich, Standard |
 |---|---|---|
 | Backup-Reserve automatisch | an = berechnete Vorschau, aus = Wert von Hand wird geschrieben | an |
+| Backup-Modus | Betriebsart Backup (0x3647 = 2) ein/aus | aus |
+| Reserve im Backup-Modus | Reserve im Backup-Modus (0x3651) | 10 … 100 % |
 | Backup-Reserve manuell | Entladegrenze netzparallel in % | 5 … 95 % |
 | Dunkelflaute-Schwelle | ab dieser Wahrscheinlichkeit erhöht die Vorschau die Reserve | 0 … 100 %, 50 |
 | Tagesbilanz neu anlernen | alle gelernten Tage verwerfen und neu auswerten | Knopf |
@@ -386,6 +406,12 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 - **Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen** (an): aus nimmt es aus der Seitenleiste; das Layout bleibt gespeichert.
 - **Dieses Dashboard nur Administratoren zeigen** (aus). Bei mehreren Anlagen gilt es, sobald es bei einer an ist.
 
+**Tab „Protokoll“.** Ganz rechts im Dashboard „PV-Anlage“ steht das Aktivitätsprotokoll mit den drei Detailstufen (siehe 4.6). Die Übersicht zeigt dafür keine Ereignisliste mehr.
+
+**Dashboard „Wanddisplay“** (`/ampere-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
+
+**Lesbarkeit.** Alle Karten nutzen eine Schriftskala nach den Textstilen von Apple: Fließtext 16 px, Nebentexte 15 px, Achsen, Legenden und Hinweise 13 px (nichts kleiner), Titel 20 px, Kennzahlen 22 px. Beschriftungen in Diagrammen haben einen Rand in Kartenfarbe, damit keine Linie durch Text läuft. Das Hausbild nutzt fast die ganze Breite und hat größere Schrift.
+
 Änderst du das Dashboard selbst (Karten verschieben, Reiter ergänzen), bleibt es so, auch nach Updates. Solange du nichts änderst, übernimmt es bei einem Update das neue Layout. Die Aktion **Dashboard neu aufbauen** (`ampere_modbus.rebuild_dashboard`, nur Administratoren) setzt es bewusst auf das Layout der installierten Version zurück. Es erscheint nicht in der Liste unter Einstellungen → Dashboards, weil die Integration es selbst verwaltet. Hast du das Dashboard früher von Hand eingefügt, kannst du das alte löschen oder die Option ausschalten.
 
 | Karte | Inhalt |
@@ -395,6 +421,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 | `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
 | `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
 | `ampere-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
+| `ampere-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
 | `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand |
 | `ampere-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
 | `ampere-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
@@ -449,6 +476,7 @@ Geplant (siehe [dev_strategy.md](../../dev_strategy.md)):
 - Vollständige Unabhängigkeit vom ursprünglichen Code: die Verbindungsverwaltung neu schreiben, nach dem Laufzeittest von 3.0.0.
 
 ---
+- Wanddisplay weiter verfeinern (Seiten, Bedienung am Shelly Wall Display).
 
 ## 11. Begriffe
 

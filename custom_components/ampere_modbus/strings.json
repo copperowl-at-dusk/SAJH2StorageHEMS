@@ -576,6 +576,9 @@
       "gridcharge_reserve_max_price": {
         "name": "Grid charging reserve price cap"
       },
+      "gridcharge_feedin_price": {
+        "name": "Grid charging feed-in tariff"
+      },
       "shift_brake_kw": {
         "name": "Solar shift brake power"
       },
@@ -677,9 +680,6 @@
       },
       "reg_forced_charge_power": {
         "name": "Forced charge power"
-      },
-      "gridcharge_feedin_price": {
-        "name": "Grid charging feed-in tariff"
       }
     },
     "button": {

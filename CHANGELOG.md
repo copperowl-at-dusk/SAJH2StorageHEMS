@@ -2,6 +2,16 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.6.0 – grid charging without contradicting PV
+
+- **Mis-charge figure per day:** grid energy charged into the battery overnight (12:00 to 12:00) that the next day's PV then had to push to the grid because the battery was full (SOC ≥ 98 %). Shown for the last 14 days in the grid charging card ("from grid", "PV when full", "mis-charge"), together with grid draw on an empty battery.
+- **Learned caution** (switch "Grid charging learn caution", on by default): judged once per finished day, in fixed steps of 0.1 between 0.4 and 1.0. Repeated mis-charges with no empty battery make the plan less cautious (smaller consumption margin, PV forecast between P25 and P50); an empty battery makes it more cautious again. Every change goes into the activity log with its reason.
+- **Cost criterion:** new setting "Grid charging feed-in tariff" (ct/kWh). When it is set, the automatic target picks the cheapest target among those that cover the need: grid price against the PV that would be exported for the feed-in tariff. The reason in the activity log names both costs.
+- The state-of-charge forecast now counts PV that cannot be stored because the battery is full.
+- The automatic target is computed at most every 15 minutes or when its inputs change; its run time is shown at level 3 of the activity log.
+- Solar forecast: learning and the forecast band use the same learned clear-sky basis.
+- User guide DE/EN/ZH and in-app help updated (grid charging, backup mode, activity log tab, wall display, readability). Roadmap cleaned up.
+
 ## 3.5.0 – activity log with reasons and three levels of detail
 
 - **Own tab "Activity log"** (last tab of the PV dashboard). The overview tab no longer lists the events.

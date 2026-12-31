@@ -17,6 +17,9 @@
           "flexible_load_available_kw": "利用可能な柔軟負荷（kW）",
           "max_storage_charge_power_kw": "蓄電池の最大充電電力（kW）",
           "clipping_safety_reserve_kw": "出力抑制の安全余裕（kW）",
+          "shadow_deadband_kw": "シャドー収支：読み取りごとの許容値（kW）――この電力以下の蓄電池→系統は制御偏差とみなす",
+          "shadow_tolerance_kwh": "シャドー収支：1 日あたりこの量を超えたら警告（kWh）",
+          "shadow_tolerance_pct": "シャドー収支：……かつ当日の放電量のこの割合を超えたら（%）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
@@ -77,6 +80,9 @@
           "flexible_load_available_kw": "利用可能な柔軟負荷（kW）",
           "max_storage_charge_power_kw": "蓄電池の最大充電電力（kW）",
           "clipping_safety_reserve_kw": "出力抑制の安全余裕（kW）",
+          "shadow_deadband_kw": "シャドー収支：読み取りごとの許容値（kW）――この電力以下の蓄電池→系統は制御偏差とみなす",
+          "shadow_tolerance_kwh": "シャドー収支：1 日あたりこの量を超えたら警告（kWh）",
+          "shadow_tolerance_pct": "シャドー収支：……かつ当日の放電量のこの割合を超えたら（%）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
           "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
@@ -442,6 +448,9 @@
       },
       "shadow_bat_to_house_pv": {
         "name": "蓄えた太陽光電力で家庭へ供給（シャドー収支）"
+      },
+      "shadow_bat_to_grid_tol": {
+        "name": "許容範囲内の蓄電池から系統へ（シャドー収支）"
       },
       "shadow_pv_to_grid": {
         "name": "太陽光から系統へ売電（シャドー収支）"

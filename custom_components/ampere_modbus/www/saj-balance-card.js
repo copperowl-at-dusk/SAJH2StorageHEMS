@@ -9,14 +9,14 @@
  *   days: 21                              # days shown (max. 28)
  */
 
-const BL_VERSION = "1.3.0";
+const BL_VERSION = "1.4.0";
 // Theme colours (Home Assistant default: light blue primary, amber warning).
 const BL_ACCENT = "var(--primary-color, #03a9f4)";
 const BL_SUN = "var(--warning-color, #ffa600)";
 // UI texts per card language; backend texts arrive already translated.
 const BL_TEXT = {
   de: {
-    sh_title: "Schattenbilanz Speicher (nur zur Information)", sh_share: "Netzanteil im Speicher", sh_content: "Inhalt: {g} kWh aus dem Netz · {p} kWh aus PV", sh_today: "Heute", sh_month: "Monat", sh_year: "Jahr", sh_g2b: "aus dem Netz geladen", sh_p2b: "aus PV geladen", sh_hg: "Haus aus Netzanteil", sh_hp: "Haus aus PV-Anteil", sh_p2g: "PV ins Netz eingespeist", sh_b2g: "Speicher ins Netz", sh_ok: "Speicher hat nicht ins Netz eingespeist ✓", sh_warn: "Achtung: {v} kWh aus dem Speicher ins Netz – bitte prüfen", sh_flat: "Einspeisung dieses Jahr {e} kWh = {p} % von {l} kWh (Pauschalgrenze 500 kWh/kWp – gilt nur in der Direktvermarktung)", sh_note: "Gerechnet aus den Messwerten des Wechselrichters bei jeder Abfrage (nur gleichzeitige Flüsse; Netzbezug zuerst der Speicherladung zugeordnet), nicht für die Abrechnung.",
+    sh_title: "Schattenbilanz Speicher (nur zur Information)", sh_share: "Netzanteil im Speicher", sh_content: "Inhalt: {g} kWh aus dem Netz · {p} kWh aus PV", sh_today: "Heute", sh_month: "Monat", sh_year: "Jahr", sh_g2b: "aus dem Netz geladen", sh_p2b: "aus PV geladen", sh_hg: "Haus aus Netzanteil", sh_hp: "Haus aus PV-Anteil", sh_p2g: "PV ins Netz eingespeist", sh_b2g: "Speicher ins Netz", sh_tol: "davon in der Toleranz", sh_tolok: "Speicher ins Netz innerhalb der Toleranz ✓ (je Abfrage bis {w} W, je Tag bis {k} kWh oder {p} % der Entladung)", sh_tolwarn: "Achtung: an {n} Tag(en) mehr als {k} kWh und {p} % der Entladung aus dem Speicher ins Netz – zuletzt {d}. Bitte prüfen.", sh_events: "Heute {n}× kurz aus dem Speicher ins Netz, längste Dauer {s} s", sh_ok: "Speicher hat nicht ins Netz eingespeist ✓", sh_warn: "Achtung: {v} kWh aus dem Speicher ins Netz – bitte prüfen", sh_flat: "Einspeisung dieses Jahr {e} kWh = {p} % von {l} kWh (Pauschalgrenze 500 kWh/kWp – gilt nur in der Direktvermarktung)", sh_note: "Gerechnet aus den Messwerten des Wechselrichters bei jeder Abfrage (nur gleichzeitige Flüsse; Netzbezug zuerst der Speicherladung zugeordnet), nicht für die Abrechnung.",
     confirm: "Ja, zurücksetzen", cancel: "Abbrechen", lastReset: "Zuletzt neu angelernt: {t} ({how})", how_manual: "von Hand", how_auto: "automatisch", relearn: "Neu anlernen", confirmQ: "Alle gelernten Tage verwerfen und die Statistik neu auswerten?",
     pick_desc: "Lernt Nachtbedarf und Solarüberschuss der letzten Tage",
     title: "Tagesbilanz",
@@ -34,7 +34,7 @@ const BL_TEXT = {
     night_info: "{h} h Nacht, {kw} kW im Mittel",
   },
   en: {
-    sh_title: "Battery shadow balance (information only)", sh_share: "Grid share in the battery", sh_content: "Content: {g} kWh from the grid · {p} kWh from PV", sh_today: "Today", sh_month: "Month", sh_year: "Year", sh_g2b: "charged from the grid", sh_p2b: "charged from PV", sh_hg: "house from grid share", sh_hp: "house from PV share", sh_p2g: "PV fed into the grid", sh_b2g: "battery into the grid", sh_ok: "The battery did not feed the grid ✓", sh_warn: "Attention: {v} kWh from the battery into the grid – please check", sh_flat: "Feed-in this year {e} kWh = {p} % of {l} kWh (flat-rate limit 500 kWh/kWp – applies only in direct marketing)", sh_note: "Calculated from the inverter's measurements at every poll (only simultaneous flows; grid import assigned to battery charging first), not for billing.",
+    sh_title: "Battery shadow balance (information only)", sh_share: "Grid share in the battery", sh_content: "Content: {g} kWh from the grid · {p} kWh from PV", sh_today: "Today", sh_month: "Month", sh_year: "Year", sh_g2b: "charged from the grid", sh_p2b: "charged from PV", sh_hg: "house from grid share", sh_hp: "house from PV share", sh_p2g: "PV fed into the grid", sh_b2g: "battery into the grid", sh_tol: "of which within tolerance", sh_tolok: "Battery to grid within tolerance ✓ (per poll up to {w} W, per day up to {k} kWh or {p} % of the discharge)", sh_tolwarn: "Attention: on {n} day(s) more than {k} kWh and {p} % of the discharge went from the battery into the grid – last {d}. Please check.", sh_events: "Today {n}× briefly from the battery into the grid, longest {s} s", sh_ok: "The battery did not feed the grid ✓", sh_warn: "Attention: {v} kWh from the battery into the grid – please check", sh_flat: "Feed-in this year {e} kWh = {p} % of {l} kWh (flat-rate limit 500 kWh/kWp – applies only in direct marketing)", sh_note: "Calculated from the inverter's measurements at every poll (only simultaneous flows; grid import assigned to battery charging first), not for billing.",
     confirm: "Yes, reset", cancel: "Cancel", lastReset: "Last re-learned: {t} ({how})", how_manual: "manually", how_auto: "automatically", relearn: "Re-learn", confirmQ: "Discard all learned days and evaluate the statistics again?",
     pick_desc: "Learn the night need and solar surplus of recent days",
     title: "Daily balance",
@@ -52,7 +52,7 @@ const BL_TEXT = {
     night_info: "{h} h night, {kw} kW on average",
   },
   zh: {
-    sh_title: "电池影子平衡（仅供参考）", sh_share: "电池中电网电量占比", sh_content: "储存：电网 {g} kWh · 光伏 {p} kWh", sh_today: "今天", sh_month: "本月", sh_year: "今年", sh_g2b: "电网充电", sh_p2b: "光伏充电", sh_hg: "以电网部分供给家庭", sh_hp: "以光伏部分供给家庭", sh_p2g: "光伏馈网", sh_b2g: "电池馈网", sh_ok: "电池未向电网馈电 ✓", sh_warn: "注意：电池向电网馈电 {v} kWh——请检查", sh_flat: "今年馈网 {e} kWh = {l} kWh 的 {p} %（统一上限 500 kWh/kWp——仅适用于直接销售）", sh_note: "依据逆变器每次读取的测量值计算（只对应同时发生的电量流；电网取电优先计入电池充电），不用于结算。",
+    sh_title: "电池影子平衡（仅供参考）", sh_share: "电池中电网电量占比", sh_content: "储存：电网 {g} kWh · 光伏 {p} kWh", sh_today: "今天", sh_month: "本月", sh_year: "今年", sh_g2b: "电网充电", sh_p2b: "光伏充电", sh_hg: "以电网部分供给家庭", sh_hp: "以光伏部分供给家庭", sh_p2g: "光伏馈网", sh_b2g: "电池馈网", sh_tol: "其中在容差内", sh_tolok: "电池馈网在容差范围内 ✓（每次读取不超过 {w} W，每天不超过 {k} kWh 或放电量的 {p} %）", sh_tolwarn: "注意：有 {n} 天电池馈网超过 {k} kWh 且超过放电量的 {p} %——最近一次 {d}。请检查。", sh_events: "今天电池短暂馈网 {n} 次，最长 {s} 秒", sh_ok: "电池未向电网馈电 ✓", sh_warn: "注意：电池向电网馈电 {v} kWh——请检查", sh_flat: "今年馈网 {e} kWh = {l} kWh 的 {p} %（统一上限 500 kWh/kWp——仅适用于直接销售）", sh_note: "依据逆变器每次读取的测量值计算（只对应同时发生的电量流；电网取电优先计入电池充电），不用于结算。",
     confirm: "确定重置", cancel: "取消", lastReset: "上次重新学习：{t}（{how}）", how_manual: "手动", how_auto: "自动", relearn: "重新学习", confirmQ: "放弃所有已学习的天数并重新分析统计数据？",
     pick_desc: "学习最近几天的夜间需求和光伏余电",
     title: "日能量平衡",
@@ -70,7 +70,7 @@ const BL_TEXT = {
     night_info: "夜间 {h} 小时，平均 {kw} kW",
   },
   ja: {
-    sh_title: "蓄電池のシャドー収支（参考情報）", sh_share: "蓄電池の系統電力比率", sh_content: "内訳：系統 {g} kWh · 太陽光 {p} kWh", sh_today: "今日", sh_month: "今月", sh_year: "今年", sh_g2b: "系統から充電", sh_p2b: "太陽光から充電", sh_hg: "系統分で家庭へ供給", sh_hp: "太陽光分で家庭へ供給", sh_p2g: "太陽光から系統へ", sh_b2g: "蓄電池から系統へ", sh_ok: "蓄電池は系統へ放電していません ✓", sh_warn: "注意：蓄電池から系統へ {v} kWh――確認してください", sh_flat: "今年の売電 {e} kWh ＝ {l} kWh の {p} %（定額上限 500 kWh/kWp――直接販売のみ適用）", sh_note: "インバーターの読み取りごとの計測値から計算（同時の電力の流れのみ、系統購入を優先して充電に割当て）。精算には使用しません。",
+    sh_title: "蓄電池のシャドー収支（参考情報）", sh_share: "蓄電池の系統電力比率", sh_content: "内訳：系統 {g} kWh · 太陽光 {p} kWh", sh_today: "今日", sh_month: "今月", sh_year: "今年", sh_g2b: "系統から充電", sh_p2b: "太陽光から充電", sh_hg: "系統分で家庭へ供給", sh_hp: "太陽光分で家庭へ供給", sh_p2g: "太陽光から系統へ", sh_b2g: "蓄電池から系統へ", sh_tol: "うち許容範囲内", sh_tolok: "蓄電池から系統へは許容範囲内 ✓（読み取りごと {w} W まで、1 日 {k} kWh または放電量の {p} % まで）", sh_tolwarn: "注意：{n} 日で蓄電池から系統へ {k} kWh と放電量の {p} % を超えました――最後は {d}。確認してください。", sh_events: "今日は蓄電池から系統へ短時間 {n} 回、最長 {s} 秒", sh_ok: "蓄電池は系統へ放電していません ✓", sh_warn: "注意：蓄電池から系統へ {v} kWh――確認してください", sh_flat: "今年の売電 {e} kWh ＝ {l} kWh の {p} %（定額上限 500 kWh/kWp――直接販売のみ適用）", sh_note: "インバーターの読み取りごとの計測値から計算（同時の電力の流れのみ、系統購入を優先して充電に割当て）。精算には使用しません。",
     confirm: "リセットする", cancel: "キャンセル", lastReset: "最終再学習：{t}（{how}）", how_manual: "手動", how_auto: "自動", relearn: "再学習", confirmQ: "学習済みの日をすべて破棄し、統計を再評価しますか？",
     pick_desc: "最近の夜間の必要量と太陽光の余剰を学習します",
     title: "1 日の電力収支",
@@ -101,6 +101,10 @@ const BL_TEXT = {
     "sh_hp": "huis uit zonne-aandeel",
     "sh_p2g": "zonnestroom teruggeleverd aan het net",
     "sh_b2g": "batterij naar het net",
+    "sh_tol": "waarvan binnen de tolerantie",
+    "sh_tolok": "Batterij naar het net binnen de tolerantie ✓ (per uitlezing tot {w} W, per dag tot {k} kWh of {p} % van de ontlading)",
+    "sh_tolwarn": "Let op: op {n} dag(en) ging meer dan {k} kWh en {p} % van de ontlading van de batterij naar het net – laatst {d}. Controleer dit.",
+    "sh_events": "Vandaag {n}× kort van de batterij naar het net, langste {s} s",
     "sh_ok": "De batterij heeft niet aan het net teruggeleverd ✓",
     "sh_warn": "Let op: {v} kWh van de batterij naar het net – controleer dit",
     "sh_flat": "Teruglevering dit jaar {e} kWh = {p} % van {l} kWh (forfaitaire grens 500 kWh/kWp – geldt alleen bij directe verkoop)",
@@ -303,16 +307,22 @@ class SajBalanceCard extends HTMLElement {
     const a = st.attributes || {};
     const n = (v) => this._num(v, 1);
     const per = ["today", "month", "year"];
-    const rows = [["sh_g2b", "grid_to_bat"], ["sh_p2b", "pv_to_bat"], ["sh_hg", "bat_to_house_grid"], ["sh_hp", "bat_to_house_pv"], ["sh_p2g", "pv_to_grid"], ["sh_b2g", "bat_to_grid"]]
+    const rows = [["sh_g2b", "grid_to_bat"], ["sh_p2b", "pv_to_bat"], ["sh_hg", "bat_to_house_grid"], ["sh_hp", "bat_to_house_pv"], ["sh_p2g", "pv_to_grid"], ["sh_b2g", "bat_to_grid"], ["sh_tol", "bat_to_grid_tol"]]
       .map(([t, k]) => `<tr><th scope="row">${blEsc(this._t(t))}</th>${per.map((p) => `<td>${blEsc(n((a[p] || {})[k]))}</td>`).join("")}</tr>`).join("");
-    const b2g = Number((a.year || {}).bat_to_grid || 0);
-    const check = b2g >= 0.05 ? `<div class="err">${blEsc(this._t("sh_warn", { v: n(b2g) }))}</div>` : `<div class="okline">${blEsc(this._t("sh_ok"))}</div>`;
+    const over = Number(a.over_tolerance_count || 0);
+    const tol = { w: this._num(a.deadband_w, 0), k: this._num(a.tolerance_kwh, 1), p: this._num(a.tolerance_pct, 0) };
+    const last = (a.over_tolerance_days || []).slice(-1)[0] || "";
+    const check = over > 0
+      ? `<div class="err">${blEsc(this._t("sh_tolwarn", { n: over, k: tol.k, p: tol.p, d: last }))}</div>`
+      : `<div class="okline">${blEsc(this._t("sh_tolok", tol))}</div>`;
+    const ev = Number(a.b2g_events_today || 0);
+    const events = ev > 0 ? `<div class="hint">${blEsc(this._t("sh_events", { n: ev, s: this._num(a.b2g_longest_s_today, 0) }))}</div>` : "";
     const flat = a.flat_limit_kwh ? `<div class="hint">${blEsc(this._t("sh_flat", { e: this._num((a.year || {}).export, 0), p: this._num(a.flat_used_pct, 0), l: this._num(a.flat_limit_kwh, 0) }))}</div>` : "";
     return `<div class="shadow"><div class="rtitle">${blEsc(this._t("sh_title"))}</div>
       <div class="kpi"><span>${blEsc(this._t("sh_share"))}</span><b>${blEsc(this._num(st.state, 0))}</b><small>%</small>
         <em>${blEsc(this._t("sh_content", { g: n(a.pool_grid_kwh), p: n(a.pool_pv_kwh) }))}</em></div>
       <table class="shtab"><thead><tr><th></th>${per.map((p) => `<th scope="col">${blEsc(this._t(`sh_${p}`))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
-      <div class="hint">kWh</div>${check}${flat}<div class="hint">${blEsc(this._t("sh_note"))}</div></div>`;
+      <div class="hint">kWh</div>${check}${events}${flat}<div class="hint">${blEsc(this._t("sh_note"))}</div></div>`;
   }
 
   /** SVG bar chart: night need vs. solar surplus per day, plus the 'battery full' row. */

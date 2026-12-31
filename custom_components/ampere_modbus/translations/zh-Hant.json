@@ -17,6 +17,9 @@
           "flexible_load_available_kw": "可用柔性负荷（kW）",
           "max_storage_charge_power_kw": "储能最大充电功率（kW）",
           "clipping_safety_reserve_kw": "限发安全余量（kW）",
+          "shadow_deadband_kw": "影子平衡：每次读取的容差（kW）——不超过此功率的电池→电网视为调节偏差",
+          "shadow_tolerance_kwh": "影子平衡：每天超过此电量时警告（kWh）",
+          "shadow_tolerance_pct": "影子平衡：……且超过当天放电量的此比例（%）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
@@ -77,6 +80,9 @@
           "flexible_load_available_kw": "可用柔性负荷（kW）",
           "max_storage_charge_power_kw": "储能最大充电功率（kW）",
           "clipping_safety_reserve_kw": "限发安全余量（kW）",
+          "shadow_deadband_kw": "影子平衡：每次读取的容差（kW）——不超过此功率的电池→电网视为调节偏差",
+          "shadow_tolerance_kwh": "影子平衡：每天超过此电量时警告（kWh）",
+          "shadow_tolerance_pct": "影子平衡：……且超过当天放电量的此比例（%）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
           "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
@@ -442,6 +448,9 @@
       },
       "shadow_bat_to_house_pv": {
         "name": "由储存的光伏电量供给家庭（影子平衡）"
+      },
+      "shadow_bat_to_grid_tol": {
+        "name": "容差范围内的电池馈网量（影子平衡）"
       },
       "shadow_pv_to_grid": {
         "name": "光伏馈网量（影子平衡）"

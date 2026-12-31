@@ -1,9 +1,9 @@
 /*
- * Ampere Balance Card – daily balance learning model (night need and solar surplus)
+ * SAJ H2 Balance Card – daily balance learning model (night need and solar surplus)
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-balance-card
+ *   type: custom:saj-balance-card
  *   entity: sensor.<name>_daily_balance   # otherwise found automatically
  *   title: Daily balance
  *   days: 21                              # days shown (max. 28)
@@ -225,7 +225,7 @@ function blLearn(items, lang, esc, num) {
   return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
 }
 
-class AmpereBalanceCard extends HTMLElement {
+class SajBalanceCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
   /** Store the YAML configuration of the card. */
@@ -543,7 +543,7 @@ class AmpereBalanceCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -578,12 +578,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereBalanceCard.prototype, "_render");
+window.__sajKeepView(SajBalanceCard.prototype, "_render");
 
-if (!customElements.get("ampere-balance-card")) customElements.define("ampere-balance-card", AmpereBalanceCard);
+if (!customElements.get("saj-balance-card")) customElements.define("saj-balance-card", SajBalanceCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-balance-card keep working.
+if (!customElements.get("ampere-balance-card")) customElements.define("ampere-balance-card", class extends SajBalanceCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-balance-card")) {
-  window.customCards.push({ type: "ampere-balance-card", name: `Ampere ${BL_TEXT[blLang({ locale: { language: navigator.language } })].title}`,
+if (!window.customCards.some((c) => c.type === "saj-balance-card")) {
+  window.customCards.push({ type: "saj-balance-card", name: `SAJ H2 ${BL_TEXT[blLang({ locale: { language: navigator.language } })].title}`,
     description: BL_TEXT[blLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-BALANCE-CARD %c ${BL_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-BALANCE-CARD %c ${BL_VERSION} `, "color:#fff;background:#03a9f4", "");

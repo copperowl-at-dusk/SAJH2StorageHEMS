@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "限发安全余量（W）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
-          "expert_write": "专家模式（可写专家寄存器）",
+          "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
           "dashboard_admin_only": "仅向管理员显示该仪表板",
@@ -28,11 +28,21 @@
           "absence_calendar": "外出日历（可选）",
           "extra_calendar": "高用电日历（可选）"
         }
+      },
+      "expert_password": {
+        "title": "专家模式密码",
+        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
+        "data": {
+          "expert_password": "密码",
+          "expert_password_repeat": "再次输入密码"
+        }
       }
     },
     "error": {
       "already_configured": "设备已配置",
-      "invalid_host": "无效的地址"
+      "invalid_host": "无效的地址",
+      "expert_password_short": "密码至少需要 8 个字符。",
+      "expert_password_mismatch": "两次输入的密码不一致。"
     },
     "abort": {
       "already_configured": "设备已配置"
@@ -68,7 +78,7 @@
           "clipping_safety_reserve_w": "限发安全余量（W）",
           "extended_read": "读取全部寄存器（扩展）",
           "write_enabled": "允许写入（运行寄存器）",
-          "expert_write": "专家模式（可写专家寄存器）",
+          "expert_write": "专家模式（设备设置，仅可在专家仪表板中凭密码操作）",
           "write_admin_only": "仅管理员可写入（非管理员用户只能读取）",
           "dashboard_auto": "在侧边栏自动创建“光伏系统”仪表板",
           "dashboard_admin_only": "仅向管理员显示该仪表板",
@@ -76,6 +86,14 @@
           "pv_forecast_entity": "光伏预测传感器，单位 kWh（可选，例如今日剩余）",
           "absence_calendar": "外出日历（可选）",
           "extra_calendar": "高用电日历（可选）"
+        }
+      },
+      "expert_password": {
+        "title": "专家模式密码",
+        "description": "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
+        "data": {
+          "expert_password": "密码",
+          "expert_password_repeat": "再次输入密码"
         }
       },
       "solar": {
@@ -109,6 +127,8 @@
     },
     "error": {
       "invalid_host": "无效的地址",
+      "expert_password_short": "密码至少需要 8 个字符。",
+      "expert_password_mismatch": "两次输入的密码不一致。",
       "no_source": "请至少开启一个数据源（或先添加 Solcast）。",
       "solcast_auth": "Solcast 拒绝了该 API 密钥。",
       "solcast_connect": "无法连接 Solcast——请稍后重试。",
@@ -809,6 +829,30 @@
     "rebuild_dashboard": {
       "name": "重建仪表板",
       "description": "将“光伏系统”仪表板恢复为此版本的布局。手动所做的更改将丢失。仅限管理员。"
+    },
+    "unlock_expert": {
+      "name": "解锁专家模式",
+      "description": "验证专家密码并解锁设备设置 15 分钟（仅限管理员）。",
+      "fields": {
+        "password": {
+          "name": "密码",
+          "description": "专家密码"
+        },
+        "config_entry_id": {
+          "name": "系统",
+          "description": "仅此系统（留空 = 全部）"
+        }
+      }
+    },
+    "lock_expert": {
+      "name": "锁定专家模式",
+      "description": "立即重新锁定设备设置。",
+      "fields": {
+        "config_entry_id": {
+          "name": "系统",
+          "description": "仅此系统（留空 = 全部）"
+        }
+      }
     }
   },
   "issues": {
@@ -819,7 +863,7 @@
   },
   "exceptions": {
     "dashboard_off": {
-      "message": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /ampere-pv）。"
+      "message": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /saj-pv）。"
     },
     "write_disabled": {
       "message": "集成选项中已禁用写入。"
@@ -888,7 +932,25 @@
       "message": "请提供 pv_kw 或 dunkelflaute"
     },
     "fc_no_system": {
-      "message": "未找到匹配的 Ampere 系统。"
+      "message": "未找到匹配的 SAJ 系统。"
+    },
+    "expert_locked": {
+      "message": "{name}：专家模式已锁定——请在专家仪表板中输入密码。"
+    },
+    "expert_wrong_password": {
+      "message": "密码错误。"
+    },
+    "expert_blocked": {
+      "message": "错误次数过多——请等待 {m} 分钟。"
+    },
+    "expert_no_password": {
+      "message": "专家模式尚未设置密码——请在选项中开启专家模式并设置密码。"
+    },
+    "grid_confirm_14a": {
+      "message": "{name} = {value}：该值必须符合电网运营商依据 § 14a EnWG（调低电网取电）的规定。如需确认，请在 2 分钟内再次设置相同的值。"
+    },
+    "grid_confirm_eeg9": {
+      "message": "{name} = {value}：该值必须符合与电网运营商的约定（§ 9 EEG 馈网限制或并网合同）。如需确认，请在 2 分钟内再次设置相同的值。"
     }
   }
 }

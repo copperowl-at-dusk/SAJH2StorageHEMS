@@ -94,7 +94,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 
 1. **Installeren** via de Marketplace (vroeger HACS): aangepaste repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` als *Integratie*, installeren, Home Assistant herstarten.
 2. **Instellen**: Instellingen → Apparaten & diensten → *Integratie toevoegen* → SAJ H2 Storage HEMS. Vul het IP-adres in; poort 502 en unit-ID 2 kloppen meestal.
-3. **Dashboard**: komt vanzelf. Na het instellen staat in de zijbalk **PV-installatie** (adres `/ampere-pv`) met de tabbladen Overzicht · Instellingen · Zonneverschuiving · Zonneprognose · Onderhoud · Activiteitenlogboek, met de kaart van het hele systeem vooraan. Uitschakelen of alleen voor beheerders tonen: zie [hoofdstuk 7](#7-kaarten-en-dashboard). Met de hand gaat het nog steeds met [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in de editor voor de ruwe configuratie van een leeg dashboard.
+3. **Dashboard**: komt vanzelf. Na het instellen staat in de zijbalk **PV-installatie** (adres `/saj-pv`; het vroegere adres `/ampere-pv` en de oude kaarttypes `custom:ampere-…` blijven werken) met de tabbladen Overzicht · Instellingen · Zonneverschuiving · Zonneprognose · Onderhoud · Activiteitenlogboek, met de kaart van het hele systeem vooraan. Uitschakelen of alleen voor beheerders tonen: zie [hoofdstuk 7](#7-kaarten-en-dashboard). Met de hand gaat het nog steeds met [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in de editor voor de ruwe configuratie van een leeg dashboard.
 4. **Observeren**: laat het een paar dagen alleen plannen. De kaarten tonen wat er zou gebeuren en waarom.
 5. **Agenda's** (optioneel): maak in Home Assistant twee lokale agenda's aan, bijv. “Afwezigheid” en “Extra verbruik”, en koppel ze onder *Configureren*.
 6. **Inschakelen**: schakel eerst het KiwiGrid/EKD-HEMS uit, zet dan onder *Configureren* → *Verbinding, installatie en laden uit het net* **Schrijven toestaan** aan en schakel de gewenste sturing in.
@@ -300,7 +300,7 @@ data:
 
 **Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
 
-**Batterij nooit naar het net:** de registers waarmee de batterij naar het net zou kunnen ontladen (0x3636 passieve modus, 0x3638 passief terugleververmogen, 0x363A passief ontlaadvermogen, 0x3660 tijdmodus batterij naar net) zijn in de implementatie uitgecommentarieerd. App-modus passief (3) wordt nooit geschreven of hersteld; meldt de omvormer die, dan weigert het laden uit het net te starten.
+**Batterij nooit naar het net:** de integratie bevat geen instellingen waarmee de batterij naar het net zou kunnen ontladen. Als app-modus schrijft ze alleen eigen verbruik, tijdmodus en back-up; meldt de omvormer een andere modus, dan start het laden uit het net niet.
 
 ---
 
@@ -439,7 +439,7 @@ Eén waarde is één kwartier met daglicht; in de winter komen er per dag ongeve
 
 **Tabblad "Activiteitenlogboek".** Het tabblad helemaal rechts van het dashboard "PV-installatie" bevat het activiteitenlogboek met zijn drie detailniveaus (zie 4.6). Het overzicht toont de gebeurtenissen niet meer.
 
-**Dashboard "Wanddisplay"** (`/ampere-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
+**Dashboard "Wanddisplay"** (`/saj-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
 
 **Leesbaarheid.** Alle kaarten gebruiken een lettergrootteschaal naar de tekststijlen van Apple: lopende tekst 16 px, bijtekst 15 px, assen, legenda's en opmerkingen 13 px (niets kleiner), titels 20 px, kerngetallen 22 px. Labels in grafieken hebben een rand in de kleur van de kaart, zodat geen lijn door tekst loopt. Het huisbeeld gebruikt bijna de hele breedte en heeft grotere letters.
 
@@ -447,15 +447,15 @@ Wijzig je het dashboard zelf (kaarten verplaatsen, tabbladen toevoegen), dan bli
 
 | Kaart | Inhoud |
 |---|---|
-| `ampere-house-card` | het hele systeem als beeld: huis met PV, batterij, meter en Home Assistant, actuele waarden, energielijnen bewegen in de richting van de stroom, vulniveau van de batterij, PV-panelen helder naar vermogen, statusringen op omvormer en batterij, toestand van het net (netgekoppeld/eilandbedrijf) en internet, zon en maan (met fase) bewegen langs de hemel, tikken opent de details |
-| `ampere-overview-card` | wat de batterij nu doet en waarom, vermogen in de tijd, totalen, gebeurtenissen |
-| `ampere-grid-charge-card` | prijzen, drempels, plan (blauw = laden voor de prijs, oranje = laden voor de reserve, blauwgroen = vasthouden), laadniveauprognose, back-upreserve met schakelaar en terugmelding, onnodige netlading, leervoortgang |
-| `ampere-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
-| `ampere-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
-| `ampere-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang, schaduwbalans van de batterij |
-| `ampere-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
-| `ampere-clock-card` | klok van de omvormer en afwijking |
+| `saj-house-card` | het hele systeem als beeld: huis met PV, batterij, meter en Home Assistant, actuele waarden, energielijnen bewegen in de richting van de stroom, vulniveau van de batterij, PV-panelen helder naar vermogen, statusringen op omvormer en batterij, toestand van het net (netgekoppeld/eilandbedrijf) en internet, zon en maan (met fase) bewegen langs de hemel, tikken opent de details |
+| `saj-overview-card` | wat de batterij nu doet en waarom, vermogen in de tijd, totalen, gebeurtenissen |
+| `saj-grid-charge-card` | prijzen, drempels, plan (blauw = laden voor de prijs, oranje = laden voor de reserve, blauwgroen = vasthouden), laadniveauprognose, back-upreserve met schakelaar en terugmelding, onnodige netlading, leervoortgang |
+| `saj-shift-card` | dagbeslissing, rem, vrijgave, geschiedenis, leervoortgang |
+| `saj-solar-card` | metaprognose, bronnen met statuslampje, prognose tegen meting, nauwkeurigheid, installatie, leervoortgang |
+| `saj-wall-card` | één pagina van het wanddisplay (optie `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-balance-card` | dagbalansen, nachtverbruik, overschot, dagtype, leervoortgang, schaduwbalans van de batterij |
+| `saj-battery-card` | batterijgezondheid, SOH, temperatuur, cycli |
+| `saj-clock-card` | klok van de omvormer en afwijking |
 
 Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, Duits, Engels, Chinees, Japans; andere talen krijgen Engels). De knop **?** rechtsboven opent deze handleiding bij het passende hoofdstuk.
 
@@ -463,7 +463,7 @@ Elke kaart vindt haar sensor zelf en volgt de taal van je profiel (Nederlands, D
 
 ## 8. Veiligheid en samenwerking met andere systemen
 
-- **Batterij nooit naar het net:** de registers voor ontladen naar het net zijn uitgecommentarieerd, app-modus passief wordt nooit geschreven (zie 4.9). De schaduwbalans controleert doorlopend dat de batterij niet teruglevert.
+- **Batterij nooit naar het net:** de integratie bevat geen instellingen voor ontladen naar het net (zie 4.9). De schaduwbalans controleert doorlopend dat de batterij niet teruglevert.
 - **Schrijven staat standaard uit.** Schakel het KiwiGrid/EKD-HEMS uit voordat je een sturing inschakelt, anders overschrijven beide systemen elkaar.
 - **Alleen beheerders schrijven** (optie, standaard aan): registers, laden uit het net, zonneverschuiving, reserve en `set_forecast` weigeren wijzigingen door gebruikers zonder beheerdersrechten; automatiseringen en scripts zonder gebruiker blijven toegestaan. Elke schrijfactie noemt de gebruiker in het log.
 - **Geen schrijfstormen**: na een fout wachten laden uit het net, zonneverschuiving en reserve 5 min, daarna telkens twee keer zo lang tot 2 u; een geschonden laadniveauregel wordt pas na een wijziging opnieuw geprobeerd. Daarbovenop geldt een schrijfbudget van hoogstens 20 schrijfacties per register per uur en 150 per dag. Herstellen (laadvenster uit, oorspronkelijke modus en laadvermogen) wordt nooit door het budget geblokkeerd.

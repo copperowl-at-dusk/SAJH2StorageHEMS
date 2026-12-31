@@ -28,14 +28,14 @@ from .hub import SajModbusHub
 from homeassistant.helpers import entity_registry as er
 
 from .registers import REGISTERS_BY_KEY, module_index, reported_module_count
-from .sensor_ext import AmpereRegisterSensor, extended_sensor_registers
-from .battery_health import AmpereBatteryHealthSensor
+from .sensor_ext import RegisterSensor, extended_sensor_registers
+from .battery_health import BatteryHealthSensor
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> bool:
-    """Set up Ampere Modbus sensors for one config entry."""
+    """Set up SAJ H2 sensors for one config entry."""
     hub_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
 
     if not hub_data or "hub" not in hub_data:
@@ -69,12 +69,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if getattr(hub, "extended_read", True):
         module_count = reported_module_count(hub.data)
         entities.extend(
-            AmpereRegisterSensor(hub, entry.entry_id, hub_name, device_info, reg)
+            RegisterSensor(hub, entry.entry_id, hub_name, device_info, reg)
             for reg in extended_sensor_registers(module_count)
         )
         _remove_unreported_module_entities(hass, entry.entry_id, module_count)
         entities.append(
-            AmpereBatteryHealthSensor(
+            BatteryHealthSensor(
                 hub, entry.entry_id, hub_name, device_info,
                 entry.data.get(CONF_BATTERY_NOMINAL_CAPACITY_KWH),
             )

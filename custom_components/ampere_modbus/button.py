@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 
 from .clock import ReadClockButton
 from .const import DOMAIN
-from .control_entity import async_check_user, AmpereControlEntity, hub_and_device
+from .control_entity import async_check_user, ControlEntity, hub_and_device
 from .registers import CONTROL_BY_KEY
 
 # (register key, value written, translation key)
@@ -28,7 +28,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     if hub is None:
         return False
     async_add_entities(
-        AmpereButton(hub, entry.entry_id, name, device_info, CONTROL_BY_KEY[key], value, label)
+        SajButton(hub, entry.entry_id, name, device_info, CONTROL_BY_KEY[key], value, label)
         for key, value, label in BUTTONS
     )
     async_add_entities([ReadClockButton(hub, entry.entry_id, name, device_info)])
@@ -65,7 +65,7 @@ class RelearnButton(ButtonEntity):
         await self._action("manual")
 
 
-class AmpereButton(AmpereControlEntity, ButtonEntity):
+class SajButton(ControlEntity, ButtonEntity):
     """Writes one fixed value to a command register."""
 
     _platform_key = "button"

@@ -44,19 +44,19 @@ The integration creates its own dashboard **PV system** in the sidebar (five tab
 
 | Card | Desktop | Phone |
 |---|---|---|
-| Solar forecast `ampere-solar-card` | ![](docs/images/solar-card-desktop.png) | ![](docs/images/solar-card-phone.png) |
-| Overview `ampere-overview-card` | ![](docs/images/overview-card-desktop.png) | ![](docs/images/overview-card-phone.png) |
-| Grid charging `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
-| Solar charge shifting `ampere-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
-| Daily balance `ampere-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
-| Battery health `ampere-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
-| Inverter clock `ampere-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
+| Solar forecast `saj-solar-card` | ![](docs/images/solar-card-desktop.png) | ![](docs/images/solar-card-phone.png) |
+| Overview `saj-overview-card` | ![](docs/images/overview-card-desktop.png) | ![](docs/images/overview-card-phone.png) |
+| Grid charging `saj-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.png) | ![](docs/images/grid-charge-card-phone.png) |
+| Solar charge shifting `saj-shift-card` | ![](docs/images/shift-card-desktop.png) | ![](docs/images/shift-card-phone.png) |
+| Daily balance `saj-balance-card` | ![](docs/images/balance-card-desktop.png) | ![](docs/images/balance-card-phone.png) |
+| Battery health `saj-battery-card` | ![](docs/images/battery-card-desktop.png) | ![](docs/images/battery-card-phone.png) |
+| Inverter clock `saj-clock-card` | ![](docs/images/clock-card-desktop.png) | ![](docs/images/clock-card-phone.png) |
 
 The cards are shipped with the integration and added as dashboard resources automatically on start (Settings → Dashboards → Resources). Every card finds its sensor by itself; all options are optional:
 
 ```yaml
-type: custom:ampere-grid-charge-card   # also: ampere-overview-card, ampere-shift-card,
-title: Grid charging                   #       ampere-balance-card, ampere-battery-card, ampere-clock-card
+type: custom:saj-grid-charge-card   # also: saj-overview-card, saj-shift-card,
+title: Grid charging                   #       saj-balance-card, saj-battery-card, saj-clock-card
 # entity: sensor.<device>_grid_charging_plan
 # hours: 36            (grid charge card: visible price period)
 # history_hours: 48    (grid charge card: reserve / dark-doldrums history)
@@ -111,7 +111,7 @@ The fields *PV feed-in limit*, *Base load*, *Flexible load available*, *Max stor
 ## Features
 
 ### Overview: when, how and why
-The card `ampere-overview-card` puts everything on one screen:
+The card `saj-overview-card` puts everything on one screen:
 - **Now**: what the battery does (charging from the grid or from solar, discharging, idle) and the current reasoning of grid charging and solar shifting.
 - **Chart (12 / 24 / 48 h)**: PV, house, battery (+ charge / − discharge) and grid (+ import / − export) in kW, the state of charge below. Grid charge windows and solar brake phases are shaded, decisions are marked. Hover or tap shows the values and the active reason at that time.
 - **Earlier periods**: ◀ and ▶ move by one period, the date field jumps to a day, "Now" returns to the live view. For periods without detailed values (Home Assistant keeps them for 10 days by default) the card shows hourly values from the long-term statistics. The same navigation is in the SOH/temperature trend of the battery card (steps of 30 days) and in the backup-reserve and dark-doldrums history of the grid-charge card (steps of 48 h, earlier periods without forecast). The solar card steps day by day through the last 30 days: measured power against the day-ahead forecast of that time and the single providers.
@@ -205,7 +205,7 @@ The integration builds its own 48-hour PV forecast, 15-minute steps, and learns 
   ![Solar forecast: signal flow](docs/images/diagram-solar.en.svg)
 - **Plant model**: a Kalman filter compares the measured PV with the satellite irradiance (no forecast error involved) and estimates the **effective peak power** – module power × system losses (inverter, cables, angle of incidence) × satellite bias, not the module rating itself – and, after one year of data, its drift; a shading map by sun position collects the rest. Snow or outages (far too little PV in good sun) are rejected.
 - **Hand-over**: the P50 series feeds the forecast interface (`pv_kw`, used by grid charging); predictive grid charging uses the cautious P25. An external `set_forecast` sent within the last 6 hours takes precedence; without source data nothing is handed over.
-- Card `ampere-solar-card`: status light per source, meta forecast with band, past forecast (day ahead) against the measurement with the deviation of the shown period, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
+- Card `saj-solar-card`: status light per source, meta forecast with band, past forecast (day ahead) against the measurement with the deviation of the shown period, sources, measurement, accuracy per source and lead time, learned peak power. Sensors *Solar forecast 24 h* and *Effective peak power* (recorded, for the long-term trend).
 - Privacy: the Home Assistant location goes to the three providers only; the Solcast key stays in the options.
 
 ### Inverter clock

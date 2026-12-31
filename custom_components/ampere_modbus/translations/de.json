@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
-          "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "expert_write": "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
           "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
@@ -28,11 +28,21 @@
           "absence_calendar": "Abwesenheitskalender (optional)",
           "extra_calendar": "Kalender Mehrbedarfe (optional)"
         }
+      },
+      "expert_password": {
+        "title": "Passwort für den Expertenmodus",
+        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
+        "data": {
+          "expert_password": "Passwort",
+          "expert_password_repeat": "Passwort wiederholen"
+        }
       }
     },
     "error": {
       "already_configured": "Gerät ist bereits konfiguriert",
-      "invalid_host": "Ungültige Adresse"
+      "invalid_host": "Ungültige Adresse",
+      "expert_password_short": "Das Passwort braucht mindestens 8 Zeichen.",
+      "expert_password_mismatch": "Die beiden Passwörter stimmen nicht überein."
     },
     "abort": {
       "already_configured": "Gerät ist bereits konfiguriert"
@@ -68,7 +78,7 @@
           "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
-          "expert_write": "Expertenmodus (Expertenregister schreibbar)",
+          "expert_write": "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
           "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
@@ -76,6 +86,14 @@
           "pv_forecast_entity": "PV-Prognose-Sensor in kWh (optional, z. B. Rest heute)",
           "absence_calendar": "Abwesenheitskalender (optional)",
           "extra_calendar": "Kalender Mehrbedarfe (optional)"
+        }
+      },
+      "expert_password": {
+        "title": "Passwort für den Expertenmodus",
+        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
+        "data": {
+          "expert_password": "Passwort",
+          "expert_password_repeat": "Passwort wiederholen"
         }
       },
       "solar": {
@@ -109,6 +127,8 @@
     },
     "error": {
       "invalid_host": "Ungültige Adresse",
+      "expert_password_short": "Das Passwort braucht mindestens 8 Zeichen.",
+      "expert_password_mismatch": "Die beiden Passwörter stimmen nicht überein.",
       "no_source": "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).",
       "solcast_auth": "Solcast hat den API-Schlüssel abgelehnt.",
       "solcast_connect": "Solcast nicht erreichbar – später erneut versuchen.",
@@ -809,6 +829,30 @@
     "rebuild_dashboard": {
       "name": "Dashboard neu aufbauen",
       "description": "Setzt das Dashboard „PV-Anlage“ auf das Layout dieser Version zurück. Eigene Änderungen gehen verloren. Nur für Administratoren."
+    },
+    "unlock_expert": {
+      "name": "Expertenmodus entsperren",
+      "description": "Prüft das Expertenpasswort und entsperrt die Geräteeinstellungen für 15 Minuten (nur Administratoren).",
+      "fields": {
+        "password": {
+          "name": "Passwort",
+          "description": "Expertenpasswort"
+        },
+        "config_entry_id": {
+          "name": "Anlage",
+          "description": "Nur diese Anlage (leer = alle)"
+        }
+      }
+    },
+    "lock_expert": {
+      "name": "Expertenmodus sperren",
+      "description": "Sperrt die Geräteeinstellungen sofort wieder.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Anlage",
+          "description": "Nur diese Anlage (leer = alle)"
+        }
+      }
     }
   },
   "issues": {
@@ -819,7 +863,7 @@
   },
   "exceptions": {
     "dashboard_off": {
-      "message": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /ampere-pv)."
+      "message": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /saj-pv)."
     },
     "write_disabled": {
       "message": "Schreiben ist in den Optionen der Integration deaktiviert."
@@ -888,7 +932,25 @@
       "message": "pv_kw oder dunkelflaute angeben"
     },
     "fc_no_system": {
-      "message": "Keine passende Ampere-Anlage gefunden."
+      "message": "Keine passende SAJ-Anlage gefunden."
+    },
+    "expert_locked": {
+      "message": "{name}: Expertenmodus ist gesperrt – im Experten-Dashboard das Passwort eingeben."
+    },
+    "expert_wrong_password": {
+      "message": "Falsches Passwort."
+    },
+    "expert_blocked": {
+      "message": "Zu viele falsche Versuche – bitte {m} min warten."
+    },
+    "expert_no_password": {
+      "message": "Für den Expertenmodus ist kein Passwort festgelegt – in den Optionen den Expertenmodus einschalten und ein Passwort vergeben."
+    },
+    "grid_confirm_14a": {
+      "message": "{name} = {value}: Dieser Wert muss der Vorgabe des Netzbetreibers nach § 14a EnWG (Dimmen des Netzbezugs) entsprechen. Zum Bestätigen denselben Wert innerhalb von 2 Minuten erneut setzen."
+    },
+    "grid_confirm_eeg9": {
+      "message": "{name} = {value}: Dieser Wert muss der Vereinbarung mit dem Netzbetreiber entsprechen (Einspeisebegrenzung nach § 9 EEG bzw. Netzanschlussvertrag). Zum Bestätigen denselben Wert innerhalb von 2 Minuten erneut setzen."
     }
   }
 }

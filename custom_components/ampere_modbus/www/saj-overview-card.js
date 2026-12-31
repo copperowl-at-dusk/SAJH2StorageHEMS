@@ -1,9 +1,9 @@
 /*
- * Ampere Overview Card – when, how and why the battery charged or discharged
+ * SAJ H2 Overview Card – when, how and why the battery charged or discharged
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-overview-card
+ *   type: custom:saj-overview-card
  *   entity: sensor.<name>_activity_log   # otherwise found automatically (id follows the system language)
  *   title: Overview
  *   hours: 24                            # initial period: 12, 24 or 48
@@ -362,7 +362,7 @@ function ovFromGrid(battery, grid, t0, t1) {
   return wh / 1000;
 }
 
-class AmpereOverviewCard extends HTMLElement {
+class SajOverviewCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
 
@@ -371,7 +371,7 @@ class AmpereOverviewCard extends HTMLElement {
     this._config = { hours: 24, events: 8, show_events: true, ...(config || {}) };
     this._isLog = this._config.view === "log";
     let lvl = 2;
-    try { lvl = Number(window.localStorage.getItem("ampere-log-level")) || 2; } catch (e) { /* storage blocked */ }
+    try { lvl = Number(window.localStorage.getItem("saj-log-level") ?? window.localStorage.getItem("ampere-log-level")) || 2; } catch (e) { /* storage blocked */ }
     this._level = [1, 2, 3].includes(lvl) ? lvl : 2;
     this._hours = OV_RANGES.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
     this._hist = null;
@@ -871,7 +871,7 @@ class AmpereOverviewCard extends HTMLElement {
     }));
     root.querySelectorAll(".seg[data-l]").forEach((b) => b.addEventListener("click", () => {
       this._level = Number(b.dataset.l);
-      try { window.localStorage.setItem("ampere-log-level", String(this._level)); } catch (e) { /* storage blocked */ }
+      try { window.localStorage.setItem("saj-log-level", String(this._level)); } catch (e) { /* storage blocked */ }
       this._render();
     }));
     root.querySelector(".nav-back")?.addEventListener("click", () => this._goto(this._t1() - this._hours * 3600e3));
@@ -1040,7 +1040,7 @@ class AmpereOverviewCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -1075,16 +1075,19 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereOverviewCard.prototype, "_render");
+window.__sajKeepView(SajOverviewCard.prototype, "_render");
 
-if (!customElements.get("ampere-overview-card")) customElements.define("ampere-overview-card", AmpereOverviewCard);
+if (!customElements.get("saj-overview-card")) customElements.define("saj-overview-card", SajOverviewCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-overview-card keep working.
+if (!customElements.get("ampere-overview-card")) customElements.define("ampere-overview-card", class extends SajOverviewCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-overview-card")) {
+if (!window.customCards.some((c) => c.type === "saj-overview-card")) {
   window.customCards.push({
-    type: "ampere-overview-card",
-    name: `Ampere ${OV_TEXT[ovLang({ locale: { language: navigator.language } })].title}`,
+    type: "saj-overview-card",
+    name: `SAJ H2 ${OV_TEXT[ovLang({ locale: { language: navigator.language } })].title}`,
     description: OV_TEXT[ovLang({ locale: { language: navigator.language } })].pick_desc,
     preview: false,
   });
 }
-console.info(`%c AMPERE-OVERVIEW-CARD %c ${OV_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-OVERVIEW-CARD %c ${OV_VERSION} `, "color:#fff;background:#03a9f4", "");

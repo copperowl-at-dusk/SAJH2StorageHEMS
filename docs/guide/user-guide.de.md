@@ -94,7 +94,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 
 1. **Installieren** über den Marketplace (früher HACS): benutzerdefiniertes Repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` als *Integration*, installieren, Home Assistant neu starten.
 2. **Einrichten**: Einstellungen → Geräte & Dienste → *Integration hinzufügen* → SAJ H2 Storage HEMS. IP-Adresse eintragen, Port 502 und Unit-ID 2 passen meist.
-3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/ampere-pv`) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
+3. **Dashboard**: Kommt von selbst. Nach dem Einrichten steht in der Seitenleiste **PV-Anlage** (Adresse `/saj-pv`; die frühere Adresse `/ampere-pv` und die alten Kartentypen `custom:ampere-…` funktionieren weiter) mit den Reitern Übersicht · Parametrierung · Solarverschiebung · Solarprognose · Wartung, vorn die Gesamtsystem-Karte. Abschalten oder nur für Administratoren: siehe [Kapitel 7](#7-karten-und-dashboard). Von Hand geht es weiterhin mit [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) im Raw-Konfigurationseditor eines leeren Dashboards.
 4. **Beobachten**: Ein paar Tage nur planen lassen. Die Karten zeigen, was passieren würde, und warum.
 5. **Kalender** (optional): In Home Assistant zwei lokale Kalender anlegen, z. B. „Abwesenheit“ und „Mehrbedarf“, und unter *Konfigurieren* verknüpfen.
 6. **Einschalten**: Erst das KiwiGrid-/EKD-HEMS abschalten, dann unter *Konfigurieren* → *Verbindung, Anlage und Netzladen* **Schreiben erlauben** setzen und die gewünschte Steuerung einschalten.
@@ -299,7 +299,7 @@ data:
 
 **Rechtlicher Rahmen (Stand 31.12.2026, keine Rechtsberatung):** Die MiSpeL-Festlegung der Bundesnetzagentur (Az. 618-25-02 vom 01.10.2026, wirksam seit 21.10.2026) erlaubt gemischt beladene Speicher mit der Abgrenzungs- oder der Pauschaloption. Beide gelten nur in der Direktvermarktung, nicht bei fester Einspeisevergütung; abgerechnet wird nur mit mess- und eichrechtskonformen Zählern; bis 30.09.2027 braucht es das Einverständnis von Netz- und Messstellenbetreiber; die Pauschaloption startet erst nach der EU-Beihilfegenehmigung. Die Schattenbilanz ersetzt keine dieser Messungen – sie macht die Mengen sichtbar.
 
-**Speicher nie ins Netz:** Die Register, mit denen der Speicher ins Netz entladen könnte (0x3636 Passivbetrieb, 0x3638 Passiv-Einspeiseleistung, 0x363A Passiv-Entladeleistung, 0x3660 Zeitsteuerung Batterie ins Netz), sind in der Implementierung auskommentiert. Die Betriebsart Passiv (3) wird nie geschrieben und nie wiederhergestellt; zeigt der Wechselrichter sie an, verweigert das Netzladen den Start.
+**Speicher nie ins Netz:** Die Integration enthält keine Einstellungen, mit denen der Speicher ins Netz entladen werden könnte. Als Betriebsart schreibt sie nur Eigenverbrauch, Zeitsteuerung und Backup; meldet der Wechselrichter eine andere Betriebsart, startet das Netzladen nicht.
 
 ---
 
@@ -438,7 +438,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 **Tab „Protokoll“.** Ganz rechts im Dashboard „PV-Anlage“ steht das Aktivitätsprotokoll mit den drei Detailstufen (siehe 4.6). Die Übersicht zeigt dafür keine Ereignisliste mehr.
 
-**Dashboard „Wanddisplay“** (`/ampere-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
+**Dashboard „Wanddisplay“** (`/saj-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
 
 **Lesbarkeit.** Alle Karten nutzen eine Schriftskala nach den Textstilen von Apple: Fließtext 16 px, Nebentexte 15 px, Achsen, Legenden und Hinweise 13 px (nichts kleiner), Titel 20 px, Kennzahlen 22 px. Beschriftungen in Diagrammen haben einen Rand in Kartenfarbe, damit keine Linie durch Text läuft. Das Hausbild nutzt fast die ganze Breite und hat größere Schrift.
 
@@ -446,15 +446,15 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 | Karte | Inhalt |
 |---|---|
-| `ampere-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
-| `ampere-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
-| `ampere-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
-| `ampere-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
-| `ampere-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
-| `ampere-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand, Schattenbilanz des Speichers |
-| `ampere-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
-| `ampere-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
+| `saj-house-card` | Gesamtsystem als Schaubild: Haus mit PV, Speicher, Zähler und Home Assistant, Live-Werte, Energielinien bewegen sich in Flussrichtung, Speicher-Füllstand, helle PV-Felder je nach Leistung, Statusringe an Wechselrichter und Speicher, Zustand Netz (netzgekoppelt/Inselbetrieb) und Internet, Sonne und Mond (mit Phase) laufen über den Himmel, Tippen öffnet die Details |
+| `saj-overview-card` | was der Speicher jetzt tut und warum, Leistungen über die Zeit, Summen, Ereignisse |
+| `saj-grid-charge-card` | Preise, Schwellen, Plan (blau = Laden nach Preis, orange = Laden für die Reserve, türkis = Halten), Ladezustandsprognose, Backup-Reserve mit Schalter und Rückmeldung, Lernstand |
+| `saj-shift-card` | Tagesentscheidung, Bremse, Freigabe, Verlauf, Lernstand |
+| `saj-solar-card` | Metaprognose, Quellen mit Ampel, Prognose gegen Messung, Genauigkeit, Anlage, Lernstand |
+| `saj-wall-card` | eine Seite des Wanddisplays (Option `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-balance-card` | Tagesbilanzen, Nachtbedarf, Überschuss, Tagestyp, Lernstand, Schattenbilanz des Speichers |
+| `saj-battery-card` | Batteriezustand, SOH, Temperatur, Zyklen |
+| `saj-clock-card` | Uhrzeit und Abweichung des Wechselrichters |
 
 Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der **?**-Knopf oben rechts öffnet dieses Handbuch an der passenden Stelle.
 
@@ -462,7 +462,7 @@ Jede Karte findet ihren Sensor selbst und folgt der Sprache deines Profils. Der 
 
 ## 8. Sicherheit und Parallelbetrieb
 
-- **Speicher nie ins Netz:** Die Register für eine Entladung ins Netz sind auskommentiert, die Betriebsart Passiv wird nie geschrieben (siehe 4.9). Die Schattenbilanz prüft laufend, dass der Speicher nicht einspeist.
+- **Speicher nie ins Netz:** Die Integration enthält keine Einstellungen für eine Entladung ins Netz (siehe 4.9). Die Schattenbilanz prüft laufend, dass der Speicher nicht einspeist.
 - **Schreiben ist standardmäßig aus.** Vor dem Einschalten einer Steuerung das KiwiGrid-/EKD-HEMS abschalten, sonst überschreiben sich beide Systeme.
 - **Nur Administratoren schreiben** (Option, Standard an): Register, Netzladen, Solarverschiebung, Reserve und `set_forecast` lehnen Änderungen von Nutzern ohne Admin-Rechte ab; Automationen und Skripte ohne Benutzer bleiben erlaubt. Jeder Schreibvorgang nennt den Nutzer im Log.
 - **Keine Schreibstürme**: Nach einem Fehler warten Netzladen, Solarverschiebung und Reserve 5 min, danach doppelt so lange bis 2 h; eine Schutzregel-Verletzung wird erst nach einer Änderung neu versucht. Zusätzlich gilt ein Schreibbudget von höchstens 20 Schreibvorgängen je Register und Stunde und 150 am Tag. Das Zurückstellen (Ladefenster aus, ursprünglicher Modus und Ladeleistung) wird nie durch das Budget blockiert.
@@ -786,7 +786,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
 
 **FT-26 Gesamtsystem-Karte: Werte und Flussrichtung**
 - Ziel: Die Karte zeigt die richtigen Werte, und die Energielinien laufen in die richtige Richtung.
-- Voraussetzung: Karte `custom:ampere-house-card` im Dashboard (Reiter Übersicht).
+- Voraussetzung: Karte `custom:saj-house-card` im Dashboard (Reiter Übersicht).
 - Schritte: Zu drei Zeiten ansehen: tagsüber mit Sonne, abends beim Entladen und während einer Netzladung.
 - Erwartet:
   - PV, Ladezustand, Batterie, Zähler und Hausverbrauch stimmen mit der Übersichtskarte überein.
@@ -812,7 +812,7 @@ Stand 29.12.2026, gilt ab Version 2.4.0b1. Diese Tests kann nur jemand an der ec
   - Die Änderung aus Schritt 3 ist nach dem Neustart noch da.
   - Mit „nur Administratoren“ sieht ein normaler Benutzer das Dashboard nicht.
   - Die Aktion „Dashboard neu aufbauen“ (Entwicklerwerkzeuge → Aktionen) stellt das Auslieferungslayout wieder her.
-- Ablesen: Seitenleiste, Protokoll (Einträge „Dashboard ampere-pv …“).
+- Ablesen: Seitenleiste, Protokoll (Einträge „Dashboard saj-pv …“).
 
 ### 12.10 Notstrom (optional)
 

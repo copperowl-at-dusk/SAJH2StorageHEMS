@@ -37,7 +37,8 @@ from .i18n import language_of, t
 
 _LOGGER = logging.getLogger(__name__)
 
-URL_PATH = "ampere-pv"                     # address of the dashboard: /ampere-pv
+URL_PATH = "saj-pv"                        # address of the dashboard: /saj-pv
+OLD_URL_PATH = "ampere-pv"                 # address up to 3.8.0, kept as hidden alias (bookmarks)
 STORAGE_ID = "ampere-modbus-pv"            # layout in .storage/lovelace.ampere-modbus-pv (a hyphen: dashboards
                                            # made in the UI get slugified ids with "_", so no clash)
 ICON = "mdi:solar-power-variant"
@@ -47,7 +48,8 @@ _STATE_KEY = f"{DOMAIN}.dashboard"         # fingerprint of the layout written l
 _DATA = f"{DOMAIN}_dashboard"              # runtime state in hass.data
 
 # Second dashboard: one full screen per page for small wall displays (for example the Shelly Wall Display).
-WALL_URL_PATH = "ampere-wall"
+WALL_URL_PATH = "saj-wall"
+WALL_OLD_URL_PATH = "ampere-wall"
 WALL_STORAGE_ID = "ampere-modbus-wall"
 WALL_ICON = "mdi:tablet-dashboard"
 WALL_TEMPLATE = Path(__file__).parent / "dashboard_wall.yaml"
@@ -100,6 +102,19 @@ def localize(layout: dict[str, Any], lang: str) -> dict[str, Any]:
     return out
 
 
+OLD_TAG, NEW_TAG = "custom:ampere-", "custom:saj-"
+
+
+def migrate_tags(layout: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Layout with the card types up to 3.8.0 (custom:ampere-…) renamed to custom:saj-…; None stays None."""
+    if layout is None:
+        return None
+    text = json.dumps(layout, ensure_ascii=False)
+    if OLD_TAG not in text:
+        return layout
+    return json.loads(text.replace(OLD_TAG, NEW_TAG))
+
+
 def digest(layout: dict[str, Any] | None) -> str | None:
     """Fingerprint of a layout (independent of key order)."""
     if layout is None:
@@ -111,14 +126,16 @@ class _Spec:
     """One dashboard of the integration: address, storage, layout file, sidebar title and icon."""
 
     def __init__(self, url: str, storage_id: str, template: Path, title: dict[str, str], icon: str,
-                 state_key: str) -> None:
+                 state_key: str, old_url: str | None = None) -> None:
         self.url, self.storage_id, self.template = url, storage_id, template
         self.title, self.icon, self.state_key = title, icon, state_key
+        self.old_url = old_url   # former address, served as a hidden alias (not in the sidebar)
 
 
 DASHBOARDS = (
-    _Spec(URL_PATH, STORAGE_ID, TEMPLATE, TITLE, ICON, _STATE_KEY),
-    _Spec(WALL_URL_PATH, WALL_STORAGE_ID, WALL_TEMPLATE, WALL_TITLE, WALL_ICON, f"{DOMAIN}.dashboard_wall"),
+    _Spec(URL_PATH, STORAGE_ID, TEMPLATE, TITLE, ICON, _STATE_KEY, OLD_URL_PATH),
+    _Spec(WALL_URL_PATH, WALL_STORAGE_ID, WALL_TEMPLATE, WALL_TITLE, WALL_ICON, f"{DOMAIN}.dashboard_wall",
+          WALL_OLD_URL_PATH),
 )
 
 
@@ -172,7 +189,7 @@ def _storage_class(url: str = URL_PATH):
     """
     from homeassistant.components.lovelace.dashboard import LovelaceStorage
 
-    class AmpereDashboard(LovelaceStorage):
+    class SajDashboard(LovelaceStorage):
         def __init__(self, hass: HomeAssistant, item: dict[str, Any]) -> None:
             super().__init__(hass, item)   # sets the storage key from item["id"]
             self.config = None             # not listed; url_path below keeps the update events right
@@ -181,7 +198,7 @@ def _storage_class(url: str = URL_PATH):
         def url_path(self) -> str:
             return url
 
-    return AmpereDashboard
+    return SajDashboard
 
 
 async def _current(store: Any) -> dict[str, Any] | None:
@@ -221,9 +238,12 @@ async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" 
     dashboards = _dashboards(hass)
     if not want:
         if state["ours"]:
-            frontend.async_remove_panel(hass, URL, warn_if_unknown=False)
-            if dashboards is not None:
-                dashboards.pop(URL, None)
+            for path in (URL, spec.old_url):
+                if path and (path == URL or state.get("alias")):
+                    frontend.async_remove_panel(hass, path, warn_if_unknown=False)
+                    if dashboards is not None:
+                        dashboards.pop(path, None)
+            state["alias"] = False
             state["ours"] = False
             _LOGGER.info("Dashboard %s removed from the sidebar (its layout stays saved)", URL)
         return
@@ -247,6 +267,15 @@ async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" 
     template = localize(await hass.async_add_executor_job(_load_template, spec.template), lang)
     current = await _current(store)
     known = (await state["store"].async_load() or {}).get("digest")
+    migrated = migrate_tags(current)
+    if migrated is not current:
+        # Card types renamed in 3.9.0: also in a layout changed by hand (the old types stay defined as aliases).
+        await store.async_save(migrated)
+        if digest(current) == known:
+            known = digest(migrated)
+            await state["store"].async_save({"digest": known})
+        current = migrated
+        _LOGGER.info("Dashboard %s: card types renamed to %s…", URL, NEW_TAG)
     if current is None:
         await _write(hass, store, template, spec)
         _LOGGER.info("Dashboard %s created", URL)
@@ -267,6 +296,15 @@ async def _async_sync(hass: HomeAssistant, state: dict[str, Any], spec: "_Spec" 
         sidebar_title=spec.title[lang], sidebar_icon=spec.icon, update=URL in panels,
     )
     state["ours"] = True
+    # Former address as hidden alias, only while nothing else uses it.
+    old = spec.old_url
+    if old and (state.get("alias") or (old not in dashboards and old not in panels)):
+        dashboards[old] = store
+        frontend.async_register_built_in_panel(
+            hass, "lovelace", frontend_url_path=old, require_admin=admin, config={"mode": "storage"},
+            update=old in panels,
+        )
+        state["alias"] = True
 
 
 async def async_rebuild_dashboard(hass: HomeAssistant) -> None:

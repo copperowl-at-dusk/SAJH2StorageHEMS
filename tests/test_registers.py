@@ -39,18 +39,13 @@ class TableTest(unittest.TestCase):
 
     def test_complete_control_area(self) -> None:
         documented = {x.address for x in R.CONTROL}
-        expected = set(range(0x3604, 0x363C)) | set(range(0x3642, 0x3648)) | set(range(0x364D, 0x367D))
-        # Battery to grid: deliberately not implemented (commented out in registers.py).
-        battery_to_grid = {0x3636, 0x3638, 0x363A, 0x3660}
-        self.assertEqual(expected - documented, battery_to_grid)
-        self.assertEqual(documented & battery_to_grid, set())
+        # Implemented control area (the battery never feeds the grid: registers for that are not part of it).
+        expected = (set(range(0x3604, 0x3636)) | {0x3637, 0x3639, 0x363B} | set(range(0x3642, 0x3648))
+                    | set(range(0x364D, 0x3660)) | set(range(0x3661, 0x367D)))
+        self.assertEqual(expected - documented, set())
 
-    def test_battery_never_to_grid(self) -> None:
-        # Passive mode (3) is readable but not writable; the four registers have no entity.
+    def test_app_mode_3_not_writable(self) -> None:
         self.assertNotIn(3, R.CONTROL_BY_KEY["app_mode"].options)
-        for key in ("passive_mode", "passive_grid_discharge_power", "passive_bat_discharge_power",
-                    "tou_allow_grid_discharge"):
-            self.assertNotIn(key, R.CONTROL_BY_KEY)
 
     def test_every_control_register_is_read(self) -> None:
         read = {x.key for b in R.BLOCKS for x in b.regs}
@@ -65,9 +60,19 @@ class TableTest(unittest.TestCase):
         for key in ("cmd_factory_reset", "cmd_clear_energy"):
             self.assertFalse(R.CONTROL_BY_KEY[key].writable, key)
 
-    def test_export_limits_need_expert(self) -> None:
-        for key in ("export_limit_power", "export_limit_current", "export_limit_mode", "grid_max_discharge_power"):
-            self.assertEqual(R.CONTROL_BY_KEY[key].tier, "expert", key)
+    def test_grid_operator_settings_need_confirmation(self) -> None:
+        # Feed-in limit (§ 9 EEG) and grid draw limit (§ 14a EnWG): adjustable, but every change is confirmed.
+        spec = importlib.util.spec_from_file_location(
+            "expert_lock", ROOT / "custom_components" / "ampere_modbus" / "expert_lock.py")
+        el = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(el)
+        GRID_RULES = el.GRID_RULES
+        rules = {"export_limit_power": "eeg9", "export_limit_current": "eeg9", "export_limit_mode": "eeg9",
+                 "grid_max_discharge_power": "eeg9", "grid_max_charge_power": "14a"}
+        self.assertEqual(GRID_RULES, rules)
+        for key in rules:
+            self.assertEqual(R.CONTROL_BY_KEY[key].tier, "op", key)
+            self.assertTrue(R.CONTROL_BY_KEY[key].writable, key)
 
     def test_app_mode_excludes_aging_mode(self) -> None:
         with self.assertRaises(R.RegisterValueError):

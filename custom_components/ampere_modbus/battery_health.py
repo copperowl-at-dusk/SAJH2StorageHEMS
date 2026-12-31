@@ -107,7 +107,7 @@ def health_attributes(data: dict[str, Any], nominal_kwh: Optional[float]) -> dic
     }
 
 
-class AmpereBatteryHealthSensor(CoordinatorEntity, SensorEntity):
+class BatteryHealthSensor(CoordinatorEntity, SensorEntity):
     """One sensor with all values for the battery card."""
 
     _attr_device_class = SensorDeviceClass.ENUM

@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
-          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
           "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
@@ -28,11 +28,21 @@
           "absence_calendar": "不在カレンダー（任意）",
           "extra_calendar": "電力増加カレンダー（任意）"
         }
+      },
+      "expert_password": {
+        "title": "エキスパートモードのパスワード",
+        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。",
+        "data": {
+          "expert_password": "パスワード",
+          "expert_password_repeat": "パスワード（確認）"
+        }
       }
     },
     "error": {
       "already_configured": "デバイスはすでに設定されています",
-      "invalid_host": "無効なアドレスです"
+      "invalid_host": "無効なアドレスです",
+      "expert_password_short": "パスワードは 8 文字以上必要です。",
+      "expert_password_mismatch": "2 つのパスワードが一致しません。"
     },
     "abort": {
       "already_configured": "デバイスはすでに設定されています"
@@ -68,7 +78,7 @@
           "clipping_safety_reserve_w": "出力抑制の安全余裕（W）",
           "extended_read": "すべてのレジスタを読む（拡張）",
           "write_enabled": "書き込みを許可（運用レジスタ）",
-          "expert_write": "エキスパートモード（専門レジスタ書き込み可）",
+          "expert_write": "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）",
           "write_admin_only": "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）",
           "dashboard_auto": "サイドバーにダッシュボード「太陽光システム」を自動作成",
           "dashboard_admin_only": "このダッシュボードを管理者のみに表示",
@@ -76,6 +86,14 @@
           "pv_forecast_entity": "太陽光予測センサー（kWh、任意、例：本日の残り）",
           "absence_calendar": "不在カレンダー（任意）",
           "extra_calendar": "電力増加カレンダー（任意）"
+        }
+      },
+      "expert_password": {
+        "title": "エキスパートモードのパスワード",
+        "description": "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。",
+        "data": {
+          "expert_password": "パスワード",
+          "expert_password_repeat": "パスワード（確認）"
         }
       },
       "solar": {
@@ -109,6 +127,8 @@
     },
     "error": {
       "invalid_host": "無効なアドレスです",
+      "expert_password_short": "パスワードは 8 文字以上必要です。",
+      "expert_password_mismatch": "2 つのパスワードが一致しません。",
       "no_source": "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。",
       "solcast_auth": "Solcast が API キーを拒否しました。",
       "solcast_connect": "Solcast に接続できません。後でもう一度お試しください。",
@@ -809,6 +829,30 @@
     "rebuild_dashboard": {
       "name": "ダッシュボードを再構築",
       "description": "ダッシュボード「太陽光システム」をこのバージョンのレイアウトに戻します。手動の変更は失われます。管理者のみ。"
+    },
+    "unlock_expert": {
+      "name": "エキスパートモードのロック解除",
+      "description": "エキスパートパスワードを確認し、機器設定を 15 分間ロック解除します（管理者のみ）。",
+      "fields": {
+        "password": {
+          "name": "パスワード",
+          "description": "エキスパートパスワード"
+        },
+        "config_entry_id": {
+          "name": "システム",
+          "description": "このシステムのみ（空 = すべて）"
+        }
+      }
+    },
+    "lock_expert": {
+      "name": "エキスパートモードをロック",
+      "description": "機器設定をすぐに再ロックします。",
+      "fields": {
+        "config_entry_id": {
+          "name": "システム",
+          "description": "このシステムのみ（空 = すべて）"
+        }
+      }
     }
   },
   "issues": {
@@ -819,7 +863,7 @@
   },
   "exceptions": {
     "dashboard_off": {
-      "message": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /ampere-pv を使用しています）。"
+      "message": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /saj-pv を使用しています）。"
     },
     "write_disabled": {
       "message": "統合のオプションで書き込みが無効になっています。"
@@ -888,7 +932,25 @@
       "message": "pv_kw または dunkelflaute を指定してください"
     },
     "fc_no_system": {
-      "message": "一致する Ampere システムが見つかりません。"
+      "message": "一致する SAJ システムが見つかりません。"
+    },
+    "expert_locked": {
+      "message": "{name}：エキスパートモードはロック中です――エキスパートダッシュボードでパスワードを入力してください。"
+    },
+    "expert_wrong_password": {
+      "message": "パスワードが違います。"
+    },
+    "expert_blocked": {
+      "message": "失敗が多すぎます――{m} 分お待ちください。"
+    },
+    "expert_no_password": {
+      "message": "エキスパートモードのパスワードが未設定です――オプションでエキスパートモードをオンにしてパスワードを設定してください。"
+    },
+    "grid_confirm_14a": {
+      "message": "{name} = {value}：この値は § 14a EnWG（系統受電の抑制）に基づく系統運用者の指定と一致していなければなりません。確認するには 2 分以内に同じ値を再設定してください。"
+    },
+    "grid_confirm_eeg9": {
+      "message": "{name} = {value}：この値は系統運用者との取り決め（§ 9 EEG の売電制限または系統連系契約）と一致していなければなりません。確認するには 2 分以内に同じ値を再設定してください。"
     }
   }
 }

@@ -23,15 +23,15 @@ PKG = ROOT / "custom_components" / "ampere_modbus"
 LANG_DIR = ROOT / "tools" / "lang"
 # Text tables of the cards: file → names of the tables keyed by language.
 CARD_TABLES = {
-    "ampere-balance-card.js": ["BL_TEXT", "BL_LEARN_TEXT"],
-    "ampere-battery-card.js": ["TEXT"],
-    "ampere-clock-card.js": ["CK_TEXT"],
-    "ampere-grid-charge-card.js": ["GC_TEXT", "GC_LEARN_TEXT"],
-    "ampere-house-card.js": ["HC_TEXT"],
-    "ampere-overview-card.js": ["OV_TEXT"],
-    "ampere-shift-card.js": ["SH_TEXT", "SH_LEARN_TEXT"],
-    "ampere-solar-card.js": ["SO_TEXT", "SO_LEARN_TEXT"],
-    "ampere-wall-card.js": ["WC_TEXT"],
+    "saj-balance-card.js": ["BL_TEXT", "BL_LEARN_TEXT"],
+    "saj-battery-card.js": ["TEXT"],
+    "saj-clock-card.js": ["CK_TEXT"],
+    "saj-grid-charge-card.js": ["GC_TEXT", "GC_LEARN_TEXT"],
+    "saj-house-card.js": ["HC_TEXT"],
+    "saj-overview-card.js": ["OV_TEXT"],
+    "saj-shift-card.js": ["SH_TEXT", "SH_LEARN_TEXT"],
+    "saj-solar-card.js": ["SO_TEXT", "SO_LEARN_TEXT"],
+    "saj-wall-card.js": ["WC_TEXT"],
 }
 
 

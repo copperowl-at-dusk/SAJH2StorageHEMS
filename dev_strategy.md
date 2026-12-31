@@ -237,6 +237,12 @@ Japanese stays in the app; no Japanese guide. Swedish, Vietnamese, Thai and Urdu
 
 **Done when (per language):** catalogue complete (`--check` passes), cards rendered at 390 px without overflow, guide anchors checked, a native speaker has reviewed the texts.
 
+### 3.13 Domain migration without "Ampere"
+
+**Why:** the project is aligned with the SAJ hardware. 3.9.0 renamed cards (`custom:saj-…-card`), dashboard addresses (`/saj-pv`, `/saj-wall`), internal classes and log texts; the old card types and addresses stay as aliases. Still named "Ampere": the domain `ampere_modbus` (config entry, entity and unique IDs, actions, events, paths `/ampere_modbus/…`), the dashboard storage files and the marker attributes `ampere_*` the cards look for.
+
+**How:** a new domain with a migration step that moves the config entry, entities, history and statistics; a repair issue for automations that still call old actions; snapshot and dry run on a copy first. Last step: remove the 3.9.0 aliases.
+
 ### Open follow-ups of finished items
 - Field tests for 3.2–3.6: backup mode on/off (also during a charge window), automatic target against a fixed target, status symbols, mis-charge figure and caution over several weeks.
 - AI chapter (Appendix B, EU AI Act): independent check against the original texts, then EN/ZH; add the automatic target (search over plan runs) and the learned caution (bounded statistical adjustment) as rule-based automation, not AI.

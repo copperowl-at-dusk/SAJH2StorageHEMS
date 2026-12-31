@@ -115,10 +115,9 @@ def _phase(prefix: str, base: int, fields: Iterable[tuple], label: str) -> list[
 PCT_PERMILLE = dict(scale=0.1, unit="%", min=0, max=110, step=0.1)
 
 # Option tables (values as in the SAJ protocol).
-# Writable app modes. Passive (3) is left out on purpose: in passive mode the battery can be
-# discharged into the grid (0x3636/0x3638/0x363A), and this integration never lets the battery
-# feed the grid (decision 31.12.2026). The value is still shown when the inverter reports it.
-APP_MODES = {0: "Self-use", 1: "Time mode", 2: "Backup"}  # 3: "Passive" – commented out, see above
+# Writable app modes. The battery never feeds the grid, so only these three are offered;
+# other values reported by the inverter are shown (APP_MODES_READ) but never written.
+APP_MODES = {0: "Self-use", 1: "Time mode", 2: "Backup"}
 APP_MODES_READ = {**APP_MODES, 3: "Passive", 14: "Old/aging mode"}
 DEVICE_TYPES = {
     0x55: "AS2 3-6K S (single phase HV AC coupled)",
@@ -451,16 +450,8 @@ CONTROL += [
     r("anti_reflux_role", 0x3635, "Prevent Reverse Flow Master/Slave", "Einspeisebegrenzung: 0 aus, 1 Master (liest Zähler), 2 Slave (externes Modul schreibt)",
       access="RW", tier="locked", options={0: "Off", 1: "Master", 2: "Slave"}, default=1,
       note="gesperrt: Rolle des externen EMS (KiwiGrid) – Änderung kann Einspeiseregelung brechen"),
-    # --- Battery to grid: commented out on purpose (decision 31.12.2026) ---------------------------
-    # The battery must never discharge into the grid. These registers would allow it (passive mode
-    # discharge, passive grid feed-in power, passive battery discharge power, time mode battery to grid),
-    # so they are not part of the implementation: no entity, no write. Kept here for reference.
-    # r("passive_mode", 0x3636, "Passive Charge/Discharge", "Passivbetrieb: 0 Standby, 1 Entladen, 2 Laden (wirkt nur bei AppMode 3)",
-    #   access="RW", tier="op", options={0: "Standby", 1: "Discharge", 2: "Charge"}, default=0, enabled=True),
     r("passive_grid_charge_power", 0x3637, "Passive Grid Charge Power", "Passiv: Netzbezugsleistung", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
-    # r("passive_grid_discharge_power", 0x3638, "Passive Grid Discharge Power", "Passiv: Einspeiseleistung", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
     r("passive_bat_charge_power", 0x3639, "Passive Battery Charge Power", "Passiv: Batterieladeleistung", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
-    # r("passive_bat_discharge_power", 0x363A, "Passive Battery Discharge Power", "Passiv: Batterieentladeleistung", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
     r("battery_protocol_set", 0x363B, "Battery Protocol Setting", "Batterieprotokoll/Marke", access="RW", tier="locked",
       options={0: "Not used", 2: "Lead-acid", 20: "DYNESS-H", 21: "Pylon SC0500", 22: "B2_can"}, default=0,
       note="gesperrt: falsche Einstellung trennt die Batterie"),
@@ -482,9 +473,10 @@ CONTROL += [
       note="Werksdefault laut PDF 14 (0x0E, Alterungsmodus); dieser Wert wird nicht angeboten"),
     r("bat_charge_power_limit", 0x364D, "Battery Charge Power Limit", "Ladeleistungsgrenze Batterie", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
     r("bat_discharge_power_limit", 0x364E, "Battery Discharge Power Limit", "Entladeleistungsgrenze Batterie", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
-    r("grid_max_charge_power", 0x364F, "Grid Max Import Power", "max. Netzbezug", access="RW", tier="op", default=110, enabled=True, **PCT_PERMILLE),
-    r("grid_max_discharge_power", 0x3650, "Grid Max Export Power", "max. Einspeisung", access="RW", tier="expert", default=110,
-      note="Experte: kann eine Einspeisevorgabe des Netzbetreibers berühren", **PCT_PERMILLE),
+    r("grid_max_charge_power", 0x364F, "Grid Max Import Power", "max. Netzbezug", access="RW", tier="op", default=110, enabled=True,
+      note="Netzbetreiber-Vorgabe (§ 14a EnWG, Dimmen): eine Änderung durch eine Person muss bestätigt werden", **PCT_PERMILLE),
+    r("grid_max_discharge_power", 0x3650, "Grid Max Export Power", "max. Einspeisung", access="RW", tier="op", default=110,
+      note="Netzbetreiber-Vorgabe (§ 9 EEG, Netzanschlussvertrag): eine Änderung durch eine Person muss bestätigt werden", **PCT_PERMILLE),
     r("backup_reserve_soc", 0x3651, "Backup Reserve SOC", "Reserve-SOC im Backup-Modus", unit="%", access="RW", tier="op",
       min=20, max=100, step=1, default=100, enabled=True),
     r("leadacid_offgrid_cutoff", 0x3652, "Lead-Acid Off-Grid Cut-off Voltage", "Blei: Inselbetrieb Entladeschluss",
@@ -505,22 +497,18 @@ CONTROL += [
     r("leadacid_capacity", 0x3659, "Lead-Acid Total Capacity", "Blei: Gesamtkapazität", unit="Ah",
       access="RW", tier="expert", min=0, max=1000, step=1, default=100, note="nur Blei-Säure"),
     r("export_limit_power", 0x365A, "Export Limit Power", "Einspeisebegrenzung Leistung (wirkt mit 3635H/365CH)",
-      access="RW", tier="expert", default=0, note="Experte: Einspeisevorgabe des Netzbetreibers, überschneidet sich mit KiwiGrid", **PCT_PERMILLE),
+      access="RW", tier="op", default=0,
+      note="Netzbetreiber-Vorgabe (§ 9 EEG, Netzanschlussvertrag), überschneidet sich mit KiwiGrid; Änderung muss bestätigt werden", **PCT_PERMILLE),
     r("export_limit_current", 0x365B, "Export Limit Current", "Einspeisebegrenzung Strom", scale=0.01, unit="A",
-      access="RW", tier="expert", min=0, max=30, step=0.01, default=0, note="Experte: Einspeisevorgabe"),
-    r("export_limit_mode", 0x365C, "Export Limit Mode", "Einspeisebegrenzung Modus", access="RW", tier="expert",
-      options={0: "Off", 1: "Total power", 2: "Phase current", 3: "Phase power"}, default=0, note="Experte: Einspeisevorgabe"),
+      access="RW", tier="op", min=0, max=30, step=0.01, default=0, note="Netzbetreiber-Vorgabe (§ 9 EEG); Änderung muss bestätigt werden"),
+    r("export_limit_mode", 0x365C, "Export Limit Mode", "Einspeisebegrenzung Modus", access="RW", tier="op",
+      options={0: "Off", 1: "Total power", 2: "Phase current", 3: "Phase power"}, default=0,
+      note="Netzbetreiber-Vorgabe (§ 9 EEG); Änderung muss bestätigt werden"),
     r("bms_update_id", 0x365D, "BMS Update ID", "BMS-Firmware-Update Ziel (0x1F Broadcast)", access="RW", tier="locked",
       note="gesperrt: Firmware"),
     r("bms_update_mode", 0x365E, "BMS Update Mode", "BMS-Firmware-Update Chipcode", access="RW", tier="locked", note="gesperrt: Firmware"),
     r("tou_outside_mode", 0x365F, "Outside Time Slots Mode", "außerhalb der Zeitfenster: 0 Standby, 1 Eigenverbrauch",
       access="RW", tier="op", options={0: "Standby", 1: "Self-use"}, default=0, enabled=True),
-    # --- Battery to grid: commented out on purpose (decision 31.12.2026) ---------------------------
-    # The battery must never discharge into the grid. These registers would allow it (passive mode
-    # discharge, passive grid feed-in power, passive battery discharge power, time mode battery to grid),
-    # so they are not part of the implementation: no entity, no write. Kept here for reference.
-    # r("tou_allow_grid_discharge", 0x3660, "Time Mode Battery To Grid", "im Zeitmodus Entladung ins Netz: 0 nein, 1 ja",
-    #   access="RW", tier="op", options={0: "Not allowed", 1: "Allowed"}, default=0, enabled=True),
     r("parallel_role", 0x3661, "Parallel Master/Slave", "Parallelbetrieb Rolle", access="RW", tier="locked", note="gesperrt: Parallelbetrieb"),
     r("parallel_count", 0x3662, "Parallel Number", "Anzahl Geräte im Verbund", access="RW", tier="locked", note="gesperrt"),
     r("parallel_mode", 0x3663, "Parallel Mode", "Parallelmodus", access="RW", tier="locked",

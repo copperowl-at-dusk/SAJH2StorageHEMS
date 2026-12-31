@@ -1,6 +1,6 @@
 # Dashboard „PV Anlage“ für SAJ H2 Storage HEMS
 # Stand: Version 2.4.0b2
-# Ab 2.4.0b2 legt die Integration dieses Dashboard selbst an (Seitenleiste „PV-Anlage“, /ampere-pv).
+# Ab 2.4.0b2 legt die Integration dieses Dashboard selbst an (Seitenleiste „PV-Anlage“, /saj-pv).
 # Von Hand einfügen: Dashboard öffnen → ⋮ → Bearbeiten → ⋮ → Raw-Konfigurationseditor → alles ersetzen.
 # Die Karten werden von der Integration selbst als Dashboard-Ressourcen eingetragen.
 views:
@@ -13,10 +13,10 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: custom:ampere-house-card
+          - type: custom:saj-house-card
             grid_options:
               columns: full
-          - type: custom:ampere-overview-card
+          - type: custom:saj-overview-card
             show_events: false
             grid_options:
               columns: full
@@ -32,7 +32,7 @@ views:
           - type: heading
             heading: Netzladen
             icon: mdi:transmission-tower-import
-          - type: custom:ampere-grid-charge-card
+          - type: custom:saj-grid-charge-card
             grid_options:
               columns: full
       - type: grid
@@ -41,7 +41,7 @@ views:
           - type: heading
             heading: Tagesbilanz
             icon: mdi:scale-balance
-          - type: custom:ampere-balance-card
+          - type: custom:saj-balance-card
             grid_options:
               columns: full
   - title: Solarverschiebung
@@ -56,7 +56,7 @@ views:
           - type: heading
             heading: Solarverschiebung
             icon: mdi:sun-clock
-          - type: custom:ampere-shift-card
+          - type: custom:saj-shift-card
             grid_options:
               columns: full
   - title: Solarprognose
@@ -71,7 +71,7 @@ views:
           - type: heading
             heading: Solarprognose
             icon: mdi:solar-power-variant-outline
-          - type: custom:ampere-solar-card
+          - type: custom:saj-solar-card
             past_hours: 48
             grid_options:
               columns: full
@@ -87,7 +87,7 @@ views:
           - type: heading
             heading: Batteriespeicher
             icon: mdi:home-battery
-          - type: custom:ampere-battery-card
+          - type: custom:saj-battery-card
             grid_options:
               columns: full
       - type: grid
@@ -95,7 +95,7 @@ views:
           - type: heading
             heading: Uhrzeit
             icon: mdi:clock-outline
-          - type: custom:ampere-clock-card
+          - type: custom:saj-clock-card
             grid_options:
               columns: full
   - title: Protokoll
@@ -107,7 +107,7 @@ views:
       - type: grid
         column_span: 4
         cards:
-          - type: custom:ampere-overview-card
+          - type: custom:saj-overview-card
             view: log
             grid_options:
               columns: full

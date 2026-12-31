@@ -40,6 +40,7 @@ from .const import (
     CONF_FLEXIBLE_LOAD_AVAILABLE_W,
     CONF_MAX_STORAGE_CHARGE_POWER_W,
     CONF_CLIPPING_SAFETY_RESERVE_W,
+    CONF_EXPERT_PW_HASH,
     CONF_EXPERT_WRITE,
     CONF_ABSENCE_CALENDAR,
     CONF_EXTRA_CALENDAR,
@@ -290,6 +291,25 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+def _expert_pw_schema() -> vol.Schema:
+    """Two password fields (shown as password inputs)."""
+    pw = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+    return vol.Schema({vol.Optional("expert_password", default=""): pw, vol.Optional("expert_password_repeat", default=""): pw})
+
+
+def _expert_pw_result(user_input: dict[str, Any], has_hash: bool) -> tuple[str | None, str | None]:
+    """(new hash or None to keep, error key) for the password step."""
+    from .expert_lock import hash_password, password_problem
+
+    pw, again = user_input.get("expert_password") or "", user_input.get("expert_password_repeat") or ""
+    if has_hash and not pw and not again:
+        return None, None                      # keep the stored password
+    problem = password_problem(pw, again)
+    if problem:
+        return None, problem
+    return hash_password(pw), None
+
+
 class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """SAJ H2 Modbus config flow."""
 
@@ -315,6 +335,10 @@ class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(unique_id)
                 self._abort_if_unique_id_configured()
 
+                if user_input.get(CONF_EXPERT_WRITE):
+                    # Expert mode needs a password before the entry is created.
+                    self._pending = user_input
+                    return await self.async_step_expert_password()
                 return self.async_create_entry(
                     title=user_input[CONF_NAME],
                     data=user_input,
@@ -326,6 +350,18 @@ class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_expert_password(self, user_input: dict[str, Any] | None = None):
+        """Set the expert password (required when expert mode is switched on)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            new_hash, error = _expert_pw_result(user_input, has_hash=False)
+            if error:
+                errors["base"] = error
+            else:
+                data = {**self._pending, CONF_EXPERT_PW_HASH: new_hash}
+                return self.async_create_entry(title=data[CONF_NAME], data=data)
+        return self.async_show_form(step_id="expert_password", data_schema=_expert_pw_schema(), errors=errors)
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry):
@@ -334,7 +370,7 @@ class SajConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class SajOptionsFlow(config_entries.OptionsFlow):
-    """Handle Ampere Modbus options changes."""
+    """Handle SAJ H2 options changes."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         """Initialize the options flow.
@@ -369,9 +405,29 @@ class SajOptionsFlow(config_entries.OptionsFlow):
             user_input = _normalize_user_input(user_input)
             if not is_valid_host(user_input[CONF_HOST]):
                 errors[CONF_HOST] = "invalid_host"
+            elif user_input.get(CONF_EXPERT_WRITE):
+                # Expert mode on: set or keep the password in the next step.
+                self._pending = user_input
+                return await self.async_step_expert_password()
             else:
-                return self._save(user_input, user_input[CONF_NAME])
+                # Expert mode off: forget the password.
+                return self._save({**user_input, CONF_EXPERT_PW_HASH: None}, user_input[CONF_NAME])
         return self.async_show_form(step_id="general", data_schema=_data_schema(self._current()), errors=errors)
+
+    async def async_step_expert_password(self, user_input: dict[str, Any] | None = None):
+        """Set the expert password, or keep the stored one (fields empty)."""
+        errors: dict[str, str] = {}
+        has_hash = bool(self._current().get(CONF_EXPERT_PW_HASH))
+        if user_input is not None:
+            new_hash, error = _expert_pw_result(user_input, has_hash=has_hash)
+            if error:
+                errors["base"] = error
+            else:
+                changes = dict(self._pending)
+                if new_hash:
+                    changes[CONF_EXPERT_PW_HASH] = new_hash
+                return self._save(changes, changes[CONF_NAME])
+        return self.async_show_form(step_id="expert_password", data_schema=_expert_pw_schema(), errors=errors)
 
     def _own_solar_entity(self) -> str | None:
         """Entity id of this entry's own solar forecast sensor (None before its first start)."""

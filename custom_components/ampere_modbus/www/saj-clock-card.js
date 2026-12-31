@@ -1,9 +1,9 @@
 /*
- * Ampere Clock Card – inverter clock compared with real time
+ * SAJ H2 Clock Card – inverter clock compared with real time
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-clock-card
+ *   type: custom:saj-clock-card
  *   entity: sensor.<name>_inverter_clock_offset   # otherwise found automatically
  *   title: Inverter clock
  */
@@ -98,7 +98,7 @@ function ckLang(hass) {
 }
 const ckEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-class AmpereClockCard extends HTMLElement {
+class SajClockCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
   /** Store the YAML configuration of the card. */
@@ -304,7 +304,7 @@ class AmpereClockCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -339,12 +339,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereClockCard.prototype, "_render");
+window.__sajKeepView(SajClockCard.prototype, "_render");
 
-if (!customElements.get("ampere-clock-card")) customElements.define("ampere-clock-card", AmpereClockCard);
+if (!customElements.get("saj-clock-card")) customElements.define("saj-clock-card", SajClockCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-clock-card keep working.
+if (!customElements.get("ampere-clock-card")) customElements.define("ampere-clock-card", class extends SajClockCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-clock-card")) {
-  window.customCards.push({ type: "ampere-clock-card", name: `Ampere ${CK_TEXT[ckLang({ locale: { language: navigator.language } })].title}`,
+if (!window.customCards.some((c) => c.type === "saj-clock-card")) {
+  window.customCards.push({ type: "saj-clock-card", name: `SAJ H2 ${CK_TEXT[ckLang({ locale: { language: navigator.language } })].title}`,
     description: CK_TEXT[ckLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-CLOCK-CARD %c ${CK_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-CLOCK-CARD %c ${CK_VERSION} `, "color:#fff;background:#03a9f4", "");

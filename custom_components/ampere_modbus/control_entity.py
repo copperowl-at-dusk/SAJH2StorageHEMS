@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Any, Optional
 
 from homeassistant.const import CONF_NAME, EntityCategory
@@ -19,6 +20,7 @@ from .const import ATTR_MANUFACTURER, CONF_WRITE_ADMIN_ONLY, DEFAULT_WRITE_ADMIN
 from .hub import SajModbusHub, WriteNotAllowedError, WriteVerifyError
 from .i18n import language_of, t, tagged
 from .modbus_tcp import ModbusError
+from .expert_lock import GRID_RULES
 from .registers import Reg, RegisterValueError
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,7 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 # Operation registers with their own translated name (translation key "reg_<key>").
 TRANSLATED_REGS = frozenset({
     "charge_slot_enable", "discharge_slot_enable", "buzzer", "passive_grid_charge_power",
-    "passive_bat_charge_power",   # passive discharge registers are commented out (battery never to grid)
+    "passive_bat_charge_power",
     "ongrid_discharge_depth", "offgrid_discharge_depth", "charge_upper_limit", "app_mode",
     "bat_charge_power_limit", "bat_discharge_power_limit", "grid_max_charge_power", "backup_reserve_soc",
     "tou_outside_mode", "led_mode", "forced_charge_power",
@@ -101,7 +103,7 @@ def hub_and_device(hass, entry) -> tuple[SajModbusHub | None, str, dict[str, Any
     return hub_data["hub"], name, device_info
 
 
-class AmpereControlEntity(CoordinatorEntity):
+class ControlEntity(CoordinatorEntity):
     """Entity bound to one register of the control area."""
 
     _platform_key = "control"
@@ -147,8 +149,19 @@ class AmpereControlEntity(CoordinatorEntity):
         }
 
     async def _write(self, value: Any) -> None:
-        """Write through the hub (checks, write, read-back) and report errors to the user."""
+        """Write through the hub (checks, write, read-back) and report errors to the user.
+
+        Registers with a rule of the grid operator (§ 14a EnWG, § 9 EEG) need a confirmation
+        when a person changes them: the first try is refused with a warning, the same value
+        again within two minutes is written. Every change is logged and notified.
+        """
         user_id = await async_check_user(self)
+        rule = GRID_RULES.get(self.reg.key)
+        if rule and user_id and self.hub.can_write(self.reg):
+            shown = f"{value} {self.reg.unit or ''}".strip()
+            if not self.hub.grid_confirm.confirmed(self.reg.key, value, user_id, time.monotonic()):
+                raise ha_error(tagged(HomeAssistantError, language_of(self.hass), f"grid_confirm_{rule}",
+                                      name=self.reg.name, value=shown))
         try:
             await self.hub.async_write_value(self.reg.key, value, user_id=user_id)
         except (WriteNotAllowedError, RegisterValueError, WriteVerifyError) as err:
@@ -156,3 +169,26 @@ class AmpereControlEntity(CoordinatorEntity):
         except ModbusError as err:
             raise ha_error(tagged(HomeAssistantError, language_of(self.hass), "modbus_write_error",
                                   name=self.reg.name, error=err)) from err
+        if rule:
+            self._grid_notice(rule, value, user_id)
+
+    def _grid_notice(self, rule: str, value: Any, user_id: Optional[str]) -> None:
+        """Activity log entry and a notification after a grid-operator setting was written."""
+        law = "§ 14a EnWG" if rule == "14a" else "§ 9 EEG"
+        shown = f"{value} {self.reg.unit or ''}".strip()
+        try:
+            from .activity import SRC_SYSTEM, activity_for
+            from .i18n import msg
+
+            entry = getattr(getattr(self, "platform", None), "config_entry", None)
+            log = activity_for(self.hass, entry.entry_id) if entry is not None else None
+            if log is not None:
+                log.add(SRC_SYSTEM, "grid_setting", msg("grid_setting_changed", name=self.reg.name, value=shown, rule=law),
+                        register=f"0x{self.reg.address:04X}", value=value, rule=rule, by_user=bool(user_id))
+            from homeassistant.components import persistent_notification
+
+            persistent_notification.async_create(
+                self.hass, t(language_of(self.hass), "grid_setting_changed", name=self.reg.name, value=shown, rule=law),
+                title="SAJ H2 Storage HEMS", notification_id=f"{DOMAIN}_grid_{self.reg.key}")
+        except Exception:  # noqa: BLE001 - the notice must never undo a successful write
+            _LOGGER.debug("Grid setting notice failed", exc_info=True)

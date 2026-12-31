@@ -1,9 +1,9 @@
 /*
- * Ampere Grid Charge Card – charging the battery from the grid by electricity price
+ * SAJ H2 Grid Charge Card – charging the battery from the grid by electricity price
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-grid-charge-card
+ *   type: custom:saj-grid-charge-card
  *   entity: sensor.<name>_grid_charging_plan   # otherwise found automatically
  *   title: Grid charging
  *   hours: 36                                  # visible price period
@@ -432,7 +432,7 @@ function gcLearn(items, lang, esc, num) {
   return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
 }
 
-class AmpereGridChargeCard extends HTMLElement {
+class SajGridChargeCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
 
@@ -1280,7 +1280,7 @@ class AmpereGridChargeCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -1315,16 +1315,19 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereGridChargeCard.prototype, "_render");
+window.__sajKeepView(SajGridChargeCard.prototype, "_render");
 
-if (!customElements.get("ampere-grid-charge-card")) customElements.define("ampere-grid-charge-card", AmpereGridChargeCard);
+if (!customElements.get("saj-grid-charge-card")) customElements.define("saj-grid-charge-card", SajGridChargeCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-grid-charge-card keep working.
+if (!customElements.get("ampere-grid-charge-card")) customElements.define("ampere-grid-charge-card", class extends SajGridChargeCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-grid-charge-card")) {
+if (!window.customCards.some((c) => c.type === "saj-grid-charge-card")) {
   window.customCards.push({
-    type: "ampere-grid-charge-card",
-    name: `Ampere ${GC_TEXT[gcLang({ locale: { language: navigator.language } })].title}`,
+    type: "saj-grid-charge-card",
+    name: `SAJ H2 ${GC_TEXT[gcLang({ locale: { language: navigator.language } })].title}`,
     description: GC_TEXT[gcLang({ locale: { language: navigator.language } })].pick_desc,
     preview: false,
   });
 }
-console.info(`%c AMPERE-GRID-CHARGE-CARD %c ${GC_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-GRID-CHARGE-CARD %c ${GC_VERSION} `, "color:#fff;background:#03a9f4", "");

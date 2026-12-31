@@ -94,7 +94,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 
 1. **Install** through the Marketplace (formerly HACS): custom repository `https://github.com/copperowl-at-dusk/SAJH2StorageHEMS` as *Integration*, install, restart Home Assistant.
 2. **Set up**: Settings → Devices & services → *Add integration* → SAJ H2 Storage HEMS. Enter the IP address; port 502 and unit ID 2 usually fit.
-3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/ampere-pv`) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
+3. **Dashboard**: comes by itself. After setup the sidebar shows **PV system** (address `/saj-pv`; the former address `/ampere-pv` and the old card types `custom:ampere-…` keep working) with the tabs Overview · Settings · Solar shift · Solar forecast · Maintenance, the whole-system card first. To switch it off or show it to administrators only, see [chapter 7](#7-cards-and-dashboard). By hand it still works with [`dashboards/pv-anlage.yaml`](../../dashboards/pv-anlage.yaml) in the raw configuration editor of an empty dashboard.
 4. **Watch**: let it only plan for a few days. The cards show what would happen and why.
 5. **Calendars** (optional): create two local calendars in Home Assistant, e.g. “Absence” and “Higher demand”, and link them under *Configure*.
 6. **Switch on**: first switch off the KiwiGrid/EKD HEMS, then set **Allow writing** under *Configure* → *Connection, plant and grid charging* and switch on the control you want.
@@ -299,7 +299,7 @@ data:
 
 **Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
 
-**Battery never into the grid:** the registers that could discharge the battery into the grid (0x3636 passive mode, 0x3638 passive grid feed-in power, 0x363A passive battery discharge power, 0x3660 time mode battery to grid) are commented out in the implementation. App mode passive (3) is never written or restored; if the inverter reports it, grid charging refuses to start.
+**Battery never into the grid:** the integration contains no settings that could discharge the battery into the grid. As app mode it writes only self-use, time mode and backup; if the inverter reports another mode, grid charging does not start.
 
 ---
 
@@ -438,7 +438,7 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 **Tab "Activity log".** The far-right tab of the "PV system" dashboard holds the activity log with its three levels of detail (see 4.6). The overview no longer lists the events.
 
-**Dashboard "Wall display"** (`/ampere-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
+**Dashboard "Wall display"** (`/saj-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
 
 **Readability.** All cards use a type scale after Apple's text styles: body 16 px, secondary 15 px, axes, legends and notes 13 px (nothing smaller), titles 20 px, key figures 22 px. Labels in charts have a rim in the card colour, so no line runs through text. The house picture uses almost the whole width and has larger print.
 
@@ -446,15 +446,15 @@ If you change the dashboard yourself (move cards, add tabs), it stays that way, 
 
 | Card | Content |
 |---|---|
-| `ampere-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
-| `ampere-overview-card` | what the battery does now and why, power over time, totals, events |
-| `ampere-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
-| `ampere-shift-card` | daily decision, brake, release, history, learning progress |
-| `ampere-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
-| `ampere-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
-| `ampere-balance-card` | daily balances, night need, surplus, day type, learning progress, battery shadow balance |
-| `ampere-battery-card` | battery health, SOH, temperature, cycles |
-| `ampere-clock-card` | inverter clock and offset |
+| `saj-house-card` | whole system as a picture: house with PV, battery, meter and Home Assistant, live values, energy lines move in the direction of the flow, battery fill level, bright PV modules by power, status rings on inverter and battery, state of grid (grid-connected/island mode) and internet, sun and moon (with phase) move across the sky, tap opens the details |
+| `saj-overview-card` | what the battery does now and why, power over time, totals, events |
+| `saj-grid-charge-card` | prices, thresholds, plan (blue = charging for price, orange = charging for the reserve, teal = holding), state-of-charge forecast, backup reserve with switch and feedback, learning progress |
+| `saj-shift-card` | daily decision, brake, release, history, learning progress |
+| `saj-solar-card` | meta forecast, sources with status light, forecast against measurement, accuracy, plant, learning progress |
+| `saj-wall-card` | one page of the wall display (option `page`: jetzt, speicher, netzladen, prognose, steuern) |
+| `saj-balance-card` | daily balances, night need, surplus, day type, learning progress, battery shadow balance |
+| `saj-battery-card` | battery health, SOH, temperature, cycles |
+| `saj-clock-card` | inverter clock and offset |
 
 Every card finds its sensor itself and follows the language of your profile. The **?** button at the top right opens this guide at the matching section.
 
@@ -462,7 +462,7 @@ Every card finds its sensor itself and follows the language of your profile. The
 
 ## 8. Safety and running alongside other systems
 
-- **Battery never into the grid:** the registers for discharging into the grid are commented out, app mode passive is never written (see 4.9). The shadow balance keeps checking that the battery does not feed the grid.
+- **Battery never into the grid:** the integration contains no settings for discharging into the grid (see 4.9). The shadow balance keeps checking that the battery does not feed the grid.
 - **Writing is off by default.** Switch off the KiwiGrid/EKD HEMS before switching on a control, otherwise both systems overwrite each other.
 - **Only administrators write** (option, default on): registers, grid charging, solar shift, reserve and `set_forecast` refuse changes by users without admin rights; automations and scripts without a user stay allowed. Every write names the user in the log.
 - **No write storms**: after an error grid charging, solar shift and reserve wait 5 min, then twice as long up to 2 h; a broken SOC rule is only retried after a change. A write budget of at most 20 writes per register per hour and 150 per day applies on top. Restoring (charge window off, original mode and charge power) is never blocked by the budget.
@@ -786,7 +786,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
 
 **FT-26 Whole-system card: values and flow direction**
 - Goal: the card shows the right values, and the energy lines move in the right direction.
-- Precondition: card `custom:ampere-house-card` on the dashboard (overview tab).
+- Precondition: card `custom:saj-house-card` on the dashboard (overview tab).
 - Steps: look at it at three times: in daytime with sun, in the evening while discharging, and during grid charging.
 - Expected:
   - PV, state of charge, battery, meter and house load match the overview card.
@@ -812,7 +812,7 @@ Status 29 Dec 2026, valid from version 2.4.0b1. These tests can only be done on 
   - The change from step 3 is still there after the restart.
   - With "administrators only" a normal user does not see the dashboard.
   - The action "Rebuild dashboard" (Developer tools → Actions) brings back the shipped layout.
-- Where to look: sidebar, log (entries "Dashboard ampere-pv …").
+- Where to look: sidebar, log (entries "Dashboard saj-pv …").
 
 ### 12.10 Backup power (optional)
 

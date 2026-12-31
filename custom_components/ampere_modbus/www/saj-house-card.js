@@ -1,11 +1,11 @@
 /*
- * Ampere House Card – the whole system at a glance: house with PV on the roof,
+ * SAJ H2 House Card – the whole system at a glance: house with PV on the roof,
  * inverter, battery, meter and Home Assistant in the basement, live values and
  * moving energy lines in the direction of the flow.
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-house-card
+ *   type: custom:saj-house-card
  *   entity: sensor.<name>_activity   # activity sensor; otherwise found automatically
  *   title: Whole system
  *
@@ -174,7 +174,7 @@ function hcMoonPath(r, p, south) {
   return `M0,${-r} A${r},${r} 0 0 ${outer} 0,${r} A${rx.toFixed(2)},${r} 0 0 ${term} 0,${-r} Z`;
 }
 
-class AmpereHouseCard extends HTMLElement {
+class SajHouseCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
   /** Store the YAML configuration of the card. */
@@ -534,7 +534,7 @@ class AmpereHouseCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -569,12 +569,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereHouseCard.prototype, "_build");
+window.__sajKeepView(SajHouseCard.prototype, "_build");
 
-if (!customElements.get("ampere-house-card")) customElements.define("ampere-house-card", AmpereHouseCard);
+if (!customElements.get("saj-house-card")) customElements.define("saj-house-card", SajHouseCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-house-card keep working.
+if (!customElements.get("ampere-house-card")) customElements.define("ampere-house-card", class extends SajHouseCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-house-card")) {
-  window.customCards.push({ type: "ampere-house-card", name: `Ampere ${HC_TEXT[hcLang({ locale: { language: navigator.language } })].title}`,
+if (!window.customCards.some((c) => c.type === "saj-house-card")) {
+  window.customCards.push({ type: "saj-house-card", name: `SAJ H2 ${HC_TEXT[hcLang({ locale: { language: navigator.language } })].title}`,
     description: HC_TEXT[hcLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-HOUSE-CARD %c ${HC_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-HOUSE-CARD %c ${HC_VERSION} `, "color:#fff;background:#03a9f4", "");

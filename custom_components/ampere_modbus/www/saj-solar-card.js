@@ -1,10 +1,10 @@
 /*
- * Ampere Solar Card – own solar forecast: meta forecast with band, sources,
+ * SAJ H2 Solar Card – own solar forecast: meta forecast with band, sources,
  * measurement, source quality and the learned peak power.
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-solar-card
+ *   type: custom:saj-solar-card
  *   entity: sensor.<name>_solar_forecast_24_h   # otherwise found automatically
  *   title: Solar forecast
  *   past_hours: 24                              # measured history shown
@@ -229,7 +229,7 @@ function soLearn(items, lang, esc, num) {
   return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
 }
 
-class AmpereSolarCard extends HTMLElement {
+class SajSolarCard extends HTMLElement {
   /** Default configuration for the card picker. */
   static getStubConfig() { return {}; }
 
@@ -592,7 +592,7 @@ class AmpereSolarCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -627,12 +627,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereSolarCard.prototype, "_render");
+window.__sajKeepView(SajSolarCard.prototype, "_render");
 
-if (!customElements.get("ampere-solar-card")) customElements.define("ampere-solar-card", AmpereSolarCard);
+if (!customElements.get("saj-solar-card")) customElements.define("saj-solar-card", SajSolarCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-solar-card keep working.
+if (!customElements.get("ampere-solar-card")) customElements.define("ampere-solar-card", class extends SajSolarCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-solar-card")) {
+if (!window.customCards.some((c) => c.type === "saj-solar-card")) {
   const l = soLang({ locale: { language: navigator.language } });
-  window.customCards.push({ type: "ampere-solar-card", name: `Ampere ${SO_TEXT[l].title}`, description: SO_TEXT[l].pick_desc, preview: false });
+  window.customCards.push({ type: "saj-solar-card", name: `SAJ H2 ${SO_TEXT[l].title}`, description: SO_TEXT[l].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-SOLAR-CARD %c ${SO_VERSION} `, "color:#000;background:#ffa600", "");
+console.info(`%c SAJ-SOLAR-CARD %c ${SO_VERSION} `, "color:#000;background:#ffa600", "");

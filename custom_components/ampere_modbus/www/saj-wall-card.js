@@ -1,11 +1,11 @@
 /*
- * Ampere Wall Card – one full screen per page for small wall displays (for example the
+ * SAJ H2 Wall Card – one full screen per page for small wall displays (for example the
  * Shelly Wall Display): large figures, large buttons, no scrolling. A bar at the bottom
  * switches between the pages of the wall dashboard.
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration:
- *   type: custom:ampere-wall-card
+ *   type: custom:saj-wall-card
  *   page: jetzt | speicher | netzladen | prognose | steuern   # default: jetzt
  *
  * The card fills the height of the view below the header (use it alone in a "panel" view).
@@ -110,7 +110,7 @@ function wcLang(hass) {
 }
 const wcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-class AmpereWallCard extends HTMLElement {
+class SajWallCard extends HTMLElement {
   setConfig(config) {
     const page = String(config?.page || "jetzt");
     if (!WC_PAGES.some((p) => p.path === page)) throw new Error(`page must be one of ${WC_PAGES.map((p) => p.path).join(", ")}`);
@@ -400,10 +400,13 @@ class AmpereWallCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("ampere-wall-card")) {
-  customElements.define("ampere-wall-card", AmpereWallCard);
+if (!customElements.get("saj-wall-card")) {
+  customElements.define("saj-wall-card", SajWallCard);
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: "ampere-wall-card", name: "Ampere Wall Display",
+  window.customCards.push({ type: "saj-wall-card", name: "SAJ H2 Wall Display",
     description: "Full-screen pages for small wall displays: large figures, large buttons, no scrolling." });
-  console.info(`%c AMPERE-WALL-CARD %c ${WC_VERSION} `, "color:#000;background:#ffa600", "");
+  console.info(`%c SAJ-WALL-CARD %c ${WC_VERSION} `, "color:#000;background:#ffa600", "");
 }
+// Old name up to 3.8.0: dashboards that still use custom:ampere-wall-card keep working.
+if (!customElements.get("ampere-wall-card")) customElements.define("ampere-wall-card", class extends SajWallCard {});
+

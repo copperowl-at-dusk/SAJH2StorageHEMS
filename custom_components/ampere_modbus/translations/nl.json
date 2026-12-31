@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "Veiligheidsmarge clipping (W)",
           "extended_read": "Alle registers lezen (uitgebreid)",
           "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
-          "expert_write": "Expertmodus (expertregisters beschrijfbaar)",
+          "expert_write": "Expertmodus (apparaatinstellingen, alleen met wachtwoord in het expertdashboard)",
           "write_admin_only": "Schrijven alleen door beheerders (gebruikers zonder beheerdersrechten kunnen alleen lezen)",
           "dashboard_auto": "Dashboard \"PV-installatie\" automatisch in de zijbalk aanmaken",
           "dashboard_admin_only": "Dat dashboard alleen aan beheerders tonen",
@@ -28,11 +28,21 @@
           "absence_calendar": "Afwezigheidsagenda (optioneel)",
           "extra_calendar": "Agenda extra verbruik (optioneel)"
         }
+      },
+      "expert_password": {
+        "title": "Wachtwoord expertmodus",
+        "description": "Expertinstellingen gaan alleen over het apparaat (spanningen, MPPT, loodaccu, off-grid-uitgang). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Is er al een wachtwoord ingesteld, laat de velden dan leeg om het te behouden.",
+        "data": {
+          "expert_password": "Wachtwoord",
+          "expert_password_repeat": "Wachtwoord herhalen"
+        }
       }
     },
     "error": {
       "already_configured": "Apparaat is al geconfigureerd",
-      "invalid_host": "Ongeldig adres"
+      "invalid_host": "Ongeldig adres",
+      "expert_password_short": "Het wachtwoord moet minstens 8 tekens hebben.",
+      "expert_password_mismatch": "De twee wachtwoorden verschillen."
     },
     "abort": {
       "already_configured": "Apparaat is al geconfigureerd"
@@ -68,7 +78,7 @@
           "clipping_safety_reserve_w": "Veiligheidsmarge clipping (W)",
           "extended_read": "Alle registers lezen (uitgebreid)",
           "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
-          "expert_write": "Expertmodus (expertregisters beschrijfbaar)",
+          "expert_write": "Expertmodus (apparaatinstellingen, alleen met wachtwoord in het expertdashboard)",
           "write_admin_only": "Schrijven alleen door beheerders (gebruikers zonder beheerdersrechten kunnen alleen lezen)",
           "dashboard_auto": "Dashboard \"PV-installatie\" automatisch in de zijbalk aanmaken",
           "dashboard_admin_only": "Dat dashboard alleen aan beheerders tonen",
@@ -76,6 +86,14 @@
           "pv_forecast_entity": "Sensor zonneprognose in kWh (optioneel, bijv. rest vandaag)",
           "absence_calendar": "Afwezigheidsagenda (optioneel)",
           "extra_calendar": "Agenda extra verbruik (optioneel)"
+        }
+      },
+      "expert_password": {
+        "title": "Wachtwoord expertmodus",
+        "description": "Expertinstellingen gaan alleen over het apparaat (spanningen, MPPT, loodaccu, off-grid-uitgang). Ze kunnen alleen in het expertdashboard worden gewijzigd na invoer van dit wachtwoord (15 minuten ontgrendeld). Minstens 8 tekens. Alleen een gezouten hash wordt opgeslagen. Is er al een wachtwoord ingesteld, laat de velden dan leeg om het te behouden.",
+        "data": {
+          "expert_password": "Wachtwoord",
+          "expert_password_repeat": "Wachtwoord herhalen"
         }
       },
       "solar": {
@@ -109,6 +127,8 @@
     },
     "error": {
       "invalid_host": "Ongeldig adres",
+      "expert_password_short": "Het wachtwoord moet minstens 8 tekens hebben.",
+      "expert_password_mismatch": "De twee wachtwoorden verschillen.",
       "no_source": "Schakel minstens één bron in (of voeg eerst Solcast toe).",
       "solcast_auth": "Solcast heeft de API-sleutel geweigerd.",
       "solcast_connect": "Solcast is niet bereikbaar – probeer het later opnieuw.",
@@ -809,6 +829,30 @@
     "rebuild_dashboard": {
       "name": "Dashboard opnieuw opbouwen",
       "description": "Zet het dashboard \"PV-installatie\" terug naar de indeling van deze versie. Handmatige wijzigingen gaan verloren. Alleen beheerders."
+    },
+    "unlock_expert": {
+      "name": "Unlock expert mode",
+      "description": "Checks the expert password and unlocks the device settings for 15 minutes (administrators only).",
+      "fields": {
+        "password": {
+          "name": "Wachtwoord",
+          "description": "Expert password"
+        },
+        "config_entry_id": {
+          "name": "Systeem",
+          "description": "Only this system (empty = all)"
+        }
+      }
+    },
+    "lock_expert": {
+      "name": "Lock expert mode",
+      "description": "Locks the device settings again at once.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Systeem",
+          "description": "Only this system (empty = all)"
+        }
+      }
     }
   },
   "issues": {
@@ -819,7 +863,7 @@
   },
   "exceptions": {
     "dashboard_off": {
-      "message": "Het dashboard \"PV-installatie\" is niet aangemaakt (optie \"Dashboard automatisch aanmaken\" staat uit, of een ander dashboard gebruikt het adres /ampere-pv)."
+      "message": "Het dashboard \"PV-installatie\" is niet aangemaakt (optie \"Dashboard automatisch aanmaken\" staat uit, of een ander dashboard gebruikt het adres /saj-pv)."
     },
     "write_disabled": {
       "message": "Schrijven is uitgeschakeld in de opties van de integratie."
@@ -888,7 +932,25 @@
       "message": "geef pv_kw of dunkelflaute op"
     },
     "fc_no_system": {
-      "message": "Geen passend Ampere-systeem gevonden."
+      "message": "Geen passend SAJ-systeem gevonden."
+    },
+    "expert_locked": {
+      "message": "{name}: de expertmodus is vergrendeld – voer het wachtwoord in het expertdashboard in."
+    },
+    "expert_wrong_password": {
+      "message": "Verkeerd wachtwoord."
+    },
+    "expert_blocked": {
+      "message": "Te veel foute pogingen – wacht {m} min."
+    },
+    "expert_no_password": {
+      "message": "Er is geen wachtwoord voor de expertmodus ingesteld – zet de expertmodus aan in de opties en stel een wachtwoord in."
+    },
+    "grid_confirm_14a": {
+      "message": "{name} = {value}: deze waarde moet overeenkomen met de regel van de netbeheerder volgens § 14a EnWG (dimmen van de netafname). Stel ter bevestiging binnen 2 minuten dezelfde waarde opnieuw in."
+    },
+    "grid_confirm_eeg9": {
+      "message": "{name} = {value}: deze waarde moet overeenkomen met de afspraak met de netbeheerder (terugleverbegrenzing volgens § 9 EEG of de aansluitovereenkomst). Stel ter bevestiging binnen 2 minuten dezelfde waarde opnieuw in."
     }
   }
 }

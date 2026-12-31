@@ -19,7 +19,7 @@
           "clipping_safety_reserve_w": "Clipping safety reserve (W)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
-          "expert_write": "Expert mode (expert registers writable)",
+          "expert_write": "Expert mode (device settings, only with password in the expert dashboard)",
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "dashboard_auto": "Create dashboard \"PV system\" in the sidebar automatically",
           "dashboard_admin_only": "Show that dashboard to administrators only",
@@ -28,11 +28,21 @@
           "absence_calendar": "Absence calendar (optional)",
           "extra_calendar": "Higher-demand calendar (optional)"
         }
+      },
+      "expert_password": {
+        "title": "Expert mode password",
+        "description": "Expert settings concern only the device (voltages, MPPT, lead-acid, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. When a password is already set, leave the fields empty to keep it.",
+        "data": {
+          "expert_password": "Password",
+          "expert_password_repeat": "Repeat password"
+        }
       }
     },
     "error": {
       "already_configured": "Device is already configured",
-      "invalid_host": "Invalid host"
+      "invalid_host": "Invalid host",
+      "expert_password_short": "The password needs at least 8 characters.",
+      "expert_password_mismatch": "The two passwords differ."
     },
     "abort": {
       "already_configured": "Device is already configured"
@@ -68,7 +78,7 @@
           "clipping_safety_reserve_w": "Clipping safety reserve (W)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
-          "expert_write": "Expert mode (expert registers writable)",
+          "expert_write": "Expert mode (device settings, only with password in the expert dashboard)",
           "write_admin_only": "Writes only by administrators (users without admin rights can only read)",
           "dashboard_auto": "Create dashboard \"PV system\" in the sidebar automatically",
           "dashboard_admin_only": "Show that dashboard to administrators only",
@@ -76,6 +86,14 @@
           "pv_forecast_entity": "PV forecast sensor in kWh (optional, e.g. remaining today)",
           "absence_calendar": "Absence calendar (optional)",
           "extra_calendar": "Higher-demand calendar (optional)"
+        }
+      },
+      "expert_password": {
+        "title": "Expert mode password",
+        "description": "Expert settings concern only the device (voltages, MPPT, lead-acid, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. When a password is already set, leave the fields empty to keep it.",
+        "data": {
+          "expert_password": "Password",
+          "expert_password_repeat": "Repeat password"
         }
       },
       "solar": {
@@ -109,6 +127,8 @@
     },
     "error": {
       "invalid_host": "Invalid host",
+      "expert_password_short": "The password needs at least 8 characters.",
+      "expert_password_mismatch": "The two passwords differ.",
       "no_source": "Switch on at least one source (or add Solcast first).",
       "solcast_auth": "Solcast rejected the API key.",
       "solcast_connect": "Solcast could not be reached – try again later.",
@@ -809,6 +829,30 @@
     "rebuild_dashboard": {
       "name": "Rebuild dashboard",
       "description": "Sets the dashboard \"PV system\" back to the layout of this version. Changes made by hand are lost. Administrators only."
+    },
+    "unlock_expert": {
+      "name": "Unlock expert mode",
+      "description": "Checks the expert password and unlocks the device settings for 15 minutes (administrators only).",
+      "fields": {
+        "password": {
+          "name": "Password",
+          "description": "Expert password"
+        },
+        "config_entry_id": {
+          "name": "System",
+          "description": "Only this system (empty = all)"
+        }
+      }
+    },
+    "lock_expert": {
+      "name": "Lock expert mode",
+      "description": "Locks the device settings again at once.",
+      "fields": {
+        "config_entry_id": {
+          "name": "System",
+          "description": "Only this system (empty = all)"
+        }
+      }
     }
   },
   "issues": {
@@ -819,7 +863,7 @@
   },
   "exceptions": {
     "dashboard_off": {
-      "message": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /ampere-pv)."
+      "message": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /saj-pv)."
     },
     "write_disabled": {
       "message": "Writing is disabled in the integration options."
@@ -888,7 +932,25 @@
       "message": "provide pv_kw or dunkelflaute"
     },
     "fc_no_system": {
-      "message": "No matching Ampere system found."
+      "message": "No matching SAJ system found."
+    },
+    "expert_locked": {
+      "message": "{name}: expert mode is locked – enter the password in the expert dashboard."
+    },
+    "expert_wrong_password": {
+      "message": "Wrong password."
+    },
+    "expert_blocked": {
+      "message": "Too many wrong attempts – please wait {m} min."
+    },
+    "expert_no_password": {
+      "message": "No password is set for expert mode – switch expert mode on in the options and set a password."
+    },
+    "grid_confirm_14a": {
+      "message": "{name} = {value}: this value must match the grid operator's rule under § 14a EnWG (dimming of the grid draw). To confirm, set the same value again within 2 minutes."
+    },
+    "grid_confirm_eeg9": {
+      "message": "{name} = {value}: this value must match the agreement with the grid operator (feed-in limit under § 9 EEG or the grid connection agreement). To confirm, set the same value again within 2 minutes."
     }
   }
 }

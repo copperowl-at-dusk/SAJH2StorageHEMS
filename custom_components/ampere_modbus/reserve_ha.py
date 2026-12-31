@@ -162,7 +162,7 @@ class ReserveModel:
                 cur = _num(d.get("backup_reserve_soc"))
                 self.backup_soc = cur if cur is not None and BACKUP_MIN <= cur <= 100 else 80.0
             before = saved.get("app_mode") if saved else mode
-            # Passive (3) is never restored: it could discharge the battery into the grid.
+            # Only self-use and time mode are restored (the battery never feeds the grid).
             if before is not None and int(before) in (0, 1):
                 self.backup_prev_mode = int(before)
             await self.hub.async_write_value("backup_reserve_soc", self.backup_soc)

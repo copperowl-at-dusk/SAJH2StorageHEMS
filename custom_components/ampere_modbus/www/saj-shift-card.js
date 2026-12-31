@@ -1,9 +1,9 @@
 /*
- * Ampere Shift Card – solar charge shifting (midday peak instead of morning)
+ * SAJ H2 Shift Card – solar charge shifting (midday peak instead of morning)
  * Part of SAJ H2 Storage HEMS. No third-party libraries.
  *
  * Configuration (all optional):
- *   type: custom:ampere-shift-card
+ *   type: custom:saj-shift-card
  *   entity: sensor.<name>_solar_charge_shifting   # otherwise found automatically
  *   title: Solar charge shifting
  */
@@ -227,7 +227,7 @@ function shLearn(items, lang, esc, num) {
   return `<div class="learn"><div class="ltitle">${esc(T.title)}</div><ul class="lrows">${rows}</ul></div>`;
 }
 
-class AmpereShiftCard extends HTMLElement {
+class SajShiftCard extends HTMLElement {
   /** Default configuration for the card picker (everything is found automatically). */
   static getStubConfig() { return {}; }
   /** Store the YAML configuration of the card. */
@@ -566,7 +566,7 @@ class AmpereShiftCard extends HTMLElement {
 
 // Keep the view steady while the card rebuilds its content: same scroll position, same height until the new
 // content has settled, focus back on the control that had it. Shared by all cards of the integration.
-window.__ampereKeepView ||= (proto, name) => {
+window.__sajKeepView ||= (proto, name) => {
   const orig = proto[name];
   if (typeof orig !== "function" || orig.__ampKept) return;
   const wrapped = function (...args) {
@@ -601,12 +601,15 @@ window.__ampereKeepView ||= (proto, name) => {
   wrapped.__ampKept = true;
   proto[name] = wrapped;
 };
-window.__ampereKeepView(AmpereShiftCard.prototype, "_render");
+window.__sajKeepView(SajShiftCard.prototype, "_render");
 
-if (!customElements.get("ampere-shift-card")) customElements.define("ampere-shift-card", AmpereShiftCard);
+if (!customElements.get("saj-shift-card")) customElements.define("saj-shift-card", SajShiftCard);
+// Old name up to 3.8.0: dashboards that still use custom:ampere-shift-card keep working.
+if (!customElements.get("ampere-shift-card")) customElements.define("ampere-shift-card", class extends SajShiftCard {});
+
 window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "ampere-shift-card")) {
-  window.customCards.push({ type: "ampere-shift-card", name: `Ampere ${SH_TEXT[shLang({ locale: { language: navigator.language } })].title}`,
+if (!window.customCards.some((c) => c.type === "saj-shift-card")) {
+  window.customCards.push({ type: "saj-shift-card", name: `SAJ H2 ${SH_TEXT[shLang({ locale: { language: navigator.language } })].title}`,
     description: SH_TEXT[shLang({ locale: { language: navigator.language } })].pick_desc, preview: false });
 }
-console.info(`%c AMPERE-SHIFT-CARD %c ${SH_VERSION} `, "color:#fff;background:#03a9f4", "");
+console.info(`%c SAJ-SHIFT-CARD %c ${SH_VERSION} `, "color:#fff;background:#03a9f4", "");

@@ -44,19 +44,19 @@ Die Integration legt ihr eigenes Dashboard **PV-Anlage** in der Seitenleiste an 
 
 | Karte | PC | Handy |
 |---|---|---|
-| Solarprognose `ampere-solar-card` | ![](docs/images/solar-card-desktop.de.png) | ![](docs/images/solar-card-phone.de.png) |
-| Übersicht `ampere-overview-card` | ![](docs/images/overview-card-desktop.de.png) | ![](docs/images/overview-card-phone.de.png) |
-| Netzladen `ampere-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.de.png) | ![](docs/images/grid-charge-card-phone.de.png) |
-| Solarverschiebung `ampere-shift-card` | ![](docs/images/shift-card-desktop.de.png) | ![](docs/images/shift-card-phone.de.png) |
-| Tagesbilanz `ampere-balance-card` | ![](docs/images/balance-card-desktop.de.png) | ![](docs/images/balance-card-phone.de.png) |
-| Batteriezustand `ampere-battery-card` | ![](docs/images/battery-card-desktop.de.png) | ![](docs/images/battery-card-phone.de.png) |
-| Uhrzeit Wechselrichter `ampere-clock-card` | ![](docs/images/clock-card-desktop.de.png) | ![](docs/images/clock-card-phone.de.png) |
+| Solarprognose `saj-solar-card` | ![](docs/images/solar-card-desktop.de.png) | ![](docs/images/solar-card-phone.de.png) |
+| Übersicht `saj-overview-card` | ![](docs/images/overview-card-desktop.de.png) | ![](docs/images/overview-card-phone.de.png) |
+| Netzladen `saj-grid-charge-card` | ![](docs/images/grid-charge-card-desktop.de.png) | ![](docs/images/grid-charge-card-phone.de.png) |
+| Solarverschiebung `saj-shift-card` | ![](docs/images/shift-card-desktop.de.png) | ![](docs/images/shift-card-phone.de.png) |
+| Tagesbilanz `saj-balance-card` | ![](docs/images/balance-card-desktop.de.png) | ![](docs/images/balance-card-phone.de.png) |
+| Batteriezustand `saj-battery-card` | ![](docs/images/battery-card-desktop.de.png) | ![](docs/images/battery-card-phone.de.png) |
+| Uhrzeit Wechselrichter `saj-clock-card` | ![](docs/images/clock-card-desktop.de.png) | ![](docs/images/clock-card-phone.de.png) |
 
 Die Karten gehören zur Integration und werden beim Start automatisch als Dashboard-Ressourcen eingetragen (Einstellungen → Dashboards → Ressourcen). Jede Karte findet ihren Sensor selbst; alle Optionen sind optional:
 
 ```yaml
-type: custom:ampere-grid-charge-card   # außerdem: ampere-overview-card, ampere-shift-card,
-title: Netzladen                       #           ampere-balance-card, ampere-battery-card, ampere-clock-card
+type: custom:saj-grid-charge-card   # außerdem: saj-overview-card, saj-shift-card,
+title: Netzladen                       #           saj-balance-card, saj-battery-card, saj-clock-card
 # entity: sensor.<gerät>_netzladen_plan
 # hours: 36            (Netzladen: sichtbarer Preiszeitraum)
 # history_hours: 48    (Netzladen: Verlauf Reserve/Dunkelflaute)
@@ -111,7 +111,7 @@ Die Felder *PV-Einspeisegrenze*, *Grundlast*, *Verfügbare flexible Last*, *Max.
 ## Funktionen
 
 ### Übersicht: wann, wie und warum
-Die Karte `ampere-overview-card` zeigt alles auf einem Blick:
+Die Karte `saj-overview-card` zeigt alles auf einem Blick:
 - **Jetzt**: was der Speicher tut (lädt aus dem Netz oder mit Solarstrom, entlädt, ruht) und die aktuelle Begründung von Netzladen und Solarverschiebung.
 - **Diagramm (12 / 24 / 48 h)**: PV, Haus, Batterie (+ Laden / − Entladen) und Netz (+ Bezug / − Einspeisung) in kW, darunter der Ladezustand. Netzladefenster und Bremsphasen der Solarverschiebung sind hinterlegt, Entscheidungen markiert. Antippen oder Überfahren zeigt die Werte und den gerade gültigen Grund.
 - **Frühere Zeiträume**: ◀ und ▶ blättern um einen Zeitraum, das Datumsfeld springt zu einem Tag, „Jetzt“ zurück zur Live-Ansicht. Für Zeiträume ohne Detailwerte (Home Assistant hält sie standardmäßig 10 Tage) zeigt die Karte Stundenwerte aus der Langzeitstatistik. Dieselbe Navigation haben der SOH-/Temperaturverlauf der Batteriekarte (Schritt 30 Tage) und der Verlauf von Backup-Reserve und Dunkelflaute in der Netzladekarte (Schritt 48 h, frühere Zeiträume ohne Prognose). In der Solarkarte blättert man tageweise durch die letzten 30 Tage: gemessene Leistung gegen die damalige Prognose vom Vortag und die einzelnen Anbieter.
@@ -205,7 +205,7 @@ Die Integration erstellt eine eigene PV-Prognose für 48 Stunden in 15-Minuten-S
   ![Solarprognose: Signalfluss](docs/images/diagram-solar.de.svg)
 - **Anlagenmodell**: Ein Kalman-Filter vergleicht die gemessene PV mit der Satelliten-Einstrahlung (ohne Prognosefehler) und schätzt die **wirksame Spitzenleistung** – Modulleistung × Systemverluste (Wechselrichter, Leitungen, Einfallswinkel) × Satelliten-Abweichung, also nicht die Nennleistung der Module selbst – und nach einem Jahr Daten ihren Trend; eine Verschattungskarte nach Sonnenstand sammelt den Rest. Schnee oder Ausfall (viel zu wenig PV bei guter Sonne) wird verworfen.
 - **Übergabe**: Die P50-Reihe geht an die Prognose-Schnittstelle (`pv_kw`, genutzt vom Netzladen); vorausschauendes Laden nutzt das vorsichtige P25. Ein externes `set_forecast` der letzten 6 Stunden hat Vorrang; ohne Quelldaten wird nichts übergeben.
-- Karte `ampere-solar-card`: Statusampel je Quelle, frühere Prognose (vom Vortag) gegen die Messung mit der Abweichung im gezeigten Zeitraum, Metaprognose mit Bandbreite, Quellen, Messung, Genauigkeit je Quelle und Vorlauf, gelernte Spitzenleistung. Sensoren *Solarprognose 24 h* und *Wirksame Spitzenleistung* (aufgezeichnet, für den Langzeittrend).
+- Karte `saj-solar-card`: Statusampel je Quelle, frühere Prognose (vom Vortag) gegen die Messung mit der Abweichung im gezeigten Zeitraum, Metaprognose mit Bandbreite, Quellen, Messung, Genauigkeit je Quelle und Vorlauf, gelernte Spitzenleistung. Sensoren *Solarprognose 24 h* und *Wirksame Spitzenleistung* (aufgezeichnet, für den Langzeittrend).
 - Datenschutz: Der Standort von Home Assistant geht nur an die drei Anbieter; der Solcast-Schlüssel bleibt in den Optionen.
 
 ### Uhrzeit des Wechselrichters

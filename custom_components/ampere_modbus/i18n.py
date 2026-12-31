@@ -74,6 +74,54 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "写入 {name} 时出现 Modbus 错误：{error}",
         "ja": "{name} の書き込み中に Modbus エラー：{error}",
     },
+    "expert_locked": {
+        "de": "{name}: Expertenmodus ist gesperrt – im Experten-Dashboard das Passwort eingeben.",
+        "en": "{name}: expert mode is locked – enter the password in the expert dashboard.",
+        "zh-Hans": "{name}：专家模式已锁定——请在专家仪表板中输入密码。",
+        "ja": "{name}：エキスパートモードはロック中です――エキスパートダッシュボードでパスワードを入力してください。",
+    },
+    "expert_wrong_password": {
+        "de": "Falsches Passwort.",
+        "en": "Wrong password.",
+        "zh-Hans": "密码错误。",
+        "ja": "パスワードが違います。",
+    },
+    "expert_blocked": {
+        "de": "Zu viele falsche Versuche – bitte {m} min warten.",
+        "en": "Too many wrong attempts – please wait {m} min.",
+        "zh-Hans": "错误次数过多——请等待 {m} 分钟。",
+        "ja": "失敗が多すぎます――{m} 分お待ちください。",
+    },
+    "expert_no_password": {
+        "de": "Für den Expertenmodus ist kein Passwort festgelegt – in den Optionen den Expertenmodus einschalten und ein Passwort vergeben.",
+        "en": "No password is set for expert mode – switch expert mode on in the options and set a password.",
+        "zh-Hans": "专家模式尚未设置密码——请在选项中开启专家模式并设置密码。",
+        "ja": "エキスパートモードのパスワードが未設定です――オプションでエキスパートモードをオンにしてパスワードを設定してください。",
+    },
+    "grid_confirm_14a": {
+        "de": "{name} = {value}: Dieser Wert muss der Vorgabe des Netzbetreibers nach § 14a EnWG (Dimmen des Netzbezugs) entsprechen. Zum Bestätigen denselben Wert innerhalb von 2 Minuten erneut setzen.",
+        "en": "{name} = {value}: this value must match the grid operator's rule under § 14a EnWG (dimming of the grid draw). To confirm, set the same value again within 2 minutes.",
+        "zh-Hans": "{name} = {value}：该值必须符合电网运营商依据 § 14a EnWG（调低电网取电）的规定。如需确认，请在 2 分钟内再次设置相同的值。",
+        "ja": "{name} = {value}：この値は § 14a EnWG（系統受電の抑制）に基づく系統運用者の指定と一致していなければなりません。確認するには 2 分以内に同じ値を再設定してください。",
+    },
+    "grid_confirm_eeg9": {
+        "de": "{name} = {value}: Dieser Wert muss der Vereinbarung mit dem Netzbetreiber entsprechen (Einspeisebegrenzung nach § 9 EEG bzw. Netzanschlussvertrag). Zum Bestätigen denselben Wert innerhalb von 2 Minuten erneut setzen.",
+        "en": "{name} = {value}: this value must match the agreement with the grid operator (feed-in limit under § 9 EEG or the grid connection agreement). To confirm, set the same value again within 2 minutes.",
+        "zh-Hans": "{name} = {value}：该值必须符合与电网运营商的约定（§ 9 EEG 馈网限制或并网合同）。如需确认，请在 2 分钟内再次设置相同的值。",
+        "ja": "{name} = {value}：この値は系統運用者との取り決め（§ 9 EEG の売電制限または系統連系契約）と一致していなければなりません。確認するには 2 分以内に同じ値を再設定してください。",
+    },
+    "grid_setting_changed": {
+        "de": "{name} auf {value} gesetzt. Der Wert muss der Vereinbarung mit dem Netzbetreiber entsprechen ({rule}).",
+        "en": "{name} set to {value}. The value must match the agreement with the grid operator ({rule}).",
+        "zh-Hans": "{name} 已设为 {value}。该值必须符合与电网运营商的约定（{rule}）。",
+        "ja": "{name} を {value} に設定しました。この値は系統運用者との取り決め（{rule}）と一致していなければなりません。",
+    },
+    "expert_unlocked_msg": {
+        "de": "Expertenmodus für {m} min entsperrt.",
+        "en": "Expert mode unlocked for {m} min.",
+        "zh-Hans": "专家模式已解锁 {m} 分钟。",
+        "ja": "エキスパートモードを {m} 分間ロック解除しました。",
+    },
     "expert_only": {
         "de": "{name}: nur im Expertenmodus schreibbar.",
         "en": "{name}: writable in expert mode only.",
@@ -96,10 +144,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ja": "充電電力の上限が外部で {pct} % に変更されました。この値を維持し、抑制を終了しました。",
     },
     "dashboard_off": {
-        "de": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /ampere-pv).",
-        "en": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /ampere-pv).",
-        "zh-Hans": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /ampere-pv）。",
-        "ja": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /ampere-pv を使用しています）。",
+        "de": "Das Dashboard „PV-Anlage“ ist nicht angelegt (Option „Dashboard automatisch anlegen“ ist aus, oder ein anderes Dashboard nutzt die Adresse /saj-pv).",
+        "en": "The dashboard \"PV system\" is not set up (option \"Create dashboard automatically\" is off, or another dashboard uses the address /saj-pv).",
+        "zh-Hans": "未创建“光伏系统”仪表板（“自动创建仪表板”选项已关闭，或其他仪表板正在使用地址 /saj-pv）。",
+        "ja": "ダッシュボード「太陽光システム」は作成されていません（「ダッシュボードを自動作成」がオフ、または別のダッシュボードが /saj-pv を使用しています）。",
     },
     "admin_only": {
         "de": "Nur Administratoren dürfen Einstellungen ändern, die in den Wechselrichter schreiben (Option „Schreiben nur durch Administratoren“).",
@@ -367,8 +415,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "请提供 pv_kw 或 dunkelflaute", "ja": "pv_kw または dunkelflaute を指定してください",
     },
     "fc_no_system": {
-        "de": "Keine passende Ampere-Anlage gefunden.", "en": "No matching Ampere system found.",
-        "zh-Hans": "未找到匹配的 Ampere 系统。", "ja": "一致する Ampere システムが見つかりません。",
+        "de": "Keine passende SAJ-Anlage gefunden.", "en": "No matching SAJ system found.",
+        "zh-Hans": "未找到匹配的 SAJ 系统。", "ja": "一致する SAJ システムが見つかりません。",
     },
     "fc_rejected": {
         "de": "Prognose abgelehnt: {error}", "en": "Forecast rejected: {error}",
@@ -618,6 +666,7 @@ EXCEPTION_KEYS = (
     "comm_paused", "admin_only", "value_not_finite", "write_budget", "verify_failed", "soc_rule_upper", "soc_rule_ongrid", "clock_read_failed",
     "fc_start_missing", "fc_start_tz", "fc_start_future", "fc_step", "fc_list", "fc_too_many",
     "fc_not_number", "fc_range", "fc_nothing", "fc_no_system",
+    "expert_locked", "expert_wrong_password", "expert_blocked", "expert_no_password", "grid_confirm_14a", "grid_confirm_eeg9",
 )
 
 

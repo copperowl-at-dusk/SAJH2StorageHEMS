@@ -43,13 +43,14 @@ FIELDS = {
     "pv_nominal_power_kw": ("PV nominal power (kW)", "PV-Nennleistung (kW)", "光伏额定功率（kW）", "太陽光の定格出力（kW）"),
     "inverter_nominal_power_kw": ("Inverter nominal power (kW)", "Wechselrichter-Nennleistung (kW)", "逆变器额定功率（kW）", "インバーターの定格出力（kW）"),
     "pv_feed_in_limit_percent": ("PV feed-in limit (%)", "PV-Einspeisegrenze (%)", "光伏馈网上限（%）", "太陽光の売電上限（%）"),
-    "base_load_w": ("Base load (W)", "Grundlast (W)", "基础负荷（W）", "ベース負荷（W）"),
-    "flexible_load_available_w": ("Flexible load available (W)", "Verfügbare flexible Last (W)", "可用柔性负荷（W）", "利用可能な柔軟負荷（W）"),
-    "max_storage_charge_power_w": ("Max storage charge power (W)", "Max. Speicher-Ladeleistung (W)", "储能最大充电功率（W）", "蓄電池の最大充電電力（W）"),
-    "clipping_safety_reserve_w": ("Clipping safety reserve (W)", "Sicherheitsreserve Abregelung (W)", "限发安全余量（W）", "出力抑制の安全余裕（W）"),
+    "base_load_kw": ("Base load (kW)", "Grundlast (kW)", "基础负荷（kW）", "ベース負荷（kW）"),
+    "flexible_load_available_kw": ("Flexible load available (kW)", "Verfügbare flexible Last (kW)", "可用柔性负荷（kW）", "利用可能な柔軟負荷（kW）"),
+    "max_storage_charge_power_kw": ("Max storage charge power (kW)", "Max. Speicher-Ladeleistung (kW)", "储能最大充电功率（kW）", "蓄電池の最大充電電力（kW）"),
+    "clipping_safety_reserve_kw": ("Clipping safety reserve (kW)", "Sicherheitsreserve Abregelung (kW)", "限发安全余量（kW）", "出力抑制の安全余裕（kW）"),
     "extended_read": ("Read all registers (extended)", "Alle Register lesen (erweitert)", "读取全部寄存器（扩展）", "すべてのレジスタを読む（拡張）"),
     "write_enabled": ("Allow writing (operation registers)", "Schreiben erlauben (Betriebsregister)", "允许写入（运行寄存器）", "書き込みを許可（運用レジスタ）"),
     "expert_write": ("Expert mode (device settings, only with password in the expert dashboard)", "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)", "专家模式（设备设置，仅可在专家仪表板中凭密码操作）", "エキスパートモード（機器設定、エキスパートダッシュボードでパスワード入力時のみ）"),
+    "expert_password_change": ("Change expert password (asks for the current one)", "Expertenpasswort ändern (fragt das bisherige ab)", "更改专家密码（需输入当前密码）", "エキスパートパスワードを変更（現在のパスワードが必要）"),
     "write_admin_only": ("Writes only by administrators (users without admin rights can only read)", "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)", "仅管理员可写入（非管理员用户只能读取）", "管理者のみ書き込み可（管理者以外のユーザーは読み取りのみ）"),
     "dashboard_auto": ("Create dashboard \"PV system\" in the sidebar automatically", "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen", "在侧边栏自动创建“光伏系统”仪表板", "サイドバーにダッシュボード「太陽光システム」を自動作成"),
     "dashboard_admin_only": ("Show that dashboard to administrators only", "Dieses Dashboard nur Administratoren zeigen", "仅向管理员显示该仪表板", "このダッシュボードを管理者のみに表示"),
@@ -102,15 +103,27 @@ SOLCAST_SITE_DESC = ("The key works. Choose the rooftop to use; the forecast inc
                      "密钥有效。请选择要使用的屋顶；从下一次请求起，Solcast 将纳入预测。",
                      "キーは有効です。使用する屋根を選んでください。次回の取得から Solcast が予測に加わります。")
 EXPERT_PW_TITLE = ("Expert mode password", "Passwort für den Expertenmodus", "专家模式密码", "エキスパートモードのパスワード")
-EXPERT_PW_DESC = ("Expert settings concern only the device (voltages, MPPT, lead-acid, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. When a password is already set, leave the fields empty to keep it.",
-                  "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
-                  "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。仅保存加盐哈希。若已设置密码，留空即保留。",
-                  "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュだけです。既にパスワードがある場合は空欄のままで保持されます。")
+EXPERT_PW_DESC = ("Expert settings concern only the device (voltages, MPPT, lead-acid, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
+                  "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
+                  "专家设置只涉及设备本身（电压、MPPT、铅酸电池、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。只保存加盐哈希值。关闭专家模式后密码仍会保留；以后只能凭当前密码更改。",
+                  "エキスパート設定は機器だけに関わります（電圧、MPPT、鉛蓄電池、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュのみです。エキスパートモードをオフにしてもパスワードは保持され、後から変更するには現在のパスワードが必要です。")
+EXPERT_PW_CHANGE_TITLE = ("Change expert password", "Expertenpasswort ändern", "更改专家密码", "エキスパートパスワードの変更")
+EXPERT_PW_CHANGE_DESC = ("Enter the current password, then the new one twice. Forgotten the password? Remove the integration and set it up again.",
+                         "Erst das bisherige Passwort, dann das neue zweimal eingeben. Passwort vergessen? Integration entfernen und neu einrichten.",
+                         "先输入当前密码，再输入两次新密码。忘记密码？请删除本集成并重新设置。",
+                         "現在のパスワードを入力し、次に新しいパスワードを 2 回入力します。パスワードを忘れた場合は、統合を削除して設定し直してください。")
 EXPERT_PW_FIELDS = {
     "expert_password": ("Password", "Passwort", "密码", "パスワード"),
     "expert_password_repeat": ("Repeat password", "Passwort wiederholen", "再次输入密码", "パスワード（確認）"),
 }
+EXPERT_PW_CHANGE_FIELDS = {
+    "expert_password_current": ("Current password", "Bisheriges Passwort", "当前密码", "現在のパスワード"),
+    "expert_password": ("New password", "Neues Passwort", "新密码", "新しいパスワード"),
+    "expert_password_repeat": ("Repeat new password", "Neues Passwort wiederholen", "再次输入新密码", "新しいパスワード（確認）"),
+}
 FLOW_ERRORS = {
+    "expert_wrong_current": ("The current password is wrong.", "Das bisherige Passwort ist falsch.", "当前密码错误。", "現在のパスワードが違います。"),
+    "expert_blocked_flow": ("Too many wrong attempts – please wait 15 minutes.", "Zu viele Fehlversuche – bitte 15 Minuten warten.", "错误次数过多——请等待 15 分钟。", "誤りが多すぎます――15 分お待ちください。"),
     "expert_password_short": ("The password needs at least 8 characters.", "Das Passwort braucht mindestens 8 Zeichen.", "密码至少需要 8 个字符。", "パスワードは 8 文字以上必要です。"),
     "expert_password_mismatch": ("The two passwords differ.", "Die beiden Passwörter stimmen nicht überein.", "两次输入的密码不一致。", "2 つのパスワードが一致しません。"),
     "no_source": ("Switch on at least one source (or add Solcast first).", "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).", "请至少开启一个数据源（或先添加 Solcast）。", "少なくとも 1 つのソースをオンにしてください（または先に Solcast を追加）。"),
@@ -420,6 +433,8 @@ def build(lang_code: str) -> dict:
                 "general": {"title": pick(MENU["general"]), "description": pick(OPTIONS_DESC), "data": data},
                 "expert_password": {"title": pick(EXPERT_PW_TITLE), "description": pick(EXPERT_PW_DESC),
                                     "data": {k: pick(v) for k, v in EXPERT_PW_FIELDS.items()}},
+                "expert_password_change": {"title": pick(EXPERT_PW_CHANGE_TITLE), "description": pick(EXPERT_PW_CHANGE_DESC),
+                                           "data": {k: pick(v) for k, v in EXPERT_PW_CHANGE_FIELDS.items()}},
                 "solar": {"title": pick(SOLAR_TITLE), "description": pick(SOLAR_DESC),
                           "data": {k: pick(v) for k, v in SOLAR_FIELDS.items()}},
                 "solcast": {"title": pick(SOLCAST_TITLE), "description": pick(SOLCAST_DESC),

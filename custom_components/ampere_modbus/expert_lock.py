@@ -102,6 +102,17 @@ class ExpertLock:
         self.by = user_id
         return "ok"
 
+    def check(self, password: str, now: float) -> str:
+        """Check the password without unlocking (password change); wrong attempts count as for unlock."""
+        if not self.stored_hash:
+            return "no_password"
+        if self.blocked_s(now):
+            return "blocked"
+        if not verify_password(password, self.stored_hash):
+            self.fails.append(now)
+            return "wrong"
+        return "ok"
+
     def lock(self) -> None:
         self.until = 0.0
         self.by = None

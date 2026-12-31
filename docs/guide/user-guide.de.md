@@ -323,13 +323,15 @@ Die Optionen öffnen sich als Menü mit drei Teilen; jeder wird für sich gespei
 | PV-Nennleistung | Bezug der Einspeisegrenze der Solarverschiebung und Startwert der Solarprognose | 8 kW |
 | Alle Register lesen | erweiterte Registertabelle, gestaffelt und KiwiGrid-verträglich | ein |
 | **Schreiben erlauben** | Betriebsregister dürfen geschrieben werden; ohne dies plant alles nur | **aus** |
-| Expertenmodus | Geräteeinstellungen (Spannungen, MPPT, Blei-Batterie, Inselausgang, Neustart) schreibbar – nur nach Eingabe des Expertenpassworts im Dashboard „Experte“ (15 min); beim Einschalten legst du das Passwort fest (mind. 8 Zeichen, gespeichert wird nur ein Hash) | aus |
+| Expertenmodus | Geräteeinstellungen (Spannungen, MPPT, Blei-Batterie, Inselausgang, Neustart) schreibbar – nur nach Eingabe des Expertenpassworts im Dashboard „Experte“ (15 min); beim Einschalten legst du das Passwort fest (mind. 8 Zeichen, gespeichert wird nur ein Hash) Das Passwort bleibt beim Ausschalten gespeichert; ändern lässt es sich nur mit dem bisherigen (Option *Expertenpasswort ändern*). Vergessen: Integration entfernen und neu einrichten. | aus |
 | **Schreiben nur durch Administratoren** | Nutzer ohne Admin-Rechte können alles sehen, aber nichts ändern, was in den Wechselrichter schreibt; Automationen sind nicht betroffen | **an** |
 | Tibber-Zuhause | Spitzname des Zuhauses (leer = erstes) | – |
 | PV-Prognose-Sensor | Ersatz für die 24-h-PV-Summe, wenn keine Zeitreihe da ist | – |
 | Abwesenheitskalender | Termine markieren Abwesenheit | – |
 | Kalender Mehrbedarfe | Termine markieren Zeiten mit mehr Verbrauch (Feiern, Vorbereitung) | – |
 | PV-Einspeisegrenze, Grundlast, flexible Last, max. Speicher-Ladeleistung, Sicherheitsreserve Abregelung | gespeichert, noch ohne Wirkung (für spätere Steuerfunktionen) | – |
+
+Alle Leistungen in den Optionen werden in kW eingegeben.
 
 Beide Kalender sind **optional**. Ohne Kalender, mit gelöschtem Feld oder wenn ein verknüpfter Kalender fehlt, läuft alles normal weiter: Es gibt dann keine Abwesenheit und keinen Mehrbedarf, und die Tagesbilanz-Karte zeigt „Kalender … nicht gefunden“. Leert man das Feld in den Optionen, wird die Verknüpfung entfernt.
 

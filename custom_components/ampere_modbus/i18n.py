@@ -116,6 +116,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "{name} 已设为 {value}。该值必须符合与电网运营商的约定（{rule}）。",
         "ja": "{name} を {value} に設定しました。この値は系統運用者との取り決め（{rule}）と一致していなければなりません。",
     },
+    "expert_dashboard_ready": {
+        "de": "Das Dashboard „Experte“ ist eingerichtet: [{url}]({url}) – in der Seitenleiste unten, nur für Administratoren. Falls es fehlt, die Seite neu laden.",
+        "en": "The dashboard \"Expert\" is set up: [{url}]({url}) – at the bottom of the sidebar, administrators only. If it is missing, reload the page.",
+        "zh-Hans": "“专家”仪表板已设置：[{url}]({url})——位于侧边栏底部，仅限管理员。如未显示，请重新加载页面。",
+        "ja": "ダッシュボード「エキスパート」を設定しました：[{url}]({url})――サイドバーの下部、管理者のみ。表示されない場合はページを再読み込みしてください。",
+    },
     "expert_unlocked_msg": {
         "de": "Expertenmodus für {m} min entsperrt.",
         "en": "Expert mode unlocked for {m} min.",

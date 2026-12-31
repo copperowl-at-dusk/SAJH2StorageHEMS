@@ -323,13 +323,15 @@ The options open as a menu with three parts; each is saved on its own.
 | PV nominal power | basis of the solar shift feed-in limit and start value of the solar forecast | 8 kW |
 | Read all registers | extended register table, staggered and KiwiGrid-safe | on |
 | **Allow writing** | operation registers may be written; without it everything only plans | **off** |
-| Expert mode | device settings (voltages, MPPT, lead-acid, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) | off |
+| Expert mode | device settings (voltages, MPPT, lead-acid, off-grid output, restart) writable – only after entering the expert password in the "Expert" dashboard (15 min); you set the password when you switch it on (at least 8 characters, only a hash is stored) The password stays stored when you switch it off; it can be changed only with the current one (option *Change expert password*). Forgotten: remove the integration and set it up again. | off |
 | **Writes only by administrators** | users without admin rights can see everything but cannot change anything that writes to the inverter; automations are not affected | **on** |
 | Tibber home | nickname of the home (empty = first) | – |
 | PV forecast sensor | fallback for the 24 h PV sum when no series is there | – |
 | Absence calendar | events mark absence | – |
 | Higher-demand calendar | events mark times with more consumption (parties, preparation) | – |
 | PV feed-in limit, base load, flexible load, max storage charge power, clipping safety reserve | stored, no effect yet (for later control features) | – |
+
+All power values in the options are entered in kW.
 
 Both calendars are **optional**. Without a calendar, with an emptied field, or when a linked calendar is missing, everything runs as normal: there is then no absence and no higher demand, and the daily balance card shows “Calendar … not found”. Emptying the field in the options removes the link.
 

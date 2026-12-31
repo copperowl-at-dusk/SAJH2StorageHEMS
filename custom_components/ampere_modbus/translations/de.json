@@ -13,13 +13,14 @@
           "pv_nominal_power_kw": "PV-Nennleistung (kW)",
           "inverter_nominal_power_kw": "Wechselrichter-Nennleistung (kW)",
           "pv_feed_in_limit_percent": "PV-Einspeisegrenze (%)",
-          "base_load_w": "Grundlast (W)",
-          "flexible_load_available_w": "Verfügbare flexible Last (W)",
-          "max_storage_charge_power_w": "Max. Speicher-Ladeleistung (W)",
-          "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
+          "base_load_kw": "Grundlast (kW)",
+          "flexible_load_available_kw": "Verfügbare flexible Last (kW)",
+          "max_storage_charge_power_kw": "Max. Speicher-Ladeleistung (kW)",
+          "clipping_safety_reserve_kw": "Sicherheitsreserve Abregelung (kW)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)",
+          "expert_password_change": "Expertenpasswort ändern (fragt das bisherige ab)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
           "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
@@ -31,7 +32,7 @@
       },
       "expert_password": {
         "title": "Passwort für den Expertenmodus",
-        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
+        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
         "data": {
           "expert_password": "Passwort",
           "expert_password_repeat": "Passwort wiederholen"
@@ -72,13 +73,14 @@
           "pv_nominal_power_kw": "PV-Nennleistung (kW)",
           "inverter_nominal_power_kw": "Wechselrichter-Nennleistung (kW)",
           "pv_feed_in_limit_percent": "PV-Einspeisegrenze (%)",
-          "base_load_w": "Grundlast (W)",
-          "flexible_load_available_w": "Verfügbare flexible Last (W)",
-          "max_storage_charge_power_w": "Max. Speicher-Ladeleistung (W)",
-          "clipping_safety_reserve_w": "Sicherheitsreserve Abregelung (W)",
+          "base_load_kw": "Grundlast (kW)",
+          "flexible_load_available_kw": "Verfügbare flexible Last (kW)",
+          "max_storage_charge_power_kw": "Max. Speicher-Ladeleistung (kW)",
+          "clipping_safety_reserve_kw": "Sicherheitsreserve Abregelung (kW)",
           "extended_read": "Alle Register lesen (erweitert)",
           "write_enabled": "Schreiben erlauben (Betriebsregister)",
           "expert_write": "Expertenmodus (Geräteeinstellungen, nur mit Passwort im Experten-Dashboard)",
+          "expert_password_change": "Expertenpasswort ändern (fragt das bisherige ab)",
           "write_admin_only": "Schreiben nur durch Administratoren (Nutzer ohne Admin-Rechte können nur lesen)",
           "dashboard_auto": "Dashboard „PV-Anlage“ automatisch in der Seitenleiste anlegen",
           "dashboard_admin_only": "Dieses Dashboard nur Administratoren zeigen",
@@ -90,10 +92,19 @@
       },
       "expert_password": {
         "title": "Passwort für den Expertenmodus",
-        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Ist schon ein Passwort festgelegt, die Felder leer lassen, um es zu behalten.",
+        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Blei-Akku, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
         "data": {
           "expert_password": "Passwort",
           "expert_password_repeat": "Passwort wiederholen"
+        }
+      },
+      "expert_password_change": {
+        "title": "Expertenpasswort ändern",
+        "description": "Erst das bisherige Passwort, dann das neue zweimal eingeben. Passwort vergessen? Integration entfernen und neu einrichten.",
+        "data": {
+          "expert_password_current": "Bisheriges Passwort",
+          "expert_password": "Neues Passwort",
+          "expert_password_repeat": "Neues Passwort wiederholen"
         }
       },
       "solar": {
@@ -127,6 +138,8 @@
     },
     "error": {
       "invalid_host": "Ungültige Adresse",
+      "expert_wrong_current": "Das bisherige Passwort ist falsch.",
+      "expert_blocked_flow": "Zu viele Fehlversuche – bitte 15 Minuten warten.",
       "expert_password_short": "Das Passwort braucht mindestens 8 Zeichen.",
       "expert_password_mismatch": "Die beiden Passwörter stimmen nicht überein.",
       "no_source": "Mindestens eine Quelle einschalten (oder zuerst Solcast hinzufügen).",

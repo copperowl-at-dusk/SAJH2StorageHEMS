@@ -324,13 +324,15 @@ De opties openen als menu met drie delen; elk deel wordt apart opgeslagen.
 | Nominaal PV-vermogen | basis van de terugleveringsgrens van de zonneverschuiving en startwaarde van de zonneprognose | 8 kW |
 | Alle registers lezen | uitgebreide registertabel, gespreid en veilig voor KiwiGrid | aan |
 | **Schrijven toestaan** | bedrijfsregisters mogen worden geschreven; zonder dat wordt alles alleen gepland | **uit** |
-| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) | uit |
+| Expertmodus | apparaatinstellingen (spanningen, MPPT, loodaccu, off-grid-uitgang, herstart) beschrijfbaar – alleen na invoer van het expertwachtwoord in het dashboard "Expert" (15 min); bij het inschakelen stel je het wachtwoord in (minstens 8 tekens, alleen een hash wordt opgeslagen) Het wachtwoord blijft bewaard als je hem uitzet; wijzigen kan alleen met het huidige (optie *Expertwachtwoord wijzigen*). Vergeten: integratie verwijderen en opnieuw instellen. | uit |
 | **Schrijven alleen door beheerders** | gebruikers zonder beheerdersrechten zien alles maar kunnen niets wijzigen dat naar de omvormer schrijft; automatiseringen worden niet beperkt | **aan** |
 | Tibber-woning | bijnaam van de woning (leeg = eerste) | – |
 | Sensor zonneprognose | terugval voor de PV-som over 24 u als er geen reeks is | – |
 | Afwezigheidsagenda | afspraken markeren afwezigheid | – |
 | Agenda extra verbruik | afspraken markeren tijden met meer verbruik (feesten, voorbereiding) | – |
 | Terugleveringsgrens PV, basislast, flexibele last, max. laadvermogen opslag, veiligheidsmarge clipping | opgeslagen, nog zonder effect (voor latere sturingsfuncties) | – |
+
+Alle vermogens in de opties worden in kW ingevoerd.
 
 Beide agenda's zijn **optioneel**. Zonder agenda, met een leeggemaakt veld of als een gekoppelde agenda ontbreekt, loopt alles normaal: er is dan geen afwezigheid en geen extra verbruik, en de dagbalanskaart meldt “Agenda … niet gevonden”. Het veld in de opties leegmaken verwijdert de koppeling.
 

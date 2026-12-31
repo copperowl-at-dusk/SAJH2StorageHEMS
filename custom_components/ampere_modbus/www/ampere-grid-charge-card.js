@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.3.2";
+const GC_VERSION = "1.4.0";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -46,6 +46,7 @@ const GC_TEXT = {
     fb_stale: "gelesen vor mehr als 15 min", fb_warn_island_above: "Inselgrenze liegt über der Entladegrenze netzparallel", fb_warn_upper_below_target: "Ladegrenze liegt unter dem Ziel-Ladezustand – das Ziel wird nicht erreicht",
     b_mode: "Backup-Modus", b_modeOn: "Ein – Betriebsart Backup, der Wechselrichter hält die Reserve", b_modeOff: "Aus – Betriebsart wie vorher", b_soc: "Reserve im Backup-Modus",
     t_auto: "Ziel-Ladezustand automatisch", t_autoOn: "Ein – jetzt {v} aus der Prognose von Erzeugung und Verbrauch", t_autoWait: "Ein – wird beim nächsten Planungslauf berechnet", t_autoOff: "Aus – fester Ziel-Ladezustand", t_max: "Ziel-Ladezustand höchstens",
+    a_caut: "Vorsicht lernen", a_cautOn: "Ein – Vorsicht jetzt {c} (1,0 = wie eingestellt)", a_cautOff: "Aus – Verbrauchszuschlag und PV-Prognose wie eingestellt", s_feedin: "Einspeisevergütung (0 = aus)", mis_title: "Fehlladung", mis_sum: "14 Tage: {k} kWh an {n} Tagen · Engpasstage {e}", mis_hint: "aus Netz = nachts aus dem Netz in den Speicher geladen; PV bei voll = am Tag darauf eingespeist, weil der Speicher voll war; Fehlladung = der kleinere der beiden Werte.", mis_day: "Tag", mis_grid: "aus Netz", mis_spill: "PV bei voll", mis_mis: "Fehlladung", mis_none: "Noch keine abgeschlossenen Tage.",
     tgt_auto: "Ziel automatisch {v} %", tgt_max: "höchstens {v} %", 
     pv_reserved: "reservierte PV-Speicherung", 
     fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
@@ -90,6 +91,7 @@ const GC_TEXT = {
     fb_stale: "read more than 15 min ago", fb_warn_island_above: "Off-grid limit is above the on-grid discharge limit", fb_warn_upper_below_target: "Charge limit is below the target state of charge – the target is not reached",
     b_mode: "Backup mode", b_modeOn: "On – app mode Backup, the inverter keeps the reserve", b_modeOff: "Off – app mode as before", b_soc: "Reserve in backup mode",
     t_auto: "Target state of charge automatic", t_autoOn: "On – now {v} from the forecast of generation and consumption", t_autoWait: "On – calculated at the next planning run", t_autoOff: "Off – fixed target state of charge", t_max: "Target state of charge at most",
+    a_caut: "Learn caution", a_cautOn: "On – caution now {c} (1.0 = as set)", a_cautOff: "Off – consumption margin and PV forecast as set", s_feedin: "Feed-in tariff (0 = off)", mis_title: "Mis-charge", mis_sum: "14 days: {k} kWh on {n} days · short days {e}", mis_hint: "from grid = charged into the battery from the grid at night; PV at full = fed in the next day because the battery was full; mis-charge = the smaller of the two.", mis_day: "Day", mis_grid: "from grid", mis_spill: "PV at full", mis_mis: "Mis-charge", mis_none: "No finished days yet.",
     tgt_auto: "automatic target {v} %", tgt_max: "at most {v} %", 
     pv_reserved: "reserved for PV storage", 
     fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
@@ -134,6 +136,7 @@ const GC_TEXT = {
     fb_stale: "读取已超过 15 分钟", fb_warn_island_above: "离网下限高于并网放电下限", fb_warn_upper_below_target: "充电上限低于目标荷电状态——无法达到目标",
     b_mode: "备用模式", b_modeOn: "开——运行模式为备用，逆变器保持备用电量", b_modeOff: "关——运行模式恢复为之前", b_soc: "备用模式备用电量",
     t_auto: "目标荷电状态自动", t_autoOn: "开——当前 {v}，来自发电和用电预测", t_autoWait: "开——在下次规划时计算", t_autoOff: "关——固定目标荷电状态", t_max: "目标荷电状态上限",
+    a_caut: "学习谨慎度", a_cautOn: "开——当前谨慎度 {c}（1.0 = 按设定）", a_cautOff: "关——用电附加和光伏预测按设定", s_feedin: "馈网电价（0 = 关）", mis_title: "误充", mis_sum: "14 天：{n} 天共 {k} kWh · 短缺天数 {e}", mis_hint: "误充 = 夜间从电网充电，次日电池满时光伏馈网。", mis_day: "日期", mis_grid: "来自电网", mis_spill: "满时光伏", mis_mis: "误充", mis_none: "尚无完整的日子。",
     tgt_auto: "自动目标 {v} %", tgt_max: "上限 {v} %", 
     pv_reserved: "预留给光伏储能", 
     fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
@@ -178,6 +181,7 @@ const GC_TEXT = {
     fb_stale: "読み取りから15分以上経過", fb_warn_island_above: "自立運転の下限が系統連系時の放電下限より高い", fb_warn_upper_below_target: "充電上限が目標充電率より低い – 目標に届きません",
     b_mode: "バックアップモード", b_modeOn: "オン – 運転モードはバックアップ、インバーターが予備容量を保持", b_modeOff: "オフ – 運転モードは元に戻る", b_soc: "バックアップモードの予備容量",
     t_auto: "目標充電率を自動設定", t_autoOn: "オン – 発電と消費の予測から現在 {v}", t_autoWait: "オン – 次の計画時に計算", t_autoOff: "オフ – 固定の目標充電率", t_max: "目標充電率の上限",
+    a_caut: "慎重度を学習", a_cautOn: "オン – 現在の慎重度 {c}（1.0 = 設定どおり）", a_cautOff: "オフ – 消費の余裕と太陽光予測は設定どおり", s_feedin: "売電価格（0 = オフ）", mis_title: "誤充電", mis_sum: "14 日間：{n} 日で {k} kWh · 不足日 {e}", mis_hint: "誤充電 = 夜に系統から充電し、翌日満充電で太陽光を売電。", mis_day: "日", mis_grid: "系統から", mis_spill: "満充電時の太陽光", mis_mis: "誤充電", mis_none: "完了した日はまだありません。",
     tgt_auto: "自動目標 {v} %", tgt_max: "上限 {v} %", 
     pv_reserved: "PV充電用に確保", 
     fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
@@ -718,6 +722,19 @@ class AmpereGridChargeCard extends HTMLElement {
     </div>`;
   }
 
+  /** Mis-charge of the last finished days: summary and the last seven days. */
+  _misload(m) {
+    if (!m) return "";
+    const rows = (m.days || []).slice(0, 7);
+    const head = `<div class="mis"><div class="mtitle">${gcEsc(this._t("mis_title"))}</div>`;
+    if (!rows.length) return `${head}<small>${gcEsc(this._t("mis_none"))}</small><small>${gcEsc(this._t("mis_hint"))}</small></div>`;
+    const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(this._loc(), { day: "numeric", month: "numeric" });
+    const tr = rows.map(([d, g, sp, e, mi]) => `<tr${mi >= 0.5 ? ' class="hot"' : ""}><td>${gcEsc(day(d))}</td><td>${gcEsc(this._num(g, 1))}</td><td>${gcEsc(this._num(sp, 1))}</td><td><b>${gcEsc(this._num(mi, 1))}</b></td></tr>`).join("");
+    return `<div class="mis"><div class="mtitle">${gcEsc(this._t("mis_title"))} (kWh)</div><div class="msum">${gcEsc(this._t("mis_sum", { k: this._num(m.mis_kwh, 1), n: m.mis_days, e: m.short_days }))}</div>
+      <table><thead><tr><th>${gcEsc(this._t("mis_day"))}</th><th>${gcEsc(this._t("mis_grid"))}</th><th>${gcEsc(this._t("mis_spill"))}</th><th>${gcEsc(this._t("mis_mis"))}</th></tr></thead><tbody>${tr}</tbody></table>
+      <small>${gcEsc(this._t("mis_hint"))}</small></div>`;
+  }
+
   /** Build the whole card from the current state. */
   _render() {
     if (!this.shadowRoot || !this._hass) return;
@@ -749,6 +766,7 @@ class AmpereGridChargeCard extends HTMLElement {
         sliders.push(this._slider("pred_margin", this._t("s_margin"), m ? Number(m.state) : Number(a.pred_margin ?? 10), 0, 50, 5, "%", 0));
       }
       const auto = a.predictive && a.target_auto;
+      if (auto && a.entities?.feedin_price) sliders.push(this._slider("feedin_price", this._t("s_feedin"), Number(a.feedin_price ?? 0), 0, 20, 0.1, "ct/kWh", 1));
       sliders.push(this._slider("target_soc", this._t(auto ? "t_max" : "s_target"), a.target_soc, 10, 100, 5, "%", 0));
       sliders.push(this._slider("charge_kw", this._t("s_power"), a.charge_kw, 0.5, rated, 0.1, "kW", 1));
       if (a.pv_entity) {
@@ -774,7 +792,11 @@ class AmpereGridChargeCard extends HTMLElement {
         <span class="ctext"><b>${gcEsc(this._t("t_auto"))}</b>
         <small>${gcEsc(!a.target_auto ? this._t("t_autoOff") : a.target_auto_soc != null ? this._t("t_autoOn", { v: this._num(a.target_auto_soc, 0, "%") }) : this._t("t_autoWait"))}</small></span>
         <input type="checkbox" class="toggle ttoggle" ${a.target_auto ? "checked" : ""}>
-      </label>` : ""}`;
+      </label>` : ""}${a.predictive && a.entities?.adapt_caution ? `<label class="ctrl">
+        <span class="ctext"><b>${gcEsc(this._t("a_caut"))}</b>
+        <small>${gcEsc(a.adapt_caution ? this._t("a_cautOn", { c: this._num(a.caution, 1) }) : this._t("a_cautOff"))}</small></span>
+        <input type="checkbox" class="toggle atoggle" ${a.adapt_caution ? "checked" : ""}>
+      </label>` : ""}${a.predictive ? this._misload(a.misload) : ""}`;
     // Criterion: the next planned interval, else the coming interval closest to paying off
     // (largest "pays off up to" minus price) – its price against its own threshold.
     let crit = "";
@@ -863,7 +885,12 @@ class AmpereGridChargeCard extends HTMLElement {
       el.addEventListener("pointerup", () => setTimeout(done, 300));
       el.addEventListener("blur", done);
     });
-    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle):not(.btoggle):not(.ttoggle)");
+    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle):not(.btoggle):not(.ttoggle):not(.atoggle)");
+    const at = root.querySelector(".atoggle");
+    if (at) at.addEventListener("change", () => {
+      const id = this._attrs?.entities?.adapt_caution;
+      if (id) { this._error = null; this._call("switch", at.checked ? "turn_on" : "turn_off", { entity_id: id }); }
+    });
     if (tg) tg.addEventListener("change", () => this._setActive(tg.checked));
     const rt = root.querySelector(".rtoggle");
     if (rt) rt.addEventListener("change", () => {
@@ -888,6 +915,14 @@ class AmpereGridChargeCard extends HTMLElement {
   _style() {
     return `<style>
       ha-card { font-size: 16px; line-height: 1.4; }
+      .mis { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--secondary-background-color, #f3f3f3);
+        display: flex; flex-direction: column; gap: 6px; }
+      .mis .mtitle { font-weight: 600; } .mis small { font-size: 13px; color: var(--secondary-text-color); }
+      .mis table { border-collapse: collapse; font-size: 13px; width: 100%; }
+      .mis th { text-align: right; font-weight: 500; white-space: nowrap; color: var(--secondary-text-color); padding: 2px 4px; }
+      .mis td { text-align: right; padding: 2px 4px; font-variant-numeric: tabular-nums; }
+      .mis th:first-child, .mis td:first-child { text-align: left; }
+      .mis tr.hot td { color: var(--warning-color, #b26a00); }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
         stroke-width: 4px; stroke-linejoin: round; }

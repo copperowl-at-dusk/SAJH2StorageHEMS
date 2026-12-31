@@ -350,3 +350,39 @@ class HoldPlanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoTargetReason(unittest.TestCase):
+    """The automatic target comes with a reason for the activity log."""
+
+    def kw(self, **over):
+        d = dict(now=NOW, slots=night_cheap(), mode="auto", soc=30.0, capacity_kwh=20.0, target_soc=95.0,
+                 charge_kw=3.0, min_spread=5.0, efficiency=0.9, predictive=True, profile=flat(),
+                 discharge_floor=10.0, margin=0.1, pv_forecast_kwh=7.6)
+        d.update(over)
+        return d
+
+    def test_reason_matches_target(self):
+        t, why = gp.auto_target_why(self.kw())
+        self.assertEqual(t, gp.auto_target(self.kw()))
+        self.assertIn(why["case"], ("covered", "partial", "max"))
+        self.assertEqual(why["max"], 95.0)
+        if t > 35.0:
+            self.assertEqual(why["below"], t - 5)
+            self.assertGreater(why["short_below"], why["short"])   # one step lower costs grid energy
+
+    def test_reason_soc_at_maximum(self):
+        t, why = gp.auto_target_why(self.kw(soc=96.0))
+        self.assertEqual((t, why["case"]), (95.0, "soc"))
+
+    def test_reason_renders_in_all_languages(self):
+        import i18n
+        _, why = gp.auto_target_why(self.kw())
+        texts = i18n.render_all(*gp.target_why_parts(why))
+        for lang, text in texts.items():
+            self.assertTrue(text and "{" not in text, (lang, text))
+        for case in ("soc", "covered", "partial", "max"):
+            parts = gp.target_why_parts({"case": case, "max": 90.0, "short": 0.0, "short_max": 1.2,
+                                         "pv_kwh": 7.6, "below": 60.0, "short_below": 2.3})
+            for lang, text in i18n.render_all(*parts).items():
+                self.assertTrue(text and "{" not in text, (case, lang, text))

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
 
 import logging
 from datetime import datetime, timedelta
@@ -44,8 +45,10 @@ from .const import (
     DOMAIN,
 )
 from .activity import SRC_GRID, activity_for
-from .gridcharge_plan import PlanInput, PlanResult, auto_target, plan, slots_from_entries, write_window
-from .i18n import language_of, msg, render, render_all, t, tagged
+from .gridcharge_plan import PlanInput, PlanResult, auto_target, auto_target_why, plan, target_why_parts, slots_from_entries, write_window
+from .flows import signed_flows
+from .i18n import fnum, language_of, msg, render, render_all, t, tagged
+from .misload import CAUTION_MAX, Tracker
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,8 +84,11 @@ SETTINGS_DEFAULTS: dict[str, Any] = {
     "reserve_max_price": 0.0,  # ct/kWh, 0 = no cap for reserve charging
     "hold": True,           # predictive: hold the charge in cheap intervals if it pays off
     "target_auto": False,   # predictive: target = lowest state of charge that covers the forecast (target_soc = maximum)
+    "adapt_caution": True,  # learn from mis-charged and short days: margin and PV quantile (see misload.py)
+    "feedin_price": 0.0,    # ct/kWh feed-in tariff; > 0: the automatic target is the cheapest (cost criterion)
 }
-BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold")
+BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold", "target_auto", "adapt_caution")
+AUTO_TARGET_EVERY = timedelta(minutes=15)   # the automatic target is searched again at most this often
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "price_limit": (-20.0, 100.0),
     "target_soc": (10.0, 100.0),
@@ -94,6 +100,7 @@ SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "pred_margin": (0.0, 50.0),
     "reserve_hours": (1.0, 48.0),
     "reserve_max_price": (0.0, 100.0),
+    "feedin_price": (0.0, 50.0),
 }
 HOLD_PCT = 1                  # % – power of a holding window: the house runs on the grid, the battery keeps its charge
 
@@ -160,6 +167,12 @@ class GridChargeController:
         # Reserve charging: last seen reserve (0x3644) and when it was raised.
         self._reserve_level: Optional[float] = None
         self._reserve_since: Optional[datetime] = None
+        # Mis-charging and the learned caution; the automatic target with its reason and run time.
+        self.misload = Tracker()
+        self.auto_target_reason: Optional[dict[str, Any]] = None
+        self._auto_at: Optional[datetime] = None
+        self._auto_key: Optional[tuple] = None
+        self.auto_target_ms: Optional[float] = None
 
     # ---------------------------------------------------------- reserve charging
     def _reserve_mark(self) -> dict[str, Any]:
@@ -228,6 +241,26 @@ class GridChargeController:
         auto = getattr(self, "auto_target", None)
         return float(auto) if auto is not None and self._auto_on() else float(self.settings["target_soc"])
 
+    def caution(self) -> float:
+        """Learned caution of predictive charging (1 = as set), only while the adaptation is on."""
+        return self.misload.caution if self.settings.get("adapt_caution") else CAUTION_MAX
+
+    def _track_misload(self, now: datetime) -> None:
+        """Feed the mis-charge tracker; once a day adjust the caution and log why."""
+        d = self.hub.data or {}
+        f = signed_flows(d)
+        self.misload.sample(now, f.get("battery"), f.get("grid"), self._soc(), _num(d.get("ongrid_discharge_depth")))
+        change = self.misload.judge(now.date())
+        if change is None:
+            return
+        self.hass.async_create_task(self._async_save())
+        if not self.settings.get("adapt_caution"):
+            return
+        key = "mis_caution_less" if change["why"] == "mis" else "mis_caution_more"
+        self._log("caution", msg(key, m=fnum(change["mis_kwh"], 1), s=fnum(change["spill_kwh"], 1),
+                                 e=fnum(change["empty_kwh"], 1), f=fnum(change["frm"], 1), t=fnum(change["to"], 1)),
+                  **change)
+
     def _predictive_input(self) -> dict[str, Any]:
         """Inputs of predictive charging: profile, discharge floor, absence and PV forecast.
 
@@ -236,7 +269,9 @@ class GridChargeController:
         """
         if not self.settings.get("predictive"):
             return {}
-        out: dict[str, Any] = {"predictive": True, "margin": float(self.settings["pred_margin"]) / 100.0}
+        caution = self.caution()
+        # Less caution: a smaller margin on the learned consumption (and PV towards the median, below).
+        out: dict[str, Any] = {"predictive": True, "margin": float(self.settings["pred_margin"]) / 100.0 * caution}
         balance = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("balance")
         if balance is not None:
             out["profile"] = balance.profile
@@ -254,7 +289,7 @@ class GridChargeController:
         solar = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("solar")
         series = self.forecast.get("pv_kw") if self.forecast is not None else None
         if solar is not None and solar.has_data():
-            out["pv_at"] = solar.low_at
+            out["pv_at"] = solar.low_at if caution >= CAUTION_MAX else (lambda t, c=caution: solar.blend_at(t, c))
         elif series is not None:
             out["pv_at"] = series.at
         return out
@@ -306,6 +341,7 @@ class GridChargeController:
                 self.settings[k] = v
         self._saved = stored.get("saved")
         self._load_reserve_mark(stored.get("reserve"))
+        self.misload = Tracker.from_store(stored.get("misload"))
         self._unsubs.append(async_track_time_interval(self.hass, self._async_tick, TICK))
         self._stop_unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_on_stop)
         self.hass.async_create_task(self._async_tick())
@@ -351,7 +387,7 @@ class GridChargeController:
     async def _async_save(self) -> None:
         """Persist settings and the values saved before our change."""
         await self._store.async_save({"settings": self.settings, "saved": self._saved,
-                                      "reserve": self._reserve_mark()})
+                                      "reserve": self._reserve_mark(), "misload": self.misload.to_store()})
 
     @callback
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -398,7 +434,7 @@ class GridChargeController:
             if not math.isfinite(fv):
                 raise tagged(ValueError, self.lang, "value_not_finite", name=key)
             value = max(lo, min(hi, fv))
-        if key in ("predictive", "reserve_charge", "hold", "target_auto"):
+        if key in ("predictive", "reserve_charge", "hold", "target_auto", "adapt_caution"):
             value = bool(value)
         if key == "mode" and value == "off":
             # Switching off must take effect at once, also during an error pause.
@@ -569,13 +605,33 @@ class GridChargeController:
             **self._predictive_input(), **self._reserve_input(now),
         )
         # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
+        try:
+            self._track_misload(now)
+        except Exception:  # measuring must never break a control step
+            _LOGGER.debug("Mis-charge tracking failed", exc_info=True)
         if self._auto_on() and kw.get("predictive"):
             prev = self.auto_target
-            self.auto_target = await self.hass.async_add_executor_job(auto_target, kw)
+            # The search takes several plan runs: again only every 15 min or when the inputs change.
+            soc = kw.get("soc")
+            key = (float(s["target_soc"]), float(s["feedin_price"]), round(self.caution(), 2),
+                   round(soc / 5) if soc is not None else None, self._prices_at, s["mode"])
+            if prev is None or self._auto_key != key or self._auto_at is None or now - self._auto_at >= AUTO_TARGET_EVERY:
+                started = time.perf_counter()
+                self.auto_target, why = await self.hass.async_add_executor_job(
+                    auto_target_why, kw, 5.0, 0.05, float(s["feedin_price"]) or None)
+                self.auto_target_ms = round((time.perf_counter() - started) * 1000.0, 1)
+                self.auto_target_reason = why
+                self._auto_at, self._auto_key = now, key
+            else:
+                why = self.auto_target_reason or {}
             kw["target_soc"] = self.auto_target
-            # Log a change of the automatic target (not every planning run).
+            # Log a change of the automatic target (not every planning run), with the reason behind it.
             if prev is None or abs(self.auto_target - prev) >= 5.0:
-                self._log("target_auto", frm=prev, to=self.auto_target, max=float(s["target_soc"]))
+                data = {k: v for k, v in why.items() if k not in ("max",)}
+                self._log("target_auto", *target_why_parts(why), frm=prev, to=self.auto_target,
+                          max=float(s["target_soc"]), soc=kw.get("soc"), capacity_kwh=kw.get("capacity_kwh"),
+                          caution=self.caution(), margin_pct=round(float(s["pred_margin"]) * self.caution(), 1),
+                          run_ms=self.auto_target_ms, **data)
         else:
             self.auto_target = None
         self.result = await self.hass.async_add_executor_job(plan, PlanInput(**kw))
@@ -855,6 +911,12 @@ class GridChargeController:
             "target_soc": self.settings["target_soc"],
             "target_auto": bool(self.settings.get("target_auto")),
             "target_auto_soc": getattr(self, "auto_target", None),
+            "target_auto_why": self.auto_target_reason,
+            "target_auto_ms": self.auto_target_ms,
+            "adapt_caution": bool(self.settings.get("adapt_caution")),
+            "caution": self.caution(),
+            "feedin_price": self.settings.get("feedin_price"),
+            "misload": self.misload.summary(dt_util.now().date()),
             "target_eff": r.target_eff,
             "soc": self._soc(),
             "capacity_kwh": self.capacity_kwh(),

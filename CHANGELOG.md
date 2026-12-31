@@ -2,6 +2,22 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.6.0 – grid charging without contradicting PV
+
+- **Mis-charge figure per day:** grid energy charged into the battery overnight (12:00 to 12:00) that the next day's PV then had to push to the grid because the battery was full (SOC ≥ 98 %). Shown for the last 14 days in the grid charging card ("from grid", "PV when full", "mis-charge"), together with grid draw on an empty battery.
+- **Learned caution** (switch "Grid charging learn caution", on by default): judged once per finished day, in fixed steps of 0.1 between 0.4 and 1.0. Repeated mis-charges with no empty battery make the plan less cautious (smaller consumption margin, PV forecast between P25 and P50); an empty battery makes it more cautious again. Every change goes into the activity log with its reason.
+- **Cost criterion:** new setting "Grid charging feed-in tariff" (ct/kWh). When it is set, the automatic target picks the cheapest target among those that cover the need: grid price against the PV that would be exported for the feed-in tariff. The reason in the activity log names both costs.
+- The state-of-charge forecast now counts PV that cannot be stored because the battery is full.
+- The automatic target is computed at most every 15 minutes or when its inputs change; its run time is shown at level 3 of the activity log.
+- Solar forecast: learning and the forecast band use the same learned clear-sky basis.
+- User guide DE/EN/ZH and in-app help updated (grid charging, backup mode, activity log tab, wall display, readability). Roadmap cleaned up.
+
+## 3.5.0 – activity log with reasons and three levels of detail
+
+- **Own tab "Activity log"** (last tab of the PV dashboard). The overview tab no longer lists the events.
+- **Three levels of detail**, chosen with three buttons and remembered per browser: level 1 results (what happened, with its key figures), level 2 results and the reason, level 3 additionally the state data – every variable and intermediate result of the algorithm that led to the decision, as name = value. Period 12/24/48 h and the date navigation as on the overview.
+- **Reason for the automatic target state of charge:** each change of the automatic target is logged with a short reason in plain language, for example "With this target the forecast shows the battery lasting without expensive grid power until PV refills it (PV forecast 7.6 kWh); higher would only take room the sun can fill. At 65 % another 1.4 kWh would come from the grid at expensive times." Four cases: battery already at the maximum, forecast covered, charging higher would not help, only the maximum covers the forecast. Level 3 shows the numbers behind it (state of charge, maximum, grid energy at expensive times with the target, with the maximum and one step lower, PV forecast, capacity). This makes the rule traceable, in line with the transparency aims of the EU AI Act (the integration itself is rule-based automation, not an AI system).
+
 ## 3.4.0 – readable on every screen
 
 - **One type scale for all cards**, after the text styles of Apple's Human Interface Guidelines: body text 16 px (Callout), secondary text 15 px (Subhead), chart labels, legends and notes 13 px (Footnote, nothing smaller), card titles 20 px (Title 3), key figures 22 px (Title 2), clock 28 px (Title 1). Before, many labels were 10–12 px.

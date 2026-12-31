@@ -78,9 +78,8 @@ Band:
 - `σ = sqrt(max(var, 0.5 · σ²_best)) · cs`
 - `P = clamp(P50 + z · σ, 0, max(1.3 · cs, P50))` – P50 itself is not capped, only the band above it – with z = −1.2816 (P10), −0.6745 (P25), 0, +0.6745 (P75), +1.2816 (P90)
 
-Note on `cs`: learning (sections 4 and 5, statistics) divides by the clear-sky energy at the **nominal** peak
-power; when the meta forecast is built, `cs` (which scales σ and the 1.3 cap) is computed with the **learned**
-peak power *k*. Both are clear-sky energies of the same quarter hour; they differ by the factor k / nominal.
+Note on `cs`: learning (sections 4 and 5, statistics) and the meta forecast use the same clear-sky energy,
+computed with the **learned** peak power *k* (since 3.6.0; before, learning used the nominal peak power).
 
 ### Worked example (made-up numbers, cs = 1 kWh per quarter hour = 4 kW)
 

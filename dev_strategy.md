@@ -1,6 +1,6 @@
 # Development strategy – SAJ H2 Storage HEMS
 
-Status: 3.0.0, first stable release (December 2026). This document covers where the integration stands, which rules apply to further development, and what comes next.
+Status: 3.6.0 (December 2026; first stable release 3.0.0). This document covers where the integration stands, which rules apply to further development, and what comes next.
 
 ## 1. At a glance
 
@@ -24,10 +24,17 @@ Status: 3.0.0, first stable release (December 2026). This document covers where 
 | Whole-system card, own dashboard created by the integration, own icon | done (2.4.0b2–b4) |
 | Main sensors written anew from the SAJ protocol (independent of the original dboeni code) | done (2.5.0b1); setup only through the wizard, host check (2.5.0b2) |
 | Status and time for every SOC limit in the inverter feedback | done (3.0.0) |
-| Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), first development step after the runtime test of 3.0.0 |
+| History browsing in all charts (arrows, date field, long-term statistics) | done (3.1.0) |
+| Status symbols for every limit, backup mode switch, automatic target state of charge | done (3.2.0) |
+| SOC forecast over at least 36 h with reserved PV storage; clearer source status | done (3.2.1–3.2.4) |
+| Wall display dashboard (Shelly Wall Display), full-screen pages | done (3.3.0); refinement planned (3.11) |
+| One type scale for all cards (Apple HIG text styles), wider house picture | done (3.4.0) |
+| Activity log tab with three levels of detail; reason for every change of the automatic target | done (3.5.0) |
+| Grid charging without contradicting PV: mis-charge figure, learned caution, cost criterion with feed-in tariff | done (3.6.0), field test open |
+| Migration tool for history and references after a reinstall | done (`tools/migrate_entity_ids.py`) |
+| Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), next development step |
 | Own price forecast beyond the known prices (+48 h) | planned (3.4) |
-| Grid charging without contradicting PV: mis-charge figure, self-adjusting caution, cost criterion | planned (3.10) |
-| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned |
+| Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction planned (3.3) |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
 | EEBUS interface (control box: LPC/LPP, heartbeat, failsafe) | planned (3.8); test counterpart ControlBox-Emulation |
 | MiSpeL (BNetzA rules on market integration of storage: mixed grid and PV energy in the battery) | planned |
@@ -52,7 +59,9 @@ Status: 3.0.0, first stable release (December 2026). This document covers where 
 
 ## 3. Roadmap
 
-### 3.1 Part 3 – backup reserve for dark doldrums (next)
+### 3.1 Part 3 – automatic backup reserve for dark doldrums
+
+Manual reserve, backup mode and the preview are done; open is the automatic writing of 0x3644.
 
 **Goal**
 During dark doldrums, the battery keeps enough energy to supply the house for at least 12 hours.
@@ -90,20 +99,12 @@ The full catalogue of open field tests (FT-01 … FT-25) with steps and expected
   - Were the original slot settings restored?
   - Did the parallel HEMS stay undisturbed?
 
-### 3.3 Outer forecast loop
+### 3.3 Solar forecast – residual analysis and neural correction
 
-**Goal**
-An own forecast model delivers two series through `ampere_modbus.set_forecast` for up to two days in 15-minute steps:
-- the PV power
-- the dark-doldrums probability
-
-**Status**
-- The interface, the sensors and the use in grid charging and the reserve preview are done.
-- The model itself is still to be built: weather data, learned PV characteristics of the plant, calibration against measured production.
-
-**Effect**
-- Grid charging and the reserve rely on the forecast instead of 7-day means.
-- The solar shift can release the brake earlier on days with weak sun.
+The own solar forecast (3 sources, meta forecast with band, Kalman plant model, shading map) is done and
+delivers the PV series to grid charging and the forecast interface. Open:
+- residual analysis with hints on systematic errors (time of day, season, sun position);
+- a small neural correction after about 60 days of data, with its own learning progress, classified in the AI chapter.
 
 ### 3.4 Own price forecast beyond the known prices (+48 h)
 
@@ -211,15 +212,15 @@ The integration acts as the EEBUS counterpart of a control box (Steuerbox). It r
 
 **Done when** only imports, Home Assistant patterns, the domain and the sensor keys are left in common.
 
-### 3.10 Grid charging without contradicting PV (review and cost criterion)
+### 3.11 Wall display refinement
 
-**Goal:** no expensive grid charging at night when the PV energy of the next day then has to be exported cheaply because the battery is already full. Builds on the automatic target state of charge (3.2.0).
+The wall display dashboard (3.3.0) shows five full-screen pages. Open: tune pages and operation on the
+Shelly Wall Display itself (header space, tap targets, which values matter at the wall).
 
-**Steps**
-1. **Daily "mis-charge" figure:** min(grid charge of the night, PV export of the next day while SOC ≥ 99 %). Shown in the grid-charge card, activity log entry, learning progress.
-2. **Self-adjusting caution:** if the mis-charge is regularly high over several days, the assumptions become less cautious (PV quantile above P25, smaller consumption margin); on a shortfall more cautious again. Fixed limits, slow adjustment, can be switched off.
-3. **Cost criterion:** among the targets that cover the consumption, choose the cheapest one – grid price (Tibber) against the feed-in tariff (new setting).
-4. Scenario tests (sunny and dull next day), docs DE/EN/ZH, field test, classification in the AI chapter (statistical adjustment, not AI).
+### Open follow-ups of finished items
+- Field tests for 3.2–3.6: backup mode on/off (also during a charge window), automatic target against a fixed target, status symbols, mis-charge figure and caution over several weeks.
+- AI chapter (Appendix B, EU AI Act): independent check against the original texts, then EN/ZH; add the automatic target (search over plan runs) and the learned caution (bounded statistical adjustment) as rule-based automation, not AI.
+- PDF manuals DE/EN/ZH from the updated user guides.
 
 ## 4. Release process
 

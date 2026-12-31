@@ -439,6 +439,9 @@
       },
       "backup_reserve_auto": {
         "name": "Backup reserve automatic"
+      },
+      "gridcharge_adapt_caution": {
+        "name": "Grid charging learn caution"
       }
     },
     "select": {
@@ -572,6 +575,9 @@
       },
       "gridcharge_reserve_max_price": {
         "name": "Grid charging reserve price cap"
+      },
+      "gridcharge_feedin_price": {
+        "name": "Grid charging feed-in tariff"
       },
       "shift_brake_kw": {
         "name": "Solar shift brake power"

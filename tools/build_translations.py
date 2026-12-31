@@ -290,6 +290,7 @@ SWITCHES = {
     "gridcharge_target_auto": ("Grid charging target automatic", "Netzladen Ziel-Ladezustand automatisch", "电网充电目标自动", "系統充電の目標を自動設定"),
     "backup_mode_active": ("Backup mode", "Backup-Modus", "备用模式", "バックアップモード"),
     "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
+    "gridcharge_adapt_caution": ("Grid charging learn caution", "Netzladen Vorsicht lernen", "电网充电学习谨慎度", "系統充電の慎重さを学習"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
 AUTO = ("Automatic", "Automatisch", "自动", "自動")
@@ -310,6 +311,7 @@ NUMBERS = {
     "gridcharge_pred_margin": ("Grid charging consumption margin", "Netzladen Verbrauchszuschlag", "电网充电用电余量", "系統充電の消費マージン"),
     "gridcharge_reserve_hours": ("Grid charging reserve reached within", "Netzladen Reserve erreichen in", "电网充电达到备用电量时限", "予備容量に達するまでの時間"),
     "gridcharge_reserve_max_price": ("Grid charging reserve price cap", "Netzladen Höchstpreis Reserve", "电网充电备用电量价格上限", "予備容量充電の上限価格"),
+    "gridcharge_feedin_price": ("Grid charging feed-in tariff", "Netzladen Einspeisevergütung", "电网充电上网电价", "系統充電の売電単価"),
     "shift_brake_kw": ("Solar shift brake power", "Solarverschiebung Bremsleistung", "光伏充电延后限制功率", "太陽光充電シフトの抑制電力"),
     "shift_latest_release": ("Solar shift latest release", "Solarverschiebung späteste Freigabe", "光伏充电延后最晚放开时间", "太陽光充電シフトの最終解除時刻"),
     "shift_export_limit_pct": ("Solar shift feed-in limit", "Solarverschiebung Einspeisegrenze", "光伏充电延后馈网上限", "太陽光充電シフトの売電上限"),

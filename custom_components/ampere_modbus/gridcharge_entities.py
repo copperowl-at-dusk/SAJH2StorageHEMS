@@ -37,6 +37,7 @@ NUMBERS = (
     ("pred_margin", "%", 0.0, 50.0, 5.0, "mdi:chart-bell-curve-cumulative"),
     ("reserve_hours", "h", 1.0, 48.0, 1.0, "mdi:timer-sand"),
     ("reserve_max_price", "ct/kWh", 0.0, 100.0, 0.5, "mdi:cash-lock"),
+    ("feedin_price", "ct/kWh", 0.0, 50.0, 0.1, "mdi:transmission-tower-export"),
 )
 
 
@@ -165,7 +166,8 @@ class GridChargeFlagSwitch(_Base, SwitchEntity):
 
 
 # Boolean settings shown as switches: key, icon.
-FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"), ("target_auto", "mdi:target"))
+FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"), ("target_auto", "mdi:target"),
+         ("adapt_caution", "mdi:tune-vertical"))
 
 
 class GridChargeNumber(_Base, NumberEntity):

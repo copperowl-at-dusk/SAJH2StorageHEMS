@@ -361,7 +361,8 @@ class SolarForecast:
             t = from_key(k)
             y = self.measured[k]
             elev, az = geo.sun_position(t + QUARTER / 2, p.lat, p.lon)
-            cs = geo.clear_sky_energy(t, p.lat, p.lon, p.tilt, p.azimuth, p.kwp_nominal)
+            # Same clear-sky basis as the band of the meta forecast: the learned peak power k.
+            cs = geo.clear_sky_energy(t, p.lat, p.lon, p.tilt, p.azimuth, self.filter.k)
             self.last_eval = k
             if elev < MIN_ELEV or cs < MIN_CS_KWH:
                 continue
@@ -508,6 +509,16 @@ class SolarForecast:
         """Cautious PV power (P25, kW) at a moment, for predictive grid charging (None without data)."""
         m = self.meta.get(key(geo.floor_quarter(moment))) if self.has_data() else None
         return round(m["p25"] * 4.0, 3) if m else None
+
+    def blend_at(self, moment: datetime, caution: float) -> Optional[float]:
+        """PV power (kW) between P25 (full caution) and P50, after the learned caution of grid charging."""
+        from .misload import blend_pv
+
+        m = self.meta.get(key(geo.floor_quarter(moment))) if self.has_data() else None
+        if not m:
+            return None
+        v = blend_pv(m.get("p25"), m.get("p50"), caution)
+        return round(v * 4.0, 3) if v is not None else None
 
     def _prune(self, now: datetime) -> None:
         """Drop archive and measurements older than KEEP_DAYS."""

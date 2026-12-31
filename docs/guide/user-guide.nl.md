@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.3. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.4. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -300,6 +300,8 @@ data:
 
 **Start en bijwerken (sinds 3.9.1):** bij de eerste start wordt de balans één keer met terugwerkende kracht berekend uit de geschiedenis die Home Assistant voor de vermogens *Batterij* en *Net* van de integratie heeft opgeslagen (standaard 10 dagen, in het uitleesritme). Daarna bewegen kaart en tellers bij elke uitlezing; het lopende kwartier telt meteen mee. De herkomst van de batterij-inhoud aan het begin van de geschiedenis is onbekend – die telt als zonnestroom. Zonder geschiedenis (recorder uit of entiteiten uitgesloten) telt de balans vanaf de update.
 
+**Tolerantie (sinds 3.9.4):** een omvormer die op nul netafname regelt, schiet bij lastsprongen kort door (bijv. als de waterkoker uitschakelt): een paar seconden gaat er wat batterijstroom naar het net. Gelijktijdige teruglevering en ontlading tot **0,1 kW per uitlezing** telt daarom als *waarvan binnen de tolerantie* en niet als *batterij naar het net*. De waarschuwing verschijnt pas als op een dag meer dan **0,1 kWh** en tegelijk meer dan **1 % van de ontlading** van de batterij naar het net gaat. Alle drie waarden zijn in de opties instelbaar; het zijn eigen keuzes, geen norm. De kaart toont ook hoe vaak en hoe lang die dag batterijstroom naar het net ging – korte losse gebeurtenissen wijzen op doorschieten, lange op een andere oorzaak. Na een wijziging van de dode band rekent de balans één keer opnieuw uit de geschiedenis.
+
 **Juridisch kader (stand 31-12-2026, geen juridisch advies):** de MiSpeL-vaststelling van de Duitse Bundesnetzagentur (618-25-02 van 1-10-2026, van kracht sinds 21-10-2026) staat gemengd geladen batterijen toe met de Abgrenzungsoption of de Pauschaloption. Beide gelden alleen bij directe verkoop, niet bij een vaste terugleververgoeding; afrekenen kan alleen met geijkte, wettelijk conforme meters; tot 30-09-2027 moeten net- en meetbedrijf instemmen; de Pauschaloption start pas na goedkeuring van de staatssteun door de EU. De schaduwbalans vervangt geen van deze metingen – ze maakt de hoeveelheden zichtbaar.
 
 **Batterij nooit naar het net:** de integratie bevat geen instellingen waarmee de batterij naar het net zou kunnen ontladen. Als app-modus schrijft ze alleen eigen verbruik, tijdmodus en back-up; meldt de omvormer een andere modus, dan start het laden uit het net niet.
@@ -450,7 +452,7 @@ Eén waarde is één kwartier met daglicht; in de winter komen er per dag ongeve
 
 **Dashboard "Wanddisplay"** (`/saj-wall`). Voor kleine wanddisplays zoals de Shelly Wall Display: vijf pagina's (Nu, Batterij, Netladen, Prognose, Sturing), elk precies één scherm, grote getallen en knoppen, zonder scrollen; de balk onderaan wisselt van pagina. De integratie maakt het aan zoals het dashboard "PV-installatie".
 
-**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders).
+**Dashboard "Expert"** (`/saj-expert`). Alleen voor beheerders en alleen als de expertmodus aan staat. De kaart toont alle apparaatinstellingen met register, huidige waarde en beschrijving. Ze zijn pas te wijzigen na invoer van het expertwachtwoord; na 15 min of met **Vergrendelen** is het weer voorbij. Zonder kaart: de acties `ampere_modbus.unlock_expert` en `ampere_modbus.lock_expert` (alleen beheerders). Daaronder toont het onderdeel **"Alleen lezen – batterijgrenzen en eilandbedrijf"** de waarden uit 5.3; ze zijn ook vóór het ontgrendelen zichtbaar en kunnen daar niet worden gewijzigd.
 
 **Leesbaarheid.** Alle kaarten gebruiken een lettergrootteschaal naar de tekststijlen van Apple: lopende tekst 16 px, bijtekst 15 px, assen, legenda's en opmerkingen 13 px (niets kleiner), titels 20 px, kerngetallen 22 px. Labels in grafieken hebben een rand in de kleur van de kaart, zodat geen lijn door tekst loopt. Het huisbeeld gebruikt bijna de hele breedte en heeft grotere letters.
 

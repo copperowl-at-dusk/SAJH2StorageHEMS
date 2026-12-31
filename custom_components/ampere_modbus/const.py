@@ -64,3 +64,11 @@ DEFAULT_PV_AZIMUTH = 0.0    # 0 = south, −90 = east, +90 = west
 CONF_USE_OPEN_METEO = "solar_use_open_meteo"
 CONF_USE_FORECAST_SOLAR = "solar_use_forecast_solar"
 CONF_PV_LINK_PENDING = "pv_forecast_link_pending"     # enter the own solar sensor as PV forecast sensor at its first start
+
+# Shadow balance tolerance (regulation overshoot of a zero-export control is not "battery into the grid").
+CONF_SHADOW_DEADBAND_KW = "shadow_deadband_kw"        # simultaneous export + discharge up to this power per poll
+CONF_SHADOW_TOL_KWH = "shadow_tolerance_kwh"          # warn only above this daily energy …
+CONF_SHADOW_TOL_PCT = "shadow_tolerance_pct"          # … and above this share of the day's discharge
+DEFAULT_SHADOW_DEADBAND_KW = 0.1
+DEFAULT_SHADOW_TOL_KWH = 0.1
+DEFAULT_SHADOW_TOL_PCT = 1.0

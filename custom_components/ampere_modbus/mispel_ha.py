@@ -27,8 +27,14 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_BATTERY_NOMINAL_CAPACITY_KWH,
     CONF_PV_NOMINAL_POWER_KW,
+    CONF_SHADOW_DEADBAND_KW,
+    CONF_SHADOW_TOL_KWH,
+    CONF_SHADOW_TOL_PCT,
     DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH,
     DEFAULT_PV_NOMINAL_POWER_KW,
+    DEFAULT_SHADOW_DEADBAND_KW,
+    DEFAULT_SHADOW_TOL_KWH,
+    DEFAULT_SHADOW_TOL_PCT,
     DOMAIN,
 )
 from .flows import signed_flows
@@ -60,6 +66,10 @@ class ShadowBalanceModel:
             self.balance = ShadowBalance.from_store(await self._store.async_load())
         except Exception:  # noqa: BLE001 - a broken store means: start again
             _LOGGER.warning("Shadow balance store unreadable, starting empty", exc_info=True)
+        if abs(self.balance.deadband_w - self.deadband_w()) > 0.5:
+            # Another deadband: recount once from the history with the new value.
+            self.balance.backfilled = False
+        self.balance.deadband_w = self.deadband_w()
         self.view = self.balance
         self._unsub = self.hub.async_add_listener(self._on_hub)
         if not self.balance.backfilled:
@@ -115,7 +125,7 @@ class ShadowBalanceModel:
                     changes.append((max(dt_util.as_local(when), start), key_of[entity_id], value))
             changes.sort(key=lambda c: c[0])
             rebuilt = await self.hass.async_add_executor_job(
-                lambda: rebuild(replay_points(changes, end), self.capacity_kwh()))
+                lambda: rebuild(replay_points(changes, end), self.capacity_kwh(), self.deadband_w()))
             if rebuilt.first is None:
                 _LOGGER.info("Shadow balance: recorded history is empty, counting from now on")
                 self.balance.backfilled = True
@@ -161,6 +171,14 @@ class ShadowBalanceModel:
             return round(v * ah / 1000.0, 1)
         return _num(self.entry.data.get(CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH))
 
+    def _opt(self, key: str, default: float) -> float:
+        data = {**self.entry.data, **self.entry.options}
+        v = _num(data.get(key))
+        return v if v is not None and v >= 0 else default
+
+    def deadband_w(self) -> float:
+        return self._opt(CONF_SHADOW_DEADBAND_KW, DEFAULT_SHADOW_DEADBAND_KW) * 1000.0
+
     def kwp(self) -> Optional[float]:
         data = {**self.entry.data, **self.entry.options}
         return _num(data.get(CONF_PV_NOMINAL_POWER_KW, DEFAULT_PV_NOMINAL_POWER_KW))
@@ -179,7 +197,9 @@ class ShadowBalanceModel:
             _LOGGER.debug("Shadow balance sample failed", exc_info=True)
 
     def summary(self) -> dict[str, Any]:
-        return self.view.summary(dt_util.now().date(), self.kwp())
+        return self.view.summary(dt_util.now().date(), self.kwp(),
+                                 self._opt(CONF_SHADOW_TOL_KWH, DEFAULT_SHADOW_TOL_KWH),
+                                 self._opt(CONF_SHADOW_TOL_PCT, DEFAULT_SHADOW_TOL_PCT))
 
 
 class _Base(SensorEntity):
@@ -227,7 +247,7 @@ class ShadowEnergySensor(_Base):
 
     ICONS = {"grid_to_bat": "mdi:transmission-tower-import", "pv_to_bat": "mdi:solar-power",
              "bat_to_house_grid": "mdi:home-import-outline", "bat_to_house_pv": "mdi:home-lightning-bolt-outline",
-             "pv_to_grid": "mdi:solar-power-variant",
+             "pv_to_grid": "mdi:solar-power-variant", "bat_to_grid_tol": "mdi:sine-wave",
              "bat_to_grid": "mdi:transmission-tower-export"}
 
     def __init__(self, model, entry_id, device_info, field: str) -> None:

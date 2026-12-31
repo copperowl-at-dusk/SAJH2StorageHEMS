@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.9.3. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.4. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -299,6 +299,8 @@ data:
 
 **Start und Aktualisierung (seit 3.9.1):** Beim ersten Start rechnet die Bilanz einmal rückwirkend aus dem Verlauf, den Home Assistant für die Leistungen *Batterie* und *Netz* der Integration gespeichert hat (Standard 10 Tage, im Abfragetakt). Danach bewegen sich Karte und Zähler bei jeder Abfrage; die laufende Viertelstunde wird gleich mitgezählt. Woher der Speicherinhalt am Anfang des Verlaufs stammt, ist unbekannt – er zählt als PV. Fehlt der Verlauf (Recorder aus oder Entitäten ausgeschlossen), zählt die Bilanz ab dem Update.
 
+**Toleranz (seit 3.9.4):** Ein Wechselrichter, der auf null Netzbezug regelt, schwingt bei Lastsprüngen kurz über (z. B. wenn der Wasserkocher abschaltet): Für einige Sekunden geht etwas Speicherstrom ins Netz. Gleichzeitige Einspeisung und Entladung bis **0,1 kW je Abfrage** zählt deshalb als *davon in der Toleranz* und nicht als *Speicher ins Netz*. Die Warnung erscheint erst, wenn an einem Tag mehr als **0,1 kWh** und zugleich mehr als **1 % der Entladung** aus dem Speicher ins Netz gehen. Alle drei Werte sind in den Optionen einstellbar; es sind eigene Festlegungen, keine Norm. Die Karte zeigt außerdem, wie oft und wie lange am Tag Speicherstrom ins Netz ging – kurze Einzelereignisse sprechen für Überschwingen, lange für eine andere Ursache. Nach einer Änderung des Totbands rechnet die Bilanz einmal neu aus dem Verlauf.
+
 **Rechtlicher Rahmen (Stand 31.12.2026, keine Rechtsberatung):** Die MiSpeL-Festlegung der Bundesnetzagentur (Az. 618-25-02 vom 01.10.2026, wirksam seit 21.10.2026) erlaubt gemischt beladene Speicher mit der Abgrenzungs- oder der Pauschaloption. Beide gelten nur in der Direktvermarktung, nicht bei fester Einspeisevergütung; abgerechnet wird nur mit mess- und eichrechtskonformen Zählern; bis 30.09.2027 braucht es das Einverständnis von Netz- und Messstellenbetreiber; die Pauschaloption startet erst nach der EU-Beihilfegenehmigung. Die Schattenbilanz ersetzt keine dieser Messungen – sie macht die Mengen sichtbar.
 
 **Speicher nie ins Netz:** Die Integration enthält keine Einstellungen, mit denen der Speicher ins Netz entladen werden könnte. Als Betriebsart schreibt sie nur Eigenverbrauch, Zeitsteuerung und Backup; meldet der Wechselrichter eine andere Betriebsart, startet das Netzladen nicht.
@@ -449,7 +451,7 @@ Ein Wert entspricht einer Viertelstunde mit Tageslicht; im Winter kommen etwa 25
 
 **Dashboard „Wanddisplay“** (`/saj-wall`). Für kleine Wanddisplays wie das Shelly Wall Display: fünf Seiten (Jetzt, Speicher, Netzladen, Prognose, Steuern), jede genau ein Bildschirm, große Zahlen und Tasten, kein Scrollen; die Leiste unten wechselt die Seiten. Die Integration legt es wie das Dashboard „PV-Anlage“ an.
 
-**Dashboard „Experte“** (`/saj-expert`). Nur für Administratoren und nur bei eingeschaltetem Expertenmodus. Die Karte zeigt alle Geräteeinstellungen mit Register, aktuellem Wert und Beschreibung. Erst nach Eingabe des Expertenpassworts lassen sie sich ändern; nach 15 min oder mit **Sperren** ist wieder Schluss. Ohne Karte gehen die Aktionen `ampere_modbus.unlock_expert` und `ampere_modbus.lock_expert` (nur Administratoren).
+**Dashboard „Experte“** (`/saj-expert`). Nur für Administratoren und nur bei eingeschaltetem Expertenmodus. Die Karte zeigt alle Geräteeinstellungen mit Register, aktuellem Wert und Beschreibung. Erst nach Eingabe des Expertenpassworts lassen sie sich ändern; nach 15 min oder mit **Sperren** ist wieder Schluss. Ohne Karte gehen die Aktionen `ampere_modbus.unlock_expert` und `ampere_modbus.lock_expert` (nur Administratoren). Darunter steht der Abschnitt **„Nur Anzeige – Batteriegrenzen und Inselbetrieb“** mit den Werten aus 5.3; sie sind schon vor dem Entsperren sichtbar und lassen sich dort nicht ändern.
 
 **Lesbarkeit.** Alle Karten nutzen eine Schriftskala nach den Textstilen von Apple: Fließtext 16 px, Nebentexte 15 px, Achsen, Legenden und Hinweise 13 px (nichts kleiner), Titel 20 px, Kennzahlen 22 px. Beschriftungen in Diagrammen haben einen Rand in Kartenfarbe, damit keine Linie durch Text läuft. Das Hausbild nutzt fast die ganze Breite und hat größere Schrift.
 

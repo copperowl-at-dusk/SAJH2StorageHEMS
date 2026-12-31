@@ -148,3 +148,36 @@ class LiveAndReplay(unittest.TestCase):
         sb = mp.ShadowBalance(backfilled=True)
         self.assertTrue(mp.ShadowBalance.from_store(sb.to_store()).backfilled)
         self.assertFalse(mp.ShadowBalance.from_store({"pool": [0, 0]}).backfilled)
+
+
+class Tolerance(unittest.TestCase):
+    def test_small_overshoot_is_tolerance_not_battery_to_grid(self):
+        sb = mp.ShadowBalance(deadband_w=100.0)
+        # 2 kW discharge, 60 W export at the same time (regulation overshoot) for 15 min
+        run(sb, 15, -2000.0, -60.0, 60.0)
+        sb.sample(T0 + timedelta(minutes=15, seconds=15), 0.0, 0.0, 59.0, 20.0)
+        self.assertEqual(sb.totals["bat_to_grid"], 0.0)
+        self.assertAlmostEqual(sb.totals["bat_to_grid_tol"], 0.015, places=3)
+        self.assertEqual(sb.totals["pv_to_grid"], 0.0)          # the overshoot is not PV either
+
+    def test_large_export_counts_and_events(self):
+        sb = mp.ShadowBalance(deadband_w=100.0)
+        run(sb, 2, -3000.0, -500.0, 60.0)                       # 2 min: 500 W from the battery into the grid
+        run(sb, 2, -3000.0, 0.0, 60.0, start=T0 + timedelta(minutes=2))
+        run(sb, 1, -3000.0, -400.0, 60.0, start=T0 + timedelta(minutes=4))
+        sb.sample(T0 + timedelta(minutes=15, seconds=15), 0.0, 0.0, 59.0, 20.0)
+        day = sb.days[T0.date().isoformat()]
+        self.assertGreater(sb.totals["bat_to_grid"], 0.0)
+        self.assertEqual(day["b2g_events"], 2)
+        self.assertGreaterEqual(day["b2g_longest_s"], 105)
+
+    def test_over_tolerance_needs_energy_and_share(self):
+        sb = mp.ShadowBalance()
+        self.assertFalse(sb.over_tolerance({"bat_to_grid": 0.2, "discharge": 30.0}, 0.1, 1.0))   # 0.7 % only
+        self.assertTrue(sb.over_tolerance({"bat_to_grid": 0.4, "discharge": 30.0}, 0.1, 1.0))
+        self.assertFalse(sb.over_tolerance({"bat_to_grid": 0.05, "discharge": 1.0}, 0.1, 1.0))   # below 0.1 kWh
+
+    def test_old_store_has_no_deadband(self):
+        self.assertEqual(mp.ShadowBalance.from_store({"pool": [0, 0]}).deadband_w, -1.0)
+        sb = mp.ShadowBalance(deadband_w=150.0)
+        self.assertEqual(mp.ShadowBalance.from_store(sb.to_store()).deadband_w, 150.0)

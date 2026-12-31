@@ -17,6 +17,9 @@
           "flexible_load_available_kw": "Beschikbare flexibele last (kW)",
           "max_storage_charge_power_kw": "Max. laadvermogen batterij (kW)",
           "clipping_safety_reserve_kw": "Veiligheidsmarge afregeling (kW)",
+          "shadow_deadband_kw": "Schaduwbalans: tolerantie per uitlezing (kW) – batterij→net tot dit vermogen telt als regelafwijking",
+          "shadow_tolerance_kwh": "Schaduwbalans: waarschuwen boven deze hoeveelheid per dag (kWh)",
+          "shadow_tolerance_pct": "Schaduwbalans: … en boven dit aandeel van de dagontlading (%)",
           "extended_read": "Alle registers lezen (uitgebreid)",
           "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
           "expert_write": "Expertmodus (apparaatinstellingen, alleen met wachtwoord in het expertdashboard)",
@@ -77,6 +80,9 @@
           "flexible_load_available_kw": "Beschikbare flexibele last (kW)",
           "max_storage_charge_power_kw": "Max. laadvermogen batterij (kW)",
           "clipping_safety_reserve_kw": "Veiligheidsmarge afregeling (kW)",
+          "shadow_deadband_kw": "Schaduwbalans: tolerantie per uitlezing (kW) – batterij→net tot dit vermogen telt als regelafwijking",
+          "shadow_tolerance_kwh": "Schaduwbalans: waarschuwen boven deze hoeveelheid per dag (kWh)",
+          "shadow_tolerance_pct": "Schaduwbalans: … en boven dit aandeel van de dagontlading (%)",
           "extended_read": "Alle registers lezen (uitgebreid)",
           "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
           "expert_write": "Expertmodus (apparaatinstellingen, alleen met wachtwoord in het expertdashboard)",
@@ -442,6 +448,9 @@
       },
       "shadow_bat_to_house_pv": {
         "name": "Huis gevoed met opgeslagen zonnestroom (schaduwbalans)"
+      },
+      "shadow_bat_to_grid_tol": {
+        "name": "Batterij naar het net binnen de tolerantie (schaduwbalans)"
       },
       "shadow_pv_to_grid": {
         "name": "Zonnestroom teruggeleverd aan het net (schaduwbalans)"

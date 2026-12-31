@@ -42,6 +42,9 @@ from .const import (
     CONF_CLIPPING_SAFETY_RESERVE_W,
     CONF_EXPERT_PW_HASH,
     CONF_EXPERT_WRITE,
+    CONF_SHADOW_DEADBAND_KW,
+    CONF_SHADOW_TOL_KWH,
+    CONF_SHADOW_TOL_PCT,
     CONF_ABSENCE_CALENDAR,
     CONF_EXTRA_CALENDAR,
     CONF_PV_FORECAST_ENTITY,
@@ -49,6 +52,9 @@ from .const import (
     CONF_EXTENDED_READ,
     CONF_WRITE_ENABLED,
     DEFAULT_EXPERT_WRITE,
+    DEFAULT_SHADOW_DEADBAND_KW,
+    DEFAULT_SHADOW_TOL_KWH,
+    DEFAULT_SHADOW_TOL_PCT,
     DEFAULT_EXTENDED_READ,
     DEFAULT_WRITE_ENABLED,
     DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH,
@@ -176,6 +182,19 @@ def _data_schema(defaults: dict[str, Any] | None = None, options: bool = False) 
             ): vol.All(vol.Coerce(float), vol.Range(min=0)),
 
             # Register access
+            # Shadow balance: tolerance for the regulation overshoot of the zero-export control
+            vol.Optional(
+                CONF_SHADOW_DEADBAND_KW,
+                default=defaults.get(CONF_SHADOW_DEADBAND_KW, DEFAULT_SHADOW_DEADBAND_KW),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=2)),
+            vol.Optional(
+                CONF_SHADOW_TOL_KWH,
+                default=defaults.get(CONF_SHADOW_TOL_KWH, DEFAULT_SHADOW_TOL_KWH),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=10)),
+            vol.Optional(
+                CONF_SHADOW_TOL_PCT,
+                default=defaults.get(CONF_SHADOW_TOL_PCT, DEFAULT_SHADOW_TOL_PCT),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
             vol.Optional(
                 CONF_EXTENDED_READ,
                 default=defaults.get(CONF_EXTENDED_READ, DEFAULT_EXTENDED_READ),
@@ -286,6 +305,9 @@ def _normalize_user_input(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_FLEXIBLE_LOAD_AVAILABLE_W: DEFAULT_FLEXIBLE_LOAD_AVAILABLE_W,
         CONF_MAX_STORAGE_CHARGE_POWER_W: DEFAULT_MAX_STORAGE_CHARGE_POWER_W,
         CONF_CLIPPING_SAFETY_RESERVE_W: DEFAULT_CLIPPING_SAFETY_RESERVE_W,
+        CONF_SHADOW_DEADBAND_KW: DEFAULT_SHADOW_DEADBAND_KW,
+        CONF_SHADOW_TOL_KWH: DEFAULT_SHADOW_TOL_KWH,
+        CONF_SHADOW_TOL_PCT: DEFAULT_SHADOW_TOL_PCT,
     }
 
     # Switches are always stored as booleans.

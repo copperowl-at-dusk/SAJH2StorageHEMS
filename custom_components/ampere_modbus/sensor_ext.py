@@ -13,7 +13,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .registers import BLOCKS, Reg, module_index, reported_module_count, weekdays_text
+from .registers import BLOCKS, EXPERT_VIEW_KEYS, Reg, module_index, reported_module_count, weekdays_text
 
 # Device class per unit, so Home Assistant shows and converts values correctly.
 _UNIT_CLASS = {
@@ -108,6 +108,10 @@ class RegisterSensor(CoordinatorEntity, SensorEntity):
         attrs: dict[str, Any] = {"register": f"0x{self.reg.address:04X}"}
         if self.reg.note:
             attrs["note"] = self.reg.note
+        if self.reg.key in EXPERT_VIEW_KEYS:
+            # Shown read-only in the expert dashboard, with the German description from the register table.
+            attrs["expert_view"] = True
+            attrs["description"] = self.reg.desc
         if self.reg.key.endswith("_days"):
             attrs["weekdays"] = weekdays_text((self.coordinator.data or {}).get(self.reg.key))
         return attrs

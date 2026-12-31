@@ -174,3 +174,11 @@ class BatteryLimitsReadOnly(unittest.TestCase):
                            ("bat_discharge_current_limit", 29.4), ("bat_capacity_setting", 50)):
             r = R.CONTROL_BY_KEY[key]
             self.assertTrue(r.min <= value <= r.max, key)
+
+
+class ExpertView(unittest.TestCase):
+    def test_view_keys_are_read_only_and_known(self) -> None:
+        for key in R.EXPERT_VIEW_KEYS:
+            reg = R.CONTROL_BY_KEY[key]
+            self.assertFalse(reg.writable, key)
+            self.assertTrue(reg.enabled, key)

@@ -17,6 +17,9 @@
           "flexible_load_available_kw": "Flexible load available (kW)",
           "max_storage_charge_power_kw": "Max storage charge power (kW)",
           "clipping_safety_reserve_kw": "Clipping safety reserve (kW)",
+          "shadow_deadband_kw": "Shadow balance: tolerance per poll (kW) – battery→grid up to this power counts as regulation overshoot",
+          "shadow_tolerance_kwh": "Shadow balance: warn above this energy per day (kWh)",
+          "shadow_tolerance_pct": "Shadow balance: … and above this share of the day's discharge (%)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (device settings, only with password in the expert dashboard)",
@@ -77,6 +80,9 @@
           "flexible_load_available_kw": "Flexible load available (kW)",
           "max_storage_charge_power_kw": "Max storage charge power (kW)",
           "clipping_safety_reserve_kw": "Clipping safety reserve (kW)",
+          "shadow_deadband_kw": "Shadow balance: tolerance per poll (kW) – battery→grid up to this power counts as regulation overshoot",
+          "shadow_tolerance_kwh": "Shadow balance: warn above this energy per day (kWh)",
+          "shadow_tolerance_pct": "Shadow balance: … and above this share of the day's discharge (%)",
           "extended_read": "Read all registers (extended)",
           "write_enabled": "Allow writing (operation registers)",
           "expert_write": "Expert mode (device settings, only with password in the expert dashboard)",
@@ -442,6 +448,9 @@
       },
       "shadow_bat_to_house_pv": {
         "name": "House supplied with stored PV energy (shadow balance)"
+      },
+      "shadow_bat_to_grid_tol": {
+        "name": "Battery to grid within tolerance (shadow balance)"
       },
       "shadow_pv_to_grid": {
         "name": "PV fed into the grid (shadow balance)"

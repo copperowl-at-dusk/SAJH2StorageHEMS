@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.4 – expert dashboard shows battery limits and off-grid, shadow balance tolerance
+
+- **Shadow balance tolerance:** the zero-export control overshoots briefly on load steps. Simultaneous export and discharge up to 0.1 kW per poll now counts as "of which within tolerance" (new row and counter) instead of "battery into the grid". The warning appears only if a day has more than 0.1 kWh **and** more than 1 % of its discharge from the battery into the grid. All three values are options. The card shows how often and how long battery energy went into the grid today. The balance is recounted once from the history (also after a change of the deadband).
+
+- The expert dashboard has a section **"Read only – battery limits and off-grid"** with the battery limits (0x3652–0x3659, 0x3664/0x3665) and the off-grid registers (0x3668–0x366A), each with register and current value. They are shown before unlocking too and cannot be changed there.
+- These sensors are enabled automatically (also the off-grid ones that started disabled); a sensor the user disabled stays disabled.
+
 ## 3.9.3 – battery limits and off-grid read only, plausibility check
 
 - **Battery limits read only:** 0x3652–0x3659 and 0x3664/0x3665 are listed for lead-acid in the SAJ protocol, but the SAJ app uses them as the limits of high-voltage lithium batteries too (cut-off and charge voltages, low-voltage warning, current limits, capacity, float/equalize voltage). They are now shown as sensors with the app's names and ranges (180–620 V, 0–50 A, 0–1000 Ah) and can no longer be written, not even in expert mode.

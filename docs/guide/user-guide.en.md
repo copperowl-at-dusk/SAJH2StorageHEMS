@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.9.3. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.4. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -299,6 +299,8 @@ data:
 
 **Start and updates (since 3.9.1):** on the first start the balance is rebuilt once from the history Home Assistant has recorded for the integration's *Battery* and *Grid* power (default 10 days, at poll resolution). After that card and counters move at every poll; the running quarter hour is counted live. The origin of the battery content at the start of the history is unknown – it counts as PV. Without history (recorder off or entities excluded) the balance counts from the update on.
 
+**Tolerance (since 3.9.4):** an inverter that regulates to zero grid draw overshoots briefly on load steps (e.g. when the kettle switches off): for a few seconds some battery energy goes into the grid. Simultaneous export and discharge up to **0.1 kW per poll** therefore counts as *of which within tolerance*, not as *battery into the grid*. The warning appears only if on one day more than **0.1 kWh** and at the same time more than **1 % of the discharge** went from the battery into the grid. All three values can be set in the options; they are own choices, not a standard. The card also shows how often and how long battery energy went into the grid that day – short single events point to overshoot, long ones to another cause. After a change of the deadband the balance is recounted once from the history.
+
 **Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
 
 **Battery never into the grid:** the integration contains no settings that could discharge the battery into the grid. As app mode it writes only self-use, time mode and backup; if the inverter reports another mode, grid charging does not start.
@@ -449,7 +451,7 @@ One value is one quarter hour with daylight; in winter about 25–35 come togeth
 
 **Dashboard "Wall display"** (`/saj-wall`). For small wall displays such as the Shelly Wall Display: five pages (Now, Battery, Grid charging, Forecast, Control), each exactly one screen, large figures and buttons, no scrolling; the bar at the bottom switches pages. The integration creates it like the "PV system" dashboard.
 
-**Dashboard "Expert"** (`/saj-expert`). Administrators only, and only while expert mode is on. The card lists all device settings with register, current value and description. They can be changed only after entering the expert password; after 15 min or with **Lock** that ends. Without the card, use the actions `ampere_modbus.unlock_expert` and `ampere_modbus.lock_expert` (administrators only).
+**Dashboard "Expert"** (`/saj-expert`). Administrators only, and only while expert mode is on. The card lists all device settings with register, current value and description. They can be changed only after entering the expert password; after 15 min or with **Lock** that ends. Without the card, use the actions `ampere_modbus.unlock_expert` and `ampere_modbus.lock_expert` (administrators only). Below it, the section **"Read only – battery limits and off-grid"** shows the values from 5.3; they are visible before unlocking too and cannot be changed there.
 
 **Readability.** All cards use a type scale after Apple's text styles: body 16 px, secondary 15 px, axes, legends and notes 13 px (nothing smaller), titles 20 px, key figures 22 px. Labels in charts have a rim in the card colour, so no line runs through text. The house picture uses almost the whole width and has larger print.
 

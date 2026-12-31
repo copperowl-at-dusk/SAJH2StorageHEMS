@@ -413,6 +413,12 @@ METER_A = _meter("meter_a", "Meter A", 0xA03C, 0xA03D, 3, "Community")
 METER_B = _meter("meter_b", "Meter B", 0xA053, 0xA054, 3, "PDF")
 
 # ----------------------------------------------------------------------
+# Read-only registers that the expert dashboard shows (battery limits and off-grid, set in the SAJ app).
+EXPERT_VIEW_KEYS = ("bat_capacity_setting", "bat_charge_voltage", "bat_equalize_voltage", "bat_float_voltage",
+                    "bat_overvoltage_protection", "bat_ongrid_cutoff_voltage", "bat_offgrid_cutoff_voltage",
+                    "bat_undervoltage_warning", "bat_charge_current_limit", "bat_discharge_current_limit",
+                    "offgrid_enable", "offgrid_voltage", "offgrid_frequency")
+
 # 5. Control area 0x3604–0x367C (read/write)
 # ----------------------------------------------------------------------
 CONTROL: list[Reg] = [
@@ -528,10 +534,11 @@ CONTROL += [
     # Off-grid (0x3668–0x366A): read only. The protocol gives no meaning for 0/1 of 0x3668; on an
     # ASP 10KW-3P-X E2 it reads 0 while the SAJ app shows UPS on, and voltage/frequency read 0.
     r("offgrid_enable", 0x3668, "Off-Grid Mode (raw)", "Inselbetrieb (Rohwert, Bedeutung von 0/1 unklar)",
-      options={0: "0", 1: "1"}, note="Bedeutung im Protokoll nicht beschrieben; Notstrom wird in der SAJ-App (UPS) geschaltet"),
-    r("offgrid_voltage", 0x3669, "Off-Grid Voltage", "Inselnetz-Spannung", scale=0.1, unit="V", min=220, max=240,
+      options={0: "0", 1: "1"}, enabled=True,
+      note="Bedeutung im Protokoll nicht beschrieben; Notstrom wird in der SAJ-App (UPS) geschaltet"),
+    r("offgrid_voltage", 0x3669, "Off-Grid Voltage", "Inselnetz-Spannung", scale=0.1, unit="V", min=220, max=240, enabled=True,
       note="nur lesen; manche Geräte melden 0"),
-    r("offgrid_frequency", 0x366A, "Off-Grid Frequency", "Inselnetz-Frequenz", scale=0.01, unit="Hz", min=50, max=60,
+    r("offgrid_frequency", 0x366A, "Off-Grid Frequency", "Inselnetz-Frequenz", scale=0.01, unit="Hz", min=50, max=60, enabled=True,
       note="nur lesen; manche Geräte melden 0"),
     r("motor_enable", 0x366B, "Motor Enable", "Motor-Freigabebit", access="RW", tier="locked", note="gesperrt: undokumentiert"),
     r("machine_model", 0x366C, "Machine Model", "Gerätemodell (90–96)", access="RW", tier="locked", note="gesperrt: Gerätekennung"),

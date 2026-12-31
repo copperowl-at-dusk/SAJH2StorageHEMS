@@ -87,7 +87,8 @@
           "pv_azimuth": "Module azimuth in degrees (0 = south, −90 = east, 90 = west)",
           "solar_use_open_meteo": "Open-Meteo DWD ICON (no account)",
           "pv_forecast_link": "Enter this forecast in the field “PV forecast sensor”",
-          "solar_use_forecast_solar": "Forecast.Solar public (no account)"
+          "solar_use_forecast_solar": "Forecast.Solar public (no account)",
+          "solar_nn_correction": "Learned correction of the forecast (neural network, used only once it is clearly better)"
         }
       },
       "solcast": {

@@ -24,7 +24,7 @@ def _dict_keys(node):
 def logged_names() -> set:
     """Names passed as keywords to the log, plus the keys of the dicts spread into it."""
     out = set()
-    for name in ("gridcharge.py", "reserve_ha.py", "shift_ha.py", "balance_ha.py"):
+    for name in ("gridcharge.py", "reserve_ha.py", "shift_ha.py", "balance_ha.py", "solar_ha.py"):
         for n in ast.walk(_tree(name)):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("_log", "add"):
                 out |= {k.arg for k in n.keywords if k.arg}

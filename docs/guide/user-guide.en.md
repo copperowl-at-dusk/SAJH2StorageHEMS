@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.8.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -246,6 +246,14 @@ Worked example for one quarter hour (clear-sky power 4 kW, made-up numbers):
 
 Technical description with formulas and code references: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
+**Residuals and learned correction (since 3.9.0):**
+- **Residual analysis:** every finished quarter hour compares the day-ahead forecast (P50, without correction) with the measured PV. The deviation in % of clear-sky energy is collected by time of day, sun elevation, month, sky (overcast, mixed, clear) and temperature (memory 60 days). If a group with at least 30 values is off by at least 5 % on average and clearly beyond chance (more than two standard errors), the card shows a **hint**, e.g. "12–13 h: under-estimated by 8 %". This reveals systematic errors such as shading at certain times or an over-rated output in hot weather.
+- **Effective power:** the plant tile also shows the learned peak power in % of the rated power. A value well below 100 % for months points to losses (soiling, a fault, ageing); the trend per year appears as drift after one year of data.
+- **Learned correction:** a small neural network (8 inputs: forecast relative to clear sky, sun elevation, sun position relative to the modules, season, time of day, temperature; 8 hidden units) learns from the same quarters how far the forecast is off. It is written in-house, without third-party libraries.
+- **Only when it demonstrably helps:** the network is scored before every learning step (it has not seen the quarter yet). The correction is used only after 60 days of data and only while it lowers the mean error by at least 3 %. It shifts the whole band and is limited to ±30 % of clear-sky energy. When it becomes active or is switched off again, the activity log records it with the reason.
+- **Switching off:** *Configure* → *Solar forecast* → *Learned correction of the forecast*. The residual analysis always runs.
+- **Classification:** the network is a learning model and so the first AI component in the sense of the EU AI Act; it only changes the forecast, never a write directly. The classification is in the AI chapter.
+
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 
 **Expected behaviour:** the forecast works after the first source is set up. In the first days all weights are similar; over time the most accurate source dominates. The card shows the day-ahead forecast (6–24 h lead) as a dashed line over the measured PV, with the deviation.
@@ -313,6 +321,7 @@ Both calendars are **optional**. Without a calendar, with an emptied field, or w
 | Module tilt | 0 = flat, 90 = vertical | 35° |
 | Module azimuth | 0 = south, −90 = east, 90 = west | 0° |
 | Open-Meteo, Forecast.Solar | sources without account | both on |
+| Learned correction of the forecast | neural network, used only when it demonstrably lowers the error (see 4.5) | on |
 | Enter the forecast in the field *PV forecast sensor* | enters the own sensor as fallback | on if the field is empty |
 
 Changing tilt, azimuth or PV nominal power resets what the solar forecast has learned; Solcast is kept.
@@ -393,6 +402,8 @@ Every learning part shows a bar with percent and amount in its card. 100 % means
 | Release time | solar shift | 14 days | at once (offset 0) |
 | Error and factor per source | solar forecast | 300 values per lead class | at once (start values) |
 | Effective peak power | solar forecast | 200 values | at once (nominal power) |
+| Residual analysis | solar forecast | 30 days | hints per group from 30 values |
+| Learned correction | solar forecast | 60 days (each with at least 8 quarter hours) | from 60 days, only with at least 3 % less error |
 | Shading map | solar forecast | all sun positions of the year (about 160 at 51° N) | per position from 5 values |
 | Ageing (drift) | solar forecast | 365 days | after one year |
 | Higher demand (calendar) | daily balance, grid charging | 24 hours in higher-demand events | at once (start value 1.3) |
@@ -814,6 +825,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `cost_eur` | € | cost at the chosen target: grid charging + later grid energy at dear times − feed-in of spilled PV | Automatic target state of charge changed |
 | `cost_max_eur` | € | cost at the maximum | Automatic target state of charge changed |
 | `day` | date | day judged | Grid charging caution adjusted; Solar shift planned / none today; Solar shift learned |
+| `days` | days | days with at least 8 learned quarter hours | Solar forecast correction active / off |
 | `day_type` | – | day type: surplus, tight, deficit, dark (dark doldrums), learning = still learning (< 3 days) | Solar shift planned / none today |
 | `empty_kwh` | kWh | grid draw while the battery was at its discharge limit | Grid charging caution adjusted |
 | `end` | time | end of the written charge window | Grid charging started / adjusted / ended |
@@ -824,6 +836,8 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `how` | – | trigger: manual = button, auto = by itself (stored daily balance unusable, re-learned) | Learning reset / daily balance re-learned |
 | `keys` | – | registers another system changed | Another system took over |
 | `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
+| `mae_nn_pct` | % | mean absolute error of the forecast with the correction, in % of clear-sky energy (weighted, last 60 days) | Solar forecast correction active / off |
+| `mae_raw_pct` | % | the same without the correction | Solar forecast correction active / off |
 | `margin_pct` | % | effective consumption margin = margin set × caution | Automatic target state of charge changed |
 | `max` | % | maximum (target state of charge slider) | Automatic target state of charge changed |
 | `minutes` | min | duration of off-grid operation | Power cut – off-grid / grid back |

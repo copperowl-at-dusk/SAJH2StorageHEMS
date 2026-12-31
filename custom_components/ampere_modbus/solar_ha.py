@@ -31,6 +31,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import solar_geo as geo
+from . import solar_residual as res
 from . import solar_sources as src
 from .const import (
     CONF_PV_AZIMUTH,
@@ -39,6 +40,7 @@ from .const import (
     CONF_SOLCAST_API_KEY,
     CONF_PV_FORECAST_ENTITY,
     CONF_PV_LINK_PENDING,
+    CONF_SOLAR_NN,
     CONF_SOLCAST_SITE,
     CONF_USE_FORECAST_SOLAR,
     CONF_USE_OPEN_METEO,
@@ -109,13 +111,19 @@ class SolarForecast:
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.solar.{entry.entry_id}")
         # Archive: source → lead class → key → value (open_meteo: [poa, temp, wind]; others: kWh).
         # Each entry is [value, lead hours]; per class the forecast nearest to the class middle is kept.
-        self.archive: dict[str, list[dict[int, Any]]] = {s: [{}, {}, {}] for s in (*src.SOURCES, "meta")}
+        # "meta" is the forecast as served (with the correction); "meta_raw" without it (for the residuals).
+        self.archive: dict[str, list[dict[int, Any]]] = {s: [{}, {}, {}] for s in (*src.SOURCES, "meta", "meta_raw")}
         self.latest: dict[str, dict[int, Any]] = {s: {} for s in src.SOURCES}
         self.measured: dict[int, float] = {}          # key → kWh (closed quarters)
         self.satellite: dict[int, float] = {}         # key → W/m²
         self.stats: dict[str, list[Stat]] = {s: [Stat(), Stat(), Stat()] for s in (*src.SOURCES, "meta")}
         self.filter = PlantFilter(k=self.plant.kwp_nominal)
         self.shading = Shading()
+        # R06: residual analysis and neural correction (switch in the options).
+        self.residuals = res.Residuals()
+        self.correction = res.Correction()
+        self.nn_enabled = bool(data.get(CONF_SOLAR_NN, True))
+        self.nn_active = False
         self.last_eval: Optional[int] = None
         self.last_plant_eval: Optional[int] = None
         self.fetched: dict[str, Optional[datetime]] = {s: None for s in (*src.SOURCES, "satellite")}
@@ -377,7 +385,51 @@ class SolarForecast:
                 m = self.archive["meta"][c].get(k)
                 if m is not None:
                     self.stats["meta"][c].update(float(m[0]), y, cs, k)
+            # Residuals of the day-ahead forecast without correction (else the short-term one).
+            raw = self.archive["meta_raw"][1].get(k) or self.archive["meta_raw"][0].get(k)
+            if raw is not None:
+                self._learn_residual(k, t, float(raw[0]), y, cs, elev, az)
         self._evaluate_plant(now)
+        self._update_nn_state()
+
+    def _local(self, t: datetime) -> datetime:
+        """Middle of a quarter hour in local time."""
+        return (t + QUARTER / 2).astimezone(dt_util.DEFAULT_TIME_ZONE)
+
+    def _nn_input(self, t: datetime, f_cs: float, elev: float, az: float, temp: Optional[float]) -> list[float]:
+        loc = self._local(t)
+        return res.features(f_cs, elev, az - self.plant.azimuth, loc.timetuple().tm_yday,
+                            loc.hour + loc.minute / 60.0, temp)
+
+    def _learn_residual(self, k: int, t: datetime, f: float, y: float, cs: float, elev: float, az: float) -> None:
+        """One finished quarter into the residual statistics and the correction network."""
+        loc = self._local(t)
+        temp = self._om_weather(k)[0]
+        self.residuals.update(k, (y - f) / cs, res.bins_of(loc.hour, elev, loc.month, f / cs, temp))
+        self.correction.learn(k, self._nn_input(t, f / cs, elev, az, temp), f / cs, y / cs, loc.date().isoformat())
+
+    def _update_nn_state(self) -> None:
+        """Switch the correction on or off when its usefulness changes; record it in the activity log."""
+        active = self.nn_enabled and self.correction.useful
+        if active == self.nn_active:
+            return
+        self.nn_active = active
+        raw, cor = self.correction.mae()
+        try:
+            from .activity import SRC_SYSTEM, activity_for
+            from .i18n import fnum, msg
+
+            log = activity_for(self.hass, self.entry.entry_id)
+            if log is not None:
+                pct = lambda v: fnum(v * 100, 1) if v is not None else "–"  # noqa: E731
+                log.add(SRC_SYSTEM, "solar_nn_on" if active else "solar_nn_off",
+                        msg("solar_nn_on" if active else "solar_nn_off",
+                            d=self.correction.day_count, r=pct(raw), n=pct(cor)),
+                        days=self.correction.day_count,
+                        mae_raw_pct=round(raw * 100, 2) if raw is not None else None,
+                        mae_nn_pct=round(cor * 100, 2) if cor is not None else None)
+        except Exception:  # noqa: BLE001 - the log must never break the forecast
+            _LOGGER.debug("Activity event could not be recorded", exc_info=True)
 
     def _evaluate_plant(self, now: datetime) -> None:
         """Plant model from quarters older than PLANT_DELAY (the satellite value must be there)."""
@@ -433,6 +485,12 @@ class SolarForecast:
             stats = {name: self.stats[name][c] for name in src.SOURCES}
             out = combine(fc, stats, cs, self.stats["meta"][c])
             if out is not None:
+                self._file("meta_raw", t, now, out["p50"])
+                if self.nn_active:
+                    elev, az = geo.sun_position(t + QUARTER / 2, p.lat, p.lon)
+                    temp = ((self.latest["open_meteo"].get(k) or [None, None])[1]
+                            if self.latest.get("open_meteo") else None)
+                    out = res.apply(out, self.correction.predict(self._nn_input(t, out["p50"] / cs, elev, az, temp)), cs)
                 meta[k] = out
                 self._file("meta", t, now, out["p50"])
         self.meta = meta
@@ -544,6 +602,7 @@ class SolarForecast:
             "ok_at": {n: t.isoformat() if t else None for n, t in self.ok_at.items()},
             "errors": {n: e for n, e in self.errors.items() if e},
             "latest": {n: enc(v) for n, v in self.latest.items()},
+            "residuals": self.residuals.cells, "correction": self.correction.as_dict(),
         }
 
     async def _async_load(self) -> None:
@@ -563,6 +622,12 @@ class SolarForecast:
                  "latest": {"solcast": (d.get("latest") or {}).get("solcast")},
                  "solcast_calls": d.get("solcast_calls")}
         try:
+            for n in ("meta_raw",):
+                classes = (d.get("archive") or {}).get(n) or [{}, {}, {}]
+                self.archive[n] = [dec(c) for c in classes[:3]] + [{}] * (3 - len(classes[:3]))
+            self.residuals = res.Residuals({str(c): [float(x) for x in v][:4]
+                                            for c, v in (d.get("residuals") or {}).items() if len(v) >= 4})
+            self.correction = res.Correction(d.get("correction"))
             for n in (*src.SOURCES, "meta"):
                 classes = (d.get("archive") or {}).get(n) or [{}, {}, {}]
                 self.archive[n] = [dec(c) for c in classes[:3]] + [{}] * (3 - len(classes[:3]))
@@ -593,6 +658,8 @@ class SolarForecast:
                         self.ok_at[n] = self.fetched[n]
         except Exception:  # noqa: BLE001 - a broken store means: learn again
             _LOGGER.warning("Solar forecast store broken, starting empty", exc_info=True)
+        # The correction state after a restart is not a change (no activity event).
+        self.nn_active = self.nn_enabled and self.correction.useful
 
     def _geometry(self) -> list[float]:
         """Module plane and nominal peak power; a change resets the learned state."""
@@ -630,7 +697,23 @@ class SolarForecast:
             out.append(L.item("shading", done, len(self.sun_cells), "cells"))
         days = (key(dt_util.utcnow()) - self.filter.first) / (60 * 24) if self.filter.first is not None else 0
         out.append(L.item("drift", min(max(0.0, days), L.DRIFT_DAYS), L.DRIFT_DAYS))
+        out.append(L.item("residuals", min(self.correction.day_count, L.RESIDUAL_DAYS), L.RESIDUAL_DAYS))
+        if self.nn_enabled:
+            out.append(L.item("nn_correction", min(self.correction.day_count, res.NN_DAYS), res.NN_DAYS))
         return out
+
+    def residual_view(self) -> dict[str, Any]:
+        """Residual hints, all bins and the state of the correction (for the card)."""
+        raw, cor = self.correction.mae()
+        return {
+            "hints": self.residuals.hints(),
+            "bins": self.residuals.table(),
+            "nn": {"enabled": self.nn_enabled, "active": self.nn_active, "days": self.correction.day_count,
+                   "need_days": res.NN_DAYS, "samples": self.correction.n,
+                   "mae_raw_pct": round(raw * 100, 1) if raw is not None else None,
+                   "mae_nn_pct": round(cor * 100, 1) if cor is not None else None,
+                   "gain_min_pct": round(res.GAIN_MIN * 100)},
+        }
 
     def history(self, start: datetime, end: datetime) -> dict[str, Any]:
         """Measured power and what the forecasts said for an earlier period (kW per quarter, local ISO times).
@@ -753,6 +836,7 @@ class SolarForecastSensor(SensorEntity):
             "tilt": c.plant.tilt, "azimuth": c.plant.azimuth,
             "errors": {n: e for n, e in c.errors.items() if e},
             "learning": c.learning(),
+            "residual": c.residual_view(),
             "status": {n: {"state": c.status(n, now), "updated": c.ok_at[n].isoformat() if c.ok_at.get(n) else None,
                            "error": c.errors.get(n)} for n in (*src.SOURCES, "satellite")},
             "fetched": {n: t.isoformat() if t else None for n, t in c.fetched.items()},

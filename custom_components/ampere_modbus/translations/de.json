@@ -87,7 +87,8 @@
           "pv_azimuth": "Modulausrichtung in Grad (0 = Süd, −90 = Ost, 90 = West)",
           "solar_use_open_meteo": "Open-Meteo DWD ICON (ohne Konto)",
           "pv_forecast_link": "Diese Prognose im Feld „PV-Prognose-Sensor“ eintragen",
-          "solar_use_forecast_solar": "Forecast.Solar Public (ohne Konto)"
+          "solar_use_forecast_solar": "Forecast.Solar Public (ohne Konto)",
+          "solar_nn_correction": "Gelernte Korrektur der Prognose (neuronales Netz, nur genutzt, wenn sie klar besser ist)"
         }
       },
       "solcast": {

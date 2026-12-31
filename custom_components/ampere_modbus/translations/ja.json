@@ -87,7 +87,8 @@
           "pv_azimuth": "モジュール方位角（度、0 = 南、−90 = 東、90 = 西）",
           "solar_use_open_meteo": "Open-Meteo DWD ICON（アカウント不要）",
           "pv_forecast_link": "この予測を「PV 予測センサー」欄に入力",
-          "solar_use_forecast_solar": "Forecast.Solar 公開版（アカウント不要）"
+          "solar_use_forecast_solar": "Forecast.Solar 公開版（アカウント不要）",
+          "solar_nn_correction": "予測の学習補正（ニューラルネット、明らかに良い場合のみ使用）"
         }
       },
       "solcast": {

@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.9.0 – solar forecast: residuals and learned correction (R06)
+
+- **Residual analysis:** every finished quarter hour compares the day-ahead forecast (P50, without correction) with the measured PV, in % of clear-sky energy, by time of day, sun elevation, month, sky and temperature (memory 60 days). The solar card lists systematic deviations (at least 30 values, ≥ 5 %, more than two standard errors).
+- **Effective power in % of the rated power** in the plant tile (spots losses such as soiling or ageing).
+- **Learned correction:** a small in-house neural network (8 inputs, 8 hidden units, replay of recent quarters) learns the remaining error. It is scored before each learning step and used only after 60 days and while it cuts the mean error by at least 3 %; limited to ±30 % of clear-sky energy. Switch in the solar options ("Learned correction of the forecast", on by default). Activity log events "Solar forecast correction active / off" with `days`, `mae_raw_pct`, `mae_nn_pct`.
+- Learning progress: "Residual analysis" (30 days) and "Learned correction" (60 days).
+- User guide (DE/EN/ZH/NL) 4.5, 5.1, 6 and Appendix B updated.
+
 ## 3.8.0 – log variables explained
 
 - **Inventory of the activity-log variables:** new Appendix B in the user guide (DE/EN/ZH/NL) explains every variable that level 3 of the activity log shows as `name = value` – meaning, unit and the events that carry it. Each row has its own anchor (`#v-<name>`).

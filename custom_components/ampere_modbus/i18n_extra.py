@@ -102,6 +102,8 @@ EXTRA = {
   "sh_waiting": "Beslissing zodra de panelen produceren (vanaf ongeveer {start}).",
   "soc_rule_ongrid": "Ontlaadgrens net {ongrid} % moet hoger zijn dan grens eilandbedrijf {offgrid} % + 5.",
   "soc_rule_upper": "Laadgrens {upper} % moet hoger zijn dan ontlaadgrens net {ongrid} % + 5.",
+  "solar_nn_off": "De correctie van de zonneprognose staat uit: ze levert nu geen duidelijk voordeel op (fout {n} % met, {r} % zonder correctie) of is uitgeschakeld.",
+  "solar_nn_on": "De correctie van de zonneprognose is nu actief: na {d} dagen verlaagt ze de gemiddelde fout van {r} % naar {n} % van de heldere-hemel-energie.",
   "type_dark": "donkere windstilte",
   "type_deficit": "tekort",
   "type_learning": "leert nog",

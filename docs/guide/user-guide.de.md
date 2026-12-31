@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.8.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -246,6 +246,14 @@ Rechenbeispiel für eine Viertelstunde (Klarhimmel-Leistung 4 kW, Zahlen erfunde
 
 Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md).
 
+**Restfehler und gelernte Korrektur (seit 3.9.0):**
+- **Restfehler-Analyse:** Jede fertige Viertelstunde vergleicht die Prognose vom Vortag (P50, ohne Korrektur) mit der gemessenen PV. Die Abweichung in % der Klarhimmel-Energie wird nach Tageszeit, Sonnenhöhe, Monat, Himmel (bedeckt, wechselhaft, klar) und Temperatur gesammelt (Gedächtnis 60 Tage). Liegt eine Gruppe mit mindestens 30 Werten im Mittel mindestens 5 % daneben und klar außerhalb des Zufalls (mehr als zwei Standardfehler), zeigt die Karte einen **Hinweis**, z. B. „12–13 Uhr: unterschätzt um 8 %“. So erkennst du systematische Fehler, etwa Verschattung zu bestimmten Zeiten oder eine zu hoch angesetzte Leistung bei Hitze.
+- **Wirksame Leistung:** Die Anlagen-Kachel zeigt die gelernte Spitzenleistung auch in % der Nennleistung. Ein Wert deutlich unter 100 % über Monate deutet auf Verluste (Verschmutzung, Defekt, Alterung); den Trend pro Jahr zeigt die Drift nach einem Jahr Daten.
+- **Gelernte Korrektur:** Ein kleines neuronales Netz (8 Eingänge: Prognose im Verhältnis zum Klarhimmel, Sonnenhöhe, Sonnenstand zur Modulfläche, Jahreszeit, Tageszeit, Temperatur; 8 verdeckte Knoten) lernt aus denselben Viertelstunden, wie weit die Prognose danebenliegt. Es ist selbst geschrieben, ohne Fremdbibliotheken.
+- **Nur wenn es nachweislich hilft:** Das Netz wird vor jedem Lernschritt geprüft (es kennt die Viertelstunde noch nicht). Genutzt wird die Korrektur erst nach 60 Tagen mit Daten und nur, solange sie den mittleren Fehler um mindestens 3 % senkt. Sie verschiebt das ganze Band und ist auf ±30 % der Klarhimmel-Energie begrenzt. Wird sie aktiv oder wieder abgeschaltet, steht das mit Begründung im Protokoll.
+- **Abschalten:** *Konfigurieren* → *Solarprognose* → *Gelernte Korrektur der Prognose*. Die Restfehler-Analyse läuft immer.
+- **Einordnung:** Das Netz ist ein lernendes Modell und damit der erste KI-Baustein im Sinne des EU AI Act; es beeinflusst nur die Prognose, nie direkt einen Schreibvorgang. Die Einordnung steht im KI-Kapitel.
+
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 
 **Erwartetes Verhalten:** Nach der ersten eingerichteten Quelle arbeitet die Prognose. In den ersten Tagen sind alle Gewichte ähnlich; mit der Zeit setzt sich die genaueste Quelle durch. Die Karte zeigt gestrichelt die Tagesprognose (6–24 h Vorlauf) über der gemessenen PV und die Abweichung.
@@ -313,6 +321,7 @@ Beide Kalender sind **optional**. Ohne Kalender, mit gelöschtem Feld oder wenn 
 | Modulneigung | 0 = flach, 90 = senkrecht | 35° |
 | Modulausrichtung | 0 = Süd, −90 = Ost, 90 = West | 0° |
 | Open-Meteo, Forecast.Solar | Quellen ohne Konto | beide an |
+| Gelernte Korrektur der Prognose | neuronales Netz, nur genutzt, wenn es den Fehler nachweislich senkt (siehe 4.5) | an |
 | Prognose im Feld *PV-Prognose-Sensor* eintragen | trägt den eigenen Sensor als Ersatzwert ein | an, wenn das Feld leer ist |
 
 Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte der Solarprognose zurück; Solcast bleibt erhalten.
@@ -393,6 +402,8 @@ Jede lernende Komponente zeigt in ihrer Karte einen Balken mit Prozent und Menge
 | Freigabezeit | Solarverschiebung | 14 Tage | sofort (Versatz 0) |
 | Fehler und Faktor je Quelle | Solarprognose | 300 Werte je Vorlaufklasse | sofort (Startwerte) |
 | Wirksame Spitzenleistung | Solarprognose | 200 Werte | sofort (Nennleistung) |
+| Restfehler-Analyse | Solarprognose | 30 Tage | Hinweise je Gruppe ab 30 Werten |
+| Gelernte Korrektur | Solarprognose | 60 Tage (mit je mindestens 8 Viertelstunden) | ab 60 Tagen, nur bei mindestens 3 % weniger Fehler |
 | Verschattungskarte | Solarprognose | alle Sonnenpositionen des Jahres (bei 51° N rund 160) | je Position ab 5 Werten |
 | Alterung (Drift) | Solarprognose | 365 Tage | nach einem Jahr |
 | Mehrbedarf (Kalender) | Tagesbilanz, Netzladen | 24 Stunden in Mehrbedarfs-Terminen | sofort (Startwert 1,3) |
@@ -814,6 +825,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `cost_eur` | € | Kosten beim gewählten Ziel: Netzladen + spätere Netzenergie zu teuren Zeiten − Vergütung eingespeister PV | Ziel-Ladezustand automatisch angepasst |
 | `cost_max_eur` | € | Kosten beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
 | `day` | Datum | beurteilter Tag | Vorsicht beim Netzladen angepasst; Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
+| `days` | Tage | Tage mit mindestens 8 gelernten Viertelstunden | Korrektur der Solarprognose aktiv / aus |
 | `day_type` | – | Tagesart: surplus = Überschuss, tight = knapp, deficit = Mangel, dark = Dunkelflaute, learning = lernt noch (< 3 Tage) | Solarverschiebung geplant / heute keine |
 | `empty_kwh` | kWh | Netzbezug, während die Batterie an ihrer Entladegrenze stand | Vorsicht beim Netzladen angepasst |
 | `end` | Uhrzeit | Ende des geschriebenen Ladefensters | Netzladen gestartet / angepasst / beendet |
@@ -824,6 +836,8 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `how` | – | Auslöser: manual = Knopf, auto = von selbst (gespeicherte Tagesbilanz unbrauchbar, neu angelernt) | Lernstand zurückgesetzt / Tagesbilanz neu angelernt |
 | `keys` | – | Register, die ein anderes System geändert hat | Anderes System hat übernommen |
 | `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
+| `mae_nn_pct` | % | mittlerer absoluter Fehler der Prognose mit Korrektur, in % der Klarhimmel-Energie (gewichtet, letzte 60 Tage) | Korrektur der Solarprognose aktiv / aus |
+| `mae_raw_pct` | % | dasselbe ohne Korrektur | Korrektur der Solarprognose aktiv / aus |
 | `margin_pct` | % | wirksamer Verbrauchsaufschlag = eingestellter Aufschlag × Vorsicht | Ziel-Ladezustand automatisch angepasst |
 | `max` | % | Höchstwert (Schieberegler Ziel-Ladezustand) | Ziel-Ladezustand automatisch angepasst |
 | `minutes` | min | Dauer des Inselbetriebs | Stromausfall – Inselbetrieb / Netz wieder da |

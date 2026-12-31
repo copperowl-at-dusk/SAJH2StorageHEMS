@@ -89,6 +89,7 @@ SOLAR_FIELDS = {
     "solar_use_open_meteo": ("Open-Meteo DWD ICON (no account)", "Open-Meteo DWD ICON (ohne Konto)", "Open-Meteo DWD ICON（无需账户）", "Open-Meteo DWD ICON（アカウント不要）"),
     "pv_forecast_link": ("Enter this forecast in the field “PV forecast sensor”", "Diese Prognose im Feld „PV-Prognose-Sensor“ eintragen", "将此预测填入“光伏预测传感器”字段", "この予測を「PV 予測センサー」欄に入力"),
     "solar_use_forecast_solar": ("Forecast.Solar public (no account)", "Forecast.Solar Public (ohne Konto)", "Forecast.Solar 公共接口（无需账户）", "Forecast.Solar 公開版（アカウント不要）"),
+    "solar_nn_correction": ("Learned correction of the forecast (neural network, used only once it is clearly better)", "Gelernte Korrektur der Prognose (neuronales Netz, nur genutzt, wenn sie klar besser ist)", "预测的学习修正（神经网络，仅在明显更好时使用）", "予測の学習補正（ニューラルネット、明らかに良い場合のみ使用）"),
 }
 SOLCAST_TITLE = ("Add Solcast", "Solcast hinzufügen", "添加 Solcast", "Solcast を追加")
 SOLCAST_DESC = ("1. Create a free hobbyist account: {url} (activation can take up to 24 h). 2. In the Solcast toolkit add your rooftop (tilt, azimuth, peak power) and delete any sample sites. 3. Copy the API key from the account page and paste it here. The key is checked right away; next you choose the rooftop. A stored key is not shown again: leave the field empty to keep it, or tick “Remove Solcast”.",

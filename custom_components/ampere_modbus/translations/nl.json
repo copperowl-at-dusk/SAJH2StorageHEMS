@@ -87,7 +87,8 @@
           "pv_azimuth": "Oriëntatie van de panelen in graden (0 = zuid, −90 = oost, 90 = west)",
           "solar_use_open_meteo": "Open-Meteo DWD ICON (geen account)",
           "pv_forecast_link": "Vul deze prognose in bij het veld “Sensor zonneprognose”",
-          "solar_use_forecast_solar": "Forecast.Solar openbaar (geen account)"
+          "solar_use_forecast_solar": "Forecast.Solar openbaar (geen account)",
+          "solar_nn_correction": "Geleerde correctie van de prognose (neuraal netwerk, alleen gebruikt als ze duidelijk beter is)"
         }
       },
       "solcast": {

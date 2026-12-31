@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.8.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.9.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -247,6 +247,14 @@ Rekenvoorbeeld voor één kwartier (heldere-hemel-vermogen 4 kW, verzonnen getal
 
 Technische beschrijving met formules en verwijzingen naar de code: [SOLAR_FORECAST.md](https://github.com/copperowl-at-dusk/SAJH2StorageHEMS/blob/main/custom_components/ampere_modbus/SOLAR_FORECAST.md) (Engels).
 
+**Restfouten en geleerde correctie (sinds 3.9.0):**
+- **Restfoutanalyse:** elk afgerond kwartier vergelijkt de prognose van de dag ervoor (P50, zonder correctie) met de gemeten PV. De afwijking in % van de heldere-hemel-energie wordt verzameld per tijd van de dag, zonnehoogte, maand, hemel (bewolkt, wisselend, helder) en temperatuur (geheugen 60 dagen). Zit een groep met minstens 30 waarden gemiddeld minstens 5 % ernaast en duidelijk buiten het toeval (meer dan twee standaardfouten), dan toont de kaart een **hint**, bijv. "12–13 uur: 8 % onderschat". Zo zie je systematische fouten, zoals schaduw op bepaalde tijden of een te hoog vermogen bij hitte.
+- **Effectief vermogen:** de installatietegel toont het geleerde piekvermogen ook in % van het nominale vermogen. Een waarde die maandenlang duidelijk onder 100 % ligt, wijst op verliezen (vervuiling, defect, veroudering); de trend per jaar verschijnt na een jaar gegevens als drift.
+- **Geleerde correctie:** een klein neuraal netwerk (8 invoerwaarden: prognose ten opzichte van de heldere hemel, zonnehoogte, zonnestand ten opzichte van de panelen, seizoen, tijd van de dag, temperatuur; 8 verborgen knopen) leert uit dezelfde kwartieren hoever de prognose ernaast zit. Het is zelf geschreven, zonder bibliotheken van derden.
+- **Alleen als het aantoonbaar helpt:** het netwerk wordt voor elke leerstap getoetst (het kent het kwartier dan nog niet). De correctie wordt pas gebruikt na 60 dagen gegevens en alleen zolang ze de gemiddelde fout met minstens 3 % verlaagt. Ze verschuift de hele band en is begrensd tot ±30 % van de heldere-hemel-energie. Wordt ze actief of weer uitgeschakeld, dan staat dat met de reden in het activiteitenlogboek.
+- **Uitschakelen:** *Configureren* → *Zonneprognose* → *Geleerde correctie van de prognose*. De restfoutanalyse loopt altijd.
+- **Indeling:** het netwerk is een lerend model en daarmee het eerste AI-onderdeel in de zin van de EU AI Act; het verandert alleen de prognose, nooit rechtstreeks een schrijfactie. De indeling staat in het AI-hoofdstuk.
+
 **Statuslampje per bron:** groen = actueel · geel = niet actueel, wordt nog gebruikt · rood = niet bereikbaar, niet gebruikt · grijs = uit. Alleen groene en gele bronnen worden gebruikt.
 
 **Verwacht gedrag:** de prognose werkt zodra de eerste bron is ingesteld. In de eerste dagen zijn alle gewichten ongeveer gelijk; na verloop van tijd domineert de nauwkeurigste bron. De kaart toont de prognose van de dag ervoor (vooruitblik 6–24 u) als gestreepte lijn boven de gemeten PV, met de afwijking.
@@ -314,6 +322,7 @@ Beide agenda's zijn **optioneel**. Zonder agenda, met een leeggemaakt veld of al
 | Helling van de panelen | 0 = plat, 90 = verticaal | 35° |
 | Oriëntatie van de panelen | 0 = zuid, −90 = oost, 90 = west | 0° |
 | Open-Meteo, Forecast.Solar | bronnen zonder account | beide aan |
+| Geleerde correctie van de prognose | neuraal netwerk, alleen gebruikt als het de fout aantoonbaar verlaagt (zie 4.5) | aan |
 | Prognose invullen in het veld *Sensor zonneprognose* | vult de eigen sensor in als terugval | aan als het veld leeg is |
 
 Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonneprognose heeft geleerd; Solcast blijft behouden.
@@ -394,6 +403,8 @@ Elk lerend deel toont in zijn kaart een balk met procent en hoeveelheid. 100 % b
 | Vrijgavetijd | zonneverschuiving | 14 dagen | meteen (afwijking 0) |
 | Fout en factor per bron | zonneprognose | 300 waarden per vooruitblikklasse | meteen (startwaarden) |
 | Effectief piekvermogen | zonneprognose | 200 waarden | meteen (nominaal vermogen) |
+| Restfoutanalyse | zonneprognose | 30 dagen | hints per groep vanaf 30 waarden |
+| Geleerde correctie | zonneprognose | 60 dagen (elk met minstens 8 kwartieren) | vanaf 60 dagen, alleen bij minstens 3 % minder fout |
 | Schaduwkaart | zonneprognose | alle zonnestanden van het jaar (ongeveer 160 op 51° NB) | per stand vanaf 5 waarden |
 | Veroudering (drift) | zonneprognose | 365 dagen | na een jaar |
 | Extra verbruik (agenda) | dagbalans, laden uit het net | 24 uur in afspraken met extra verbruik | meteen (startwaarde 1,3) |
@@ -522,6 +533,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `cost_eur` | € | kosten bij het gekozen doel: laden uit het net + latere netenergie op dure tijden − vergoeding teruggeleverde PV | Automatisch doel-laadniveau gewijzigd |
 | `cost_max_eur` | € | kosten bij het maximum | Automatisch doel-laadniveau gewijzigd |
 | `day` | datum | beoordeelde dag | Voorzichtigheid laden uit het net aangepast; Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
+| `days` | dagen | dagen met minstens 8 geleerde kwartieren | Correctie van de zonneprognose actief / uit |
 | `day_type` | – | dagtype: surplus = overschot, tight = krap, deficit = tekort, dark = donkere windstilte, learning = leert nog (< 3 dagen) | Zonneverschuiving gepland / vandaag niet |
 | `empty_kwh` | kWh | afname uit het net terwijl de batterij op haar ontlaadgrens stond | Voorzichtigheid laden uit het net aangepast |
 | `end` | tijdstip | einde van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
@@ -532,6 +544,8 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `how` | – | aanleiding: manual = knop, auto = vanzelf (opgeslagen dagbalans onbruikbaar, opnieuw geleerd) | Leren gereset / dagbalans opnieuw geleerd |
 | `keys` | – | registers die een ander systeem heeft gewijzigd | Ander systeem heeft de sturing overgenomen |
 | `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
+| `mae_nn_pct` | % | gemiddelde absolute fout van de prognose met correctie, in % van de heldere-hemel-energie (gewogen, laatste 60 dagen) | Correctie van de zonneprognose actief / uit |
+| `mae_raw_pct` | % | hetzelfde zonder correctie | Correctie van de zonneprognose actief / uit |
 | `margin_pct` | % | werkelijke verbruiksmarge = ingestelde marge × voorzichtigheid | Automatisch doel-laadniveau gewijzigd |
 | `max` | % | maximum (schuifregelaar doel-laadniveau) | Automatisch doel-laadniveau gewijzigd |
 | `minutes` | min | duur van het eilandbedrijf | Stroomstoring – eilandbedrijf / net hersteld |

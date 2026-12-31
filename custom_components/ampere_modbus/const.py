@@ -52,6 +52,7 @@ CONF_ABSENCE_CALENDAR = "absence_calendar"
 CONF_EXTRA_CALENDAR = "extra_calendar"   # periods of higher demand (parties, preparations)
 # Own solar forecast (Open-Meteo, Forecast.Solar, Solcast; see solar_ha.py).
 CONF_SOLAR_ENABLED = "solar_forecast_enabled"
+CONF_SOLAR_NN = "solar_nn_correction"        # R06: neural correction of the solar forecast
 CONF_PV_TILT = "pv_tilt"
 CONF_PV_AZIMUTH = "pv_azimuth"
 CONF_SOLCAST_API_KEY = "solcast_api_key"

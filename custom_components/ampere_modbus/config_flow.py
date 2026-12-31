@@ -61,6 +61,7 @@ from .const import (
     CONF_PV_AZIMUTH,
     CONF_PV_TILT,
     CONF_SOLAR_ENABLED,
+    CONF_SOLAR_NN,
     CONF_SOLCAST_API_KEY,
     CONF_SOLCAST_SITE,
     CONF_PV_LINK_PENDING,
@@ -413,6 +414,7 @@ class SajOptionsFlow(config_entries.OptionsFlow):
                     CONF_PV_AZIMUTH: float(user_input.get(CONF_PV_AZIMUTH, DEFAULT_PV_AZIMUTH)),
                     CONF_USE_OPEN_METEO: bool(user_input.get(CONF_USE_OPEN_METEO)),
                     CONF_USE_FORECAST_SOLAR: bool(user_input.get(CONF_USE_FORECAST_SOLAR)),
+                    CONF_SOLAR_NN: bool(user_input.get(CONF_SOLAR_NN, True)),
                 })
         schema = vol.Schema({
             vol.Optional(CONF_SOLAR_ENABLED, default=cur.get(CONF_SOLAR_ENABLED, True)): cv.boolean,
@@ -422,6 +424,7 @@ class SajOptionsFlow(config_entries.OptionsFlow):
                 vol.All(vol.Coerce(float), vol.Range(min=-180, max=180)),
             vol.Optional(CONF_USE_OPEN_METEO, default=cur.get(CONF_USE_OPEN_METEO, True)): cv.boolean,
             vol.Optional(CONF_USE_FORECAST_SOLAR, default=cur.get(CONF_USE_FORECAST_SOLAR, True)): cv.boolean,
+            vol.Optional(CONF_SOLAR_NN, default=cur.get(CONF_SOLAR_NN, True)): cv.boolean,
         })
         own = self._own_solar_entity()
         linked = cur.get(CONF_PV_FORECAST_ENTITY)

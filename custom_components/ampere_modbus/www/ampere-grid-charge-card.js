@@ -463,7 +463,7 @@ class AmpereGridChargeCard extends HTMLElement {
     if (!a.predictive_used || withPlan.length < 2) return "";
     const e1 = Math.max(t1, withPlan[withPlan.length - 1].t, base.length ? base[base.length - 1].t : 0);
     const xs = (t) => L + (W - L - R) * (t - t0) / Math.max(1, e1 - t0);
-    const H = 84, T = 14, B = 16;
+    const H = 112, T = 16, B = 18;
     const y = (v) => T + (H - T - B) * (1 - v / 100);
     const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${xs(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
     const empty = a.empty_at ? new Date(a.empty_at).getTime() : null;
@@ -482,9 +482,13 @@ class AmpereGridChargeCard extends HTMLElement {
     const auto = a.target_auto && a.target_auto_soc != null ? Number(a.target_auto_soc) : null;
     const upRow = (this._hass.states[a.entities?.backup]?.attributes?.feedback?.rows || []).find((r) => r.key === "charge_upper_limit");
     const top = Number.isFinite(Number(upRow?.actual)) ? Number(upRow.actual) : 100;
-    const line = (v, cls, lbl) => `<line class="${cls}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${W - R - 3}" y="${(y(v) - 3).toFixed(1)}" text-anchor="end">${gcEsc(lbl)}</text>`;
+    // Label above the line; ``below`` puts it under the line (the automatic target sits just under the maximum).
+    const line = (v, cls, lbl, below) => {
+      const ly = below ? Math.min(H - B - 2, y(v) + 15) : Math.max(T + 12, y(v) - 4);
+      return `<line class="${cls}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${W - R - 3}" y="${ly.toFixed(1)}" text-anchor="end">${gcEsc(lbl)}</text>`;
+    };
     const band = auto != null && top > auto ? `<rect class="pvres" x="${L}" y="${y(top).toFixed(1)}" width="${W - L - R}" height="${(y(auto) - y(top)).toFixed(1)}"/>` : "";
-    const tgt = auto == null ? "" : line(auto, "tgt", this._t("tgt_auto", { v: this._num(auto, 0) }))
+    const tgt = auto == null ? "" : line(auto, "tgt", this._t("tgt_auto", { v: this._num(auto, 0) }), Number(a.target_soc) > auto)
       + (Number(a.target_soc) > auto ? line(Number(a.target_soc), "tgtmax", this._t("tgt_max", { v: this._num(a.target_soc, 0) })) : "");
     const leg = auto == null ? "" : `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>`
       + (band ? `<span><i class="sw pvsw"></i>${gcEsc(this._t("pv_reserved"))}</span>` : "");
@@ -883,6 +887,10 @@ class AmpereGridChargeCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
+      /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
+      svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
+        stroke-width: 4px; stroke-linejoin: round; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
@@ -893,17 +901,17 @@ class AmpereGridChargeCard extends HTMLElement {
       .learn { padding: 8px 18px 12px; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: .92em; }
+      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
       .lbar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; margin: 3px 0 2px; }
       .lbar i { display: block; height: 100%; background: ${GC_ACCENT}; border-radius: 3px; }
-      .lrow small { color: var(--secondary-text-color); font-size: .82em; }
+      .lrow small { color: var(--secondary-text-color); font-size: 13px; }
       ha-card { overflow: hidden; display: block; }
       .head { background: ${GC_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 12px; }
       .htop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      .htitle { font-size: 1.25em; font-weight: 600; }
-      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: .85em;
+      .htitle { font-size: 20px; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 600; font-size: 13px;
               padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-      .hmsg { margin-top: 6px; font-size: .95em; opacity: .95; line-height: 1.35; }
+      .hmsg { margin-top: 6px; font-size: 16px; opacity: .95; line-height: 1.35; }
       .segs { display: flex; gap: 6px; padding: 12px 18px 4px; }
       .seg { flex: 1; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent;
              color: var(--primary-text-color); padding: 8px 6px; border-radius: 10px; font: inherit; cursor: pointer; }
@@ -912,8 +920,8 @@ class AmpereGridChargeCard extends HTMLElement {
       .col { min-width: 0; padding: 8px 18px; }
       .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
       .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
-      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
-      .kpi b { font-size: 1.25em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: 13px; }
+      .kpi b { font-size: 22px; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
       .chart { margin-top: 10px; }
       .chart svg { width: 100%; height: auto; display: block; }
       .bar { fill: var(--secondary-text-color); opacity: .35; } .bar.past { opacity: .15; }
@@ -921,16 +929,16 @@ class AmpereGridChargeCard extends HTMLElement {
       .bar.resv { fill: ${GC_RESV}; } .bar.hold { fill: ${GC_HOLD}; opacity: .85; }
       .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
       .axis { stroke: var(--secondary-text-color); stroke-width: .6; opacity: .6; }
-      .tick { fill: var(--secondary-text-color); font-size: 10px; }
+      .tick { fill: var(--secondary-text-color); font-size: 13px; }
       .limit { stroke: var(--warning-color, #ffa600); stroke-width: 1.2; stroke-dasharray: 5 4; }
-      .limit-t { fill: var(--warning-color, #ffa600); font-size: 10px; font-weight: 600; }
+      .limit-t { fill: var(--warning-color, #ffa600); font-size: 13px; font-weight: 600; }
       .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .7; }
-      .legend { display: flex; gap: 14px; font-size: .8em; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
+      .legend { display: flex; gap: 14px; font-size: 13px; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px;
             background: var(--secondary-text-color); opacity: .45; }
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .sw.resv { background: ${GC_RESV}; opacity: 1; } .sw.hold { background: ${GC_HOLD}; opacity: .85; }
-      .hint { color: var(--secondary-text-color); font-size: .9em; line-height: 1.35; margin-bottom: 6px; }
+      .hint { color: var(--secondary-text-color); font-size: 15px; line-height: 1.35; margin-bottom: 6px; }
       .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; grid-column: 1 / -1; }
       .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;
         border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
@@ -938,29 +946,29 @@ class AmpereGridChargeCard extends HTMLElement {
       .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
         background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
       .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-      .tper { font-size: 12px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
+      .tper { font-size: 13px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
       .hint.warn { color: var(--error-color, #db4437); }
       .fb { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .fbt { font-weight: 600; margin-bottom: 8px; }
       .fbtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
       .fbtile { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
-      .fbtile span, .fbtile small { display: block; font-size: .82em; color: var(--secondary-text-color); }
-      .fbtile b { font-size: 1.02em; }
+      .fbtile span, .fbtile small { display: block; font-size: 13px; color: var(--secondary-text-color); }
+      .fbtile b { font-size: 16px; }
       .fbtile.ok { background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
       .fbtile.warn { background: color-mix(in srgb, var(--warning-color, #ffa600) 20%, transparent); }
       .fbtile.bad { background: color-mix(in srgb, var(--error-color, #db4437) 16%, transparent); }
-      .fbsoc { font-size: .9em; color: var(--secondary-text-color); margin-bottom: 4px; }
+      .fbsoc { font-size: 15px; color: var(--secondary-text-color); margin-bottom: 4px; }
       .fbbar { position: relative; height: 14px; border-radius: 7px; background: var(--divider-color, rgba(127,127,127,.25)); margin: 26px 0 26px; }
       .fbfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: ${GC_ACCENT}; }
       .fbm { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; }
-      .fbl { position: absolute; font-size: .78em; transform: translateX(-50%); white-space: nowrap; }
+      .fbl { position: absolute; font-size: 13px; transform: translateX(-50%); white-space: nowrap; }
       .fbl.isl { top: 19px; } .fbl.res { bottom: 19px; }
       .fbm.isl { background: var(--warning-color, #ffa600); } .fbl.isl { color: var(--secondary-text-color); }
       .fbm.res { background: var(--error-color, #db4437); } .fbl.res { color: var(--primary-text-color); font-weight: 600; }
-      table.fbtab { width: 100%; border-collapse: collapse; font-size: .9em; margin-bottom: 6px; }
+      table.fbtab { width: 100%; border-collapse: collapse; font-size: 15px; margin-bottom: 6px; }
       .fbtab th { text-align: left; font-weight: 500; color: var(--secondary-text-color); padding: 4px 0; }
       .fbtab td { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); padding: 6px 0; vertical-align: top; }
-      .fbtab td small { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .fbtab td small { display: block; color: var(--secondary-text-color); font-size: 13px; }
       .fbtab .n { text-align: right; padding-left: 8px; white-space: nowrap; }
       .fbok { color: var(--success-color, #2e7d32); font-weight: 600; } .fbbad { color: var(--error-color, #db4437); font-weight: 600; }
       .fbmuted { color: var(--secondary-text-color); }
@@ -973,7 +981,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .sw.tgtsw { background: none; border-top: 2px dashed var(--success-color, #2e7d32); height: 0; }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .srow { padding: 6px 0; }
-      .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
+      .slabel { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; }
       input[type="range"] { width: 100%; accent-color: ${GC_ACCENT}; margin: 6px 0 0; }
       .ctrl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 10px 12px;
               border-radius: 10px; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); cursor: pointer; }
@@ -984,13 +992,13 @@ class AmpereGridChargeCard extends HTMLElement {
       .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
                        background: #fff; transition: left .2s; }
       .toggle:checked { background: ${GC_ACCENT}; } .toggle:checked::after { left: 21px; }
-      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: .9em; }
+      .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: 15px; }
       .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
-              font-size: .85em; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+              font-size: 13px; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .rsec { padding: 10px 18px 6px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .rsec svg { width: 100%; height: auto; display: block; margin-top: 6px; }
       .rtitle { font-weight: 600; margin-bottom: 6px; }
-      .rk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .9em; color: var(--secondary-text-color); }
+      .rk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; color: var(--secondary-text-color); }
       .rk b { color: var(--primary-text-color); }
       .ln { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
       .lb, .ld { fill: none; stroke-width: 2; stroke-linejoin: round; }
@@ -1002,7 +1010,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .bar.ok { fill: color-mix(in srgb, ${GC_ACCENT} 45%, var(--disabled-text-color, #bdbdbd)); opacity: .85; }
       .sw.ok { background: color-mix(in srgb, ${GC_ACCENT} 35%, var(--disabled-text-color, #bdbdbd)); }
       .sw.line { height: 2px; vertical-align: 3px; background: var(--warning-color, #ffa600); }
-      .crit { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: .9em; line-height: 1.35;
+      .crit { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: 15px; line-height: 1.35;
               background: var(--secondary-background-color, rgba(127,127,127,.08)); }
       .socfc { display: block; margin-top: 6px; }
       .socbg { fill: var(--secondary-text-color); opacity: .06; }
@@ -1010,7 +1018,7 @@ class AmpereGridChargeCard extends HTMLElement {
       .soc.base { stroke: var(--secondary-text-color); stroke-dasharray: 4 3; stroke-width: 1.4; }
       .empty { stroke: var(--error-color, #db4437); stroke-width: 1; stroke-dasharray: 2 2; }
       .sw.socp { background: var(--success-color, #43a047); } .sw.socb { background: var(--secondary-text-color); opacity: .6; }
-      .thr-t { fill: ${GC_DF}; font-size: 10px; }
+      .thr-t { fill: ${GC_DF}; font-size: 13px; }
       .notfound, .empty { padding: 16px; color: var(--secondary-text-color); }
       @container (min-width: 700px) {
         .layout { display: grid; grid-template-columns: 3fr 2fr; }
@@ -1020,7 +1028,7 @@ class AmpereGridChargeCard extends HTMLElement {
       }
       @container (max-width: 380px) {
         .head, .segs, .col, .foot, .rsec { padding-left: 14px; padding-right: 14px; }
-        .seg { padding: 8px 2px; font-size: .9em; }
+        .seg { padding: 8px 2px; font-size: 15px; }
       }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
@@ -1038,8 +1046,8 @@ class AmpereGridChargeCard extends HTMLElement {
         .kpi, .tile { background: var(--amp-tile); }
         .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
         .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
-        .tick, .small { font-size: 11px; fill: var(--amp-label); }
-        .limit-t, .thr-t { font-size: 11px; }
+        .tick, .small { font-size: 13px; fill: var(--amp-label); }
+        .limit-t, .thr-t { font-size: 13px; }
         .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
         .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
         .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
@@ -1051,7 +1059,7 @@ class AmpereGridChargeCard extends HTMLElement {
           outline: 2px solid var(--amp-fill); outline-offset: 2px; }
       }
       /* Sizes apply in every browser. */
-      .tick, .small, .limit-t, .thr-t { font-size: 11px; }
+      .tick, .small, .limit-t, .thr-t { font-size: 13px; }
       .seg, .b { min-height: 44px; }
       .ctrl { min-height: 44px; box-sizing: border-box; }
       input[type="range"] { height: 44px; margin: 0; }

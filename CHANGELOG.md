@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.4.0 – readable on every screen
+
+- **One type scale for all cards**, after the text styles of Apple's Human Interface Guidelines: body text 16 px (Callout), secondary text 15 px (Subhead), chart labels, legends and notes 13 px (Footnote, nothing smaller), card titles 20 px (Title 3), key figures 22 px (Title 2), clock 28 px (Title 1). Before, many labels were 10–12 px.
+- **Whole system picture:** the house uses almost the whole width; all labels in the picture are about three sizes larger (labels 20 px, line tags 16 px, live values 20 px, in the 1200 px wide drawing); lines rerouted so they cross no text; three windows on the upper floor, a second window right of the door. The plan text under the picture is a little smaller (15 px).
+- **Grid charging card:** the forecast chart of the state of charge is taller, and the labels "at most" and "automatic target" no longer overlap.
+- **Labels inside charts** get a thin rim in the card colour, so a curve or line running behind a label no longer cuts through the text.
+
 ## 3.3.0 – wall display dashboard
 
 - **New dashboard "Wanddisplay"** (sidebar, `/ampere-wall`) for small wall displays such as the Shelly Wall Display: five pages – Now, Battery, Grid charging, Forecast, Control – each filling exactly one screen, with large figures and large buttons, no scrolling. A bar at the bottom switches between the pages.

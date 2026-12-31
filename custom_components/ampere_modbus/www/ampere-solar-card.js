@@ -386,6 +386,10 @@ class AmpereSolarCard extends HTMLElement {
   /** CSS (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
+      /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
+      svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
+        stroke-width: 4px; stroke-linejoin: round; }
       :host { display: block; container-type: inline-size; }
       .credit { margin-top: 8px; } .credit a { color: inherit; text-decoration: underline; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
@@ -397,38 +401,38 @@ class AmpereSolarCard extends HTMLElement {
       .learn { padding: 8px 18px 12px; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: .92em; }
+      .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
       .lbar { height: 6px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; margin: 3px 0 2px; }
       .lbar i { display: block; height: 100%; background: ${SO_ACCENT}; border-radius: 3px; }
-      .lrow small { color: var(--secondary-text-color); font-size: .82em; }
+      .lrow small { color: var(--secondary-text-color); font-size: 13px; }
       ha-card { overflow: hidden; display: block; }
       .head { background: ${SO_ACCENT}; color: #000; padding: 14px 18px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-      .htitle { font-size: 1.25em; font-weight: 600; }
-      .pill { background: rgba(255,255,255,.92); font-weight: 600; font-size: .85em; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+      .htitle { font-size: 20px; font-weight: 600; }
+      .pill { background: rgba(255,255,255,.92); font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
       .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 18px 4px; }
       .kpi { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px 10px; }
-      .kpi span { display: block; color: var(--secondary-text-color); font-size: .85em; }
-      .kpi b { font-size: 1.2em; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
+      .kpi span { display: block; color: var(--secondary-text-color); font-size: 13px; }
+      .kpi b { font-size: 22px; } .kpi small { color: var(--secondary-text-color); margin-left: 3px; }
       .chart { padding: 8px 18px 0; } .chart svg { width: 100%; height: auto; display: block; }
       .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: .5; }
-      .tick { fill: var(--secondary-text-color); font-size: 11px; }
+      .tick { fill: var(--secondary-text-color); font-size: 13px; }
       .band { fill: ${SO_ACCENT}; opacity: .22; } .p50 { fill: none; stroke: ${SO_ACCENT}; stroke-width: 2.4; }
       .meas { fill: none; stroke: var(--primary-text-color); stroke-width: 1.8; }
       .src { fill: none; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .85; }
       .now { stroke: var(--primary-text-color); stroke-width: 1; opacity: .5; }
-      .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: .8em; color: var(--secondary-text-color); margin-top: 4px; }
+      .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--secondary-text-color); margin-top: 4px; }
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
       .sw.p50 { background: ${SO_ACCENT}; } .sw.band { background: ${SO_ACCENT}; opacity: .35; } .sw.meas { background: var(--primary-text-color); }
       .pastfc { fill: none; stroke: ${SO_ACCENT}; stroke-width: 2; stroke-dasharray: 5 3; }
       .sw.pastfc { background: repeating-linear-gradient(90deg, ${SO_ACCENT} 0 5px, transparent 5px 8px); }
-      .cmp { margin-top: 4px; font-size: .9em; color: var(--amp-label, var(--secondary-text-color)); }
+      .cmp { margin-top: 4px; font-size: 15px; color: var(--amp-label, var(--secondary-text-color)); }
       .sec { padding: 10px 18px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 8px; }
       .rtitle { font-weight: 600; margin-bottom: 6px; }
-      table { width: 100%; border-collapse: collapse; font-size: .9em; }
+      table { width: 100%; border-collapse: collapse; font-size: 15px; }
       th, td { text-align: left; padding: 5px 6px; vertical-align: top; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.12)); }
       thead th { color: var(--secondary-text-color); font-weight: 500; }
-      td small { display: block; color: var(--secondary-text-color); font-size: .85em; }
-      .hint { color: var(--secondary-text-color); font-size: .85em; margin-top: 6px; line-height: 1.35; }
+      td small { display: block; color: var(--secondary-text-color); font-size: 13px; }
+      .hint { color: var(--secondary-text-color); font-size: 13px; margin-top: 6px; line-height: 1.35; }
       .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 18px 0; }
       .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;
         border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
@@ -436,11 +440,11 @@ class AmpereSolarCard extends HTMLElement {
       .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
         background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
       .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-      .tper { font-size: 12px; color: var(--secondary-text-color); }
+      .tper { font-size: 13px; color: var(--secondary-text-color); }
       .kpi.wide { display: inline-block; min-width: 200px; }
       ul.lights { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
       .srow { display: flex; gap: 10px; align-items: flex-start; }
-      .srow small { display: block; color: var(--secondary-text-color); font-size: .85em; }
+      .srow small { display: block; color: var(--secondary-text-color); font-size: 13px; }
       .light { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; border: 1px solid rgba(0,0,0,.25); }
       .light.green { background: var(--success-color, #43a047); } .light.yellow { background: var(--warning-color, #ffa600); }
       .light.red { background: var(--error-color, #db4437); } .light.off, .light.wait { background: var(--disabled-text-color, #9e9e9e); }

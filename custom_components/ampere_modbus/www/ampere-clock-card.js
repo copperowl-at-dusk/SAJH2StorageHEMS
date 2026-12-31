@@ -199,6 +199,10 @@ class AmpereClockCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
+      /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
+      svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
+        stroke-width: 4px; stroke-linejoin: round; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
@@ -210,12 +214,12 @@ class AmpereClockCard extends HTMLElement {
       .msg { padding: 16px; color: var(--secondary-text-color); }
       .head { background: ${CK_ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px; display: flex;
               justify-content: space-between; align-items: center; gap: 12px; }
-      .title { font-size: 1.2em; font-weight: 600; }
+      .title { font-size: 20px; font-weight: 600; }
       .pill { background: rgba(255,255,255,.92); color: var(--pc); font-weight: 700; padding: 3px 10px; border-radius: 999px; }
       .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 18px 6px; }
       .tile { background: var(--secondary-background-color, rgba(127,127,127,.08)); border-radius: 10px; padding: 10px 12px; }
-      .tile span { display: block; color: var(--secondary-text-color); font-size: .85em; }
-      .tile b { font-size: 1.6em; font-variant-numeric: tabular-nums; }
+      .tile span { display: block; color: var(--secondary-text-color); font-size: 13px; }
+      .tile b { font-size: 28px; font-variant-numeric: tabular-nums; }
       .state { padding: 6px 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .state small { color: var(--secondary-text-color); }
       .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -224,8 +228,8 @@ class AmpereClockCard extends HTMLElement {
            border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); }
       .b.primary { background: ${CK_ACCENT}; border-color: ${CK_ACCENT}; color: var(--text-primary-color, #fff); font-weight: 600; }
       .b:disabled { opacity: .5; cursor: not-allowed; }
-      .hint { padding: 0 18px 12px; color: var(--secondary-text-color); font-size: .9em; }
-      .err { padding: 0 18px 12px; color: var(--error-color, #db4437); font-size: .9em; }
+      .hint { padding: 0 18px 12px; color: var(--secondary-text-color); font-size: 15px; }
+      .err { padding: 0 18px 12px; color: var(--error-color, #db4437); font-size: 15px; }
       @container (max-width: 380px) {
         .grid { grid-template-columns: 1fr; padding-left: 14px; padding-right: 14px; }
         .head, .state, .btns, .hint, .err { padding-left: 14px; padding-right: 14px; }
@@ -246,8 +250,8 @@ class AmpereClockCard extends HTMLElement {
         .kpi, .tile { background: var(--amp-tile); }
         .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
         .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
-        .tick, .small { font-size: 11px; fill: var(--amp-label); }
-        .limit-t, .thr-t { font-size: 11px; }
+        .tick, .small { font-size: 13px; fill: var(--amp-label); }
+        .limit-t, .thr-t { font-size: 13px; }
         .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
         .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
         .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
@@ -259,7 +263,7 @@ class AmpereClockCard extends HTMLElement {
           outline: 2px solid var(--amp-fill); outline-offset: 2px; }
       }
       /* Sizes apply in every browser. */
-      .tick, .small, .limit-t, .thr-t { font-size: 11px; }
+      .tick, .small, .limit-t, .thr-t { font-size: 13px; }
       .seg, .b { min-height: 44px; }
       .ctrl { min-height: 44px; box-sizing: border-box; }
       input[type="range"] { height: 44px; margin: 0; }

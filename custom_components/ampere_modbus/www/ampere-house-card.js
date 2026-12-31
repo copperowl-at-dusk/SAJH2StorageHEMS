@@ -15,7 +15,7 @@
  * direction of a line is its positive flow direction.
  */
 
-const HC_VERSION = "1.0.0";
+const HC_VERSION = "1.1.0";
 const HC_ACCENT = "var(--primary-color, #03a9f4)";
 const HC_TEXT = {
   de: {
@@ -85,14 +85,14 @@ const hcEsc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;",
 
 // Places of the live values and of the tap areas in picture coordinates (viewBox 1200 × 900).
 const HC_SPOTS = {
-  pv: { x: 760, y: 112, box: [375, 140, 450, 160], key: "pv" },
-  inv: { x: 425, y: 752, box: [360, 670, 130, 150], key: "plan" },
-  bat: { x: 575, y: 750, box: [520, 670, 110, 150], key: "soc" },
-  meter: { x: 710, y: 750, box: [660, 670, 100, 150], key: "grid" },
-  load: { x: 730, y: 571, box: [680, 480, 100, 100], key: "house" },
-  grid: { x: 1080, y: 392, box: [1030, 400, 100, 240], key: "grid" },
-  ha: { box: [778, 680, 92, 100], key: "activity" },          // tap only: opens the activity log
-  net: { x: 1040, y: 214, box: [940, 90, 200, 110], key: "plan" },
+  pv: { x: 790, y: 118, box: [232, 140, 646, 160], key: "pv" },
+  inv: { x: 280, y: 762, box: [185, 676, 190, 176], key: "plan" },
+  bat: { x: 490, y: 762, box: [405, 676, 170, 176], key: "soc" },
+  meter: { x: 680, y: 762, box: [600, 676, 160, 176], key: "grid" },
+  load: { x: 780, y: 560, box: [690, 478, 180, 150], key: "house" },
+  grid: { x: 1085, y: 372, box: [1040, 400, 120, 240], key: "grid" },
+  ha: { box: [785, 676, 160, 136], key: "activity" },          // tap only: opens the activity log
+  net: { x: 1065, y: 244, box: [930, 60, 270, 200], key: "plan" },
 };
 
 /* ---- Sky: position of sun and moon and the moon phase (low precision, good to about a degree).
@@ -292,11 +292,13 @@ class AmpereHouseCard extends HTMLElement {
     const g = this.shadowRoot.getElementById(`val-${name}`);
     if (!g) return;
     const s = HC_SPOTS[name];
-    const w = Math.max(...lines.map((l) => l.length)) * 8.6 + 22;
-    const h = 22 + (lines.length - 1) * 17;
+    const w = Math.max(...lines.map((l) => l.length)) * 11 + 24;
+    const h = 30 + (lines.length - 1) * 23;
+    // Keep the pill inside the picture (the grid and internet pills sit near the right edge).
+    const x = Math.min(1196 - w / 2, Math.max(4 + w / 2, s.x));
     g.setAttribute("class", `val ${tone || ""}`);
-    g.innerHTML = `<rect x="${s.x - w / 2}" y="${s.y - 15}" width="${w}" height="${h}" rx="11"/>` +
-      lines.map((l, i) => `<text x="${s.x}" y="${s.y + 1 + i * 17}" text-anchor="middle">${hcEsc(l)}</text>`).join("");
+    g.innerHTML = `<rect x="${x - w / 2}" y="${s.y - 21}" width="${w}" height="${h}" rx="15"/>` +
+      lines.map((l, i) => `<text x="${x}" y="${s.y + 1 + i * 23}" text-anchor="middle">${hcEsc(l)}</text>`).join("");
   }
 
   /** Make a line move with the flow: forward, backward or idle; faster at higher power. */
@@ -454,27 +456,28 @@ class AmpereHouseCard extends HTMLElement {
   /** CSS of the card (theme variables, accessibility layer, flow animation). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
       :host { display: block; }
       ha-card { overflow: hidden; }
       .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px;
         background: ${HC_ACCENT}; color: #fff; }
       .tgrp { display: flex; align-items: center; gap: 8px; min-width: 0; }
-      .title { font-size: 1.1em; font-weight: 600; }
+      .title { font-size: 20px; font-weight: 600; }
       .help { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
         border: 1.5px solid currentColor; color: inherit; text-decoration: none; font-weight: 700; min-width: 28px; }
       .help:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-      .pill { font-size: .85em; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.92); }
+      .pill { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: rgba(255,255,255,.92); }
       .pill.on { color: #1b7f3a; } .pill.off { color: #b3261e; }
       .stage { position: relative; width: 100%; aspect-ratio: 4 / 3; }
       .pic, .over { position: absolute; inset: 0; width: 100%; height: 100%; }
       .pic svg { width: 100%; height: 100%; display: block; }
       .pic .ttl { display: none; }   /* the card header already shows the title */
-      .plan { padding: 10px 16px 14px; color: var(--primary-text-color); line-height: 1.4; font-size: .95em; }
+      .plan { padding: 10px 16px 14px; color: var(--primary-text-color); line-height: 1.4; font-size: 15px; }
       .err { padding: 12px 16px; color: var(--error-color, #db4437); }
       .hit { fill: transparent; cursor: pointer; }
       .hit:focus-visible { outline: none; stroke: ${HC_ACCENT}; stroke-width: 4; }
       .val rect { fill: #ffffff; stroke: #1d1f22; stroke-opacity: .25; stroke-width: 1.2; }
-      .val text { font: 600 14.5px Roboto, Arial, "Noto Sans SC", sans-serif; fill: #1d1f22; }
+      .val text { font: 600 20px Roboto, Arial, "Noto Sans SC", sans-serif; fill: #1d1f22; }
       .val.sun rect { stroke: #e07a1f; stroke-opacity: 1; }
       .val.ok rect { stroke: #1b7f3a; stroke-opacity: 1; }
       .ln.cut { stroke: #9e9e9e !important; stroke-dasharray: 2 10; opacity: .6; }

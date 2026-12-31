@@ -503,6 +503,10 @@ class AmpereBatteryCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      ha-card { font-size: 16px; line-height: 1.4; }
+      /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
+      svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
+        stroke-width: 4px; stroke-linejoin: round; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }
@@ -513,8 +517,8 @@ class AmpereBatteryCard extends HTMLElement {
       ha-card { overflow: hidden; display: block; }
       .msg { padding: 16px; }
       .banner { background: ${ACCENT}; color: var(--text-primary-color, #fff); padding: 14px 18px 10px; }
-      .banner-title { font-size: 1.25em; font-weight: 600; margin-bottom: 6px; }
-      .brow { display: flex; justify-content: space-between; padding: 4px 0; font-size: 1em; gap: 12px; }
+      .banner-title { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+      .brow { display: flex; justify-content: space-between; padding: 4px 0; font-size: 16px; gap: 12px; }
       .brow span { opacity: .9; }
       .layout { display: block; }
       .col { min-width: 0; }
@@ -528,7 +532,7 @@ class AmpereBatteryCard extends HTMLElement {
       .tnd { min-height: 36px; padding: 0 8px; border-radius: 8px; font: inherit; color: var(--primary-text-color); color-scheme: light dark;
         background: transparent; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
       .tnb:focus-visible, .tnd:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
-      .tper { font-size: 12px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
+      .tper { font-size: 13px; color: var(--secondary-text-color); margin: 2px 0; grid-column: 1 / -1; }
       .row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; gap: 12px; }
       .label { color: var(--secondary-text-color); }
       .value { font-weight: 600; text-align: right; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -541,19 +545,19 @@ class AmpereBatteryCard extends HTMLElement {
       .track { fill: none; stroke: var(--divider-color, rgba(127,127,127,.25)); stroke-width: 9; }
       .bar { fill: none; stroke-width: 9; stroke-linecap: round; }
       .big { font-size: 20px; font-weight: 700; text-anchor: middle; fill: var(--primary-text-color); }
-      .small { font-size: 10px; text-anchor: middle; fill: var(--secondary-text-color); }
+      .small { font-size: 13px; text-anchor: middle; fill: var(--secondary-text-color); }
       .ring-label { color: var(--secondary-text-color); margin-top: 4px; }
-      .trend-label { color: var(--secondary-text-color); font-size: .9em; margin-top: 6px; }
+      .trend-label { color: var(--secondary-text-color); font-size: 15px; margin-top: 6px; }
       .spark { width: 100%; height: 60px; display: block; }
-      .spark-scale { display: flex; justify-content: space-between; font-size: .8em; color: var(--secondary-text-color); }
-      .nodata { font-size: .9em; color: var(--secondary-text-color); padding: 6px 0; }
-      .footer { text-align: center; color: var(--secondary-text-color); padding: 12px; font-size: .95em; }
+      .spark-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--secondary-text-color); }
+      .nodata { font-size: 15px; color: var(--secondary-text-color); padding: 6px 0; }
+      .footer { text-align: center; color: var(--secondary-text-color); padding: 12px; font-size: 16px; }
       /* Wide card (PC): header as tiles, two columns */
       @container (min-width: 640px) {
         .banner { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; padding: 16px 22px 14px; }
         .banner-title { grid-column: 1 / -1; }
         .brow { flex-direction: column; justify-content: flex-start; gap: 2px; }
-        .brow b { font-size: 1.15em; }
+        .brow b { font-size: 17px; }
         .layout { display: grid; grid-template-columns: 1fr 1fr; }
         .layout .col:first-child { border-right: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
         .ring { max-width: 170px; }
@@ -563,8 +567,8 @@ class AmpereBatteryCard extends HTMLElement {
       /* Narrow card (phone) */
       @container (max-width: 380px) {
         .section, .banner { padding-left: 14px; padding-right: 14px; }
-        .row { font-size: .95em; }
-        .big { font-size: 18px; }
+        .row { font-size: 16px; }
+        .big { font-size: 17px; }
       }
       /* Accessibility layer (Apple HIG / WCAG AA): text on filled accent surfaces
          ≥ 4.5:1, labels ≥ 4.5:1 in light and dark themes, text ≥ 11 px, touch
@@ -582,8 +586,8 @@ class AmpereBatteryCard extends HTMLElement {
         .kpi, .tile { background: var(--amp-tile); }
         .kpi span, .kpi small, .kpi em, .tile span, .label, .ring-label, .trend-label, .hint, .legend, .sub,
         .foot, .footer, .rk, .ctext small, .spark-scale, .nodata, th, .state small { color: var(--amp-label); }
-        .tick, .small { font-size: 11px; fill: var(--amp-label); }
-        .limit-t, .thr-t { font-size: 11px; }
+        .tick, .small { font-size: 13px; fill: var(--amp-label); }
+        .limit-t, .thr-t { font-size: 13px; }
         .limit-t { fill: color-mix(in srgb, var(--warning-color, #ffa600) 50%, var(--primary-text-color, #212121)); }
         .thr-t { fill: color-mix(in srgb, var(--purple-color, #926bc7) 70%, var(--primary-text-color, #212121)); }
         .st { color: color-mix(in srgb, var(--stc) 45%, var(--primary-text-color, #212121)); }
@@ -595,7 +599,7 @@ class AmpereBatteryCard extends HTMLElement {
           outline: 2px solid var(--amp-fill); outline-offset: 2px; }
       }
       /* Sizes apply in every browser. */
-      .tick, .small, .limit-t, .thr-t { font-size: 11px; }
+      .tick, .small, .limit-t, .thr-t { font-size: 13px; }
       .seg, .b { min-height: 44px; }
       .ctrl { min-height: 44px; box-sizing: border-box; }
       input[type="range"] { height: 44px; margin: 0; }

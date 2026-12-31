@@ -318,6 +318,9 @@ class AmpereBalanceCard extends HTMLElement {
   _style() {
     return `<style>
       ha-card { font-size: 16px; line-height: 1.4; }
+      /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
+      svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
+        stroke-width: 4px; stroke-linejoin: round; }
       :host { display: block; container-type: inline-size; }
       a.help { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -8px -10px 2px;
                vertical-align: middle; text-decoration: none; color: inherit; border-radius: 50%; flex: none; }

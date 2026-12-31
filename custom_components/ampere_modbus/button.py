@@ -59,6 +59,15 @@ class RelearnButton(ButtonEntity):
         self._attr_device_info = device_info
         self._attr_icon = icon
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Base attributes; "Clear fault history" is marked for the expert dashboard."""
+        attrs = dict(super().extra_state_attributes)
+        if self.reg.key == "cmd_clear_faults" and self._value == 1:
+            attrs["expert_only"] = True
+            attrs["writable_now"] = bool(self.hub.expert_unlocked and self.hub.write_enabled)
+        return attrs
+
     async def async_press(self) -> None:
         """Run the reset (manual)."""
         await async_check_user(self)
@@ -81,7 +90,9 @@ class SajButton(ControlEntity, ButtonEntity):
         suffix = "" if value is None else f"_{value}"
         self._attr_unique_id = f"{self._attr_unique_id}{suffix}"
         # "Clear fault history" needs expert mode, so its button starts disabled.
-        self._attr_entity_registry_enabled_default = reg.tier == "op" and not (reg.key == "cmd_clear_faults" and value == 1)
+        expert = bool(getattr(hub, "expert_enabled", False))
+        self._attr_entity_registry_enabled_default = (reg.tier == "op" and not (reg.key == "cmd_clear_faults" and value == 1)) \
+            or (expert and (reg.tier == "expert" or reg.key == "cmd_clear_faults"))
 
     async def async_press(self) -> None:
         """Send the command; after setting the time, read it back."""

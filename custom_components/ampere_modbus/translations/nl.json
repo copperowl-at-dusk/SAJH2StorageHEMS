@@ -1,0 +1,911 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SAJ H2-opslag instellen",
+        "data": {
+          "host": "IP-adres",
+          "name": "Naam",
+          "port": "Modbus-TCP-poort",
+          "unit": "Unit-ID",
+          "scan_interval": "Uitleesinterval in seconden",
+          "battery_nominal_capacity_kwh": "Nominale batterijcapaciteit (kWh)",
+          "pv_nominal_power_kw": "Nominaal PV-vermogen (kW)",
+          "inverter_nominal_power_kw": "Nominaal vermogen omvormer (kW)",
+          "pv_feed_in_limit_percent": "Terugleveringsgrens PV (%)",
+          "base_load_w": "Basislast (W)",
+          "flexible_load_available_w": "Beschikbare flexibele last (W)",
+          "max_storage_charge_power_w": "Max. laadvermogen opslag (W)",
+          "clipping_safety_reserve_w": "Veiligheidsmarge clipping (W)",
+          "extended_read": "Alle registers lezen (uitgebreid)",
+          "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
+          "expert_write": "Expertmodus (expertregisters beschrijfbaar)",
+          "write_admin_only": "Schrijven alleen door beheerders (gebruikers zonder beheerdersrechten kunnen alleen lezen)",
+          "dashboard_auto": "Dashboard \"PV-installatie\" automatisch in de zijbalk aanmaken",
+          "dashboard_admin_only": "Dat dashboard alleen aan beheerders tonen",
+          "tibber_home": "Tibber-woning (optioneel, bijnaam)",
+          "pv_forecast_entity": "Sensor zonneprognose in kWh (optioneel, bijv. rest vandaag)",
+          "absence_calendar": "Afwezigheidsagenda (optioneel)",
+          "extra_calendar": "Agenda extra verbruik (optioneel)"
+        }
+      }
+    },
+    "error": {
+      "already_configured": "Apparaat is al geconfigureerd",
+      "invalid_host": "Ongeldig adres"
+    },
+    "abort": {
+      "already_configured": "Apparaat is al geconfigureerd"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "SAJ H2-opslag instellen",
+        "description": "Kies wat je wilt instellen. Elk deel wordt apart opgeslagen, zodat je de prognosebronnen een voor een kunt toevoegen.",
+        "menu_options": {
+          "general": "Verbinding, installatie en laden uit het net",
+          "solar": "Zonneprognose: schakelaar en bronnen zonder account",
+          "solcast": "Zonneprognose: Solcast toevoegen (gratis account)"
+        }
+      },
+      "general": {
+        "title": "Verbinding, installatie en laden uit het net",
+        "description": "Schrijven blijft uit tot je het inschakelt. Schakel het KiwiGrid/EKD-HEMS uit voordat je schrijft, anders overschrijven beide systemen elkaar.",
+        "data": {
+          "host": "IP-adres",
+          "name": "Naam",
+          "port": "Modbus-TCP-poort",
+          "unit": "Unit-ID",
+          "scan_interval": "Uitleesinterval in seconden",
+          "battery_nominal_capacity_kwh": "Nominale batterijcapaciteit (kWh)",
+          "pv_nominal_power_kw": "Nominaal PV-vermogen (kW)",
+          "inverter_nominal_power_kw": "Nominaal vermogen omvormer (kW)",
+          "pv_feed_in_limit_percent": "Terugleveringsgrens PV (%)",
+          "base_load_w": "Basislast (W)",
+          "flexible_load_available_w": "Beschikbare flexibele last (W)",
+          "max_storage_charge_power_w": "Max. laadvermogen opslag (W)",
+          "clipping_safety_reserve_w": "Veiligheidsmarge clipping (W)",
+          "extended_read": "Alle registers lezen (uitgebreid)",
+          "write_enabled": "Schrijven toestaan (bedrijfsregisters)",
+          "expert_write": "Expertmodus (expertregisters beschrijfbaar)",
+          "write_admin_only": "Schrijven alleen door beheerders (gebruikers zonder beheerdersrechten kunnen alleen lezen)",
+          "dashboard_auto": "Dashboard \"PV-installatie\" automatisch in de zijbalk aanmaken",
+          "dashboard_admin_only": "Dat dashboard alleen aan beheerders tonen",
+          "tibber_home": "Tibber-woning (optioneel, bijnaam)",
+          "pv_forecast_entity": "Sensor zonneprognose in kWh (optioneel, bijv. rest vandaag)",
+          "absence_calendar": "Afwezigheidsagenda (optioneel)",
+          "extra_calendar": "Agenda extra verbruik (optioneel)"
+        }
+      },
+      "solar": {
+        "title": "Eigen zonneprognose",
+        "description": "Stap 1: inschakelen en het paneelvlak beschrijven. Open-Meteo en Forecast.Solar hebben geen account nodig – met een van beide aan werkt de prognose meteen. Solcast kan later in een eigen stap worden toegevoegd. De prognose voedt het laden uit het net rechtstreeks; het veld “Sensor zonneprognose” (nu: {current}) is alleen een terugval voor de som over 24 u – toont het deze prognose nog niet, dan vult de laatste schakelaar hem in.",
+        "data": {
+          "solar_forecast_enabled": "Eigen zonneprognose aan",
+          "pv_tilt": "Helling van de panelen in graden (0 = plat)",
+          "pv_azimuth": "Oriëntatie van de panelen in graden (0 = zuid, −90 = oost, 90 = west)",
+          "solar_use_open_meteo": "Open-Meteo DWD ICON (geen account)",
+          "pv_forecast_link": "Vul deze prognose in bij het veld “Sensor zonneprognose”",
+          "solar_use_forecast_solar": "Forecast.Solar openbaar (geen account)"
+        }
+      },
+      "solcast": {
+        "title": "Solcast toevoegen",
+        "description": "1. Maak een gratis hobbyaccount aan: {url} (activering kan tot 24 uur duren). 2. Voeg in de Solcast-toolkit je dakvlak toe (helling, oriëntatie, piekvermogen) en verwijder voorbeeldlocaties. 3. Kopieer de API-sleutel van de accountpagina en plak hem hier. De sleutel wordt direct gecontroleerd; daarna kies je het dakvlak. Een opgeslagen sleutel wordt niet opnieuw getoond: laat het veld leeg om hem te houden, of vink “Solcast verwijderen” aan.",
+        "data": {
+          "solcast_api_key": "API-sleutel",
+          "solcast_remove": "Solcast verwijderen"
+        }
+      },
+      "solcast_site": {
+        "title": "Kies het Solcast-dakvlak",
+        "description": "De sleutel werkt. Kies het dakvlak; de prognose neemt Solcast mee vanaf de volgende aanvraag.",
+        "data": {
+          "solcast_site_id": "Dakvlak"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Ongeldig adres",
+      "no_source": "Schakel minstens één bron in (of voeg eerst Solcast toe).",
+      "solcast_auth": "Solcast heeft de API-sleutel geweigerd.",
+      "solcast_connect": "Solcast is niet bereikbaar – probeer het later opnieuw.",
+      "solcast_no_sites": "Het account heeft nog geen dakvlak – voeg het eerst toe in de Solcast-toolkit."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "devicetype": {
+        "name": "Apparaattype"
+      },
+      "subtype": {
+        "name": "Subtype"
+      },
+      "commver": {
+        "name": "Versie communicatieprotocol"
+      },
+      "serialnumber": {
+        "name": "Serienummer"
+      },
+      "productcode": {
+        "name": "Productcode"
+      },
+      "dv": {
+        "name": "Softwareversie display"
+      },
+      "mcv": {
+        "name": "Softwareversie hoofdbesturing"
+      },
+      "scv": {
+        "name": "Softwareversie slave-besturing"
+      },
+      "disphwversion": {
+        "name": "Hardwareversie displayprint"
+      },
+      "ctrlhwversion": {
+        "name": "Hardwareversie besturingsprint"
+      },
+      "powerhwversion": {
+        "name": "Hardwareversie vermogensprint"
+      },
+      "batteryvoltage": {
+        "name": "Batterijspanning"
+      },
+      "batterycurrent": {
+        "name": "Batterijstroom"
+      },
+      "batterypower": {
+        "name": "Batterijvermogen"
+      },
+      "batterytemperature": {
+        "name": "Batterijtemperatuur"
+      },
+      "batterypercent": {
+        "name": "Laadniveau batterij"
+      },
+      "battery_module_count": {
+        "name": "Aantal batterijmodules"
+      },
+      "battery_capacity_ah": {
+        "name": "Batterijcapaciteit (Ah)"
+      },
+      "battery_available_capacity": {
+        "name": "Beschikbare batterijcapaciteit"
+      },
+      "battery_online_mask": {
+        "name": "Online-masker batterijen"
+      },
+      "battery_1_soc": {
+        "name": "Laadniveau batterijstapel"
+      },
+      "battery_1_soh": {
+        "name": "Gezondheid batterijstapel"
+      },
+      "battery_1_voltage": {
+        "name": "Spanning batterijstapel"
+      },
+      "battery_1_current": {
+        "name": "Stroom batterijstapel"
+      },
+      "battery_1_temperature": {
+        "name": "Temperatuur batterijstapel"
+      },
+      "battery_1_cycles": {
+        "name": "Cycli batterijstapel"
+      },
+      "pv1volt": {
+        "name": "Spanning PV1"
+      },
+      "pv1curr": {
+        "name": "Stroom PV1"
+      },
+      "pv1power": {
+        "name": "Vermogen PV1"
+      },
+      "pv2volt": {
+        "name": "Spanning PV2"
+      },
+      "pv2curr": {
+        "name": "Stroom PV2"
+      },
+      "pv2power": {
+        "name": "Vermogen PV2"
+      },
+      "totalpvpower": {
+        "name": "Totaal PV-vermogen"
+      },
+      "gridpower": {
+        "name": "Netvermogen"
+      },
+      "dailypvgeneration": {
+        "name": "PV-opwek vandaag"
+      },
+      "monthpvgeneration": {
+        "name": "PV-opwek deze maand"
+      },
+      "yearpvgeneration": {
+        "name": "PV-opwek dit jaar"
+      },
+      "totalpvgeneration": {
+        "name": "PV-opwek totaal"
+      },
+      "dailychargebattery": {
+        "name": "Batterij geladen vandaag"
+      },
+      "monthchargebattery": {
+        "name": "Batterij geladen deze maand"
+      },
+      "yearchargebattery": {
+        "name": "Batterij geladen dit jaar"
+      },
+      "totalchargebattery": {
+        "name": "Batterij geladen totaal"
+      },
+      "dailydischargebattery": {
+        "name": "Batterij ontladen vandaag"
+      },
+      "monthdischargebattery": {
+        "name": "Batterij ontladen deze maand"
+      },
+      "yeardischargebattery": {
+        "name": "Batterij ontladen dit jaar"
+      },
+      "totaldischargebattery": {
+        "name": "Batterij ontladen totaal"
+      },
+      "pvflowtext": {
+        "name": "Energiestroom PV tekst"
+      },
+      "pvflow": {
+        "name": "Energiestroom PV"
+      },
+      "batteryflowtext": {
+        "name": "Energiestroom batterij tekst"
+      },
+      "batteryflow": {
+        "name": "Energiestroom batterij"
+      },
+      "gridflowtext": {
+        "name": "Energiestroom net tekst"
+      },
+      "gridflow": {
+        "name": "Energiestroom net"
+      },
+      "devicestatus": {
+        "name": "Apparaatstatus"
+      },
+      "devicestatus_raw": {
+        "name": "Apparaatstatus ruw"
+      },
+      "deviceerror": {
+        "name": "Apparaatfout"
+      },
+      "grid_voltage_l1": {
+        "name": "Netspanning L1"
+      },
+      "grid_voltage_l2": {
+        "name": "Netspanning L2"
+      },
+      "grid_voltage_l3": {
+        "name": "Netspanning L3"
+      },
+      "grid_frequency": {
+        "name": "Netfrequentie"
+      },
+      "dailygridimportenergy": {
+        "name": "Afname uit het net vandaag"
+      },
+      "monthgridimportenergy": {
+        "name": "Afname uit het net deze maand"
+      },
+      "yeargridimportenergy": {
+        "name": "Afname uit het net dit jaar"
+      },
+      "totalgridimportenergy": {
+        "name": "Afname uit het net totaal"
+      },
+      "dailygridexportenergy": {
+        "name": "Teruglevering vandaag"
+      },
+      "monthgridexportenergy": {
+        "name": "Teruglevering deze maand"
+      },
+      "yeargridexportenergy": {
+        "name": "Teruglevering dit jaar"
+      },
+      "totalgridexportenergy": {
+        "name": "Teruglevering totaal"
+      },
+      "battery_health": {
+        "name": "Batterijgezondheid",
+        "state": {
+          "ok": "OK",
+          "warning": "Waarschuwing",
+          "fault": "Storing"
+        }
+      },
+      "gridcharge_plan": {
+        "name": "Laadplan net",
+        "state": {
+          "off": "Uit",
+          "no_prices": "Geen prijzen",
+          "no_data": "Geen gegevens",
+          "full": "Doel bereikt",
+          "waiting": "Wacht op goedkope prijzen",
+          "enough": "Batterij houdt het vol",
+          "planned": "Gepland",
+          "charging": "Laden uit het net",
+          "holding": "Lading vasthouden"
+        }
+      },
+      "forecast_pv": {
+        "name": "PV-prognose 24 u"
+      },
+      "forecast_dunkelflaute": {
+        "name": "Kans op donkere windstilte"
+      },
+      "balance_model": {
+        "name": "Dagbalans",
+        "state": {
+          "surplus": "Overschot",
+          "tight": "Krap",
+          "deficit": "Tekort",
+          "dark": "Donkere windstilte",
+          "learning": "Leert"
+        }
+      },
+      "balance_night": {
+        "name": "Nachtverbruik"
+      },
+      "balance_surplus": {
+        "name": "Zonne-overschot"
+      },
+      "shift_status": {
+        "name": "Zonne-laadverschuiving",
+        "state": {
+          "off": "Uit",
+          "no_data": "Geen gegevens",
+          "waiting_pv": "Wacht op zonnestroom",
+          "not_today": "Vandaag niet",
+          "braking": "Afremmen",
+          "released": "Vrijgegeven",
+          "done": "Klaar voor vandaag"
+        }
+      },
+      "activity": {
+        "name": "Activiteitenlogboek"
+      },
+      "flow_pv": {
+        "name": "PV-vermogen (overzicht)"
+      },
+      "flow_battery": {
+        "name": "Batterijvermogen (+ laden / − ontladen)"
+      },
+      "flow_grid": {
+        "name": "Netvermogen (+ afname / − teruglevering)"
+      },
+      "flow_house": {
+        "name": "Huisverbruik"
+      },
+      "solar_forecast": {
+        "name": "Zonneprognose 24 u"
+      },
+      "solar_kwp": {
+        "name": "Effectief piekvermogen"
+      },
+      "inverter_clock_offset": {
+        "name": "Afwijking klok omvormer"
+      },
+      "backup_reserve": {
+        "name": "Back-upreserve"
+      },
+      "backup_energy": {
+        "name": "Beschikbare back-upenergie"
+      }
+    },
+    "binary_sensor": {
+      "island_mode": {
+        "name": "Eilandbedrijf"
+      },
+      "grid_mode": {
+        "name": "Netbedrijf"
+      },
+      "backup_reserve_mismatch": {
+        "name": "Back-upreserve niet bevestigd"
+      }
+    },
+    "switch": {
+      "gridcharge_active": {
+        "name": "Laden uit het net sturing"
+      },
+      "shift_active": {
+        "name": "Zonneverschuiving sturing"
+      },
+      "gridcharge_predictive": {
+        "name": "Laden uit het net vooruitziend"
+      },
+      "gridcharge_reserve_charge": {
+        "name": "Laden uit het net reserve vullen"
+      },
+      "gridcharge_hold": {
+        "name": "Laden uit het net vasthouden in goedkope uren"
+      },
+      "gridcharge_target_auto": {
+        "name": "Laden uit het net doel automatisch"
+      },
+      "backup_mode_active": {
+        "name": "Back-upmodus"
+      },
+      "backup_reserve_auto": {
+        "name": "Back-upreserve automatisch"
+      },
+      "gridcharge_adapt_caution": {
+        "name": "Laden uit het net voorzichtigheid leren"
+      }
+    },
+    "select": {
+      "gridcharge_mode": {
+        "name": "Laden uit het net modus",
+        "state": {
+          "off": "Uit",
+          "limit": "Prijsgrens",
+          "auto": "Automatisch"
+        }
+      },
+      "shift_mode": {
+        "name": "Zonneverschuiving modus",
+        "state": {
+          "off": "Uit",
+          "auto": "Automatisch"
+        }
+      },
+      "reg_charge_slot_enable": {
+        "name": "Activeringsmasker laadvensters"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Activeringsmasker ontlaadvensters"
+      },
+      "reg_charge_slot_start": {
+        "name": "Laadvenster {slot} begin"
+      },
+      "reg_charge_slot_end": {
+        "name": "Laadvenster {slot} einde"
+      },
+      "reg_charge_slot_days": {
+        "name": "Laadvenster {slot} weekdagen"
+      },
+      "reg_charge_slot_power": {
+        "name": "Laadvenster {slot} vermogen"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Ontlaadvenster {slot} begin"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Ontlaadvenster {slot} einde"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Ontlaadvenster {slot} weekdagen"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Ontlaadvenster {slot} vermogen"
+      },
+      "reg_buzzer": {
+        "name": "Zoemer"
+      },
+      "reg_passive_mode": {
+        "name": "Passief laden/ontladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passief afnamevermogen net"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passief terugleververmogen net"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passief laadvermogen batterij"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passief ontlaadvermogen batterij"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Ontlaadgrens net"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Ontlaadgrens eilandbedrijf"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Bovenste laadgrens"
+      },
+      "reg_app_mode": {
+        "name": "App-modus"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Grens laadvermogen batterij"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Grens ontlaadvermogen batterij"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. afnamevermogen net"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Laadniveau back-upreserve"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Modus buiten de tijdvensters"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Tijdmodus batterij naar net"
+      },
+      "reg_led_mode": {
+        "name": "Ledring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Geforceerd laadvermogen"
+      }
+    },
+    "number": {
+      "gridcharge_price_limit": {
+        "name": "Laden uit het net prijsgrens"
+      },
+      "gridcharge_target_soc": {
+        "name": "Laden uit het net doel-laadniveau"
+      },
+      "gridcharge_charge_kw": {
+        "name": "Laadvermogen net"
+      },
+      "gridcharge_min_spread": {
+        "name": "Laden uit het net minimaal prijsverschil"
+      },
+      "gridcharge_efficiency": {
+        "name": "Laden uit het net rendement"
+      },
+      "gridcharge_pv_credit": {
+        "name": "Laden uit het net: zonneprognose meetellen"
+      },
+      "gridcharge_price_offset": {
+        "name": "Laden uit het net prijsopslag"
+      },
+      "gridcharge_pred_margin": {
+        "name": "Laden uit het net verbruiksmarge"
+      },
+      "gridcharge_reserve_hours": {
+        "name": "Reserve uit het net bereikt binnen"
+      },
+      "gridcharge_reserve_max_price": {
+        "name": "Laden uit het net maximumprijs reserve"
+      },
+      "gridcharge_feedin_price": {
+        "name": "Laden uit het net terugleververgoeding"
+      },
+      "shift_brake_kw": {
+        "name": "Zonneverschuiving remvermogen"
+      },
+      "shift_latest_release": {
+        "name": "Zonneverschuiving laatste vrijgave"
+      },
+      "shift_export_limit_pct": {
+        "name": "Zonneverschuiving terugleveringsgrens"
+      },
+      "dunkelflaute_threshold": {
+        "name": "Drempel donkere windstilte"
+      },
+      "backup_mode_soc": {
+        "name": "Reserve in back-upmodus"
+      },
+      "backup_reserve_manual_soc": {
+        "name": "Back-upreserve handmatig"
+      },
+      "reg_charge_slot_enable": {
+        "name": "Activeringsmasker laadvensters"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Activeringsmasker ontlaadvensters"
+      },
+      "reg_charge_slot_start": {
+        "name": "Laadvenster {slot} begin"
+      },
+      "reg_charge_slot_end": {
+        "name": "Laadvenster {slot} einde"
+      },
+      "reg_charge_slot_days": {
+        "name": "Laadvenster {slot} weekdagen"
+      },
+      "reg_charge_slot_power": {
+        "name": "Laadvenster {slot} vermogen"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Ontlaadvenster {slot} begin"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Ontlaadvenster {slot} einde"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Ontlaadvenster {slot} weekdagen"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Ontlaadvenster {slot} vermogen"
+      },
+      "reg_buzzer": {
+        "name": "Zoemer"
+      },
+      "reg_passive_mode": {
+        "name": "Passief laden/ontladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passief afnamevermogen net"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passief terugleververmogen net"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passief laadvermogen batterij"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passief ontlaadvermogen batterij"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Ontlaadgrens net"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Ontlaadgrens eilandbedrijf"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Bovenste laadgrens"
+      },
+      "reg_app_mode": {
+        "name": "App-modus"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Grens laadvermogen batterij"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Grens ontlaadvermogen batterij"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. afnamevermogen net"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Laadniveau back-upreserve"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Modus buiten de tijdvensters"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Tijdmodus batterij naar net"
+      },
+      "reg_led_mode": {
+        "name": "Ledring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Geforceerd laadvermogen"
+      }
+    },
+    "button": {
+      "clear_current_fault": {
+        "name": "Huidige storing wissen"
+      },
+      "clear_fault_history": {
+        "name": "Storingsgeschiedenis wissen"
+      },
+      "sync_time": {
+        "name": "Tijd omvormer gelijkzetten"
+      },
+      "restart": {
+        "name": "Omvormer herstarten"
+      },
+      "read_time": {
+        "name": "Tijd omvormer lezen"
+      },
+      "balance_relearn": {
+        "name": "Dagbalans opnieuw leren"
+      },
+      "shift_reset": {
+        "name": "Leren van de zonneverschuiving resetten"
+      }
+    },
+    "time": {
+      "reg_charge_slot_enable": {
+        "name": "Activeringsmasker laadvensters"
+      },
+      "reg_discharge_slot_enable": {
+        "name": "Activeringsmasker ontlaadvensters"
+      },
+      "reg_charge_slot_start": {
+        "name": "Laadvenster {slot} begin"
+      },
+      "reg_charge_slot_end": {
+        "name": "Laadvenster {slot} einde"
+      },
+      "reg_charge_slot_days": {
+        "name": "Laadvenster {slot} weekdagen"
+      },
+      "reg_charge_slot_power": {
+        "name": "Laadvenster {slot} vermogen"
+      },
+      "reg_discharge_slot_start": {
+        "name": "Ontlaadvenster {slot} begin"
+      },
+      "reg_discharge_slot_end": {
+        "name": "Ontlaadvenster {slot} einde"
+      },
+      "reg_discharge_slot_days": {
+        "name": "Ontlaadvenster {slot} weekdagen"
+      },
+      "reg_discharge_slot_power": {
+        "name": "Ontlaadvenster {slot} vermogen"
+      },
+      "reg_buzzer": {
+        "name": "Zoemer"
+      },
+      "reg_passive_mode": {
+        "name": "Passief laden/ontladen"
+      },
+      "reg_passive_grid_charge_power": {
+        "name": "Passief afnamevermogen net"
+      },
+      "reg_passive_grid_discharge_power": {
+        "name": "Passief terugleververmogen net"
+      },
+      "reg_passive_bat_charge_power": {
+        "name": "Passief laadvermogen batterij"
+      },
+      "reg_passive_bat_discharge_power": {
+        "name": "Passief ontlaadvermogen batterij"
+      },
+      "reg_ongrid_discharge_depth": {
+        "name": "Ontlaadgrens net"
+      },
+      "reg_offgrid_discharge_depth": {
+        "name": "Ontlaadgrens eilandbedrijf"
+      },
+      "reg_charge_upper_limit": {
+        "name": "Bovenste laadgrens"
+      },
+      "reg_app_mode": {
+        "name": "App-modus"
+      },
+      "reg_bat_charge_power_limit": {
+        "name": "Grens laadvermogen batterij"
+      },
+      "reg_bat_discharge_power_limit": {
+        "name": "Grens ontlaadvermogen batterij"
+      },
+      "reg_grid_max_charge_power": {
+        "name": "Max. afnamevermogen net"
+      },
+      "reg_backup_reserve_soc": {
+        "name": "Laadniveau back-upreserve"
+      },
+      "reg_tou_outside_mode": {
+        "name": "Modus buiten de tijdvensters"
+      },
+      "reg_tou_allow_grid_discharge": {
+        "name": "Tijdmodus batterij naar net"
+      },
+      "reg_led_mode": {
+        "name": "Ledring"
+      },
+      "reg_forced_charge_power": {
+        "name": "Geforceerd laadvermogen"
+      }
+    }
+  },
+  "services": {
+    "set_forecast": {
+      "name": "Prognose instellen",
+      "description": "Buitenste regelkring: zonneprognose en kans op donkere windstilte als tijdreeks (standaard 15 min, tot twee dagen).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Systeem",
+          "description": "Optioneel; zonder geldt de prognose voor alle systemen."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Begin van het eerste interval, ISO 8601 met tijdzone."
+        },
+        "step_minutes": {
+          "name": "Interval",
+          "description": "Intervallengte in minuten (standaard 15)."
+        },
+        "pv_kw": {
+          "name": "PV-vermogen",
+          "description": "Lijst met gemiddeld PV-vermogen per interval in kW."
+        },
+        "dunkelflaute": {
+          "name": "Donkere windstilte",
+          "description": "Lijst met kansen per interval, 0 tot 1."
+        },
+        "source": {
+          "name": "Bron",
+          "description": "Naam van het prognosemodel."
+        }
+      }
+    },
+    "rebuild_dashboard": {
+      "name": "Dashboard opnieuw opbouwen",
+      "description": "Zet het dashboard \"PV-installatie\" terug naar de indeling van deze versie. Handmatige wijzigingen gaan verloren. Alleen beheerders."
+    }
+  },
+  "issues": {
+    "legacy_mode_options": {
+      "title": "Oude modusteksten in je configuratie",
+      "description": "Sinds 1.9.0b4 gebruiken de moduskeuzes ({entities}) de waarden `off`, `limit` en `auto` in plaats van \"Aus\", \"Preisgrenze\" en \"Automatisch\". Ze staan samen in: {files}. Vervang daar de oude teksten; deze melding verdwijnt na de volgende herstart."
+    }
+  },
+  "exceptions": {
+    "dashboard_off": {
+      "message": "Het dashboard \"PV-installatie\" is niet aangemaakt (optie \"Dashboard automatisch aanmaken\" staat uit, of een ander dashboard gebruikt het adres /ampere-pv)."
+    },
+    "write_disabled": {
+      "message": "Schrijven is uitgeschakeld in de opties van de integratie."
+    },
+    "invalid_value": {
+      "message": "Ongeldige waarde: {error}"
+    },
+    "modbus_write_error": {
+      "message": "Modbus-fout bij het schrijven van {name}: {error}"
+    },
+    "expert_only": {
+      "message": "{name}: alleen beschrijfbaar in expertmodus."
+    },
+    "register_locked": {
+      "message": "{name} is vergrendeld ({note})."
+    },
+    "comm_paused": {
+      "message": "Communicatie gepauzeerd na fouten; schrijven gaat verder na de volgende geslaagde uitlezing."
+    },
+    "admin_only": {
+      "message": "Alleen beheerders mogen instellingen wijzigen die naar de omvormer schrijven (optie \"Schrijven alleen door beheerders\")."
+    },
+    "value_not_finite": {
+      "message": "{name}: geen geldig getal."
+    },
+    "write_budget": {
+      "message": "{name}: te veel schrijfacties (hoogstens {hour} per uur en {day} per dag) – schrijven gepauzeerd om het geheugen van de omvormer te sparen."
+    },
+    "verify_failed": {
+      "message": "{name}: {written} geschreven, {read} teruggelezen. Een ander systeem (bijv. KiwiGrid-HEMS) overschrijft mogelijk de waarde."
+    },
+    "soc_rule_upper": {
+      "message": "Laadgrens {upper} % moet groter zijn dan ontlaadgrens net {ongrid} % + 5."
+    },
+    "soc_rule_ongrid": {
+      "message": "Ontlaadgrens net {ongrid} % moet groter zijn dan grens eilandbedrijf {offgrid} % + 5."
+    },
+    "clock_read_failed": {
+      "message": "De tijd van de omvormer kon niet worden gelezen: {error}"
+    },
+    "fc_start_missing": {
+      "message": "start ontbreekt of is geen tijdstip"
+    },
+    "fc_start_tz": {
+      "message": "start heeft een tijdzone nodig, bijv. 2026-12-28T00:00:00+01:00"
+    },
+    "fc_start_future": {
+      "message": "start ligt meer dan twee dagen in de toekomst"
+    },
+    "fc_step": {
+      "message": "step_minutes moet 5, 10, 15, 30 of 60 zijn"
+    },
+    "fc_list": {
+      "message": "{key} moet een niet-lege lijst zijn"
+    },
+    "fc_too_many": {
+      "message": "{key}: hoogstens {max} waarden"
+    },
+    "fc_not_number": {
+      "message": "{key}[{index}] is geen getal"
+    },
+    "fc_range": {
+      "message": "{key}[{index}] = {value} ligt buiten {lo} … {hi}"
+    },
+    "fc_nothing": {
+      "message": "geef pv_kw of dunkelflaute op"
+    },
+    "fc_no_system": {
+      "message": "Geen passend Ampere-systeem gevonden."
+    }
+  }
+}

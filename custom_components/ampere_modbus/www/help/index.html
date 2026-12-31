@@ -4,6 +4,6 @@
 let l = "";
 try { l = JSON.parse(localStorage.getItem("selectedLanguage") || '""') || ""; } catch (e) {}
 l = (l || navigator.language || "en").toLowerCase();
-const page = l.startsWith("de") ? "de" : l.startsWith("zh") ? "zh-Hans" : "en";
+const page = l.startsWith("de") ? "de" : l.startsWith("zh") ? "zh-Hans" : l.startsWith("nl") ? "nl" : "en";
 location.replace(page + ".html" + location.hash);
 </script></head><body><a href="en.html">Help</a></body></html>

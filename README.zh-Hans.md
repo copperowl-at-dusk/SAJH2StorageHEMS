@@ -1,4 +1,4 @@
-[English](README.md) · [Deutsch](README.de.md) · **简体中文**
+[English](README.md) · [Deutsch](README.de.md) · **简体中文** · [Handleiding (NL)](docs/guide/user-guide.nl.md)
 
 # SAJ H2 Storage HEMS
 
@@ -14,8 +14,8 @@
 | 控制（可选） | 充放电时段、限值、运行模式——在你启用之前写入保持**关闭** |
 | 计划 | 在 Tibber 低电价时从电网充电、补足调高的备用电量、在低价时段保持电量、将光伏充电延后到中午高峰、为无风无光期预留备用电量 |
 | 学习 | 基于 Home Assistant 长期统计的日能量平衡（夜间需求、光伏余电、日类型），支持外出日历和高用电日历；自有光伏预测按准确度为各数据源加权 |
-| 显示 | 八张适用于电脑和手机的仪表盘卡片，四种语言，无障碍（Apple HIG / WCAG AA） |
-| 语言 | 德语、英语、简体中文、日语；其他语言显示英语 |
+| 显示 | 八张适用于电脑和手机的仪表盘卡片，五种语言，无障碍（Apple HIG / WCAG AA） |
+| 语言 | 德语、英语、荷兰语、简体中文、日语；其他语言显示英语 |
 
 **用户手册**（系统、设置、预期行为、概念）：[docs/guide/user-guide.zh-Hans.md](docs/guide/user-guide.zh-Hans.md)——在 Home Assistant 中通过每张卡片的 **?** 按钮打开。待测的现场测试：[附录 A](docs/guide/user-guide.zh-Hans.md#12-附录-a--现场测试待测项目)。
 
@@ -238,7 +238,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 
 ## 语言与无障碍
 
-- 集成跟随 Home Assistant 的系统语言；卡片和错误信息跟随每位查看者的个人语言。支持：德语、英语、简体中文（也用于繁体中文）和日语；其他语言显示英语。
+- 集成跟随 Home Assistant 的系统语言；卡片和错误信息跟随每位查看者的个人语言。支持：德语、英语、荷兰语、简体中文（也用于繁体中文）和日语；其他语言显示英语。
 - 专家寄存器和锁定寄存器的技术名称及其选项值（例如运行模式 "Self-use"）保持英文，以便与 SAJ 协议对照；寄存器描述为德语。
 - 卡片遵循 Apple 人机界面指南和 WCAG AA，并在开发过程中通过自动审查在浅色和深色主题下检查：对比度 ≥ 4.5:1、文字 ≥ 11 px、触控区域 ≥ 44 px、控件带标签、焦点可见、开启 *减弱动态效果* 时无动画。
 
@@ -287,7 +287,7 @@ SAJ H2 协议的全部寄存器都记录在 [`registers.py`](custom_components/a
 | `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | 太阳位置、晴空、光伏模型 · 数据源请求与解析 · 误差统计、卡尔曼滤波、综合预测（纯逻辑）· HA 中的光伏预测 |
 | `flows.py` · `activity.py` | 带符号的能流（纯逻辑）· 运行记录与总览传感器 |
 | `forecast.py` · `forecast_ha.py` | 预测输入与 `set_forecast` 动作 |
-| `i18n.py` | 四种语言的运行时文本、与语言无关的消息 |
+| `i18n.py` | 五种语言的运行时文本（荷兰语来自 `tools/lang/nl.json`）、与语言无关的消息 |
 | `legacy.py` | 升级检查旧模式文本（修复提示） |
 | `www/*.js` | 五张卡片（无第三方代码） |
 

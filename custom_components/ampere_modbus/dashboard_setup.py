@@ -51,28 +51,28 @@ WALL_URL_PATH = "ampere-wall"
 WALL_STORAGE_ID = "ampere-modbus-wall"
 WALL_ICON = "mdi:tablet-dashboard"
 WALL_TEMPLATE = Path(__file__).parent / "dashboard_wall.yaml"
-WALL_TITLE = {"de": "Wanddisplay", "en": "Wall display", "zh": "墙面显示屏", "ja": "壁面ディスプレイ"}
+WALL_TITLE = {"de": "Wanddisplay", "en": "Wall display", "zh": "墙面显示屏", "ja": "壁面ディスプレイ", "nl": "Wanddisplay"}
 
 # Sidebar title and the texts of the layout (tabs and headings) in the language of Home Assistant.
-TITLE = {"de": "PV-Anlage", "en": "PV system", "zh": "光伏系统", "ja": "太陽光システム"}
+TITLE = {"de": "PV-Anlage", "en": "PV system", "zh": "光伏系统", "ja": "太陽光システム", "nl": "PV-installatie"}
 TEXTS = {
-    "Übersicht": {"en": "Overview", "zh": "概览", "ja": "概要"},
-    "Parametrierung": {"en": "Settings", "zh": "参数设置", "ja": "設定"},
-    "Netzladen": {"en": "Grid charging", "zh": "电网充电", "ja": "系統充電"},
-    "Tagesbilanz": {"en": "Daily balance", "zh": "每日平衡", "ja": "日次収支"},
-    "Solarverschiebung": {"en": "Solar shift", "zh": "光伏充电延后", "ja": "太陽光シフト"},
-    "Solarprognose": {"en": "Solar forecast", "zh": "光伏预测", "ja": "太陽光予測"},
-    "Wartung": {"en": "Maintenance", "zh": "维护", "ja": "メンテナンス"},
-    "Batteriespeicher": {"en": "Battery storage", "zh": "电池储能", "ja": "蓄電池"},
-    "Uhrzeit": {"en": "Clock", "zh": "时钟", "ja": "時計"},
-    "Protokoll": {"en": "Activity log", "zh": "日志", "ja": "アクティビティログ"},
+    "Übersicht": {"en": "Overview", "zh": "概览", "ja": "概要", "nl": "Overzicht"},
+    "Parametrierung": {"en": "Settings", "zh": "参数设置", "ja": "設定", "nl": "Instellingen"},
+    "Netzladen": {"en": "Grid charging", "zh": "电网充电", "ja": "系統充電", "nl": "Laden uit het net"},
+    "Tagesbilanz": {"en": "Daily balance", "zh": "每日平衡", "ja": "日次収支", "nl": "Dagbalans"},
+    "Solarverschiebung": {"en": "Solar shift", "zh": "光伏充电延后", "ja": "太陽光シフト", "nl": "Zonneverschuiving"},
+    "Solarprognose": {"en": "Solar forecast", "zh": "光伏预测", "ja": "太陽光予測", "nl": "Zonneprognose"},
+    "Wartung": {"en": "Maintenance", "zh": "维护", "ja": "メンテナンス", "nl": "Onderhoud"},
+    "Batteriespeicher": {"en": "Battery storage", "zh": "电池储能", "ja": "蓄電池", "nl": "Thuisbatterij"},
+    "Uhrzeit": {"en": "Clock", "zh": "时钟", "ja": "時計", "nl": "Klok"},
+    "Protokoll": {"en": "Activity log", "zh": "日志", "ja": "アクティビティログ", "nl": "Activiteitenlogboek"},
 }
 
 
 def _short_lang(hass: HomeAssistant) -> str:
-    """Language of Home Assistant reduced to de/en/zh/ja (English for all others)."""
+    """Language of Home Assistant reduced to de/en/zh/ja/nl (English for all others)."""
     lang = (hass.config.language or "en").lower()
-    for code in ("de", "zh", "ja"):
+    for code in ("de", "zh", "ja", "nl"):
         if lang.startswith(code):
             return code
     return "en"

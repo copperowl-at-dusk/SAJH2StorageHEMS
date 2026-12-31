@@ -1,4 +1,4 @@
-[English](README.md) · **Deutsch** · [简体中文](README.zh-Hans.md)
+[English](README.md) · **Deutsch** · [简体中文](README.zh-Hans.md) · [Handleiding (NL)](docs/guide/user-guide.nl.md)
 
 # SAJ H2 Storage HEMS
 
@@ -14,8 +14,8 @@ Lokale Home-Assistant-Integration für **SAJ-Hybrid-Wechselrichter der Serie H2*
 | Steuert (optional) | Lade-/Entladefenster, Grenzwerte, Betriebsart – Schreiben ist **aus**, bis du es einschaltest |
 | Plant | Netzladen zu günstigen Tibber-Preisen, Füllen einer angehobenen Reserve, Halten der Ladung in Billigphasen, Solarverschiebung in die Mittagsspitze, Backup-Reserve für Dunkelflauten |
 | Lernt | Tagesbilanz aus der Langzeitstatistik von Home Assistant (Nachtbedarf, Solarüberschuss, Tagestyp), mit Kalendern für Abwesenheit und Mehrbedarf; eine eigene Solarprognose, die ihre Quellen nach Genauigkeit gewichtet |
-| Zeigt | acht Dashboard-Karten für PC und Handy, in vier Sprachen, barrierearm (Apple HIG / WCAG AA) |
-| Sprachen | Deutsch, Englisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
+| Zeigt | acht Dashboard-Karten für PC und Handy, in fünf Sprachen, barrierearm (Apple HIG / WCAG AA) |
+| Sprachen | Deutsch, Englisch, Niederländisch, vereinfachtes Chinesisch, Japanisch; alle anderen auf Englisch |
 
 **Benutzerhandbuch** (System, Einstellungen, erwartetes Verhalten, Konzept): [docs/guide/user-guide.de.md](docs/guide/user-guide.de.md) – in Home Assistant über den **?**-Knopf jeder Karte. Offene Feldtests: [Anhang A](docs/guide/user-guide.de.md#12-anhang-a--feldtests-offene-tests).
 
@@ -238,7 +238,7 @@ Jeder Schreibvorgang wird auf den Bereich geprüft, nutzt Lesen-Ändern-Schreibe
 
 ## Sprachen und Barrierefreiheit
 
-- Die Integration folgt der Systemsprache von Home Assistant; Karten und Fehlermeldungen folgen der Profilsprache des jeweiligen Betrachters. Unterstützt: Deutsch, Englisch, vereinfachtes Chinesisch (auch für traditionelles Chinesisch) und Japanisch; alle anderen auf Englisch.
+- Die Integration folgt der Systemsprache von Home Assistant; Karten und Fehlermeldungen folgen der Profilsprache des jeweiligen Betrachters. Unterstützt: Deutsch, Englisch, Niederländisch, vereinfachtes Chinesisch (auch für traditionelles Chinesisch) und Japanisch; alle anderen auf Englisch.
 - Technische Namen der Experten- und gesperrten Register und ihre Optionswerte (z. B. Betriebsart „Self-use“) bleiben englisch, damit sie zum SAJ-Protokoll passen; die Registerbeschreibungen sind deutsch.
 - Die Karten folgen Apples Human Interface Guidelines und WCAG AA, während der Entwicklung mit einer automatischen Prüfung im hellen und dunklen Theme getestet: Kontrast ≥ 4,5:1, Schrift ≥ 11 px, Tippflächen ≥ 44 px, beschriftete Bedienelemente, sichtbarer Fokus, keine Bewegung bei *Bewegung reduzieren*.
 
@@ -287,7 +287,7 @@ Für ausführliche Logs in `configuration.yaml` unter `logger:` `custom_componen
 | `solar_geo.py` · `solar_sources.py` · `solar_learn.py` · `solar_ha.py` | Sonnenstand, Klarhimmel, PV-Modell · Abrufe und Auswertung der Anbieter · Fehlerstatistik, Kalman-Filter, Metaprognose (reine Logik) · Solarprognose in HA |
 | `flows.py` · `activity.py` | Energieflüsse mit Vorzeichen (reine Logik) · Aktivitätsprotokoll und Übersichts-Sensoren |
 | `forecast.py` · `forecast_ha.py` | Prognose-Eingang und Aktion `set_forecast` |
-| `i18n.py` | Laufzeittexte in vier Sprachen, sprachneutrale Meldungen |
+| `i18n.py` | Laufzeittexte in fünf Sprachen (Niederländisch aus `tools/lang/nl.json`), sprachneutrale Meldungen |
 | `legacy.py` | Update-Prüfung auf alte Modus-Texte (Reparatur-Hinweis) |
 | `www/*.js` | die fünf Karten (ohne Fremdcode) |
 
@@ -299,7 +299,7 @@ Reine Logikmodule (`*_plan.py`, `shift.py`, `balance.py`, `reserve.py`, `forecas
 
 **Übersetzungen**: [`tools/build_translations.py`](tools/build_translations.py) (Entitätsnamen, Dialoge, Aktion, Reparatur-Hinweis) oder `i18n.py` (Laufzeittexte) bearbeiten, dann `python3 tools/build_translations.py` ausführen – es schreibt `strings.json` und `translations/*.json`.
 
-**Mitarbeit**: Issues und Pull Requests sind willkommen; Grundsätze und Fahrplan in [dev_strategy.md](dev_strategy.md). Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen vier Sprachen.
+**Mitarbeit**: Issues und Pull Requests sind willkommen; Grundsätze und Fahrplan in [dev_strategy.md](dev_strategy.md). Zur Entwicklung genügt Python 3.12+ für die Unit-Tests (keine Pakete); `tests/ha_migration_check.py` braucht eine Home-Assistant-Installation; nach Textänderungen `python3 tools/build_translations.py` ausführen. Bitte die Grundsätze beibehalten: keine Fremdbibliotheken, Schreiben standardmäßig aus, KiwiGrid-verträgliche Abfrage, Tests für reine Logik, Texte in allen Sprachen (weitere Sprachen über `tools/lang/<code>.json`).
 
 ## Lizenz und Dank
 

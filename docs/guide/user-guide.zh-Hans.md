@@ -1,4 +1,4 @@
-[English](user-guide.en.md) · [Deutsch](user-guide.de.md) · **简体中文**
+[English](user-guide.en.md) · [Deutsch](user-guide.de.md) · **简体中文** · [Nederlands](user-guide.nl.md)
 
 # SAJ H2 Storage HEMS 用户手册
 
@@ -474,9 +474,10 @@ data:
 - 与控制盒（Steuerbox）的 EEBUS 接口：集成接收电网运营商的功率限制（按 § 14a EnWG 限制用电，按 § 9 EEG 限制上网），带心跳和故障安全模式，并据此限制电网充电和上网功率。在设置向导中配对。
 - 按德国《能源经济法》第 14a 条（§ 14a EnWG）的可控用电设备，以及混合储能结算（MiSpeL），以取代 EKD HEMS。
 - 完全独立于原始代码：在 3.0.0 运行测试后重写连接管理。
+- 进一步完善墙面显示屏（页面、在 Shelly Wall Display 上的操作）。
+- 更多语言：先荷兰语，然后意大利语和西班牙语。
 
 ---
-- 进一步完善墙面显示屏（页面、在 Shelly Wall Display 上的操作）。
 
 ## 11. 术语
 

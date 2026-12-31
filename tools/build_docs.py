@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "guide"
 IMAGES = ROOT / "docs" / "images"
 HELP = ROOT / "custom_components" / "ampere_modbus" / "www" / "help"
-LANGS = ("de", "en", "zh-Hans")
+LANGS = ("de", "en", "zh-Hans", "nl")
 
 # ------------------------------------------------------------------ diagrams
 # Colours: inputs blue, own logic orange, inverter green, outputs grey (readable on white and dark).
@@ -93,6 +93,37 @@ L = {  # labels per language
         "s_kal": "Kalman filter|kWp, drift, shading", "s_meta": "Meta forecast|P10 … P90, 15 min", "s_out": "Control|grid charging, reserve, shift",
         "s_legend": "blue = sources · orange = forecast path · green = learning path (adjusts weights and plant model) · grey = users",
         "legend": "blue = inputs · orange = own logic · green = inverter · grey = outputs",
+    },
+    "nl": {
+        "c_in": "Invoer", "c_learn": "Leren en prognose", "c_dec": "Beslissingen", "c_out": "Uitvoer",
+        "f_wx": "Weerdiensten|instraling W/m², PV kW", "f_ext": "Extern model|pv_kw kW, donkere windstilte 0…1",
+        "f_rec": "Langetermijnstatistieken|PV, huis, batterij, net kWh/u", "f_cal": "Agenda's|afwezigheid, extra verbruik",
+        "f_tib": "Tibber|prijs per interval ct/kWh", "f_live": "Omvormer live|SOC %, vermogen kW, grenzen %",
+        "f_sol": "Zonneprognose|P10 … P90 per 15 min (kW)", "f_fi": "Prognose-interface|pv_kw, donkere windstilte",
+        "f_bal": "Dagbalans|profiel, dagtype, nachtverbruik",
+        "f_gc": "Laden uit het net|prijs, reserve vullen, vasthouden", "f_sh": "Zonneverschuiving|rem, vrijgavetijd",
+        "f_res": "Back-upreserve|behoefte 12 u, handmatig",
+        "f_o1": "Laadvenster 7|0x3604 · 0x3647 · 0x365F", "f_o2": "Grens laadvermogen|0x364D (%)",
+        "f_o3": "Ontlaadgrens net|0x3644 (%)", "f_o4": "Sensoren · kaarten|activiteitenlogboek",
+        "t_blocks": "Blokschema: wie praat met wie",
+        "t_flow": "Architectuur: invoer → verwerking → uitvoer",
+        "inv": "Omvormer + batterij|SAJ H2 + B2", "modbus": "Modbus TCP|poort 502, unit 2",
+        "hub": "Hub|lezen · schrijven · beveiligingsregels", "tibber": "Tibber|stroomprijzen", "rec": "Recorder|langetermijnstatistieken",
+        "cal": "Agenda's|afwezigheid, extra verbruik", "wx": "Open-Meteo · Forecast.Solar|Solcast · satelliet", "ext": "Extern model|set_forecast",
+        "gc": "Laden uit het net", "sh": "Zonneverschuiving", "bal": "Dagbalans", "res": "Back-upreserve", "sol": "Zonneprognose",
+        "act": "Activiteitenlogboek", "ui": "Kaarten · sensoren|dashboard",
+        "i1": "prijs per interval (ct/kWh)", "i2": "PV, huis, batterij, net (kWh/u)", "i3": "afspraken (afwezigheid)",
+        "i4": "instraling, vermogen (W/m², kW)", "i5": "pv_kw, donkere windstilte (0…1)", "i6": "laadniveau, grenzen, vermogen",
+        "p1": "Zonneprognose|P10 · P25 · P50 · P90", "p2": "Dagbalans|uurprofiel, dagtype", "p3": "Laden uit het net|plan, drempels",
+        "p4": "Zonneverschuiving|rem, vrijgave", "p5": "Back-upreserve|voorbeeld, handmatig",
+        "o1": "Laadvenster 7|0x3604 · 0x3647 · 0x365F", "o2": "Grens laadvermogen|0x364D", "o3": "Ontlaadgrens net|0x3644",
+        "o4": "Sensoren, kaarten,|activiteitenlogboek",
+        "s_title": "Zonneprognose: signaalstroom", "s_om": "Open-Meteo ICON|instraling, 48 u", "s_fs": "Forecast.Solar|PV-vermogen",
+        "s_sc": "Solcast (optioneel)|PV-vermogen", "s_meas": "PV-meting (omvormer)|energie per 15 min", "s_sat": "Satelliet|gemeten instraling",
+        "s_plant": "Installatiemodel|instraling → kW", "s_weight": "Weging|× factor a, gewicht 1/σ²", "s_stat": "Foutstatistiek|per bron en vooruitblik",
+        "s_kal": "Kalmanfilter|kWp, drift, schaduw", "s_meta": "Metaprognose|P10 … P90, 15 min", "s_out": "Sturing|laden uit het net, reserve, verschuiving",
+        "s_legend": "blauw = bronnen · oranje = prognosepad · groen = leerpad (past gewichten en installatiemodel aan) · grijs = gebruikers",
+        "legend": "blauw = invoer · oranje = eigen logica · groen = omvormer · grijs = uitvoer",
     },
     "zh-Hans": {
         "c_in": "输入量", "c_learn": "学习与预测", "c_dec": "决策", "c_out": "输出量",
@@ -503,14 +534,14 @@ blockquote {{ margin: 10px 0; padding: 8px 14px; border-left: 4px solid var(--ac
 {body}
 </main></body></html>
 """
-NAMES = {"de": "Deutsch", "en": "English", "zh-Hans": "简体中文"}
+NAMES = {"de": "Deutsch", "en": "English", "zh-Hans": "简体中文", "nl": "Nederlands"}
 INDEX = """<!doctype html><html><head><meta charset="utf-8"><title>Help</title>
 <script>
 // Language of the Home Assistant profile (stored by the frontend), else of the browser.
 let l = "";
 try { l = JSON.parse(localStorage.getItem("selectedLanguage") || '""') || ""; } catch (e) {}
 l = (l || navigator.language || "en").toLowerCase();
-const page = l.startsWith("de") ? "de" : l.startsWith("zh") ? "zh-Hans" : "en";
+const page = l.startsWith("de") ? "de" : l.startsWith("zh") ? "zh-Hans" : l.startsWith("nl") ? "nl" : "en";
 location.replace(page + ".html" + location.hash);
 </script></head><body><a href="en.html">Help</a></body></html>
 """

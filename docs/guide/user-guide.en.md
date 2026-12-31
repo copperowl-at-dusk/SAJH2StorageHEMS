@@ -1,4 +1,4 @@
-**English** · [Deutsch](user-guide.de.md) · [简体中文](user-guide.zh-Hans.md)
+**English** · [Deutsch](user-guide.de.md) · [简体中文](user-guide.zh-Hans.md) · [Nederlands](user-guide.nl.md)
 
 # User guide SAJ H2 Storage HEMS
 
@@ -474,9 +474,10 @@ Planned (see [dev_strategy.md](../../dev_strategy.md)):
 - EEBUS interface to the control box: the integration receives the power limits of the grid operator (consumption under § 14a EnWG, feed-in under § 9 EEG) with heartbeat and failsafe and caps grid charging and feed-in accordingly. Pairing in the setup wizard.
 - Controllable consumers under § 14a EnWG and mixed-storage billing (MiSpeL) to replace the EKD HEMS.
 - Full independence from the original code: write the connection handling anew, after the runtime test of 3.0.0.
+- Refine the wall display further (pages, operation on the Shelly Wall Display).
+- More languages: Dutch first, then Italian and Spanish.
 
 ---
-- Refine the wall display further (pages, operation on the Shelly Wall Display).
 
 ## 11. Terms
 

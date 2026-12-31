@@ -2,10 +2,10 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
-## 3.3.1 – readable on the phone
+## 3.3.1 – whole system picture readable on the phone
 
-- **Whole system card on narrow screens:** below 600 px card width (phones) the small value labels in the picture are replaced by a list in large print under the picture – PV, battery (state of charge, charging/discharging), house, grid (import/export) and inverter state. Tapping a value opens its details. Wider screens look as before.
-- Plan text slightly larger on phones.
+- **Wider house, larger print:** the house in the system picture now uses almost the whole width; all labels in the picture are about three sizes larger (labels 20 px instead of 13–14 px, line tags 16 px instead of 11.5 px, live values 20 px instead of 14.5 px, in the 1200 px wide drawing). Lines are rerouted so they cross no text.
+- Same concept as before: live values, moving energy lines, tap a part for its details. Also in the user guide pictures.
 
 ## 3.3.0 – wall display dashboard
 

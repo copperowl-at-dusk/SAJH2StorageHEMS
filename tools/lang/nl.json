@@ -292,6 +292,7 @@
  "Hourly values from long-term statistics (detailed values for this period are no longer stored)": "Uurwaarden uit de langetermijnstatistieken (gedetailleerde waarden voor deze periode zijn niet meer opgeslagen)",
  "House": "Huis",
  "House consumption": "Huisverbruik",
+ "House supplied with stored PV energy (shadow balance)": "Huis gevoed met opgeslagen zonnestroom (schaduwbalans)",
  "House supplied with stored grid energy (shadow balance)": "Huis gevoed met opgeslagen netstroom (schaduwbalans)",
  "House with PV, battery and Home Assistant – live values and energy flow": "Huis met PV, batterij en Home Assistant – actuele waarden en energiestroom",
  "IP address": "IP-adres",

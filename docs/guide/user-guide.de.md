@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.9.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.9.1. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -295,7 +295,9 @@ data:
 - Beispiel: Speicher nachts aus dem Netz voll geladen, mittags PV-Überschuss. Der Speicher lädt und entlädt dabei nicht, also bleibt *Speicher ins Netz* bei 0 – die Einspeisung ist reiner PV-Strom. Der Netzstrom bleibt im Speicher, bis das Haus ihn verbraucht.
 - Dazu die Einspeisung des Jahres im Vergleich zur Pauschalgrenze 500 kWh je kWp.
 
-**Sensoren:** *Netzanteil im Speicher (Schattenbilanz)* in % und fünf Zähler für die Langzeitstatistik: *Speicher aus dem Netz geladen*, *Speicher aus PV geladen*, *Haus aus gespeichertem Netzstrom versorgt*, *PV ins Netz eingespeist*, *Speicher ins Netz eingespeist*.
+**Sensoren:** *Netzanteil im Speicher (Schattenbilanz)* in % und sechs Zähler für die Langzeitstatistik: *Speicher aus dem Netz geladen*, *Speicher aus PV geladen*, *Haus aus gespeichertem Netzstrom versorgt*, *Haus aus gespeichertem PV-Strom versorgt*, *PV ins Netz eingespeist*, *Speicher ins Netz eingespeist*.
+
+**Start und Aktualisierung (seit 3.9.1):** Beim ersten Start rechnet die Bilanz einmal rückwirkend aus dem Verlauf, den Home Assistant für die Leistungen *Batterie* und *Netz* der Integration gespeichert hat (Standard 10 Tage, im Abfragetakt). Danach bewegen sich Karte und Zähler bei jeder Abfrage; die laufende Viertelstunde wird gleich mitgezählt. Woher der Speicherinhalt am Anfang des Verlaufs stammt, ist unbekannt – er zählt als PV. Fehlt der Verlauf (Recorder aus oder Entitäten ausgeschlossen), zählt die Bilanz ab dem Update.
 
 **Rechtlicher Rahmen (Stand 31.12.2026, keine Rechtsberatung):** Die MiSpeL-Festlegung der Bundesnetzagentur (Az. 618-25-02 vom 01.10.2026, wirksam seit 21.10.2026) erlaubt gemischt beladene Speicher mit der Abgrenzungs- oder der Pauschaloption. Beide gelten nur in der Direktvermarktung, nicht bei fester Einspeisevergütung; abgerechnet wird nur mit mess- und eichrechtskonformen Zählern; bis 30.09.2027 braucht es das Einverständnis von Netz- und Messstellenbetreiber; die Pauschaloption startet erst nach der EU-Beihilfegenehmigung. Die Schattenbilanz ersetzt keine dieser Messungen – sie macht die Mengen sichtbar.
 

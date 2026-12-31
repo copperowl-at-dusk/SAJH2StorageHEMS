@@ -427,6 +427,9 @@
       "shadow_bat_to_house_grid": {
         "name": "蓄えた系統電力で家庭へ供給（シャドー収支）"
       },
+      "shadow_bat_to_house_pv": {
+        "name": "蓄えた太陽光電力で家庭へ供給（シャドー収支）"
+      },
       "shadow_pv_to_grid": {
         "name": "太陽光から系統へ売電（シャドー収支）"
       },

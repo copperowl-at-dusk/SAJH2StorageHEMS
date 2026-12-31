@@ -292,6 +292,7 @@
  "Hourly values from long-term statistics (detailed values for this period are no longer stored)",
  "House",
  "House consumption",
+ "House supplied with stored PV energy (shadow balance)",
  "House supplied with stored grid energy (shadow balance)",
  "House with PV, battery and Home Assistant – live values and energy flow",
  "IP address",

@@ -30,9 +30,9 @@ the losses are shared in proportion as well.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
-from typing import Any, Optional
+from typing import Any, Iterable, Iterator, Optional
 
 QUARTER_S = 900
 MAX_GAP_S = 180          # longer gaps between polls are not bridged
@@ -42,6 +42,7 @@ PAUSCHAL_KWH_PER_KWP = 500.0   # Pauschaloption: eligible feed-in up to 500 kWh 
 # Fields of a day (kWh).
 FIELDS = ("import", "export", "charge", "discharge", "grid_to_bat", "pv_to_bat", "bat_to_grid",
           "bat_to_house_grid", "bat_to_house_pv", "pv_to_grid")
+HOLD_STEP_S = 60         # replay of the history: a held value is sampled at least this often
 
 
 def _quarter(t: datetime) -> datetime:
@@ -68,9 +69,12 @@ class ShadowBalance:
     days: dict[str, dict[str, float]] = field(default_factory=dict)
     totals: dict[str, float] = field(default_factory=lambda: {f: 0.0 for f in FIELDS})
     first: Optional[str] = None                  # first day with data
+    backfilled: bool = False                     # history of Home Assistant already replayed once
     _q: Optional[Quarter] = None
     _last: Optional[datetime] = None
     _last_flows: Optional[tuple[float, float]] = None
+    _soc: Optional[float] = None                 # last state of charge and capacity (for the live view)
+    _cap: Optional[float] = None
 
     # ---------------------------------------------------------------- sampling
     def sample(self, now: datetime, battery_w: Optional[float], grid_w: Optional[float],
@@ -80,6 +84,10 @@ class ShadowBalance:
         Returns True when a quarter hour was closed (the caller may save).
         """
         closed = False
+        if soc is not None:
+            self._soc = soc
+        if capacity_kwh:
+            self._cap = capacity_kwh
         last, self._last = self._last, now
         flows, self._last_flows = self._last_flows, (
             (battery_w, grid_w) if battery_w is not None and grid_w is not None else None)
@@ -154,6 +162,20 @@ class ShadowBalance:
             for old in sorted(self.days)[: len(self.days) - KEEP_DAYS]:
                 del self.days[old]
 
+    def live(self) -> "ShadowBalance":
+        """Copy with the running quarter hour already counted (for sensors and card between closes).
+
+        Within a quarter the counted share of the battery content stays fixed, so the live
+        figures only grow and match the figures once the quarter is closed.
+        """
+        if self._q is None:
+            return self
+        tmp = ShadowBalance(self.pool_grid, self.pool_pv, {d: dict(v) for d, v in self.days.items()},
+                            dict(self.totals), self.first, self.backfilled)
+        tmp._q = replace(self._q)
+        tmp._close(self._soc, self._cap)
+        return tmp
+
     # ---------------------------------------------------------------- view
     @property
     def grid_share(self) -> Optional[float]:
@@ -192,7 +214,8 @@ class ShadowBalance:
     def to_store(self) -> dict[str, Any]:
         return {"pool": [round(self.pool_grid, 4), round(self.pool_pv, 4)],
                 "days": {d: {k: round(v, 4) for k, v in day.items()} for d, day in self.days.items()},
-                "totals": {k: round(v, 4) for k, v in self.totals.items()}, "first": self.first}
+                "totals": {k: round(v, 4) for k, v in self.totals.items()}, "first": self.first,
+                "backfilled": self.backfilled}
 
     @classmethod
     def from_store(cls, d: Any) -> "ShadowBalance":
@@ -205,6 +228,43 @@ class ShadowBalance:
             sb.days = {str(k): {f: float((v or {}).get(f, 0.0)) for f in FIELDS} for k, v in (d.get("days") or {}).items()}
             sb.totals = {f: float((d.get("totals") or {}).get(f, 0.0)) for f in FIELDS}
             sb.first = d.get("first")
+            sb.backfilled = bool(d.get("backfilled", False))
         except (TypeError, ValueError, IndexError):
             return cls()
         return sb
+
+
+def replay_points(changes: Iterable[tuple[datetime, str, Optional[float]]], end: datetime,
+                  step_s: int = HOLD_STEP_S) -> Iterator[tuple[datetime, Optional[float], Optional[float], Optional[float]]]:
+    """Samples (time, battery W, grid W, state of charge %) from recorded state changes.
+
+    ``changes`` are (time, "battery" | "grid" | "soc", value) sorted by time; None = unavailable.
+    Home Assistant records a state only when it changes, so a held value is repeated every
+    ``step_s`` seconds (shorter than MAX_GAP_S) up to the next change or ``end``.
+    """
+    cur: dict[str, Optional[float]] = {"battery": None, "grid": None, "soc": None}
+    t: Optional[datetime] = None
+    step = timedelta(seconds=step_s)
+    for when, key, value in changes:
+        if t is not None:
+            while t + step < when:
+                t += step
+                yield t, cur["battery"], cur["grid"], cur["soc"]
+        cur[key] = value
+        t = when
+        yield t, cur["battery"], cur["grid"], cur["soc"]
+    if t is not None:
+        while t + step < end:
+            t += step
+            yield t, cur["battery"], cur["grid"], cur["soc"]
+        yield end, cur["battery"], cur["grid"], cur["soc"]
+
+
+def rebuild(samples: Iterable[tuple[datetime, Optional[float], Optional[float], Optional[float]]],
+            capacity_kwh: Optional[float]) -> ShadowBalance:
+    """A new shadow balance from replayed samples (see ``replay_points``)."""
+    sb = ShadowBalance()
+    for when, b, g, soc in samples:
+        sb.sample(when, b, g, soc, capacity_kwh)
+    sb.backfilled = True
+    return sb

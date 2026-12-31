@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.9.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.9.1. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -295,7 +295,9 @@ data:
 - Example: battery charged full from the grid at night, PV surplus at noon. The battery neither charges nor discharges meanwhile, so *battery into the grid* stays at 0 – the export is PV only. The grid energy stays in the battery until the house uses it.
 - In addition, this year's feed-in against the flat-rate limit of 500 kWh per kWp.
 
-**Sensors:** *Battery grid share (shadow balance)* in % and five counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *PV fed into the grid*, *Battery fed into the grid*.
+**Sensors:** *Battery grid share (shadow balance)* in % and six counters for the long-term statistics: *Battery charged from the grid*, *Battery charged from PV*, *House supplied with stored grid energy*, *House supplied with stored PV energy*, *PV fed into the grid*, *Battery fed into the grid*.
+
+**Start and updates (since 3.9.1):** on the first start the balance is rebuilt once from the history Home Assistant has recorded for the integration's *Battery* and *Grid* power (default 10 days, at poll resolution). After that card and counters move at every poll; the running quarter hour is counted live. The origin of the battery content at the start of the history is unknown – it counts as PV. Without history (recorder off or entities excluded) the balance counts from the update on.
 
 **Legal frame (as of 31 Dec 2026, not legal advice):** the MiSpeL decision of the German Federal Network Agency (618-25-02 of 1 Oct 2026, in force since 21 Oct 2026) allows mixed-charged batteries with the Abgrenzungsoption or the Pauschaloption. Both apply only in direct marketing, not with a fixed feed-in tariff; billing needs calibrated, legally compliant meters; until 30 Sep 2027 the grid and metering operators must agree; the Pauschaloption starts only after EU state-aid approval. The shadow balance replaces none of these measurements – it makes the quantities visible.
 

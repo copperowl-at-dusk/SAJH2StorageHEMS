@@ -427,6 +427,9 @@
       "shadow_bat_to_house_grid": {
         "name": "Huis gevoed met opgeslagen netstroom (schaduwbalans)"
       },
+      "shadow_bat_to_house_pv": {
+        "name": "Huis gevoed met opgeslagen zonnestroom (schaduwbalans)"
+      },
       "shadow_pv_to_grid": {
         "name": "Zonnestroom teruggeleverd aan het net (schaduwbalans)"
       },

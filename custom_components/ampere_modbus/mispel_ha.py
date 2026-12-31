@@ -4,9 +4,14 @@ Samples battery and grid power at every inverter poll, keeps grid and PV energy 
 the battery apart (see ``mispel.py``) and offers sensors:
 
 * "Battery grid share" (%) with the daily, monthly and yearly figures as attributes;
-* four energy counters for the long-term statistics: charged from the grid,
-  charged from PV, house supplied from grid-charged energy, battery into the grid
-  (expected to stay at 0: the integration never lets the battery feed the grid).
+* energy counters for the long-term statistics: charged from the grid, charged
+  from PV, house supplied from the grid part and from the PV part, PV into the grid,
+  battery into the grid (expected to stay at 0: the integration never lets the
+  battery feed the grid).
+
+Figures move at every poll (the running quarter hour is counted live).  On the first
+start the balance is rebuilt once from the history Home Assistant has recorded for
+the signed battery and grid power (default 10 days), so it does not start at zero.
 """
 
 from __future__ import annotations
@@ -27,7 +32,7 @@ from .const import (
     DOMAIN,
 )
 from .flows import signed_flows
-from .mispel import ShadowBalance
+from .mispel import ShadowBalance, rebuild, replay_points
 
 _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
@@ -47,13 +52,86 @@ class ShadowBalanceModel:
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.shadow.{entry.entry_id}")
         self._listeners: list[Callable[[], None]] = []
         self._unsub: Optional[Callable[[], None]] = None
+        self.view: ShadowBalance = self.balance       # balance with the running quarter counted
+        self._ready = True                            # False while the history is replayed
 
     async def async_setup(self) -> None:
         try:
             self.balance = ShadowBalance.from_store(await self._store.async_load())
         except Exception:  # noqa: BLE001 - a broken store means: start again
             _LOGGER.warning("Shadow balance store unreadable, starting empty", exc_info=True)
+        self.view = self.balance
         self._unsub = self.hub.async_add_listener(self._on_hub)
+        if not self.balance.backfilled:
+            self._ready = False
+            self.entry.async_create_background_task(self.hass, self._async_backfill(), "shadow balance backfill")
+
+    def _entity_ids(self) -> dict[str, str]:
+        """Entity ids of the signed battery and grid power and of the state of charge."""
+        from homeassistant.helpers import entity_registry as er
+
+        reg = er.async_get(self.hass)
+        eid = self.entry.entry_id
+        out: dict[str, str] = {}
+        for key, uids in (("battery", (f"{DOMAIN}_{eid}_flow_battery",)),
+                          ("grid", (f"{DOMAIN}_{eid}_flow_grid",)),
+                          ("soc", (f"{DOMAIN}_{eid}_battery_1_soc", f"{DOMAIN}_{eid}_reg_battery_1_soc",
+                                   f"{DOMAIN}_{eid}_batterylevel", f"{DOMAIN}_{eid}_reg_bms_bat1_soc"))):
+            for uid in uids:
+                entity_id = reg.async_get_entity_id("sensor", DOMAIN, uid)
+                if entity_id:
+                    out[key] = entity_id
+                    break
+        return out
+
+    async def _async_backfill(self) -> None:
+        """Rebuild the balance once from the recorded history (the live minutes are part of it)."""
+        try:
+            from datetime import timedelta
+
+            from homeassistant.components.recorder import get_instance, history
+
+            ids = self._entity_ids()
+            if "battery" not in ids or "grid" not in ids:
+                _LOGGER.info("Shadow balance: no recorded battery/grid power found, counting from now on")
+                self.balance.backfilled = True
+                return
+            rec = get_instance(self.hass)
+            end = dt_util.now()
+            start = end - timedelta(days=max(1, int(getattr(rec, "keep_days", 10) or 10)))
+            states = await rec.async_add_executor_job(
+                history.get_significant_states, self.hass, start, end, list(ids.values()), None, True, False, False, True)
+            key_of = {v: k for k, v in ids.items()}
+            changes = []
+            for entity_id, items in states.items():
+                for st in items:
+                    when = getattr(st, "last_changed", None)
+                    if when is None:
+                        continue
+                    try:
+                        value: Optional[float] = float(st.state)
+                    except (TypeError, ValueError):
+                        value = None
+                    changes.append((max(dt_util.as_local(when), start), key_of[entity_id], value))
+            changes.sort(key=lambda c: c[0])
+            rebuilt = await self.hass.async_add_executor_job(
+                lambda: rebuild(replay_points(changes, end), self.capacity_kwh()))
+            if rebuilt.first is None:
+                _LOGGER.info("Shadow balance: recorded history is empty, counting from now on")
+                self.balance.backfilled = True
+                return
+            self.balance = rebuilt
+            _LOGGER.info("Shadow balance rebuilt from the history since %s (%s state changes)",
+                         rebuilt.first, len(changes))
+        except Exception:  # noqa: BLE001 - without history the balance simply counts from now on
+            _LOGGER.warning("Shadow balance: history could not be read, counting from now on", exc_info=True)
+            self.balance.backfilled = True
+        finally:
+            self._ready = True
+            self.view = self.balance.live()
+            self._store.async_delay_save(self.balance.to_store, 1)
+            for cb in list(self._listeners):
+                cb()
 
     async def async_unload(self) -> None:
         if self._unsub:
@@ -88,17 +166,20 @@ class ShadowBalanceModel:
         return _num(data.get(CONF_PV_NOMINAL_POWER_KW, DEFAULT_PV_NOMINAL_POWER_KW))
 
     def _on_hub(self) -> None:
+        if not self._ready:
+            return
         try:
             f = signed_flows(self.hub.data or {})
             if self.balance.sample(dt_util.now(), f.get("battery"), f.get("grid"), self._soc(), self.capacity_kwh()):
                 self._store.async_delay_save(self.balance.to_store, SAVE_DELAY)
-                for cb in list(self._listeners):
-                    cb()
+            self.view = self.balance.live()
+            for cb in list(self._listeners):
+                cb()
         except Exception:  # noqa: BLE001 - the shadow balance must never break the integration
             _LOGGER.debug("Shadow balance sample failed", exc_info=True)
 
     def summary(self) -> dict[str, Any]:
-        return self.balance.summary(dt_util.now().date(), self.kwp())
+        return self.view.summary(dt_util.now().date(), self.kwp())
 
 
 class _Base(SensorEntity):
@@ -128,7 +209,7 @@ class ShadowShareSensor(_Base):
 
     @property
     def native_value(self) -> Optional[float]:
-        share = self.model.balance.grid_share
+        share = self.model.view.grid_share
         return round(share * 100, 1) if share is not None else None
 
     @property
@@ -145,7 +226,8 @@ class ShadowEnergySensor(_Base):
     _attr_suggested_display_precision = 2
 
     ICONS = {"grid_to_bat": "mdi:transmission-tower-import", "pv_to_bat": "mdi:solar-power",
-             "bat_to_house_grid": "mdi:home-import-outline", "pv_to_grid": "mdi:solar-power-variant",
+             "bat_to_house_grid": "mdi:home-import-outline", "bat_to_house_pv": "mdi:home-lightning-bolt-outline",
+             "pv_to_grid": "mdi:solar-power-variant",
              "bat_to_grid": "mdi:transmission-tower-export"}
 
     def __init__(self, model, entry_id, device_info, field: str) -> None:
@@ -155,7 +237,7 @@ class ShadowEnergySensor(_Base):
 
     @property
     def native_value(self) -> float:
-        return round(self.model.balance.totals.get(self.field, 0.0), 3)
+        return round(self.model.view.totals.get(self.field, 0.0), 3)
 
 
 def entities(model: ShadowBalanceModel, entry_id: str, device_info) -> list[SensorEntity]:

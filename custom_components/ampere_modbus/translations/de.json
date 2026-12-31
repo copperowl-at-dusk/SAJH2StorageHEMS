@@ -32,7 +32,7 @@
       },
       "expert_password": {
         "title": "Passwort für den Expertenmodus",
-        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
+        "description": "Experteneinstellungen betreffen nur das Gerät (PV- und MPPT-Spannungen, Neustart). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
         "data": {
           "expert_password": "Passwort",
           "expert_password_repeat": "Passwort wiederholen"
@@ -92,7 +92,7 @@
       },
       "expert_password": {
         "title": "Passwort für den Expertenmodus",
-        "description": "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
+        "description": "Experteneinstellungen betreffen nur das Gerät (PV- und MPPT-Spannungen, Neustart). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
         "data": {
           "expert_password": "Passwort",
           "expert_password_repeat": "Passwort wiederholen"

@@ -40,10 +40,8 @@ class TableTest(unittest.TestCase):
     def test_complete_control_area(self) -> None:
         documented = {x.address for x in R.CONTROL}
         # Implemented control area (the battery never feeds the grid: registers for that are not part of it).
-        # Not part of it either: lead-acid batteries 0x3652–0x3659, float/equalize charge 0x3664/0x3665.
         expected = (set(range(0x3604, 0x3636)) | {0x3637, 0x3639, 0x363B} | set(range(0x3642, 0x3648))
-                    | set(range(0x364D, 0x3652)) | set(range(0x365A, 0x3660)) | set(range(0x3661, 0x3664))
-                    | set(range(0x3666, 0x367D)))
+                    | set(range(0x364D, 0x3660)) | set(range(0x3661, 0x367D)))
         self.assertEqual(expected - documented, set())
 
     def test_app_mode_3_not_writable(self) -> None:
@@ -156,9 +154,21 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class NoLeadAcid(unittest.TestCase):
-    def test_lead_acid_registers_removed(self) -> None:
-        addrs = {r.address for r in R.CONTROL_BY_KEY.values()}
-        for a in list(range(0x3652, 0x365A)) + [0x3664, 0x3665]:
-            self.assertNotIn(a, addrs, hex(a))
+class BatteryLimitsReadOnly(unittest.TestCase):
+    def test_battery_limits_and_offgrid_are_read_only(self) -> None:
+        # 0x3652–0x3659, 0x3664/0x3665: battery limits (BMS/installer); 0x3668–0x366A: off-grid, meaning unclear.
+        for a in list(range(0x3652, 0x365A)) + [0x3664, 0x3665, 0x3668, 0x3669, 0x366A]:
+            regs = [r for r in R.CONTROL if r.address == a]
+            self.assertTrue(regs, hex(a))
+            for r in regs:
+                self.assertEqual(r.tier, "locked", hex(a))
+                self.assertFalse(r.writable, hex(a))
         self.assertFalse([k for k in R.CONTROL_BY_KEY if k.startswith("leadacid")])
+
+    def test_ranges_fit_high_voltage_battery(self) -> None:
+        # Values of an ASP 10KW-3P-X E2 with four HV packs (from the SAJ app) are inside the ranges.
+        for key, value in (("bat_equalize_voltage", 460.8), ("bat_undervoltage_warning", 180.0),
+                           ("bat_ongrid_cutoff_voltage", 384.0), ("bat_charge_current_limit", 14.2),
+                           ("bat_discharge_current_limit", 29.4), ("bat_capacity_setting", 50)):
+            r = R.CONTROL_BY_KEY[key]
+            self.assertTrue(r.min <= value <= r.max, key)

@@ -103,10 +103,10 @@ SOLCAST_SITE_DESC = ("The key works. Choose the rooftop to use; the forecast inc
                      "密钥有效。请选择要使用的屋顶；从下一次请求起，Solcast 将纳入预测。",
                      "キーは有効です。使用する屋根を選んでください。次回の取得から Solcast が予測に加わります。")
 EXPERT_PW_TITLE = ("Expert mode password", "Passwort für den Expertenmodus", "专家模式密码", "エキスパートモードのパスワード")
-EXPERT_PW_DESC = ("Expert settings concern only the device (voltages, MPPT, off-grid output). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
-                  "Experteneinstellungen betreffen nur das Gerät (Spannungen, MPPT, Inselausgang). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
-                  "专家设置只涉及设备本身（电压、MPPT、离网输出）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。只保存加盐哈希值。关闭专家模式后密码仍会保留；以后只能凭当前密码更改。",
-                  "エキスパート設定は機器だけに関わります（電圧、MPPT、自立出力）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュのみです。エキスパートモードをオフにしてもパスワードは保持され、後から変更するには現在のパスワードが必要です。")
+EXPERT_PW_DESC = ("Expert settings concern only the device (PV and MPPT voltages, restart). They can be changed only in the expert dashboard after entering this password (unlocked for 15 minutes). At least 8 characters. Only a salted hash is stored. The password stays stored when expert mode is switched off; it can be changed later only with the current one.",
+                  "Experteneinstellungen betreffen nur das Gerät (PV- und MPPT-Spannungen, Neustart). Sie lassen sich nur im Experten-Dashboard ändern, nachdem dieses Passwort eingegeben wurde (15 Minuten entsperrt). Mindestens 8 Zeichen. Gespeichert wird nur ein gesalzener Hash. Das Passwort bleibt gespeichert, auch wenn der Expertenmodus ausgeschaltet wird; ändern lässt es sich später nur mit dem bisherigen.",
+                  "专家设置只涉及设备本身（光伏和 MPPT 电压、重启）。只有在专家仪表板中输入此密码后才能更改（解锁 15 分钟）。至少 8 个字符。只保存加盐哈希值。关闭专家模式后密码仍会保留；以后只能凭当前密码更改。",
+                  "エキスパート設定は機器だけに関わります（PV・MPPT 電圧、再起動）。このパスワードをエキスパートダッシュボードで入力した後にのみ変更できます（15 分間ロック解除）。8 文字以上。保存されるのはソルト付きハッシュのみです。エキスパートモードをオフにしてもパスワードは保持され、後から変更するには現在のパスワードが必要です。")
 EXPERT_PW_CHANGE_TITLE = ("Change expert password", "Expertenpasswort ändern", "更改专家密码", "エキスパートパスワードの変更")
 EXPERT_PW_CHANGE_DESC = ("Enter the current password, then the new one twice. Forgotten the password? Remove the integration and set it up again.",
                          "Erst das bisherige Passwort, dann das neue zweimal eingeben. Passwort vergessen? Integration entfernen und neu einrichten.",

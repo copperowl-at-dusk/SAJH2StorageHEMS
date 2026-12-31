@@ -44,7 +44,7 @@ from .const import (
     DOMAIN,
 )
 from .activity import SRC_GRID, activity_for
-from .gridcharge_plan import PlanInput, PlanResult, auto_target, plan, slots_from_entries, write_window
+from .gridcharge_plan import PlanInput, PlanResult, auto_target, auto_target_why, plan, target_why_parts, slots_from_entries, write_window
 from .i18n import language_of, msg, render, render_all, t, tagged
 
 _LOGGER = logging.getLogger(__name__)
@@ -571,11 +571,16 @@ class GridChargeController:
         # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
         if self._auto_on() and kw.get("predictive"):
             prev = self.auto_target
-            self.auto_target = await self.hass.async_add_executor_job(auto_target, kw)
+            self.auto_target, why = await self.hass.async_add_executor_job(auto_target_why, kw)
             kw["target_soc"] = self.auto_target
-            # Log a change of the automatic target (not every planning run).
+            self.auto_target_reason = why
+            # Log a change of the automatic target (not every planning run), with the reason behind it.
             if prev is None or abs(self.auto_target - prev) >= 5.0:
-                self._log("target_auto", frm=prev, to=self.auto_target, max=float(s["target_soc"]))
+                self._log("target_auto", *target_why_parts(why), frm=prev, to=self.auto_target,
+                          max=float(s["target_soc"]), case=why.get("case"), soc=kw.get("soc"),
+                          short_kwh=why.get("short"), short_max_kwh=why.get("short_max"),
+                          below=why.get("below"), short_below_kwh=why.get("short_below"),
+                          pv_forecast_kwh=why.get("pv_kwh"), capacity_kwh=kw.get("capacity_kwh"))
         else:
             self.auto_target = None
         self.result = await self.hass.async_add_executor_job(plan, PlanInput(**kw))

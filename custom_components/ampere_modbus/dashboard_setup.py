@@ -65,6 +65,7 @@ TEXTS = {
     "Wartung": {"en": "Maintenance", "zh": "维护", "ja": "メンテナンス"},
     "Batteriespeicher": {"en": "Battery storage", "zh": "电池储能", "ja": "蓄電池"},
     "Uhrzeit": {"en": "Clock", "zh": "时钟", "ja": "時計"},
+    "Protokoll": {"en": "Activity log", "zh": "日志", "ja": "アクティビティログ"},
 }
 
 

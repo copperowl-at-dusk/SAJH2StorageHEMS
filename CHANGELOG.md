@@ -2,6 +2,12 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.5.0 – activity log with reasons and three levels of detail
+
+- **Own tab "Activity log"** (last tab of the PV dashboard). The overview tab no longer lists the events.
+- **Three levels of detail**, chosen with three buttons and remembered per browser: level 1 results (what happened, with its key figures), level 2 results and the reason, level 3 additionally the state data – every variable and intermediate result of the algorithm that led to the decision, as name = value. Period 12/24/48 h and the date navigation as on the overview.
+- **Reason for the automatic target state of charge:** each change of the automatic target is logged with a short reason in plain language, for example "With this target the forecast shows the battery lasting without expensive grid power until PV refills it (PV forecast 7.6 kWh); higher would only take room the sun can fill. At 65 % another 1.4 kWh would come from the grid at expensive times." Four cases: battery already at the maximum, forecast covered, charging higher would not help, only the maximum covers the forecast. Level 3 shows the numbers behind it (state of charge, maximum, grid energy at expensive times with the target, with the maximum and one step lower, PV forecast, capacity). This makes the rule traceable, in line with the transparency aims of the EU AI Act (the integration itself is rule-based automation, not an AI system).
+
 ## 3.4.0 – readable on every screen
 
 - **One type scale for all cards**, after the text styles of Apple's Human Interface Guidelines: body text 16 px (Callout), secondary text 15 px (Subhead), chart labels, legends and notes 13 px (Footnote, nothing smaller), card titles 20 px (Title 3), key figures 22 px (Title 2), clock 28 px (Title 1). Before, many labels were 10–12 px.

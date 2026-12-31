@@ -8,18 +8,22 @@
  *   title: Overview
  *   hours: 24                            # initial period: 12, 24 or 48
  *   events: 8                            # events shown before "Show all"
+ *   show_events: true                    # false: no event list (it then has its own view)
+ *   view: log                            # the activity log alone, with three levels of detail:
+ *                                        # 1 results, 2 results and reasons, 3 plus the state data
  *
  * Earlier periods: arrows, date field and "Now" below the period buttons. Periods without
  * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.1.0";
+const OV_VERSION = "1.2.0";
 const OV_RANGES = [12, 24, 48];
 
 // UI texts per card language; reasons from the backend arrive in every language.
 const OV_TEXT = {
   de: {
     pick_desc: "Zeigt, wann, wie und warum der Speicher geladen und entladen wurde",
+    log_title: "Protokoll", lvl: "Detailstufe", lvl_n: "Stufe {n}", lvl1: "Ergebnisse", lvl2: "Begründung", lvl3: "Zustandsdaten", data: "Zustandsdaten",
     title: "Übersicht",
     now_grid: "Lädt aus dem Netz", now_pv: "Lädt mit Solarstrom", now_dis: "Entlädt", now_idle: "Ruht", now_unknown: "Keine Daten",
     pv: "PV", house: "Haus", battery: "Batterie", grid: "Netz", soc: "Ladezustand",
@@ -52,6 +56,7 @@ const OV_TEXT = {
   },
   en: {
     pick_desc: "Show when, how and why the battery charged and discharged",
+    log_title: "Activity log", lvl: "Level of detail", lvl_n: "Level {n}", lvl1: "Results", lvl2: "Reasons", lvl3: "State data", data: "State data",
     title: "Overview",
     now_grid: "Charging from the grid", now_pv: "Charging from solar", now_dis: "Discharging", now_idle: "Idle", now_unknown: "No data",
     pv: "PV", house: "House", battery: "Battery", grid: "Grid", soc: "State of charge",
@@ -115,7 +120,9 @@ const OV_TEXT = {
     how_manual: "手动", how_auto: "自动",
   },
   ja: {
+    log_title: "アクティビティログ", lvl: "詳細レベル", lvl_n: "レベル {n}", lvl1: "結果", lvl2: "理由", lvl3: "状態データ", data: "状態データ",
     pick_desc: "蓄電池がいつ、どのように、なぜ充放電したかを表示",
+    log_title: "日志", lvl: "详细程度", lvl_n: "第 {n} 级", lvl1: "结果", lvl2: "原因", lvl3: "状态数据", data: "状态数据",
     title: "概要",
     now_grid: "系統から充電中", now_pv: "太陽光で充電中", now_dis: "放電中", now_idle: "待機中", now_unknown: "データなし",
     pv: "太陽光", house: "家庭", battery: "蓄電池", grid: "系統", soc: "充電率",
@@ -250,7 +257,11 @@ class AmpereOverviewCard extends HTMLElement {
 
   /** Store the YAML configuration of the card. */
   setConfig(config) {
-    this._config = { hours: 24, events: 8, ...(config || {}) };
+    this._config = { hours: 24, events: 8, show_events: true, ...(config || {}) };
+    this._isLog = this._config.view === "log";
+    let lvl = 2;
+    try { lvl = Number(window.localStorage.getItem("ampere-log-level")) || 2; } catch (e) { /* storage blocked */ }
+    this._level = [1, 2, 3].includes(lvl) ? lvl : 2;
     this._hours = OV_RANGES.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
     this._hist = null;
     this._histAt = 0;
@@ -628,6 +639,7 @@ class AmpereOverviewCard extends HTMLElement {
       return;
     }
     const a = st.attributes || {}, ids = a.entities || {};
+    if (this._isLog) { this._renderLog(a); return; }
     this._maybeFetch(ids);
     const now = Date.now();
     const events = this._events(a);
@@ -683,10 +695,53 @@ class AmpereOverviewCard extends HTMLElement {
           ${sum("sum_charged", tot.charged, `<em>${ovEsc(this._t("sum_from_grid"))} ${ovEsc(this._num(tot.fromGrid, 1))}</em>`)}
           ${sum("sum_discharged", tot.discharged)}${sum("sum_import", tot.import)}${sum("sum_export", tot.export)}${sum("sum_pv", tot.pv)}
         </div>`}
-        <div class="evsec">
+        ${this._config.show_events === false ? "" : `<div class="evsec">
           <div class="rtitle">${ovEsc(this._t("events"))}</div>
           ${items ? `<ul>${items}</ul>${more}` : `<div class="nodata">${ovEsc(this._t("none"))}</div>`}
-        </div>
+        </div>`}
+      </ha-card>${this._style()}`;
+    this._rendered = true;
+    this._bind();
+  }
+
+  /** State data of an event for level 3: every number and flag the decision used, as name = value. */
+  _evData(e) {
+    const d = e.data || {};
+    const fmt = (v) => typeof v === "number" ? this._num(v, Number.isInteger(v) ? 0 : 2)
+      : Array.isArray(v) ? v.join(" – ") : typeof v === "object" && v ? JSON.stringify(v) : String(v);
+    return Object.keys(d).sort().map((k) => `<span><code>${ovEsc(k)}</code> = ${ovEsc(fmt(d[k]))}</span>`).join("");
+  }
+
+  /** The activity log alone: period, level of detail (1 results, 2 + reasons, 3 + state data) and the events. */
+  _renderLog(a) {
+    const t1 = this._t1(), t0 = t1 - this._hours * 3600e3;
+    const s = { t0, t1, empty: true };
+    const events = this._events(a).filter((e) => e.ts >= t0 && e.ts <= t1).reverse();
+    const limit = this._showAll ? events.length : Math.max(30, Number(this._config.events) || 0);
+    let lastDay = "";
+    const items = events.slice(0, limit).map((e) => {
+      const day = this._day(e.ts);
+      const head = day !== lastDay ? `<li class="day">${ovEsc(day)}</li>` : "";
+      lastDay = day;
+      const det = this._evDetail(e);
+      const data = this._level >= 3 ? this._evData(e) : "";
+      return `${head}<li class="ev ${ovEsc(e.src)}${e.kind === "problem" || e.kind === "override" ? " warn" : ""}">
+        <time>${ovEsc(this._time(e.ts))}</time><i class="dot"></i>
+        <div><b>${ovEsc(this._evTitle(e))}</b>${det.nums ? `<small>${ovEsc(det.nums)}</small>` : ""}
+          ${this._level >= 2 && det.why ? `<p>${ovEsc(det.why)}</p>` : ""}
+          ${data ? `<div class="evdata" aria-label="${ovEsc(this._t("data"))}">${data}</div>` : ""}</div></li>`;
+    }).join("");
+    const more = events.length > limit || this._showAll
+      ? `<button class="b more" type="button">${ovEsc(this._showAll ? this._t("show_less") : this._t("show_all", { n: events.length }))}</button>` : "";
+    const ranges = OV_RANGES.map((h) => `<button class="seg${h === this._hours ? " on" : ""}" type="button" data-h="${h}" aria-pressed="${h === this._hours}">${ovEsc(this._t("h", { n: h }))}</button>`).join("");
+    const levels = [1, 2, 3].map((n) => `<button class="seg lvl${n === this._level ? " on" : ""}" type="button" data-l="${n}" aria-pressed="${n === this._level}"><b>${ovEsc(this._t("lvl_n", { n }))}</b><small>${ovEsc(this._t("lvl" + n))}</small></button>`).join("");
+    this.shadowRoot.innerHTML = `
+      <ha-card>
+        <div class="head"><div class="htop"><span class="tgrp"><span class="htitle">${ovEsc(this._config.title || this._t("log_title"))}</span>${ovHelp(this._lang(), "s4-6")}</span></div></div>
+        <div class="segs" role="group" aria-label="${ovEsc(this._t("lvl"))}">${levels}</div>
+        <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges.replace(/class="seg/g, 'class="seg rng')}</div>
+        ${this._nav(s)}
+        <div class="evsec">${items ? `<ul>${items}</ul>${more}` : `<div class="nodata">${ovEsc(this._t("none"))}</div>`}</div>
       </ha-card>${this._style()}`;
     this._rendered = true;
     this._bind();
@@ -695,8 +750,13 @@ class AmpereOverviewCard extends HTMLElement {
   /** Attach event handlers after rendering. */
   _bind() {
     const root = this.shadowRoot;
-    root.querySelectorAll(".seg").forEach((b) => b.addEventListener("click", () => {
+    root.querySelectorAll(".seg[data-h]").forEach((b) => b.addEventListener("click", () => {
       this._hours = Number(b.dataset.h);
+      this._render();
+    }));
+    root.querySelectorAll(".seg[data-l]").forEach((b) => b.addEventListener("click", () => {
+      this._level = Number(b.dataset.l);
+      try { window.localStorage.setItem("ampere-log-level", String(this._level)); } catch (e) { /* storage blocked */ }
       this._render();
     }));
     root.querySelector(".nav-back")?.addEventListener("click", () => this._goto(this._t1() - this._hours * 3600e3));
@@ -736,6 +796,10 @@ class AmpereOverviewCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      .seg.lvl { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
+      .seg.lvl small { font-size: 13px; }
+      .evdata { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; color: var(--secondary-text-color); }
+      .evdata code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; color: var(--primary-text-color); }
       ha-card { font-size: 16px; line-height: 1.4; }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));

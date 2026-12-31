@@ -532,30 +532,47 @@ def write_window(block: tuple[datetime, datetime], now: datetime) -> tuple[str, 
 
 
 def auto_target(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) -> float:
-    """Lowest target state of charge (in ``step`` %) that covers the forecast as well as the maximum.
+    """Lowest target state of charge (in ``step`` %) that covers the forecast as well as the maximum."""
+    return auto_target_why(kw, step, tol_kwh)[0]
 
-    The set target is the maximum. Charging above the lowest such target only adds grid energy that the
-    forecast does not need (PV refills the battery, or no cheaper window follows). The search starts at the
-    discharge floor + one step and never below the current state of charge (a target below it plans no
-    charging and says nothing about coverage). Binary search, a few plan runs.
+
+def auto_target_why(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) -> tuple[float, dict[str, Any]]:
+    """Automatic target plus the numbers that explain it (for the activity log).
+
+    The set target is the maximum. Charging above the lowest target that covers the forecast as well as
+    the maximum only adds grid energy that the forecast does not need (PV refills the battery, or no
+    cheaper window follows). The search starts at the discharge floor + one step and never below the
+    current state of charge (a target below it plans no charging and says nothing about coverage).
+    Binary search, a few plan runs.
+
+    Returns:
+        (target, why). ``why["case"]``: "soc" (the state of charge is already at the maximum),
+        "covered" (no grid energy at expensive times is left), "partial" (charging more would not lower
+        what is left) or "max" (only the maximum covers the forecast). Further keys: max, short (kWh from
+        the grid at expensive times with the target), short_max, below (next lower step), short_below, pv_kwh.
     """
     hi = float(kw["target_soc"])
     floor = float(kw.get("discharge_floor", 10.0))
     soc = kw.get("soc")
+    pv = kw.get("pv_forecast_kwh")
     # Strictly above the current state of charge: at or below it the plan charges nothing.
     lo = max(10.0, math.ceil((floor + step) / step) * step,
              (math.floor(float(soc) / step) + 1) * step if soc is not None else 0.0)
     if lo >= hi:
-        return hi
+        return hi, {"case": "soc", "max": hi}
     steps = [lo + i * step for i in range(int((hi - lo) // step) + 1)]
     if steps[-1] < hi:
         steps.append(hi)
+    cache: dict[float, float] = {}
 
     def short(t: float) -> float:
-        r = plan(PlanInput(**{**kw, "target_soc": t}))
-        return r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
+        if t not in cache:
+            r = plan(PlanInput(**{**kw, "target_soc": t}))
+            cache[t] = r.shortfall_after_kwh if r.shortfall_after_kwh is not None else r.shortfall_kwh
+        return cache[t]
 
-    best = short(hi) + tol_kwh          # coverage of the maximum
+    s_max = short(hi)
+    best = s_max + tol_kwh              # coverage of the maximum
     a, b = 0, len(steps) - 1            # steps[b] is known to reach it
     while a < b:
         m = (a + b) // 2
@@ -563,4 +580,39 @@ def auto_target(kw: dict[str, Any], step: float = 5.0, tol_kwh: float = 0.05) ->
             b = m
         else:
             a = m + 1
-    return steps[b]
+    target = steps[b]
+    why: dict[str, Any] = {"max": hi, "short": round(short(target), 2), "short_max": round(s_max, 2),
+                           "pv_kwh": round(float(pv), 1) if isinstance(pv, (int, float)) else None}
+    if b > 0:
+        why["below"] = steps[b - 1]
+        why["short_below"] = round(short(steps[b - 1]), 2)
+    if target >= hi:
+        why["case"] = "max"
+    elif short(target) <= tol_kwh:
+        why["case"] = "covered"
+    else:
+        why["case"] = "partial"
+    return target, why
+
+
+def target_why_parts(why: dict[str, Any]) -> list:
+    """Language-neutral reason of the automatic target for the activity log (i18n parts)."""
+    try:
+        from .i18n import fnum, msg
+    except ImportError:          # loaded outside the package (tests)
+        from i18n import fnum, msg
+
+    case = why.get("case")
+    if case == "soc":
+        return [msg("at_why_soc", max=fnum(why.get("max"), 0))]
+    if case == "covered":
+        parts = [msg("at_why_covered_pv", pv=fnum(why["pv_kwh"], 1)) if why.get("pv_kwh") else msg("at_why_covered")]
+    elif case == "partial":
+        parts = [msg("at_why_partial", max=fnum(why.get("max"), 0), s=fnum(why.get("short_max"), 1))]
+    else:
+        parts = [msg("at_why_max")]
+    if why.get("below") is not None and why.get("short_below") is not None:
+        extra = why["short_below"] - (why.get("short") or 0.0)
+        if extra > 0.05:
+            parts.append(msg("at_why_lower", b=fnum(why["below"], 0), e=fnum(extra, 1)))
+    return parts

@@ -17,6 +17,7 @@ views:
             grid_options:
               columns: full
           - type: custom:ampere-overview-card
+            show_events: false
             grid_options:
               columns: full
   - title: Parametrierung
@@ -95,5 +96,18 @@ views:
             heading: Uhrzeit
             icon: mdi:clock-outline
           - type: custom:ampere-clock-card
+            grid_options:
+              columns: full
+  - title: Protokoll
+    path: protokoll
+    icon: mdi:format-list-text
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:ampere-overview-card
+            view: log
             grid_options:
               columns: full

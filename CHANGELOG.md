@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.10.1 – price forecast switches in the grid charging card
+
+- **Grid charging card 1.6.1:** the switches *Price forecast from the internet* and *Use price forecast in the plan* are now in the card below *Predictive charging* (while predictive charging is on), each with its state in words; until the quality is proven the plan switch says so and shows the learning progress.
+- The card also refreshes when the price forecast or one of its switches changes.
+
 ## 3.10.0 – own price forecast beyond the known prices
 
 - **New sensor *Price forecast*:** estimates the prices for up to 48 h after the last known price, per hour with a cautious (10 %), middle and high (90 %) value.

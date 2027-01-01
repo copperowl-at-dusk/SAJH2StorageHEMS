@@ -146,7 +146,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - **Without internet** (or with the switch off) it carries on with level 2 or 3. After an error it tries again after 1 h.
 - **In the plan** the estimate counts only if *Use price forecast in the plan* is on (default: off) and the quality is proven: checked on at least 14 days and on average closer than "tomorrow like today". The forecast then values the hours after the known prices at the cautious value. Charging still happens only in intervals with a known price.
 - The card shows the estimate dashed with the 10–90 % band, below it the source, the quality and whether it counts in the plan.
-- Data sources (internet only): spot prices from Energy-Charts.info (Fraunhofer ISE; Bundesnetzagentur | SMARD.de, CC BY 4.0), weather from Open-Meteo.com. 10 fixed places in Germany are queried; no data of your home is sent.
+- Data sources (internet only): spot prices from Energy-Charts.info (Fraunhofer ISE), weather from Open-Meteo.com (CC BY 4.0). Energy-Charts sends the licence of the prices per bidding zone; the card shows exactly that text. Depending on the zone the prices are free to use (e.g. CC BY 4.0, Bundesnetzagentur | SMARD.de) or for private and internal use only – enough for running your own home. 10 fixed places in Germany are queried; no data of your home is sent.
 
 **Automatic target state of charge** (switch *Grid charging target automatic*, predictive only):
 - The *target state of charge* slider becomes the **maximum**. The plan searches, in 5 % steps, the lowest target that avoids as much expensive grid power as the maximum. Charging more would only buy grid power that the sun delivers the next day anyway.

@@ -672,7 +672,8 @@ class SajGridChargeCard extends HTMLElement {
     const q = pf.quality_ok ? this._t("q_ok", { d: pf.quality_days, m: this._num(pf.mae_ct, 1) })
       : Number(pf.quality_days) < 14 ? this._t("q_learn", { d: pf.quality_days ?? 0 }) : this._t("q_bad");
     const use = this._t(pf.use_in_plan && pf.quality_ok ? "est_in_plan" : "est_not_plan");
-    const data = pf.use_internet && pf.trained_days > 0 && pf.attribution ? `<div class="credit">${gcEsc(this._t("est_data", { a: pf.attribution }))}</div>` : "";
+    const link = pf.weather_link === "https://open-meteo.com/" ? ` <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">open-meteo.com</a>` : "";
+    const data = pf.use_internet && pf.trained_days > 0 && pf.attribution ? `<div class="credit">${gcEsc(this._t("est_data", { a: pf.attribution }))}${link}</div>` : "";
     return `<div class="hint estline">${gcEsc(this._t("est_line", { s: src, q, p: use }))}</div>${data}`;
   }
 
@@ -1200,6 +1201,7 @@ class SajGridChargeCard extends HTMLElement {
       .estmid { fill: none; stroke: ${GC_ACCENT}; stroke-width: 1.6; stroke-dasharray: 4 3; }
       .sw.est { background: ${GC_ACCENT}; opacity: .3; border: 1px dashed ${GC_ACCENT}; box-sizing: border-box; }
       .estline { margin: 6px 0 0; font-size: 13px; }
+      .credit a { color: var(--primary-color, #03a9f4); }
       .credit { color: var(--secondary-text-color); font-size: 12px; line-height: 1.3; }
       .hint { color: var(--secondary-text-color); font-size: 15px; line-height: 1.35; margin-bottom: 6px; }
       .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; grid-column: 1 / -1; }

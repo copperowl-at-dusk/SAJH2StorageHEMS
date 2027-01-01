@@ -59,6 +59,9 @@ def test_parse_weather_and_spot():
     assert spot["2026-12-30T10:00:00+00:00"] == pytest.approx(11.0)
     assert spot["2026-12-30T11:00:00+00:00"] == pytest.approx(5.0)
     assert ph.parse_weather({"error": True}) == {} and ph.parse_spot(None) == {}
+    assert ph.parse_spot({"unix_seconds": [t0], "price": [100.0], "unit": "EUR / kWh"}) == {}
+    assert ph.spot_license({"license_info": "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de"}).startswith("CC BY")
+    assert ph.spot_license({}) is None
 
 
 def test_no_internet_falls_back_to_own_prices_and_retries_later():
@@ -81,6 +84,7 @@ def test_no_internet_falls_back_to_own_prices_and_retries_later():
     # Quality not yet proven: nothing reaches the plan, even with the switch on.
     m.use_in_plan = True
     assert m.plan_est_slots(now + timedelta(hours=6)) == []
+    assert "Open-Meteo" in m.attribution() and m.attributes()["weather_link"] == "https://open-meteo.com/"
 
 
 def test_internet_switch_off_makes_no_request():

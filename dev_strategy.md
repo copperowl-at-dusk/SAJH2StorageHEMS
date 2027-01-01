@@ -134,7 +134,7 @@ The day-ahead auction closes at 12:00 CET and publishes around 13:00. So prices 
 - Built as pure logic (`price_model.py`) with a thin Home Assistant layer (`price_ha.py`). Instead of a neural network a nearest-neighbour model (K = 25) on hour, day type, wind, sun and temperature; spot → tariff as a learned line a + b·spot (default 18 ct + 1.19 × spot).
 - Three levels, best available first: weather model (internet, ≥ 14 training days) → own tariff prices of the last 28 days, same hour and day type (half-life 10 days) → "tomorrow like today". The two fallbacks need no internet; after a fetch error the next try is 1 h later.
 - Output P10 / P50 / P90 per hour up to +48 h. The plan uses P10 after the known prices only with the switch on and when the prequential check shows ≥ 14 days and an MAE below "tomorrow like today". Grid charging stays limited to intervals with a known price; estimated hours only raise the value of stored energy.
-- Data: Energy-Charts (Fraunhofer ISE; Bundesnetzagentur | SMARD.de, CC BY 4.0) and Open-Meteo, 10 fixed places in Germany, no data of the home sent.
+- Data: Energy-Charts (Fraunhofer ISE; licence per bidding zone, taken from `license_info` of the answer and shown in the card; the Bundesnetzagentur is reviewing the licensing of wholesale prices) and Open-Meteo (CC BY 4.0, credit with link), 10 fixed places in Germany, no data of the home sent. The archive of the historical forecast API starts around 2022; 90 training days are well inside.
 - Open: field check of the error after 30 days, backtest of the savings, quarter-hour output.
 
 ### 3.5 §14a EnWG – controllable consumption device

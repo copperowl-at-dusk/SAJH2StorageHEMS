@@ -41,7 +41,11 @@ TRAIN_DAYS_FIRST = 90
 HISTORY_DAYS = 60
 HORIZON_H = 48
 TIMEOUT_S = 25
-ATTRIBUTION = "Energy-Charts.info (Fraunhofer ISE; Bundesnetzagentur | SMARD.de, CC BY 4.0), Open-Meteo.com"
+# Energy-Charts licenses day-ahead prices per bidding zone and names the licence in the answer
+# (``license_info``); the credit shows that text. Open-Meteo: CC BY 4.0, credit with a link.
+SPOT_CREDIT = "Energy-Charts.info (Fraunhofer ISE)"
+WEATHER_CREDIT = "Weather data by Open-Meteo.com (CC BY 4.0)"
+WEATHER_LINK = "https://open-meteo.com/"
 
 # Wind: North and Baltic Sea coast and the windy middle; solar and temperature: all points.
 WIND_POINTS = ((54.5, 8.9), (53.4, 7.2), (54.1, 12.1), (52.1, 11.6), (53.6, 10.0))
@@ -83,8 +87,17 @@ def parse_weather(payload: Any) -> dict[str, Weather]:
     return {k: Weather(mean(v[0]), mean(v[1]), mean(v[2])) for k, v in acc.items()}
 
 
+def spot_license(payload: Any) -> Optional[str]:
+    """Licence text of an Energy-Charts answer (``license_info``), shortened; None if missing."""
+    txt = (payload or {}).get("license_info") if isinstance(payload, dict) else None
+    return str(txt).strip()[:200] if txt else None
+
+
 def parse_spot(payload: Any) -> dict[str, float]:
     """Energy-Charts /price (EUR/MWh, unix seconds; hourly or 15 min) → UTC ISO hour → ct/kWh (hourly mean)."""
+    unit = str((payload or {}).get("unit") or "EUR / MWh").replace(" ", "").upper() if isinstance(payload, dict) else ""
+    if unit and unit != "EUR/MWH":
+        return {}                                            # unknown unit: better no data than wrong data
     secs = (payload or {}).get("unix_seconds") or []
     prices = (payload or {}).get("price") or []
     acc: dict[str, list[float]] = {}
@@ -111,6 +124,7 @@ class PriceForecastModel:
         self.use_internet = True
         self.use_in_plan = False
         self.trained_until: Optional[str] = None     # last day (UTC date) in the KNN
+        self.spot_license: Optional[str] = None      # licence text Energy-Charts sent with the prices
         self.points: list[tuple[datetime, float, float, float, str]] = []
         self.internet_ok: Optional[bool] = None
         self.last_error: Optional[str] = None
@@ -132,6 +146,7 @@ class PriceForecastModel:
             self.use_internet = bool(d.get("use_internet", True))
             self.use_in_plan = bool(d.get("use_in_plan", False))
             self.trained_until = d.get("trained_until")
+            self.spot_license = d.get("spot_license")
         except Exception:  # noqa: BLE001 - a broken store starts empty
             _LOGGER.warning("Price forecast store unreadable, starting empty", exc_info=True)
         self._unsub = async_track_time_interval(self.hass, self._async_tick, TICK)
@@ -147,7 +162,8 @@ class PriceForecastModel:
         return {"history": self.history, "knn": [[s[0], list(s[1]), s[2]] for s in self.knn.samples],
                 "tmap": [list(p) for p in self.tmap.pairs], "made": {k: list(v) for k, v in self.quality.made.items()},
                 "errors": [list(e) for e in self.quality.errors], "use_internet": self.use_internet,
-                "use_in_plan": self.use_in_plan, "trained_until": self.trained_until}
+                "use_in_plan": self.use_in_plan, "trained_until": self.trained_until,
+                "spot_license": self.spot_license}
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
@@ -236,7 +252,9 @@ class PriceForecastModel:
         """Spot prices and the weather forecasts of those days → KNN samples."""
         s_unix = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
         e_unix = int(datetime(end.year, end.month, end.day, 23, 59, tzinfo=timezone.utc).timestamp())
-        spot = parse_spot(await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix}))
+        answer = await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix})
+        spot = parse_spot(answer)
+        self.spot_license = spot_license(answer) or self.spot_license
         wx = parse_weather(await self._get_json(URL_HISTORY, {**self._loc_params(), "start_date": start.isoformat(),
                                                              "end_date": end.isoformat()}))
         added = 0
@@ -323,6 +341,11 @@ class PriceForecastModel:
         """Cautious mean value of the first 12 h after the known prices (shown in the card)."""
         return end_value(self.points, known_end) if known_end is not None else None
 
+    def attribution(self) -> str:
+        """Data credit: Energy-Charts with the licence it sent, and Open-Meteo."""
+        spot = f"{SPOT_CREDIT}: {self.spot_license}" if self.spot_license else SPOT_CREDIT
+        return f"{spot} · {WEATHER_CREDIT}"
+
     def attributes(self) -> dict[str, Any]:
         q = self.quality.summary()
         return {
@@ -333,7 +356,8 @@ class PriceForecastModel:
             "quality_days": q["days"], "mae_ct": q["mae"], "mae_base_ct": q["mae_base"], "quality_ok": q["ok"],
             "trained_days": self.knn.days, "tariff_relation": [round(x, 3) for x in self.tmap.coef()],
             "tariff_pairs": len(self.tmap.pairs), "own_price_days": len({k[:10] for k in self.history}),
-            "attribution": ATTRIBUTION,
+            "attribution": self.attribution(),
+            "spot_license": self.spot_license, "weather_link": WEATHER_LINK,
         }
 
 

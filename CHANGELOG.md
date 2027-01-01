@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.11.2 – activity log for price forecast and power shaping, SMARD as fallback
+
+- **Activity log (three levels)** now records the price forecast: internet data missing (with step, error type and next try) and available again, every trained portion, a change of the estimate level (weather model / own prices / like today), proven or lost quality, switch changes, and the switch to SMARD. Entries are written only on a change, not on every retry.
+- **Grid charging log:** start and change of a window carry the power shaping (`kw`, `kw_max`, `kw_min`, `shaped`, `next_kw`) and, when the power was lowered, the reason at level 2; switching *Adapt power* on or off is logged.
+- **Spot prices:** Energy-Charts gets 60 s; if it still fails, the prices come from **SMARD** of the Bundesnetzagentur (CC BY 4.0, “Bundesnetzagentur | SMARD.de”), shown in the credit line.
+- Level-3 variables added to the inventory in all guides (Appendix B): `error`, `retry_at`, `trained_days`, `tariff_pairs`, `hours`, `source`, `spot_source`, `ok`, `mae_ct`, `mae_base_ct`, `use_in_plan`, `kw_max`, `kw_min`, `shaped`, `next_kw`, `key`.
+- Overview card 1.5.0: titles and short numbers for the new entries.
+
 ## 3.11.1 – price forecast: robust internet fetch and a readable reason
 
 - **Training data in portions of 15 days** instead of 90 days in one request; every finished portion is kept, so a failed request no longer throws away the whole first training. The archive request of Open-Meteo gets 60 s instead of 25 s.

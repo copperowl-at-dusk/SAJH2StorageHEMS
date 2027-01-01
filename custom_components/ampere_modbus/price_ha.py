@@ -57,21 +57,32 @@ HOURLY = "wind_speed_80m,shortwave_radiation,temperature_2m"
 URL_FORECAST = "https://api.open-meteo.com/v1/forecast"
 URL_HISTORY = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 URL_SPOT = "https://api.energy-charts.info/price"
+# Fallback for spot prices: SMARD of the Bundesnetzagentur (filter 4169 = day-ahead price DE-LU, weekly files).
+URL_SMARD = "https://www.smard.de/app/chart_data/4169/DE-LU/"
+SMARD_LICENSE = "CC BY 4.0, Bundesnetzagentur | SMARD.de"
+TIMEOUT_SPOT_S = 60
 
 
 def _hour(t: datetime) -> datetime:
     return t.replace(minute=0, second=0, microsecond=0)
 
 
-STEP_NAMES = {"weather_forecast": "Open-Meteo forecast", "spot_prices": "Energy-Charts prices",
+def _short(err: Optional[BaseException]) -> str:
+    """Error type and text in one short line (a timeout has no text of its own)."""
+    if err is None:
+        return "–"
+    return (f"{type(err).__name__}: {err}" if str(err) else type(err).__name__)[:120]
+
+
+STEP_NAMES = {"weather_forecast": "Open-Meteo forecast", "spot_prices": "Spot prices",
               "weather_history": "Open-Meteo history", "training": "training"}
 
 
 class _Step(Exception):
     """An error of one fetch step; its text names the step."""
 
-    def __init__(self, step: str, err: BaseException) -> None:
-        msg = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+    def __init__(self, step: str, err: Optional[BaseException], text: Optional[str] = None) -> None:
+        msg = text if text is not None else _short(err)
         super().__init__(f"{STEP_NAMES.get(step, step)}: {msg}")
         self.step = step
 
@@ -124,6 +135,18 @@ def parse_spot(payload: Any) -> dict[str, float]:
     return {k: sum(v) / len(v) for k, v in acc.items()}
 
 
+def parse_smard(payload: Any) -> dict[str, float]:
+    """SMARD time series ({"series": [[ms, EUR/MWh or null], …]}) → UTC ISO hour → ct/kWh (hourly mean)."""
+    rows = (payload or {}).get("series") if isinstance(payload, dict) else None
+    acc: dict[str, list[float]] = {}
+    for row in rows or []:
+        if not isinstance(row, (list, tuple)) or len(row) < 2 or not isinstance(row[1], (int, float)):
+            continue
+        key = _hour(datetime.fromtimestamp(int(row[0]) / 1000.0, tz=timezone.utc)).isoformat()
+        acc.setdefault(key, []).append(float(row[1]) / 10.0)
+    return {k: sum(v) / len(v) for k, v in acc.items()}
+
+
 class PriceForecastModel:
     """Keeps the data, refreshes it and computes the estimate beyond the known prices."""
 
@@ -138,8 +161,14 @@ class PriceForecastModel:
         self.spot: dict[str, float] = {}             # UTC ISO hour → spot (recent, for the tariff relation)
         self.use_internet = True
         self.use_in_plan = False
+        # Last logged states (activity log only on a change, not on every tick or retry).
+        self._logged_error: Optional[str] = None
+        self._logged_ok: Optional[bool] = None
+        self._logged_source: Optional[str] = None
+        self._logged_quality: Optional[bool] = None
         self.trained_until: Optional[str] = None     # last day (UTC date) in the KNN
         self.spot_license: Optional[str] = None      # licence text Energy-Charts sent with the prices
+        self.spot_source: Optional[str] = None       # "energy-charts" or "smard" (last successful source)
         self.points: list[tuple[datetime, float, float, float, str]] = []
         self.internet_ok: Optional[bool] = None
         self.last_error: Optional[str] = None
@@ -162,6 +191,7 @@ class PriceForecastModel:
             self.use_in_plan = bool(d.get("use_in_plan", False))
             self.trained_until = d.get("trained_until")
             self.spot_license = d.get("spot_license")
+            self.spot_source = d.get("spot_source")
         except Exception:  # noqa: BLE001 - a broken store starts empty
             _LOGGER.warning("Price forecast store unreadable, starting empty", exc_info=True)
         self._unsub = async_track_time_interval(self.hass, self._async_tick, TICK)
@@ -178,11 +208,52 @@ class PriceForecastModel:
                 "tmap": [list(p) for p in self.tmap.pairs], "made": {k: list(v) for k, v in self.quality.made.items()},
                 "errors": [list(e) for e in self.quality.errors], "use_internet": self.use_internet,
                 "use_in_plan": self.use_in_plan, "trained_until": self.trained_until,
-                "spot_license": self.spot_license}
+                "spot_license": self.spot_license, "spot_source": self.spot_source}
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
         return lambda: self._listeners.remove(cb) if cb in self._listeners else None
+
+    def _log(self, kind: str, *parts: Any, **data: Any) -> None:
+        """Record an event of the price forecast in the activity log (never raises)."""
+        try:
+            from .activity import SRC_SYSTEM, activity_for
+
+            log = activity_for(self.hass, self.entry.entry_id)
+            if log is not None:
+                log.add(SRC_SYSTEM, kind, *parts, **data)
+        except Exception:  # noqa: BLE001 - the log must never break the forecast
+            _LOGGER.debug("Activity event could not be recorded", exc_info=True)
+
+    def _log_changes(self) -> None:
+        """Log what changed since the last tick: internet state, source level, proven quality."""
+        from .i18n import msg
+
+        if self.internet_ok is False and self.last_error != self._logged_error:
+            retry = dt_util.as_local(self._retry_at).strftime("%H:%M") if self._retry_at else "–"
+            self._log("price_fetch_error", msg("pf_fetch_error", error=self.last_error or "–", at=retry),
+                      error=self.last_error, retry_at=retry, trained_days=self.knn.days, source=self.source())
+            self._logged_error, self._logged_ok = self.last_error, False
+        elif self.internet_ok is True and self._logged_ok is not True:
+            self._log("price_fetch_ok", msg("pf_fetch_ok", d=self.knn.days),
+                      trained_days=self.knn.days, tariff_pairs=len(self.tmap.pairs))
+            self._logged_error, self._logged_ok = None, True
+        src = self.source()
+        if src != self._logged_source:
+            if self._logged_source is not None:
+                self._log("price_source", msg("pf_source", frm=msg("pf_src_" + self._logged_source),
+                                              to=msg("pf_src_" + src)),
+                          frm=self._logged_source, to=src, trained_days=self.knn.days)
+            self._logged_source = src
+        q = self.quality.summary()
+        if q["ok"] != self._logged_quality:
+            if self._logged_quality is not None or q["ok"]:
+                self._log("price_quality", msg("pf_quality_ok" if q["ok"] else "pf_quality_lost",
+                                               d=q["days"], m=q["mae"] if q["mae"] is not None else "–",
+                                               b=q["mae_base"] if q["mae_base"] is not None else "–"),
+                          ok=q["ok"], days=q["days"], mae_ct=q["mae"], mae_base_ct=q["mae_base"],
+                          use_in_plan=self.use_in_plan)
+            self._logged_quality = q["ok"]
 
     def _notify(self) -> None:
         for cb in list(self._listeners):
@@ -190,6 +261,11 @@ class PriceForecastModel:
 
     # ---------------------------------------------------------------- switches
     async def async_set_internet(self, on: bool) -> None:
+        from .i18n import msg
+
+        if bool(on) != self.use_internet:
+            self._log("price_setting", msg("pf_set_internet_on" if on else "pf_set_internet_off"),
+                      key="price_forecast_internet", value=bool(on))
         self.use_internet = bool(on)
         self._retry_at = None
         await self._store.async_save(self._data())
@@ -197,6 +273,12 @@ class PriceForecastModel:
         self._notify()
 
     async def async_set_plan(self, on: bool) -> None:
+        from .i18n import msg
+
+        if bool(on) != self.use_in_plan:
+            q = self.quality.summary()
+            self._log("price_setting", msg("pf_set_plan_on" if on else "pf_set_plan_off"),
+                      key="price_forecast_plan", value=bool(on), ok=q["ok"], days=q["days"])
         self.use_in_plan = bool(on)
         await self._store.async_save(self._data())
         self._notify()
@@ -278,14 +360,30 @@ class PriceForecastModel:
         """Spot prices and the weather forecasts of those days → KNN samples (raises with the step name set)."""
         s_unix = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
         e_unix = int(datetime(end.year, end.month, end.day, 23, 59, tzinfo=timezone.utc).timestamp())
+        spot, first_err = {}, None
         try:
-            answer = await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix})
-        except Exception as err:  # noqa: BLE001
-            raise _Step("spot_prices", err) from err
-        spot = parse_spot(answer)
+            answer = await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix},
+                                          timeout=TIMEOUT_SPOT_S)
+            spot = parse_spot(answer)
+            if not spot:
+                raise RuntimeError("no prices in the answer")
+            self.spot_license, self.spot_source = spot_license(answer) or self.spot_license, "energy-charts"
+        except Exception as err:  # noqa: BLE001 - try SMARD next
+            first_err = err
         if not spot:
-            raise _Step("spot_prices", RuntimeError("no prices in the answer"))
-        self.spot_license = spot_license(answer) or self.spot_license
+            try:
+                spot = await self._async_smard(s_unix, e_unix)
+                switched = self.spot_source != "smard"
+                self.spot_license, self.spot_source = SMARD_LICENSE, "smard"
+            except Exception as err:  # noqa: BLE001
+                a = f"{type(first_err).__name__}: {first_err}" if str(first_err) else type(first_err).__name__
+                b = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+                raise _Step("spot_prices", None, f"Energy-Charts {a}; SMARD {b}") from err
+            from .i18n import msg
+
+            if switched:        # log the change of source once, not for every portion
+                self._log("price_spot_fallback", msg("pf_spot_fallback", error=_short(first_err)),
+                          error=_short(first_err), spot_source="smard", start=start.isoformat(), end=end.isoformat())
         try:
             wx = parse_weather(await self._get_json(URL_HISTORY, {**self._loc_params(), "start_date": start.isoformat(),
                                                                  "end_date": end.isoformat()},
@@ -308,6 +406,12 @@ class PriceForecastModel:
                 self.tmap.add(datetime.fromisoformat(key), ct, self.history[key])
         self.trained_until = end.isoformat()
         _LOGGER.info("Price forecast: %s hours learned (%s – %s)", added, start, end)
+        from .i18n import msg
+
+        self._log("price_trained", msg("pf_trained", start=start.isoformat(), end=end.isoformat(), n=added,
+                                       d=self.knn.days),
+                  start=start.isoformat(), end=end.isoformat(), hours=added, trained_days=self.knn.days,
+                  tariff_pairs=len(self.tmap.pairs), spot_source=self.spot_source)
 
     # ---------------------------------------------------------------- forecast
     def _compute(self, known_end: Optional[datetime]) -> None:
@@ -345,6 +449,7 @@ class PriceForecastModel:
             known_end = self._record_known()
             await self._async_fetch(now)
             await self.hass.async_add_executor_job(self._compute, known_end)
+            self._log_changes()
             self._store.async_delay_save(self._data, 60)
             self._notify()
         except Exception:  # noqa: BLE001 - the forecast is optional
@@ -376,9 +481,36 @@ class PriceForecastModel:
         """Cautious mean value of the first 12 h after the known prices (shown in the card)."""
         return end_value(self.points, known_end) if known_end is not None else None
 
+    async def _async_smard(self, s_unix: int, e_unix: int) -> dict[str, float]:
+        """Spot prices from SMARD: the weekly files that overlap the period (hour, else quarter hour)."""
+        last_err: Optional[Exception] = None
+        for res in ("hour", "quarterhour"):
+            try:
+                index = await self._get_json(f"{URL_SMARD}index_{res}.json", {}, timeout=TIMEOUT_SPOT_S)
+                raw = index.get("timestamps", []) if isinstance(index, dict) else []
+                stamps = sorted(int(x) for x in raw if isinstance(x, (int, float)))
+                week = 7 * 24 * 3600 * 1000
+                want = [t for t in stamps if t <= e_unix * 1000 and t + week > s_unix * 1000]
+                if not want:
+                    raise RuntimeError("no weekly file for the period")
+                out: dict[str, float] = {}
+                for t in want[:4]:
+                    out.update(parse_smard(await self._get_json(f"{URL_SMARD}4169_DE-LU_{res}_{t}.json", {},
+                                                                timeout=TIMEOUT_SPOT_S)))
+                lo = datetime.fromtimestamp(s_unix, tz=timezone.utc).isoformat()
+                hi = datetime.fromtimestamp(e_unix, tz=timezone.utc).isoformat()
+                out = {k: v for k, v in out.items() if lo <= k <= hi}
+                if out:
+                    return out
+                raise RuntimeError("no prices in the answer")
+            except Exception as err:  # noqa: BLE001 - try the other resolution
+                last_err = err
+        raise last_err or RuntimeError("SMARD not available")
+
     def attribution(self) -> str:
-        """Data credit: Energy-Charts with the licence it sent, and Open-Meteo."""
-        spot = f"{SPOT_CREDIT}: {self.spot_license}" if self.spot_license else SPOT_CREDIT
+        """Data credit: the spot source with its licence, and Open-Meteo."""
+        credit = "SMARD.de" if self.spot_source == "smard" else SPOT_CREDIT
+        spot = f"{credit}: {self.spot_license}" if self.spot_license else credit
         return f"{spot} · {WEATHER_CREDIT}"
 
     def attributes(self) -> dict[str, Any]:
@@ -392,7 +524,7 @@ class PriceForecastModel:
             "trained_days": self.knn.days, "tariff_relation": [round(x, 3) for x in self.tmap.coef()],
             "tariff_pairs": len(self.tmap.pairs), "own_price_days": len({k[:10] for k in self.history}),
             "attribution": self.attribution(),
-            "spot_license": self.spot_license, "weather_link": WEATHER_LINK,
+            "spot_license": self.spot_license, "spot_source": self.spot_source, "weather_link": WEATHER_LINK,
         }
 
 

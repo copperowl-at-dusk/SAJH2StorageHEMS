@@ -156,7 +156,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 - **Zonder internet** (of met de schakelaar uit) rekent ze verder met niveau 2 of 3. Na een fout probeert ze het na 1 u opnieuw.
 - **In het plan** telt de schatting alleen als *Prijsprognose in het plan gebruiken* aan staat (standaard: uit) en de kwaliteit bewezen is: op minstens 14 dagen gecontroleerd en gemiddeld nauwkeuriger dan „morgen zoals vandaag”. De prognose waardeert dan de uren na de bekende prijzen met de voorzichtige waarde. Er wordt nog steeds alleen geladen in intervallen met een bekende prijs.
 - De kaart toont de schatting gestreept met de band 10–90 %, daaronder bron, kwaliteit en of ze meetelt in het plan. Tik in de prijsgrafiek: boven de grafiek verschijnen de waarden van dat uur (bekende prijs, of schatting met spreiding). Elke schatting heeft een band van minstens ±8 % (minstens 1 ct/kWh). Onder de schakelaar *Prijsprognose in het plan gebruiken* staat de leerstand: gecontroleerde dagen van 14 met de verwachte datum, de afwijking tot nu toe vergeleken met „zoals vandaag” en, zodra bewezen, „klaar – inschakelen is nu zinvol”. Beide schakelaars staan in de kaart Laden uit het net onder *Vooruitziend laden* (alleen als vooruitziend laden aan staat) en op de apparaatpagina.
-- Gegevensbronnen (alleen met internet): beursprijzen van Energy-Charts.info (Fraunhofer ISE), weer van Open-Meteo.com (CC BY 4.0). Energy-Charts geeft de licentie van de prijzen per biedzone mee; de kaart toont precies die tekst. Afhankelijk van de zone zijn de prijzen vrij te gebruiken (bijv. CC BY 4.0, Bundesnetzagentur | SMARD.de) of alleen voor privé- en intern gebruik – genoeg voor de sturing van je eigen huis. Er worden 10 vaste plaatsen in Duitsland opgevraagd; er worden geen gegevens van je huis verstuurd.
+- Gegevensbronnen (alleen met internet): beursprijzen van Energy-Charts.info (Fraunhofer ISE), weer van Open-Meteo.com (CC BY 4.0). Is Energy-Charts niet bereikbaar, dan komen de beursprijzen van SMARD van de Bundesnetzagentur (CC BY 4.0, Bundesnetzagentur | SMARD.de). Energy-Charts geeft de licentie van de prijzen per biedzone mee; de kaart toont precies die tekst. Afhankelijk van de zone zijn de prijzen vrij te gebruiken (bijv. CC BY 4.0, Bundesnetzagentur | SMARD.de) of alleen voor privé- en intern gebruik – genoeg voor de sturing van je eigen huis. Er worden 10 vaste plaatsen in Duitsland opgevraagd; er worden geen gegevens van je huis verstuurd.
 
 **Automatisch doel-laadniveau** (schakelaar *Laden uit het net doel automatisch*, alleen vooruitziend):
 - De schuifregelaar *doel-laadniveau* wordt het **maximum**. Het plan zoekt in stappen van 5 % het laagste doel dat evenveel dure netstroom vermijdt als het maximum. Meer laden zou alleen netstroom kopen die de zon de volgende dag toch levert.
@@ -594,17 +594,24 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `cost_eur` | € | kosten bij het gekozen doel: laden uit het net + latere netenergie op dure tijden − vergoeding teruggeleverde PV | Automatisch doel-laadniveau gewijzigd |
 | `cost_max_eur` | € | kosten bij het maximum | Automatisch doel-laadniveau gewijzigd |
 | `day` | datum | beoordeelde dag | Voorzichtigheid laden uit het net aangepast; Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
-| `days` | dagen | dagen met minstens 8 geleerde kwartieren | Correctie van de zonneprognose actief / uit |
 | `day_type` | – | dagtype: surplus = overschot, tight = krap, deficit = tekort, dark = donkere windstilte, learning = leert nog (< 3 dagen) | Zonneverschuiving gepland / vandaag niet |
+| `days` | dagen | dagen met minstens 8 geleerde kwartieren | Correctie van de zonneprognose actief / uit; Prijsprognose: kwaliteit gewijzigd; Prijsprognose / laden uit het net: instelling gewijzigd |
 | `empty_kwh` | kWh | afname uit het net terwijl de batterij op haar ontlaadgrens stond | Voorzichtigheid laden uit het net aangepast |
-| `end` | tijdstip | einde van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
+| `end` | tijdstip | einde van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose getraind; Beursprijzen van SMARD |
+| `error` | – | fout bij het ophalen: stap en soort fout (bijv. TimeoutError) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Beursprijzen van SMARD |
 | `feedin_ct` | ct/kWh | ingestelde terugleververgoeding | Automatisch doel-laadniveau gewijzigd |
-| `frm` | % · 0,4–1,0 | waarde ervoor: doel-laadniveau (automatisch doel) of voorzichtigheid (voorzichtigheid aangepast) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `frm` | % · 0,4–1,0 | waarde ervoor: doel-laadniveau (automatisch doel) of voorzichtigheid (voorzichtigheid aangepast) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast; Prijsprognose: andere bron |
 | `full_time` | tijdstip | tijdstip waarop de batterij vol was (leeg = niet vol geworden) | Zonneverschuiving geleerd |
 | `grid_kwh` | kWh | geplande netenergie (laden uit het net, automatisch doel); bij de voorzichtigheid: 's nachts uit het net in de batterij geladen | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `hours` | – | geleerde uren in dit deel | Prijsprognose getraind |
 | `how` | – | aanleiding: manual = knop, auto = vanzelf (opgeslagen dagbalans onbruikbaar, opnieuw geleerd) | Leren gereset / dagbalans opnieuw geleerd |
+| `key` | – | gewijzigde instelling (schakelaar) | Prijsprognose / laden uit het net: instelling gewijzigd |
 | `keys` | – | registers die een ander systeem heeft gewijzigd | Ander systeem heeft de sturing overgenomen |
 | `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
+| `kw_max` | kW | bovengrens van het laadvermogen (*Laadvermogen net, maximaal*) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
+| `kw_min` | kW | ondergrens bij het aanpassen van het vermogen (20 % van het nominale vermogen) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
+| `mae_base_ct` | ct/kWh | gemiddelde afwijking van „zoals vandaag” (vergelijking) | Prijsprognose: kwaliteit gewijzigd |
+| `mae_ct` | ct/kWh | gemiddelde afwijking van de schatting | Prijsprognose: kwaliteit gewijzigd |
 | `mae_nn_pct` | % | gemiddelde absolute fout van de prognose met correctie, in % van de heldere-hemel-energie (gewogen, laatste 60 dagen) | Correctie van de zonneprognose actief / uit |
 | `mae_raw_pct` | % | hetzelfde zonder correctie | Correctie van de zonneprognose actief / uit |
 | `margin_pct` | % | werkelijke verbruiksmarge = ingestelde marge × voorzichtigheid | Automatisch doel-laadniveau gewijzigd |
@@ -613,7 +620,9 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `mis_kwh` | kWh | onnodige netlading van de dag = kleinste van grid_kwh en spill_kwh | Voorzichtigheid laden uit het net aangepast |
 | `mode` | – | laden uit het net: off / limit (prijsgrens) / auto; back-upmodus: app-modus 0x3647 (aan: 2 = back-up; uit: vorige modus 0/1/3) | Laden uit het net gestart / aangepast / beëindigd; Back-upmodus aan / uit |
 | `need_kwh` | kWh | ontbrekende energie tot het doel-laadniveau | Laden uit het net gestart / aangepast / beëindigd |
+| `next_kw` | kW | gepland vermogen van het volgende laadblok | Laden uit het net gestart / aangepast / beëindigd |
 | `offset_min` | min | geleerde afwijking van de vrijgavetijd | Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
+| `ok` | ja/nee | kwaliteit bewezen (≥ 14 dagen en nauwkeuriger dan „zoals vandaag”) | Prijsprognose: kwaliteit gewijzigd; Prijsprognose / laden uit het net: instelling gewijzigd |
 | `pct` | % | laden uit het net: vermogen van het laadvenster in % van het nominale vermogen (vasthouden: 1 %); zonneverschuiving: grens laadvermogen 0x364D in % van het nominale vermogen | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast; Vol laadvermogen vrijgegeven; Grens laadvermogen elders gewijzigd |
 | `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
 | `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
@@ -621,23 +630,30 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `register` | – | adres van het gewijzigde register (hexadecimaal) | Instelling van de netbeheerder gewijzigd |
 | `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
 | `result` | – | resultaat van het ontgrendelen: ok, wrong = verkeerd wachtwoord, blocked = te veel mislukte pogingen, no_password = geen wachtwoord ingesteld | Expertmodus ontgrendeld / ontgrendelen mislukt / vergrendeld |
+| `retry_at` | tijdstip | tijd van de volgende poging | Prijsprognose: internetgegevens ontbreken / beschikbaar |
 | `rule` | – | regel van de netbeheerder: 14a = § 14a EnWG (netafname dimmen), eeg9 = § 9 EEG of aansluitovereenkomst (teruglevering begrenzen) | Instelling van de netbeheerder gewijzigd |
 | `run_ms` | ms | rekentijd van de zoektocht naar het doel | Automatisch doel-laadniveau gewijzigd |
 | `saved_pct` | % | oorspronkelijke grens laadvermogen 0x364D, na de rem hersteld | Laden vertraagd / rem aangepast |
+| `shaped` | ja/nee | vermogen aangepast: het venster laadt onder de bovengrens | Laden uit het net gestart / aangepast / beëindigd |
 | `shift` | ja/nee | vandaag verschuiven (true) of niet (false) | Zonneverschuiving gepland / vandaag niet |
 | `short` | kWh | netenergie volgens de prognose bij het gekozen doel: op dure tijden plus huisverbruik uit het net tijdens laad- of vasthoudvensters | Automatisch doel-laadniveau gewijzigd |
 | `short_below` | kWh | hetzelfde bij de volgende lagere stap | Automatisch doel-laadniveau gewijzigd |
 | `short_max` | kWh | hetzelfde bij het maximum | Automatisch doel-laadniveau gewijzigd |
 | `soc` | % | laadniveau van de batterij; bij de back-upmodus: reserve in back-upmodus 0x3651 | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Stroomstoring – eilandbedrijf / net hersteld; Back-upmodus aan / uit |
+| `source` | – | niveau van de schatting: model, profile, yesterday, none | Prijsprognose: internetgegevens ontbreken / beschikbaar |
 | `spill_kwh` | kWh | PV die wordt teruggeleverd omdat de batterij vol is (automatisch doel: prognose; voorzichtigheid: gemeten bij laadniveau ≥ 98 %) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
 | `spill_max_kwh` | kWh | hetzelfde bij het maximum | Automatisch doel-laadniveau gewijzigd |
-| `start` | tijdstip | begin van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd |
+| `spot_source` | – | bron van de beursprijzen: energy-charts of smard | Prijsprognose getraind; Beursprijzen van SMARD |
+| `start` | tijdstip | begin van het geschreven laadvenster | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose getraind; Beursprijzen van SMARD |
 | `surplus_kwh` | kWh | gemiddeld zonne-overschot van de afgelopen 7 dagen thuis (zonder dagen met extra verbruik) | Zonneverschuiving gepland / vandaag niet |
 | `target` | % | doelwaarde ontlaadgrens net 0x3644 (handmatige reserve) | Back-upreserve geschreven / wijkt af |
 | `target_soc` | % | gebruikt doel-laadniveau (automatisch of ingesteld) | Laden uit het net gestart / aangepast / beëindigd |
+| `tariff_pairs` | – | uren met beurs- en eigen tariefprijs (omrekening beurs → tarief) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Prijsprognose getraind |
 | `threshold` | ct/kWh | prijsdrempel “loont tot” of prijsgrens | Laden uit het net gestart / aangepast / beëindigd |
-| `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
-| `value` | – | geschreven waarde, in de eenheid van de entiteit | Instelling van de netbeheerder gewijzigd |
+| `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast; Prijsprognose: andere bron |
+| `trained_days` | dagen | dagen in het weermodel (bruikbaar vanaf 14) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Prijsprognose getraind; Prijsprognose: andere bron |
+| `use_in_plan` | ja/nee | schakelaar *Prijsprognose in het plan gebruiken* | Prijsprognose: kwaliteit gewijzigd |
+| `value` | – | geschreven waarde, in de eenheid van de entiteit | Instelling van de netbeheerder gewijzigd; Prijsprognose / laden uit het net: instelling gewijzigd |
 | `why` | – | reden van de wijziging: mis = onnodige netlading, short = batterij leeg | Voorzichtigheid laden uit het net aangepast |
 | `window` | – | soort venster: price = prijs, reserve = reserve vullen, hold = vasthouden | Laden uit het net gestart / aangepast / beëindigd |
 <!-- log-variables:end -->

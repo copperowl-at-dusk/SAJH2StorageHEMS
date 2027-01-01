@@ -450,6 +450,10 @@ class GridChargeController:
             self._control_error = None
             self._pause_until = None
             self._error_count = 0
+        if key == "shape_power" and bool(self.settings.get("shape_power", True)) != value:
+            self._log("setting", msg("gc_set_shape_on" if value else "gc_set_shape_off"),
+                      key="shape_power", value=value, kw_max=float(self.settings["charge_kw"]),
+                      kw_min=self.min_charge_kw())
         self.settings[key] = value
         await self._async_save()
         # A new surcharge changes all prices.
@@ -822,8 +826,14 @@ class GridChargeController:
                              "charge_slot_enable": mask | SLOT_BIT}
             # Activity log: a new window or a changed power, with the plan's explanation.
             try:
-                self._log("start" if self._applied is None else "change", *self.result.parts,
-                          start=start, end=end, pct=pct, kw=self.charge_kw_now(),
+                kw_now, kw_max = self.charge_kw_now(), float(self.settings["charge_kw"])
+                shaped = bool(self.settings.get("shape_power", True)) and (kind or "price") != "hold" \
+                    and kw_now < kw_max - 1e-6
+                extra = [" ", msg("gc_shaped", kw=fnum(kw_now, 1), max=fnum(kw_max, 1),
+                                  min=fnum(self.min_charge_kw(), 1))] if shaped else []
+                self._log("start" if self._applied is None else "change", *self.result.parts, *extra,
+                          start=start, end=end, pct=pct, kw=kw_now, kw_max=kw_max, kw_min=self.min_charge_kw(),
+                          shaped=shaped, next_kw=getattr(self.result, "next_kw", None),
                           window=kind or "price", **self._plan_data())
             except Exception:  # the log must never undo a correctly written window
                 _LOGGER.debug("Activity event could not be recorded", exc_info=True)

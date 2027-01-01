@@ -245,7 +245,9 @@ class GridChargePlanSensor(_Base, SensorEntity):
                                      ("reserve_auto", "switch", "backup_reserve_auto"),
                                      ("reserve_soc", "number", "backup_reserve_manual_soc"),
                                      ("backup_mode", "switch", "backup_mode_active"),
-                                     ("backup_mode_soc", "number", "backup_mode_soc")):
+                                     ("backup_mode_soc", "number", "backup_mode_soc"),
+                                     ("price_internet", "switch", "price_forecast_internet"),
+                                     ("price_plan", "switch", "price_forecast_plan")):
                 eid = ent.async_get_entity_id(domain, DOMAIN, f"{DOMAIN}_{self._entry_id}_{uid}")
                 if eid:
                     ids[key] = eid

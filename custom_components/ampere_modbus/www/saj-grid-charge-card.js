@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.6.0";
+const GC_VERSION = "1.6.1";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -20,7 +20,7 @@ const GC_TEXT = {
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
-     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)", lg_est: "Schätzung (Mitte, Band 10–90 %)", est_line: "Schätzung: {s} · {q} · {p}", src_model: "Wettermodell", src_profile: "eigene Preise der letzten Wochen", src_yesterday: "wie heute", q_ok: "geprüft ({d} Tage, Fehler {m} ct)", q_learn: "lernt ({d} von 14 Tagen)", q_bad: "noch nicht besser als „morgen wie heute“", est_in_plan: "zählt im Plan", est_not_plan: "zählt nicht im Plan", est_offline: "Internet nicht erreichbar – eigene Preise", est_data: "Daten: {a}",
+     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)", lg_est: "Schätzung (Mitte, Band 10–90 %)", pf_net: "Preisprognose aus dem Internet", pf_netOn: "Ein – Börsenpreise und Wetter von Energy-Charts und Open-Meteo", pf_netOff: "Aus – nur eigene Preise, keine Abfragen", pf_plan: "Preisprognose im Plan nutzen", pf_planOn: "Ein – die Schätzung zählt im Plan", pf_planWait: "Ein – zählt, sobald die Güte belegt ist; jetzt: {q}", pf_planOff: "Aus – Schätzung nur zur Anzeige", est_line: "Schätzung: {s} · {q} · {p}", src_model: "Wettermodell", src_profile: "eigene Preise der letzten Wochen", src_yesterday: "wie heute", q_ok: "geprüft ({d} Tage, Fehler {m} ct)", q_learn: "lernt ({d} von 14 Tagen)", q_bad: "noch nicht besser als „morgen wie heute“", est_in_plan: "zählt im Plan", est_not_plan: "zählt nicht im Plan", est_offline: "Internet nicht erreichbar – eigene Preise", est_data: "Daten: {a}",
     slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
@@ -65,7 +65,7 @@ const GC_TEXT = {
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
-     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)", lg_est: "estimate (middle, 10–90 % band)", est_line: "Estimate: {s} · {q} · {p}", src_model: "weather model", src_profile: "own prices of recent weeks", src_yesterday: "like today", q_ok: "checked ({d} days, error {m} ct)", q_learn: "learning ({d} of 14 days)", q_bad: "not yet better than “tomorrow like today”", est_in_plan: "counts in the plan", est_not_plan: "does not count in the plan", est_offline: "internet not reachable – own prices", est_data: "Data: {a}",
+     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)", lg_est: "estimate (middle, 10–90 % band)", pf_net: "Price forecast from the internet", pf_netOn: "On – spot prices and weather from Energy-Charts and Open-Meteo", pf_netOff: "Off – own prices only, no requests", pf_plan: "Use price forecast in the plan", pf_planOn: "On – the estimate counts in the plan", pf_planWait: "On – counts once the quality is proven; now: {q}", pf_planOff: "Off – estimate shown only", est_line: "Estimate: {s} · {q} · {p}", src_model: "weather model", src_profile: "own prices of recent weeks", src_yesterday: "like today", q_ok: "checked ({d} days, error {m} ct)", q_learn: "learning ({d} of 14 days)", q_bad: "not yet better than “tomorrow like today”", est_in_plan: "counts in the plan", est_not_plan: "does not count in the plan", est_offline: "internet not reachable – own prices", est_data: "Data: {a}",
     slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
@@ -110,7 +110,7 @@ const GC_TEXT = {
     off: "关闭", limit: "价格上限", auto: "自动",
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
-     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）", lg_est: "估计（中值，10–90% 区间）", est_line: "估计：{s} · {q} · {p}", src_model: "天气模型", src_profile: "近几周的自有电价", src_yesterday: "与今天相同", q_ok: "已验证（{d} 天，误差 {m} 分）", q_learn: "学习中（{d} / 14 天）", q_bad: "尚未优于“明天同今天”", est_in_plan: "计入计划", est_not_plan: "不计入计划", est_offline: "无法连接互联网——使用自有电价", est_data: "数据：{a}",
+     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）", lg_est: "估计（中值，10–90% 区间）", pf_net: "从互联网获取电价预测", pf_netOn: "开 – 来自 Energy-Charts 和 Open-Meteo 的现货价格与天气", pf_netOff: "关 – 仅用自有电价，不发出请求", pf_plan: "在计划中使用电价预测", pf_planOn: "开 – 估计值计入计划", pf_planWait: "开 – 质量证实后计入；当前：{q}", pf_planOff: "关 – 估计值仅作显示", est_line: "估计：{s} · {q} · {p}", src_model: "天气模型", src_profile: "近几周的自有电价", src_yesterday: "与今天相同", q_ok: "已验证（{d} 天，误差 {m} 分）", q_learn: "学习中（{d} / 14 天）", q_bad: "尚未优于“明天同今天”", est_in_plan: "计入计划", est_not_plan: "不计入计划", est_offline: "无法连接互联网——使用自有电价", est_data: "数据：{a}",
     slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
@@ -155,7 +155,7 @@ const GC_TEXT = {
     off: "オフ", limit: "価格上限", auto: "自動",
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
-     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）", lg_est: "推定（中央値、10–90% の幅）", est_line: "推定：{s} · {q} · {p}", src_model: "気象モデル", src_profile: "直近数週間の自宅料金", src_yesterday: "今日と同じ", q_ok: "検証済み（{d} 日、誤差 {m} ct）", q_learn: "学習中（14 日中 {d} 日）", q_bad: "まだ「明日も今日と同じ」より良くない", est_in_plan: "計画に反映", est_not_plan: "計画に反映しない", est_offline: "インターネットに接続できません – 自宅の料金を使用", est_data: "データ：{a}",
+     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）", lg_est: "推定（中央値、10–90% の幅）", pf_net: "インターネットから料金予測", pf_netOn: "オン – Energy-Charts と Open-Meteo の市場価格と天気", pf_netOff: "オフ – 自宅の料金のみ、問い合わせなし", pf_plan: "計画に料金予測を使用", pf_planOn: "オン – 推定を計画に反映", pf_planWait: "オン – 精度が確認されたら反映。現在：{q}", pf_planOff: "オフ – 推定は表示のみ", est_line: "推定：{s} · {q} · {p}", src_model: "気象モデル", src_profile: "直近数週間の自宅料金", src_yesterday: "今日と同じ", q_ok: "検証済み（{d} 日、誤差 {m} ct）", q_learn: "学習中（14 日中 {d} 日）", q_bad: "まだ「明日も今日と同じ」より良くない", est_in_plan: "計画に反映", est_not_plan: "計画に反映しない", est_offline: "インターネットに接続できません – 自宅の料金を使用", est_data: "データ：{a}",
     slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
@@ -213,6 +213,13 @@ const GC_TEXT = {
     "lg_reserve": "laden voor de reserve",
     "lg_hold": "vasthouden (niet ontladen)",
     "lg_est": "schatting (midden, band 10–90 %)",
+    "pf_net": "Prijsprognose via internet",
+    "pf_netOn": "Aan – beursprijzen en weer van Energy-Charts en Open-Meteo",
+    "pf_netOff": "Uit – alleen eigen prijzen, geen aanvragen",
+    "pf_plan": "Prijsprognose in het plan gebruiken",
+    "pf_planOn": "Aan – de schatting telt mee in het plan",
+    "pf_planWait": "Aan – telt mee zodra de kwaliteit bewezen is; nu: {q}",
+    "pf_planOff": "Uit – schatting alleen ter informatie",
     "est_line": "Schatting: {s} · {q} · {p}",
     "src_model": "weermodel",
     "src_profile": "eigen prijzen van de afgelopen weken",
@@ -485,8 +492,12 @@ class SajGridChargeCard extends HTMLElement {
     this._hass = hass;
     const id = this._entityId();
     const st = id ? hass.states[id] : undefined;
-    if (st === this._lastState && this._rendered) return;
+    // Also re-render when the own price forecast or its switches change (separate entities).
+    const e = st?.attributes?.entities || {};
+    const more = [this._pfId, e.price_internet, e.price_plan].map((x) => (x ? hass.states[x] : undefined));
+    if (st === this._lastState && this._rendered && more.every((m, i) => m === this._lastMore?.[i])) return;
     this._lastState = st;
+    this._lastMore = more;
     if (this._dragging) return;
     this._render();
   }
@@ -664,6 +675,19 @@ class SajGridChargeCard extends HTMLElement {
         ${est.length ? `<span><i class="sw est"></i>${gcEsc(this._t("lg_est"))}</span>` : ""}</div>
       ${est.length ? this._estLine(pf) : ""}
       ${this._socChart(a, x, t0, t1, W, L, R)}`;
+  }
+
+  /** Switch rows of the own price forecast (R05): internet and use in the plan. */
+  _priceRows(a) {
+    const e = a.entities || {}, st = (id) => this._hass?.states[id]?.state;
+    if (!e.price_internet && !e.price_plan) return "";
+    const pf = this._priceFc() || {};
+    const q = Number(pf.quality_days) < 14 ? this._t("q_learn", { d: pf.quality_days ?? 0 }) : this._t("q_bad");
+    const net = st(e.price_internet) === "on", plan = st(e.price_plan) === "on";
+    const row = (cls, title, sub, on) => `<label class="ctrl"><span class="ctext"><b>${gcEsc(title)}</b><small>${gcEsc(sub)}</small></span>
+        <input type="checkbox" class="toggle ${cls}" ${on ? "checked" : ""}></label>`;
+    return (e.price_internet ? row("pftoggle", this._t("pf_net"), this._t(net ? "pf_netOn" : "pf_netOff"), net) : "")
+      + (e.price_plan ? row("pptoggle", this._t("pf_plan"), !plan ? this._t("pf_planOff") : pf.quality_ok ? this._t("pf_planOn") : this._t("pf_planWait", { q }), plan) : "");
   }
 
   /** One line under the price chart: source, quality and use of the own price forecast, then the data credit. */
@@ -1020,7 +1044,7 @@ class SajGridChargeCard extends HTMLElement {
         <span class="ctext"><b>${gcEsc(this._t("a_caut"))}</b>
         <small>${gcEsc(a.adapt_caution ? this._t("a_cautOn", { c: this._num(a.caution, 1) }) : this._t("a_cautOff"))}</small></span>
         <input type="checkbox" class="toggle atoggle" ${a.adapt_caution ? "checked" : ""}>
-      </label>` : ""}${a.predictive ? this._misload(a.misload) : ""}`;
+      </label>` : ""}${a.predictive ? this._priceRows(a) : ""}${a.predictive ? this._misload(a.misload) : ""}`;
     // Criterion: the next planned interval, else the coming interval closest to paying off
     // (largest "pays off up to" minus price) – its price against its own threshold.
     let crit = "";
@@ -1109,7 +1133,7 @@ class SajGridChargeCard extends HTMLElement {
       el.addEventListener("pointerup", () => setTimeout(done, 300));
       el.addEventListener("blur", done);
     });
-    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle):not(.btoggle):not(.ttoggle):not(.atoggle)");
+    const tg = root.querySelector(".toggle:not(.ptoggle):not(.rtoggle):not(.btoggle):not(.ttoggle):not(.atoggle):not(.pftoggle):not(.pptoggle)");
     const at = root.querySelector(".atoggle");
     if (at) at.addEventListener("change", () => {
       const id = this._attrs?.entities?.adapt_caution;
@@ -1131,6 +1155,13 @@ class SajGridChargeCard extends HTMLElement {
       const id = this._attrs?.entities?.target_auto;
       if (id) { this._error = null; this._call("switch", tt.checked ? "turn_on" : "turn_off", { entity_id: id }); }
     });
+    for (const [cls, key] of [[".pftoggle", "price_internet"], [".pptoggle", "price_plan"]]) {
+      const el = root.querySelector(cls);
+      if (el) el.addEventListener("change", () => {
+        const id = this._attrs?.entities?.[key];
+        if (id) { this._error = null; this._call("switch", el.checked ? "turn_on" : "turn_off", { entity_id: id }); }
+      });
+    }
     const pt = root.querySelector(".ptoggle");
     if (pt) pt.addEventListener("change", () => this._setPredictive(pt.checked));
   }

@@ -145,7 +145,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
   3. **Zoals vandaag:** de prijs van vandaag op hetzelfde uur.
 - **Zonder internet** (of met de schakelaar uit) rekent ze verder met niveau 2 of 3. Na een fout probeert ze het na 1 u opnieuw.
 - **In het plan** telt de schatting alleen als *Prijsprognose in het plan gebruiken* aan staat (standaard: uit) en de kwaliteit bewezen is: op minstens 14 dagen gecontroleerd en gemiddeld nauwkeuriger dan „morgen zoals vandaag”. De prognose waardeert dan de uren na de bekende prijzen met de voorzichtige waarde. Er wordt nog steeds alleen geladen in intervallen met een bekende prijs.
-- De kaart toont de schatting gestreept met de band 10–90 %, daaronder bron, kwaliteit en of ze meetelt in het plan.
+- De kaart toont de schatting gestreept met de band 10–90 %, daaronder bron, kwaliteit en of ze meetelt in het plan. Beide schakelaars staan in de kaart Laden uit het net onder *Vooruitziend laden* (alleen als vooruitziend laden aan staat) en op de apparaatpagina.
 - Gegevensbronnen (alleen met internet): beursprijzen van Energy-Charts.info (Fraunhofer ISE), weer van Open-Meteo.com (CC BY 4.0). Energy-Charts geeft de licentie van de prijzen per biedzone mee; de kaart toont precies die tekst. Afhankelijk van de zone zijn de prijzen vrij te gebruiken (bijv. CC BY 4.0, Bundesnetzagentur | SMARD.de) of alleen voor privé- en intern gebruik – genoeg voor de sturing van je eigen huis. Er worden 10 vaste plaatsen in Duitsland opgevraagd; er worden geen gegevens van je huis verstuurd.
 
 **Automatisch doel-laadniveau** (schakelaar *Laden uit het net doel automatisch*, alleen vooruitziend):

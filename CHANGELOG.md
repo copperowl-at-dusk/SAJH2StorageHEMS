@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.11.1 – price forecast: robust internet fetch and a readable reason
+
+- **Training data in portions of 15 days** instead of 90 days in one request; every finished portion is kept, so a failed request no longer throws away the whole first training. The archive request of Open-Meteo gets 60 s instead of 25 s.
+- **Readable error:** `last_error` names the step (Open-Meteo forecast, Energy-Charts prices, Open-Meteo history) and the error type; a timeout used to leave it empty.
+- The weather forecast is kept when only the training fails.
+- **Grid charging card 1.7.1:** below the estimate line the reason and the next try are shown while the internet data is not available.
+
 ## 3.11.0 – charging power per interval (power shaping)
 
 - **New switch *Grid charging adapt power*** (default on): *Grid charging power* becomes the maximum. The cheapest interval of a charging block charges at full power; intervals at about the same price (within 0.5 ct/kWh) share the rest of the energy evenly, rounded up to 0.5 kW, later intervals first (shorter time at a high state of charge), never below 20 % of the rated power. A block may grow into neighbouring intervals at the same price that pay off as well.

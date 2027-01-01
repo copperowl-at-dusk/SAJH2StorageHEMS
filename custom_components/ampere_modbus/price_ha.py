@@ -41,6 +41,8 @@ TRAIN_DAYS_FIRST = 90
 HISTORY_DAYS = 60
 HORIZON_H = 48
 TIMEOUT_S = 25
+TIMEOUT_HISTORY_S = 60     # archive answers for many places and days take longer
+TRAIN_CHUNK_DAYS = 15      # training data in portions: small answers, progress kept after each one
 # Energy-Charts licenses day-ahead prices per bidding zone and names the licence in the answer
 # (``license_info``); the credit shows that text. Open-Meteo: CC BY 4.0, credit with a link.
 SPOT_CREDIT = "Energy-Charts.info (Fraunhofer ISE)"
@@ -59,6 +61,19 @@ URL_SPOT = "https://api.energy-charts.info/price"
 
 def _hour(t: datetime) -> datetime:
     return t.replace(minute=0, second=0, microsecond=0)
+
+
+STEP_NAMES = {"weather_forecast": "Open-Meteo forecast", "spot_prices": "Energy-Charts prices",
+              "weather_history": "Open-Meteo history", "training": "training"}
+
+
+class _Step(Exception):
+    """An error of one fetch step; its text names the step."""
+
+    def __init__(self, step: str, err: BaseException) -> None:
+        msg = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+        super().__init__(f"{STEP_NAMES.get(step, step)}: {msg}")
+        self.step = step
 
 
 def parse_weather(payload: Any) -> dict[str, Weather]:
@@ -208,12 +223,12 @@ class PriceForecastModel:
         self.history = {k: v for k, v in self.history.items() if k >= cut}
         return max(s.end for s in slots)
 
-    async def _get_json(self, url: str, params: dict[str, Any]) -> Any:
+    async def _get_json(self, url: str, params: dict[str, Any], timeout: float = TIMEOUT_S) -> Any:
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
         import aiohttp
 
         session = async_get_clientsession(self.hass)
-        async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=TIMEOUT_S),
+        async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=timeout),
                                allow_redirects=False) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"{url.split('/')[2]}: HTTP {resp.status}")
@@ -229,34 +244,54 @@ class PriceForecastModel:
         """Weather forecast every 3 h, training data once a day (only with the internet switch)."""
         if not self.use_internet or (self._retry_at and now < self._retry_at):
             return
+        step = "weather_forecast"
         try:
             if self._weather_at is None or now - self._weather_at >= WEATHER_EVERY:
                 wx = parse_weather(await self._get_json(URL_FORECAST, {**self._loc_params(), "forecast_days": 3,
                                                                        "past_days": 1}))
-                if wx:
-                    self.weather = wx
-                    self._weather_at = now
+                if not wx:
+                    raise RuntimeError("no usable weather data in the answer")
+                self.weather = wx
+                self._weather_at = now
             yesterday = (dt_util.utcnow() - timedelta(days=1)).date()
-            if self.trained_until is None or self.trained_until < yesterday.isoformat():
+            step = "training"
+            # Training in portions of TRAIN_CHUNK_DAYS; each finished portion is kept.
+            while self.trained_until is None or self.trained_until < yesterday.isoformat():
                 start = (date.fromisoformat(self.trained_until) + timedelta(days=1)) if self.trained_until \
                     else yesterday - timedelta(days=TRAIN_DAYS_FIRST - 1)
                 start = max(start, yesterday - timedelta(days=TRAIN_DAYS_FIRST - 1))
-                await self._async_train(start, yesterday)
+                end = min(yesterday, start + timedelta(days=TRAIN_CHUNK_DAYS - 1))
+                await self._async_train(start, end)
+                self._store.async_delay_save(self._data, 5)
             self.internet_ok, self.last_error, self._retry_at = True, None, None
         except Exception as err:  # noqa: BLE001 - no internet: the fallback takes over
-            self.internet_ok, self.last_error = False, str(err)[:120]
+            # Step and error type: a timeout has no message of its own.
+            if isinstance(err, _Step):
+                text = str(err)
+            else:
+                text = STEP_NAMES.get(step, step) + ": " + (f"{type(err).__name__}: {err}" if str(err) else type(err).__name__)
+            self.internet_ok, self.last_error = False, text[:160]
             self._retry_at = now + RETRY_AFTER
             _LOGGER.info("Price forecast: internet data not available (%s); using own prices", self.last_error)
 
     async def _async_train(self, start: date, end: date) -> None:
-        """Spot prices and the weather forecasts of those days → KNN samples."""
+        """Spot prices and the weather forecasts of those days → KNN samples (raises with the step name set)."""
         s_unix = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
         e_unix = int(datetime(end.year, end.month, end.day, 23, 59, tzinfo=timezone.utc).timestamp())
-        answer = await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix})
+        try:
+            answer = await self._get_json(URL_SPOT, {"bzn": "DE-LU", "start": s_unix, "end": e_unix})
+        except Exception as err:  # noqa: BLE001
+            raise _Step("spot_prices", err) from err
         spot = parse_spot(answer)
+        if not spot:
+            raise _Step("spot_prices", RuntimeError("no prices in the answer"))
         self.spot_license = spot_license(answer) or self.spot_license
-        wx = parse_weather(await self._get_json(URL_HISTORY, {**self._loc_params(), "start_date": start.isoformat(),
-                                                             "end_date": end.isoformat()}))
+        try:
+            wx = parse_weather(await self._get_json(URL_HISTORY, {**self._loc_params(), "start_date": start.isoformat(),
+                                                                 "end_date": end.isoformat()},
+                                                    timeout=TIMEOUT_HISTORY_S))
+        except Exception as err:  # noqa: BLE001
+            raise _Step("weather_history", err) from err
         added = 0
         for key, ct in spot.items():
             w = wx.get(key)

@@ -223,7 +223,9 @@ class Quality:
     """Prequential error of the estimate and of the baseline "tomorrow like today"."""
 
     made: dict[str, tuple[float, str]] = field(default_factory=dict)     # iso hour → (P50 made earlier, source)
-    errors: list[tuple[str, float, float]] = field(default_factory=list)  # (iso hour, |model − real|, |base − real|)
+    errors: list[tuple] = field(default_factory=list)  # (iso hour, |estimate − real|, |base − real|, source)
+    # Backtest on the learned days (see ``backtest``): {"days", "mae", "mae_base", "ok", "at"} or None.
+    backtest: Optional[dict[str, Any]] = None
 
     def remember(self, iso: str, p50: float, source: str) -> None:
         self.made.setdefault(iso, (round(p50, 3), source))
@@ -233,14 +235,15 @@ class Quality:
         est = self.made.pop(iso, None)
         if est is None or base is None:
             return
-        self.errors.append((iso, abs(est[0] - real), abs(base - real)))
+        self.errors.append((iso, abs(est[0] - real), abs(base - real), est[1]))
 
     def trim(self, today: date) -> None:
         cut = (today - timedelta(days=QUALITY_DAYS)).isoformat()
         self.errors = [e for e in self.errors if e[0][:10] >= cut]
         self.made = {k: v for k, v in self.made.items() if k[:10] >= cut}
 
-    def summary(self) -> dict[str, Any]:
+    def live(self) -> dict[str, Any]:
+        """Check of estimates made in advance since installation."""
         days = len({e[0][:10] for e in self.errors})
         if not self.errors:
             return {"days": 0, "mae": None, "mae_base": None, "ok": False}
@@ -248,6 +251,67 @@ class Quality:
         base = sum(e[2] for e in self.errors) / len(self.errors)
         return {"days": days, "mae": round(mae, 2), "mae_base": round(base, 2),
                 "ok": days >= QUALITY_MIN_DAYS and mae < base}
+
+    def summary(self) -> dict[str, Any]:
+        """Quality for the plan: the live check, else the backtest on the learned days.
+
+        The backtest counts only while the live check does not contradict it: from
+        LIVE_VETO_DAYS checked days on, a live error at or above "like today" withdraws it.
+        """
+        q = self.live()
+        bt = self.backtest or {}
+        # The veto looks only at live estimates of the weather model (the backtest checked the model;
+        # fallback estimates such as "like today" equal the baseline and must not count against it).
+        model = [e for e in self.errors if len(e) > 3 and e[3] == "model"]
+        m_days = len({e[0][:10] for e in model})
+        veto = bool(model) and m_days >= LIVE_VETO_DAYS and \
+            sum(e[1] for e in model) / len(model) >= sum(e[2] for e in model) / len(model)
+        basis = "live" if q["ok"] else ("backtest" if bt.get("ok") and not veto else "none")
+        return {**q, "ok": basis != "none", "basis": basis, "veto": veto, "model_days": m_days,
+                "bt_days": bt.get("days", 0), "bt_mae": bt.get("mae"), "bt_mae_base": bt.get("mae_base"),
+                "bt_ok": bool(bt.get("ok"))}
+
+
+LIVE_VETO_DAYS = 3           # from this many live days on, a worse live check withdraws the backtest
+BACKTEST_DAYS = 30           # days of the backtest (the most recent learned days)
+
+
+def backtest(knn: Knn, slope: float = 1.0, days: int = BACKTEST_DAYS) -> dict[str, Any]:
+    """Backtest of the weather model on the learned days, as if each day had been estimated in advance.
+
+    For every hour of the last ``days`` learned days the model only uses samples of days
+    at least two days earlier (an estimate is made one to two days ahead), and the
+    baseline is "tomorrow like today" (the same hour one day earlier). Errors are on the
+    spot price, converted to the tariff with the learned slope (the offset cancels).
+    Days without enough earlier samples (fewer than QUALITY_MIN_DAYS) are skipped.
+    """
+    by_key = {k: (f, p) for k, f, p in knn.samples}
+    all_days = sorted({k[:10] for k in by_key})
+    test_days = all_days[-days:]
+    err_m, err_b, used = [], [], set()
+    for day in test_days:
+        cut = (date.fromisoformat(day) - timedelta(days=1)).isoformat()   # samples strictly before D-1
+        train = Knn(samples=[s for s in knn.samples if s[0][:10] < cut])
+        if train.days < QUALITY_MIN_DAYS:
+            continue
+        for key, (feat, real) in by_key.items():
+            if key[:10] != day:
+                continue
+            prev = (datetime.fromisoformat(key) - timedelta(days=1)).isoformat()
+            if prev not in by_key:
+                continue
+            est = train.predict(feat)
+            if est is None:
+                continue
+            err_m.append(abs(est[1] - real))
+            err_b.append(abs(by_key[prev][1] - real))
+            used.add(day)
+    if not err_m:
+        return {"days": 0, "mae": None, "mae_base": None, "ok": False}
+    mae = slope * sum(err_m) / len(err_m)
+    base = slope * sum(err_b) / len(err_b)
+    return {"days": len(used), "mae": round(mae, 2), "mae_base": round(base, 2),
+            "ok": len(used) >= QUALITY_MIN_DAYS and mae < base}
 
 
 def estimate(when: datetime, today: date, history: dict[str, float], knn: Knn, tmap: TariffMap,

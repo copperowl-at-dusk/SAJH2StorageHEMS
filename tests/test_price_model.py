@@ -108,3 +108,62 @@ class QualityAndValue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Backtest(unittest.TestCase):
+    """Backtest on the learned days and the combined quality."""
+
+    @staticmethod
+    def knn_with(days, price):
+        rnd = random.Random(7)
+        k = pm.Knn()
+        wind_of = {d: rnd.uniform(0, 12) for d in range(days)}       # weather changes from day to day
+        for h in range(days * 24):
+            t = T0 + timedelta(hours=h)
+            w = pm.Weather(wind_of[h // 24] + rnd.uniform(-0.5, 0.5), 0.0, 5.0)
+            k.add(t, pm.features(t, w), price(t, w, rnd))
+        return k
+
+    def test_model_beats_like_today_when_weather_matters(self):
+        k = self.knn_with(90, lambda t, w, r: spot_of(t, w.wind, w.solar))
+        bt = pm.backtest(k, slope=1.19)
+        self.assertGreaterEqual(bt["days"], 28)
+        self.assertLess(bt["mae"], bt["mae_base"])
+        self.assertTrue(bt["ok"])
+
+    def test_no_pass_when_prices_follow_a_drifting_level(self):
+        """Weather does not matter, the price level drifts: "like today" is better, the model fails."""
+        lvl = {}
+
+        def price(t, w, r):
+            d = (t - T0).days
+            if d not in lvl:
+                lvl[d] = lvl.get(d - 1, 20.0) + r.uniform(-3, 3)
+            return lvl[d] + r.uniform(-0.3, 0.3)
+
+        k = self.knn_with(60, price)
+        bt = pm.backtest(k)
+        self.assertGreater(bt["mae"], bt["mae_base"])
+        self.assertFalse(bt["ok"])
+
+    def test_too_few_days(self):
+        k = self.knn_with(15, lambda t, w, r: spot_of(t, w.wind, w.solar))
+        self.assertFalse(pm.backtest(k)["ok"])
+
+    def test_summary_uses_backtest_until_live_vetoes(self):
+        q = pm.Quality()
+        q.backtest = {"days": 30, "mae": 2.0, "mae_base": 4.0, "ok": True}
+        s = q.summary()
+        self.assertTrue(s["ok"]) and self.assertEqual(s["basis"], "backtest")
+        # three live days, worse than "like today": the backtest no longer counts
+        # three live days of the fallback "like today" (equal to the baseline): no veto
+        for d in range(3):
+            q.errors.append((f"2027-01-0{d + 1}T09:00:00+00:00", 3.0, 3.0, "yesterday"))
+        self.assertTrue(q.summary()["ok"])
+        # three live days of the model, worse than "like today": veto
+        for d in range(3):
+            q.errors.append((f"2027-01-0{d + 1}T10:00:00+00:00", 5.0, 3.0, "model"))
+        s = q.summary()
+        self.assertFalse(s["ok"])
+        self.assertTrue(s["veto"])
+        self.assertEqual(s["basis"], "none")

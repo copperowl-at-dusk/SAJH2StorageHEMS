@@ -190,6 +190,10 @@ def test_smard_fallback_when_energy_charts_times_out():
     kinds = [k for k, _ in logged]
     assert "price_spot_fallback" in kinds and kinds.count("price_trained") == 6 and "price_fetch_ok" in kinds
     assert "SMARD.de" in m.attribution()
+    # after training, the backtest runs once and is logged (constant prices: not better than "like today")
+    assert m.quality.backtest and m.quality.backtest["until"] == m.trained_until
+    assert "price_backtest" in [k for k, _ in logged]
+    assert m.attributes()["backtest_days"] >= 14 and m.attributes()["quality_basis"] == "none"
 
 
 def test_parse_smard():
@@ -219,3 +223,17 @@ def test_log_only_on_change_and_texts_render():
     assert data["error"].startswith("Open-Meteo forecast: TimeoutError") and data["retry_at"] != "–"
     texts = render_all(*parts)
     assert "Open-Meteo forecast: TimeoutError" in texts["de"] and "{" not in texts["de"]
+
+
+
+def test_backtest_approval_feeds_only_model_estimates():
+    now = ph.dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    m = _model([])
+    m.use_in_plan = True
+    m.points = [(now + timedelta(hours=h), 30.0, 32.0, 35.0, "model" if h < 10 else "profile") for h in range(6, 20)]
+    m.quality.backtest = {"days": 30, "mae": 2.0, "mae_base": 4.0, "ok": True}
+    est = m.plan_est_slots(now + timedelta(hours=6))
+    assert len(est) == 4                      # hours 6–9 from the model only
+    m.knn.samples = []
+    run(m._async_backtest())
+    assert m.quality.backtest is None         # no learned days: no backtest approval

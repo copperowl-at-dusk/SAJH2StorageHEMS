@@ -4,7 +4,8 @@ All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-rel
 
 ## 3.10.2 – price estimate visible, with band, and values on tap
 
-- **Grid charging card 1.6.3:** the price chart now shows at least 24 h of estimate after the last known price (at most 48 h from now). Before, the chart ended 36 h ahead, so after tomorrow's prices were published (about 35 h known) almost no estimate was visible. With the longer span the time axis labels every 6 h.
+- **Grid charging card 1.6.4:** the price chart now shows at least 24 h of estimate after the last known price (at most 48 h from now). Before, the chart ended 36 h ahead, so after tomorrow's prices were published (about 35 h known) almost no estimate was visible. With the longer span the time axis labels every 6 h.
+- **Learning state under *Use price forecast in the plan*** (card 1.6.4): always shown, also while the switch is off: days checked out of 14 with the likely ready date, the error so far against "like today", and once proven "ready – switching on makes sense now"; if 14 days are reached but the estimate is not better, it says to wait.
 - **Values on tap:** tapping (or clicking) the price chart marks the hour and shows its values above the chart: known price, planned or holding, "pays off up to"; for estimated hours the middle value and the range. Before, values only appeared as hover tooltips, which phones and tablets do not show.
 - **Band always shown:** the fallback "like today" had no band (10 %, middle and 90 % were the same), so only the dashed line was visible. It now takes the range of the same hour over the known days of the last week, and every estimate has a minimum band of ±8 % (at least 1 ct/kWh). The cautious value used by the plan gets lower by that, never higher. The band is drawn stronger.
 

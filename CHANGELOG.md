@@ -2,6 +2,15 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.12.0 – backtest of the price forecast on the learned days
+
+- **Backtest:** after training, the weather model is tested on the last 30 learned days as if each day had been estimated in advance (only samples at least two days older are used), against "tomorrow like today". Errors are on the spot price, converted with the learned tariff slope. Computed once per newly learned day, off the event loop (about 0.5 s for 90 days).
+- **Approval:** the estimate may count in the plan when the live check is proven (14 days, better than "like today") **or** the backtest is proven (≥ 14 test days, better) and the live check does not contradict it; from 3 live days on, a worse live result withdraws the backtest approval. New attributes `quality_basis`, `quality_veto`, `backtest_days`, `backtest_mae_ct`, `backtest_mae_base_ct`, `backtest_ok`.
+- The backtest approval feeds only estimates of the weather model into the plan; the veto counts only live errors of the model (fallback estimates equal the baseline and are ignored). Errors now record their source. With too few learned days the backtest is cleared; a failing backtest never stops the forecast.
+- **Activity log:** new entry *Price forecast: backtest* (first result and every change), *quality changed* names the basis (`basis`, `bt_days`, `veto`).
+- **Grid charging card 1.7.2:** "quality check" instead of "learning"; "checked on 2 of 14 days"; shows the backtest result and a veto.
+- Guides DE/EN/ZH/NL: how the two checks work; inventory of level-3 variables extended.
+
 ## 3.11.2 – activity log for price forecast and power shaping, SMARD as fallback
 
 - **Activity log (three levels)** now records the price forecast: internet data missing (with step, error type and next try) and available again, every trained portion, a change of the estimate level (weather model / own prices / like today), proven or lost quality, switch changes, and the switch to SMARD. Entries are written only on a change, not on every retry.

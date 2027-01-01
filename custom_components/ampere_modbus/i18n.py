@@ -362,6 +362,24 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "电价预测已验证：{d} 天，误差 {m} 分，“与今天相同”为 {b} 分——可用于计划。",
         "ja": "料金予測を検証：{d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）– 計画に利用可能。",
     },
+    "pf_quality_ok_bt": {
+        "de": "Preisprognose im Nachtest geprüft: {d} Tage, Fehler {m} ct statt {b} ct bei „wie heute“ – kann im Plan genutzt werden; der laufende Test kann das wieder zurücknehmen.",
+        "en": "Price forecast proven in the backtest: {d} days, error {m} ct instead of {b} ct for “like today” – can be used in the plan; the live check can withdraw this.",
+        "zh-Hans": "电价预测已通过回测：{d} 天，误差 {m} 分，“与今天相同”为 {b} 分——可用于计划；实时检验可撤销此结论。",
+        "ja": "料金予測をバックテストで検証：{d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）– 計画に利用可能。実運用の検証で取り消される場合があります。",
+    },
+    "pf_backtest_ok": {
+        "de": "Nachtest der Preisprognose: {d} Tage, Fehler {m} ct statt {b} ct bei „wie heute“ – besser.",
+        "en": "Backtest of the price forecast: {d} days, error {m} ct instead of {b} ct for “like today” – better.",
+        "zh-Hans": "电价预测回测：{d} 天，误差 {m} 分，“与今天相同”为 {b} 分——更好。",
+        "ja": "料金予測のバックテスト：{d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）– より良い。",
+    },
+    "pf_backtest_bad": {
+        "de": "Nachtest der Preisprognose: {d} Tage, Fehler {m} ct gegen {b} ct bei „wie heute“ – nicht besser; es zählt nur der laufende Test.",
+        "en": "Backtest of the price forecast: {d} days, error {m} ct vs {b} ct for “like today” – not better; only the live check counts.",
+        "zh-Hans": "电价预测回测：{d} 天，误差 {m} 分对“与今天相同”的 {b} 分——并不更好；仅以实时检验为准。",
+        "ja": "料金予測のバックテスト：{d} 日、誤差 {m} ct 対「今日と同じ」{b} ct – 良くない。実運用の検証のみ有効。",
+    },
     "pf_quality_lost": {
         "de": "Preisprognose nicht mehr besser als „wie heute“ ({d} Tage, Fehler {m} ct statt {b} ct) – zählt nicht im Plan.",
         "en": "Price forecast no longer better than “like today” ({d} days, error {m} ct vs {b} ct) – not used in the plan.",

@@ -154,7 +154,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
   2. **Own prices:** your tariff prices of the last 28 days at the same hour and day type (workday, Saturday, Sunday/holiday); recent days count more. Needs no internet.
   3. **Like today:** today's price at the same hour.
 - **Without internet** (or with the switch off) it carries on with level 2 or 3. After an error it tries again after 1 h.
-- **In the plan** the estimate counts only if *Use price forecast in the plan* is on (default: off) and the quality is proven: checked on at least 14 days and on average closer than "tomorrow like today". The forecast then values the hours after the known prices at the cautious value. Charging still happens only in intervals with a known price.
+- **In the plan** the estimate counts only if *Use price forecast in the plan* is on (default: off) and the quality is proven: checked on at least 14 days and on average closer than "tomorrow like today". It is checked in two ways: in the **live check** (every estimate made in advance against the price known later) and in the **backtest** on the learned days (for each of the last 30 days the model only uses data at least two days older). The backtest approves the estimate right after training if it is better; from 3 live days on, a worse live result withdraws the approval. Below the switch the card shows the *quality check* with both results; the activity log has the entries *Price forecast: backtest* and *quality changed*. The forecast then values the hours after the known prices at the cautious value. Charging still happens only in intervals with a known price.
 - The card shows the estimate dashed with the 10–90 % band, below it the source, the quality and whether it counts in the plan. Tap the price chart: the values of that hour appear above it (known price, or estimate with range). Every estimate has a band of at least ±8 % (at least 1 ct/kWh). Below the switch *Use price forecast in the plan* the card shows the learning state: days checked out of 14 with the likely date, the error so far compared with "like today" and, once proven, "ready – switching on makes sense now". Both switches are in the grid charging card below *Predictive charging* (only while predictive charging is on) and on the device page.
 - Data sources (internet only): spot prices from Energy-Charts.info (Fraunhofer ISE), weather from Open-Meteo.com (CC BY 4.0). If Energy-Charts cannot be reached, the spot prices come from SMARD of the Bundesnetzagentur (CC BY 4.0, Bundesnetzagentur | SMARD.de). Energy-Charts sends the licence of the prices per bidding zone; the card shows exactly that text. Depending on the zone the prices are free to use (e.g. CC BY 4.0, Bundesnetzagentur | SMARD.de) or for private and internal use only – enough for running your own home. 10 fixed places in Germany are queried; no data of your home is sent.
 
@@ -877,7 +877,9 @@ This list explains every variable that level 3 of the activity log shows as `nam
 |---|---|---|---|
 | `actual` | % | actual on-grid discharge limit 0x3644, read from the inverter | Backup reserve written / differs |
 | `avg_price` | ct/kWh | average price of the planned grid charge | Grid charging started / adjusted / ended |
+| `basis` | – | basis of the approval: live (live check), backtest (on the learned days) or none | Price forecast: quality changed |
 | `below` | % | next lower step tried (5 % grid) | Automatic target state of charge changed |
+| `bt_days` | days | days in the backtest | Price forecast: quality changed |
 | `by_user` | – | true = changed by a person (confirmed), false = by an automation or the integration | Grid operator setting changed |
 | `capacity_kwh` | kWh | usable battery capacity used in the calculation | Automatic target state of charge changed |
 | `case` | – | case of the reason: soc = state of charge (or discharge floor + 5 %) already at the maximum, covered = need covered, partial = only partly covered, max = only the maximum covers, cost = cost criterion | Automatic target state of charge changed |
@@ -887,7 +889,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `cost_max_eur` | € | cost at the maximum | Automatic target state of charge changed |
 | `day` | date | day judged | Grid charging caution adjusted; Solar shift planned / none today; Solar shift learned |
 | `day_type` | – | day type: surplus, tight, deficit, dark (dark doldrums), learning = still learning (< 3 days) | Solar shift planned / none today |
-| `days` | days | days with at least 8 learned quarter hours | Solar forecast correction active / off; Price forecast: quality changed; Price forecast / grid charging: setting changed |
+| `days` | days | days with at least 8 learned quarter hours | Solar forecast correction active / off; Price forecast: quality changed; Price forecast / grid charging: setting changed; Price forecast: backtest |
 | `empty_kwh` | kWh | grid draw while the battery was at its discharge limit | Grid charging caution adjusted |
 | `end` | time | end of the written charge window | Grid charging started / adjusted / ended; Price forecast trained; Spot prices from SMARD |
 | `error` | – | fetch error: step and error type (e.g. TimeoutError) | Price forecast: internet data missing / available; Spot prices from SMARD |
@@ -902,8 +904,8 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
 | `kw_max` | kW | upper limit of the charging power (*Charging power, maximum*) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
 | `kw_min` | kW | lower limit when adapting the power (20 % of the rated power) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
-| `mae_base_ct` | ct/kWh | mean error of “like today” (baseline) | Price forecast: quality changed |
-| `mae_ct` | ct/kWh | mean error of the estimate | Price forecast: quality changed |
+| `mae_base_ct` | ct/kWh | mean error of “like today” (baseline) | Price forecast: quality changed; Price forecast: backtest |
+| `mae_ct` | ct/kWh | mean error of the estimate | Price forecast: quality changed; Price forecast: backtest |
 | `mae_nn_pct` | % | mean absolute error of the forecast with the correction, in % of clear-sky energy (weighted, last 60 days) | Solar forecast correction active / off |
 | `mae_raw_pct` | % | the same without the correction | Solar forecast correction active / off |
 | `margin_pct` | % | effective consumption margin = margin set × caution | Automatic target state of charge changed |
@@ -914,7 +916,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `need_kwh` | kWh | energy missing up to the target state of charge | Grid charging started / adjusted / ended |
 | `next_kw` | kW | planned power of the next charging block | Grid charging started / adjusted / ended |
 | `offset_min` | min | learned offset of the release time | Solar shift planned / none today; Solar shift learned |
-| `ok` | yes/no | quality proven (≥ 14 days and closer than “like today”) | Price forecast: quality changed; Price forecast / grid charging: setting changed |
+| `ok` | yes/no | quality proven (≥ 14 days and closer than “like today”) | Price forecast: quality changed; Price forecast / grid charging: setting changed; Price forecast: backtest |
 | `pct` | % | grid charging: charge window power in % of rated power (hold: 1 %); solar shift: charge power limit 0x364D in % of rated power | Grid charging started / adjusted / ended; Charging slowed / brake adjusted; Full charge power released; Charge power limit changed elsewhere |
 | `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
 | `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
@@ -946,6 +948,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `trained_days` | days | days in the weather model (usable from 14) | Price forecast: internet data missing / available; Price forecast trained; Price forecast: other source |
 | `use_in_plan` | yes/no | switch *Use price forecast in the plan* | Price forecast: quality changed |
 | `value` | – | value written, in the unit of the entity | Grid operator setting changed; Price forecast / grid charging: setting changed |
+| `veto` | yes/no | the live check (from 3 days) contradicts the backtest | Price forecast: quality changed |
 | `why` | – | reason of the change: mis = mis-charge, short = battery empty | Grid charging caution adjusted |
 | `window` | – | kind of window: price, reserve (fill the reserve), hold | Grid charging started / adjusted / ended |
 <!-- log-variables:end -->

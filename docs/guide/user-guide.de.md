@@ -154,7 +154,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
   2. **Eigene Preise:** deine Tarifpreise der letzten 28 Tage zur gleichen Stunde und am gleichen Tagtyp (Werktag, Samstag, Sonn-/Feiertag); neuere Tage zählen mehr. Braucht kein Internet.
   3. **Wie heute:** der heutige Preis zur gleichen Stunde.
 - **Ohne Internet** (oder Schalter aus) rechnet sie mit Stufe 2 oder 3 weiter. Nach einem Fehler versucht sie es nach 1 h erneut.
-- **Im Plan** zählt die Schätzung nur, wenn *Preisprognose im Plan nutzen* an ist (Standard: aus) und die Güte belegt ist: mindestens 14 Tage geprüft und im Mittel genauer als „morgen wie heute“. Dann bewertet die Vorhersage die Stunden nach den bekannten Preisen mit dem vorsichtigen Wert. Geladen wird weiterhin nur in Intervallen mit bekanntem Preis.
+- **Im Plan** zählt die Schätzung nur, wenn *Preisprognose im Plan nutzen* an ist (Standard: aus) und die Güte belegt ist: mindestens 14 Tage geprüft und im Mittel genauer als „morgen wie heute“. Geprüft wird auf zwei Wegen: im **laufenden Test** (jede vorab gemachte Schätzung gegen den später bekannten Preis) und im **Nachtest** auf den angelernten Tagen (für jeden der letzten 30 Tage schätzt das Modell nur mit Daten, die mindestens zwei Tage älter sind). Der Nachtest gibt die Schätzung sofort nach dem Anlernen frei, wenn er besser ist; ab 3 Tagen im laufenden Test nimmt ein schlechteres Ergebnis dort die Freigabe zurück. Die Karte zeigt unter dem Schalter den *Gütetest* mit beiden Ergebnissen, das Protokoll die Einträge *Preisprognose: Nachtest* und *Güte geändert*. Dann bewertet die Vorhersage die Stunden nach den bekannten Preisen mit dem vorsichtigen Wert. Geladen wird weiterhin nur in Intervallen mit bekanntem Preis.
 - Die Karte zeigt die Schätzung gestrichelt mit dem Band 10–90 %, darunter Quelle, Güte und ob sie im Plan zählt. Tippe ins Preisdiagramm: über dem Diagramm erscheinen die Werte der Stunde (bekannter Preis oder Schätzung mit Spanne). Jede Schätzung hat ein Band von mindestens ±8 % (mindestens 1 ct/kWh). Unter dem Schalter *Preisprognose im Plan nutzen* steht der Lernstand: geprüfte Tage von 14 mit dem voraussichtlichen Datum, der bisherige Fehler im Vergleich zu „wie heute“ und, sobald belegt, „bereit – Einschalten ist jetzt sinnvoll“. Beide Schalter stehen in der Netzladen-Karte unter *Vorausschauend laden* (nur wenn vorausschauendes Laden an ist) und auf der Geräteseite.
 - Datenquellen (nur mit Internet): Börsenpreise von Energy-Charts.info (Fraunhofer ISE), Wetter von Open-Meteo.com (CC BY 4.0). Ist Energy-Charts nicht erreichbar, holt sie die Börsenpreise von SMARD der Bundesnetzagentur (CC BY 4.0, Bundesnetzagentur | SMARD.de). Energy-Charts gibt die Lizenz der Preise je Gebotszone mit; die Karte zeigt genau diesen Text. Je nach Zone sind die Preise frei nutzbar (z. B. CC BY 4.0, Bundesnetzagentur | SMARD.de) oder nur für private und interne Nutzung – für die Steuerung des eigenen Hauses genügt das. Abgefragt werden 10 feste Orte in Deutschland; es werden keine Daten deines Hauses gesendet.
 
@@ -877,7 +877,9 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 |---|---|---|---|
 | `actual` | % | Ist-Wert der Entladegrenze netzparallel 0x3644, vom Wechselrichter gelesen | Backup-Reserve geschrieben / abweichend |
 | `avg_price` | ct/kWh | mittlerer Preis der geplanten Netzladung | Netzladen gestartet / angepasst / beendet |
+| `basis` | – | Grundlage der Freigabe: live (laufender Test), backtest (Nachtest auf den gelernten Tagen) oder none | Preisprognose: Güte geändert |
 | `below` | % | nächstniedrigere geprüfte Stufe (5-%-Raster) | Ziel-Ladezustand automatisch angepasst |
+| `bt_days` | Tage | Tage im Nachtest | Preisprognose: Güte geändert |
 | `by_user` | – | true = von einer Person geändert (bestätigt), false = von einer Automation oder der Integration | Netzbetreiber-Einstellung geändert |
 | `capacity_kwh` | kWh | nutzbare Batteriekapazität in der Rechnung | Ziel-Ladezustand automatisch angepasst |
 | `case` | – | Fall der Begründung: soc = Ladezustand (oder Entladegrenze + 5 %) schon am Höchstwert, covered = Bedarf gedeckt, partial = nur teilweise gedeckt, max = erst der Höchstwert deckt, cost = Kostenmaßstab | Ziel-Ladezustand automatisch angepasst |
@@ -887,7 +889,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `cost_max_eur` | € | Kosten beim Höchstwert | Ziel-Ladezustand automatisch angepasst |
 | `day` | Datum | beurteilter Tag | Vorsicht beim Netzladen angepasst; Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
 | `day_type` | – | Tagesart: surplus = Überschuss, tight = knapp, deficit = Mangel, dark = Dunkelflaute, learning = lernt noch (< 3 Tage) | Solarverschiebung geplant / heute keine |
-| `days` | Tage | Tage mit mindestens 8 gelernten Viertelstunden | Korrektur der Solarprognose aktiv / aus; Preisprognose: Güte geändert; Preisprognose / Netzladen: Einstellung geändert |
+| `days` | Tage | Tage mit mindestens 8 gelernten Viertelstunden | Korrektur der Solarprognose aktiv / aus; Preisprognose: Güte geändert; Preisprognose / Netzladen: Einstellung geändert; Preisprognose: Nachtest |
 | `empty_kwh` | kWh | Netzbezug, während die Batterie an ihrer Entladegrenze stand | Vorsicht beim Netzladen angepasst |
 | `end` | Uhrzeit | Ende des geschriebenen Ladefensters | Netzladen gestartet / angepasst / beendet; Preisprognose angelernt; Börsenpreise von SMARD |
 | `error` | – | Fehler des Abrufs: Schritt und Fehlerart (z. B. TimeoutError) | Preisprognose: Internetdaten fehlen / da; Börsenpreise von SMARD |
@@ -902,8 +904,8 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
 | `kw_max` | kW | Obergrenze der Ladeleistung (*Ladeleistung höchstens*) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
 | `kw_min` | kW | Untergrenze beim Anpassen der Leistung (20 % der Nennleistung) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
-| `mae_base_ct` | ct/kWh | mittlerer Fehler von „wie heute“ (Vergleich) | Preisprognose: Güte geändert |
-| `mae_ct` | ct/kWh | mittlerer Fehler der Schätzung | Preisprognose: Güte geändert |
+| `mae_base_ct` | ct/kWh | mittlerer Fehler von „wie heute“ (Vergleich) | Preisprognose: Güte geändert; Preisprognose: Nachtest |
+| `mae_ct` | ct/kWh | mittlerer Fehler der Schätzung | Preisprognose: Güte geändert; Preisprognose: Nachtest |
 | `mae_nn_pct` | % | mittlerer absoluter Fehler der Prognose mit Korrektur, in % der Klarhimmel-Energie (gewichtet, letzte 60 Tage) | Korrektur der Solarprognose aktiv / aus |
 | `mae_raw_pct` | % | dasselbe ohne Korrektur | Korrektur der Solarprognose aktiv / aus |
 | `margin_pct` | % | wirksamer Verbrauchsaufschlag = eingestellter Aufschlag × Vorsicht | Ziel-Ladezustand automatisch angepasst |
@@ -914,7 +916,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `need_kwh` | kWh | fehlende Energie bis zum Ziel-Ladezustand | Netzladen gestartet / angepasst / beendet |
 | `next_kw` | kW | geplante Leistung des nächsten Ladeblocks | Netzladen gestartet / angepasst / beendet |
 | `offset_min` | min | gelernter Versatz der Freigabezeit | Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
-| `ok` | ja/nein | Güte belegt (≥ 14 Tage und genauer als „wie heute“) | Preisprognose: Güte geändert; Preisprognose / Netzladen: Einstellung geändert |
+| `ok` | ja/nein | Güte belegt (≥ 14 Tage und genauer als „wie heute“) | Preisprognose: Güte geändert; Preisprognose / Netzladen: Einstellung geändert; Preisprognose: Nachtest |
 | `pct` | % | Netzladen: Leistung des Ladefensters in % der Nennleistung (Halten: 1 %); Solarverschiebung: Ladeleistungsgrenze 0x364D in % der Nennleistung | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst; Volle Ladeleistung freigegeben; Ladeleistungsgrenze von außen geändert |
 | `price` | ct/kWh | Strompreis jetzt | Netzladen gestartet / angepasst / beendet |
 | `pv_kwh` | kWh | Solarprognose der nächsten 24 h (sonst PV-Sensor aus den Optionen), zur Information; die Suche selbst rechnet mit der PV-Reihe je Viertelstunde | Ziel-Ladezustand automatisch angepasst |
@@ -946,6 +948,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `trained_days` | Tage | Tage im Wettermodell (ab 14 nutzbar) | Preisprognose: Internetdaten fehlen / da; Preisprognose angelernt; Preisprognose: andere Quelle |
 | `use_in_plan` | ja/nein | Schalter *Preisprognose im Plan nutzen* | Preisprognose: Güte geändert |
 | `value` | – | geschriebener Wert in der Einheit der Entität | Netzbetreiber-Einstellung geändert; Preisprognose / Netzladen: Einstellung geändert |
+| `veto` | ja/nein | der laufende Test (ab 3 Tagen) widerspricht dem Nachtest | Preisprognose: Güte geändert |
 | `why` | – | Grund der Änderung: mis = Fehlladung, short = Batterie leer | Vorsicht beim Netzladen angepasst |
 | `window` | – | Art des Fensters: price = Preis, reserve = Reserve füllen, hold = Halten | Netzladen gestartet / angepasst / beendet |
 <!-- log-variables:end -->

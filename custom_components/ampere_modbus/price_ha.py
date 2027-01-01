@@ -29,7 +29,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_entity import async_check_user
-from .price_model import Knn, Quality, TariffMap, Weather, end_value, estimate, features
+from .price_model import QUALITY_MIN_DAYS, Knn, Quality, TariffMap, Weather, backtest, end_value, estimate, features
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -186,7 +186,10 @@ class PriceForecastModel:
             self.knn.samples = [(s[0], tuple(s[1]), float(s[2])) for s in d.get("knn") or []]
             self.tmap.pairs = [(p[0], float(p[1]), float(p[2])) for p in d.get("tmap") or []]
             self.quality.made = {k: (float(v[0]), str(v[1])) for k, v in (d.get("made") or {}).items()}
-            self.quality.errors = [(e[0], float(e[1]), float(e[2])) for e in d.get("errors") or []]
+            self.quality.errors = [(e[0], float(e[1]), float(e[2]), str(e[3]) if len(e) > 3 else "unknown")
+                                   for e in d.get("errors") or []]
+            bt = d.get("backtest")
+            self.quality.backtest = bt if isinstance(bt, dict) else None
             self.use_internet = bool(d.get("use_internet", True))
             self.use_in_plan = bool(d.get("use_in_plan", False))
             self.trained_until = d.get("trained_until")
@@ -208,7 +211,8 @@ class PriceForecastModel:
                 "tmap": [list(p) for p in self.tmap.pairs], "made": {k: list(v) for k, v in self.quality.made.items()},
                 "errors": [list(e) for e in self.quality.errors], "use_internet": self.use_internet,
                 "use_in_plan": self.use_in_plan, "trained_until": self.trained_until,
-                "spot_license": self.spot_license, "spot_source": self.spot_source}
+                "spot_license": self.spot_license, "spot_source": self.spot_source,
+                "backtest": self.quality.backtest}
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
@@ -248,12 +252,41 @@ class PriceForecastModel:
         q = self.quality.summary()
         if q["ok"] != self._logged_quality:
             if self._logged_quality is not None or q["ok"]:
-                self._log("price_quality", msg("pf_quality_ok" if q["ok"] else "pf_quality_lost",
-                                               d=q["days"], m=q["mae"] if q["mae"] is not None else "–",
-                                               b=q["mae_base"] if q["mae_base"] is not None else "–"),
-                          ok=q["ok"], days=q["days"], mae_ct=q["mae"], mae_base_ct=q["mae_base"],
-                          use_in_plan=self.use_in_plan)
+                bt = q["basis"] == "backtest"
+                d = q["bt_days"] if bt else q["days"]
+                m = q["bt_mae"] if bt else q["mae"]
+                b = q["bt_mae_base"] if bt else q["mae_base"]
+                self._log("price_quality", msg(("pf_quality_ok_bt" if bt else "pf_quality_ok") if q["ok"] else "pf_quality_lost",
+                                               d=d, m=m if m is not None else "–", b=b if b is not None else "–"),
+                          ok=q["ok"], basis=q["basis"], days=q["days"], mae_ct=q["mae"], mae_base_ct=q["mae_base"],
+                          bt_days=q["bt_days"], veto=q["veto"], use_in_plan=self.use_in_plan)
             self._logged_quality = q["ok"]
+
+    async def _async_backtest(self) -> None:
+        """Backtest on the learned days once per learned day (after training), off the event loop."""
+        bt = self.quality.backtest or {}
+        if self.knn.days < QUALITY_MIN_DAYS + 2:
+            self.quality.backtest = None          # too few learned days (e.g. after a reset): no approval
+            return
+        if bt.get("until") == self.trained_until:
+            return
+        from .i18n import msg
+
+        slope = self.tmap.coef()[1]
+        try:
+            result = await self.hass.async_add_executor_job(backtest, self.knn, slope)
+        except Exception:  # noqa: BLE001 - the forecast goes on without a backtest
+            _LOGGER.warning("Price forecast backtest failed", exc_info=True)
+            self.quality.backtest = {"days": 0, "mae": None, "mae_base": None, "ok": False, "until": self.trained_until}
+            return
+        result["until"] = self.trained_until
+        first = not bt
+        self.quality.backtest = result
+        if first or bool(bt.get("ok")) != result["ok"]:
+            self._log("price_backtest", msg("pf_backtest_ok" if result["ok"] else "pf_backtest_bad",
+                                            d=result["days"], m=result["mae"] if result["mae"] is not None else "–",
+                                            b=result["mae_base"] if result["mae_base"] is not None else "–"),
+                      ok=result["ok"], days=result["days"], mae_ct=result["mae"], mae_base_ct=result["mae_base"])
 
     def _notify(self) -> None:
         for cb in list(self._listeners):
@@ -448,6 +481,7 @@ class PriceForecastModel:
             now = dt_util.utcnow()
             known_end = self._record_known()
             await self._async_fetch(now)
+            await self._async_backtest()
             await self.hass.async_add_executor_job(self._compute, known_end)
             self._log_changes()
             self._store.async_delay_save(self._data, 60)
@@ -471,11 +505,14 @@ class PriceForecastModel:
         Only with the switch on and the quality proven (14 days, better than "tomorrow like today").
         Grid charging still happens only in intervals with a known price.
         """
-        if not self.use_in_plan or known_end is None or not self.quality.summary()["ok"]:
+        q = self.quality.summary()
+        if not self.use_in_plan or known_end is None or not q["ok"]:
             return []
+        # Approved by the backtest: only estimates of the weather model (the backtest checked only those).
+        pts = [p for p in self.points if p[0] >= known_end and (q.get("basis") != "backtest" or p[4] == "model")]
         from .gridcharge_plan import PriceSlot
 
-        return [PriceSlot(p[0], p[0] + timedelta(hours=1), p[1]) for p in self.points if p[0] >= known_end]
+        return [PriceSlot(p[0], p[0] + timedelta(hours=1), p[1]) for p in pts]
 
     def plan_end_value(self, known_end: Optional[datetime]) -> Optional[float]:
         """Cautious mean value of the first 12 h after the known prices (shown in the card)."""
@@ -521,6 +558,8 @@ class PriceForecastModel:
             "source": self.source(), "use_internet": self.use_internet, "use_in_plan": self.use_in_plan,
             "internet_ok": self.internet_ok, "last_error": self.last_error,
             "quality_days": q["days"], "mae_ct": q["mae"], "mae_base_ct": q["mae_base"], "quality_ok": q["ok"],
+            "quality_basis": q["basis"], "quality_veto": q["veto"], "backtest_days": q["bt_days"],
+            "backtest_mae_ct": q["bt_mae"], "backtest_mae_base_ct": q["bt_mae_base"], "backtest_ok": q["bt_ok"],
             "trained_days": self.knn.days, "tariff_relation": [round(x, 3) for x in self.tmap.coef()],
             "tariff_pairs": len(self.tmap.pairs), "own_price_days": len({k[:10] for k in self.history}),
             "attribution": self.attribution(),

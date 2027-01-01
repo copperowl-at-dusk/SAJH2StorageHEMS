@@ -510,6 +510,9 @@
       "gridcharge_adapt_caution": {
         "name": "Grid charging learn caution"
       },
+      "gridcharge_shape_power": {
+        "name": "Grid charging adapt power"
+      },
       "price_forecast_internet": {
         "name": "Price forecast from the internet"
       },
@@ -614,7 +617,7 @@
         "name": "Grid charging target state of charge"
       },
       "gridcharge_charge_kw": {
-        "name": "Grid charging power"
+        "name": "Grid charging power maximum"
       },
       "gridcharge_min_spread": {
         "name": "Grid charging minimum spread"

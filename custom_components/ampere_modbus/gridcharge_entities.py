@@ -167,7 +167,7 @@ class GridChargeFlagSwitch(_Base, SwitchEntity):
 
 # Boolean settings shown as switches: key, icon.
 FLAGS = (("reserve_charge", "mdi:battery-lock"), ("hold", "mdi:battery-clock"), ("target_auto", "mdi:target"),
-         ("adapt_caution", "mdi:tune-vertical"))
+         ("adapt_caution", "mdi:tune-vertical"), ("shape_power", "mdi:chart-bell-curve"))
 
 
 class GridChargeNumber(_Base, NumberEntity):

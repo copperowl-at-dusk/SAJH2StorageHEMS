@@ -510,6 +510,9 @@
       "gridcharge_adapt_caution": {
         "name": "电网充电学习谨慎度"
       },
+      "gridcharge_shape_power": {
+        "name": "电网充电调整功率"
+      },
       "price_forecast_internet": {
         "name": "从互联网获取电价预测"
       },
@@ -614,7 +617,7 @@
         "name": "电网充电目标荷电状态"
       },
       "gridcharge_charge_kw": {
-        "name": "电网充电功率"
+        "name": "电网充电最大功率"
       },
       "gridcharge_min_spread": {
         "name": "电网充电最小价差"

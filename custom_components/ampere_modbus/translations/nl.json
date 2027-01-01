@@ -510,6 +510,9 @@
       "gridcharge_adapt_caution": {
         "name": "Laden uit het net voorzichtigheid leren"
       },
+      "gridcharge_shape_power": {
+        "name": "Laden uit het net vermogen aanpassen"
+      },
       "price_forecast_internet": {
         "name": "Prijsprognose via internet"
       },
@@ -614,7 +617,7 @@
         "name": "Laden uit het net doel-laadniveau"
       },
       "gridcharge_charge_kw": {
-        "name": "Laadvermogen net"
+        "name": "Laadvermogen net, maximaal"
       },
       "gridcharge_min_spread": {
         "name": "Laden uit het net minimaal prijsverschil"

@@ -510,6 +510,9 @@
       "gridcharge_adapt_caution": {
         "name": "系統充電の慎重さを学習"
       },
+      "gridcharge_shape_power": {
+        "name": "系統充電の出力を調整"
+      },
       "price_forecast_internet": {
         "name": "インターネットから料金予測"
       },
@@ -614,7 +617,7 @@
         "name": "系統充電の目標充電率"
       },
       "gridcharge_charge_kw": {
-        "name": "系統充電の電力"
+        "name": "系統充電の最大電力"
       },
       "gridcharge_min_spread": {
         "name": "系統充電の最小価格差"

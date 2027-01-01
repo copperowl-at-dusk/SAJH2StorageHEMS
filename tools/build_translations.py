@@ -335,6 +335,7 @@ SWITCHES = {
     "backup_mode_active": ("Backup mode", "Backup-Modus", "备用模式", "バックアップモード"),
     "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
     "gridcharge_adapt_caution": ("Grid charging learn caution", "Netzladen Vorsicht lernen", "电网充电学习谨慎度", "系統充電の慎重さを学習"),
+    "gridcharge_shape_power": ("Grid charging adapt power", "Netzladen Leistung anpassen", "电网充电调整功率", "系統充電の出力を調整"),
     "price_forecast_internet": ("Price forecast from the internet", "Preisprognose aus dem Internet", "从互联网获取电价预测", "インターネットから料金予測"),
     "price_forecast_plan": ("Use price forecast in the plan", "Preisprognose im Plan nutzen", "在计划中使用电价预测", "計画に料金予測を使用"),
 }
@@ -349,7 +350,7 @@ SELECTS = {
 NUMBERS = {
     "gridcharge_price_limit": ("Grid charging price limit", "Netzladen Preisgrenze", "电网充电价格上限", "系統充電の価格上限"),
     "gridcharge_target_soc": ("Grid charging target state of charge", "Netzladen Ziel-Ladezustand", "电网充电目标荷电状态", "系統充電の目標充電率"),
-    "gridcharge_charge_kw": ("Grid charging power", "Netzladen Ladeleistung", "电网充电功率", "系統充電の電力"),
+    "gridcharge_charge_kw": ("Grid charging power maximum", "Netzladen Ladeleistung höchstens", "电网充电最大功率", "系統充電の最大電力"),
     "gridcharge_min_spread": ("Grid charging minimum spread", "Netzladen Mindestabstand", "电网充电最小价差", "系統充電の最小価格差"),
     "gridcharge_efficiency": ("Grid charging efficiency", "Netzladen Wirkungsgrad", "电网充电效率", "系統充電の効率"),
     "gridcharge_pv_credit": ("Grid charging PV credit", "Netzladen PV-Anrechnung", "电网充电光伏抵扣", "系統充電の太陽光見込み"),

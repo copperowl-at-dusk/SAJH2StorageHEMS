@@ -56,6 +56,8 @@ SLOT = 7                      # own charge slot; slots 1–6 stay untouched
 SLOT_BIT = 1 << (SLOT - 1)    # enable bit of the slot in 0x3604
 TICK = timedelta(seconds=60)  # planning interval
 PRICE_REFRESH = timedelta(minutes=15)  # fetch prices this often
+MIN_SHAPE_SHARE = 0.2     # shaped charging power never below 20 % of the rated power
+PCT_HYSTERESIS = 10       # rewrite the running window only for a power change of ≥ 10 points
 ERROR_PAUSE = timedelta(minutes=5)     # wait after a write error (doubles with each further error)
 ERROR_PAUSE_MAX = timedelta(hours=2)   # longest wait between attempts after errors
 PRICE_TIMEOUT = 30          # s for tibber.get_prices
@@ -85,9 +87,10 @@ SETTINGS_DEFAULTS: dict[str, Any] = {
     "hold": True,           # predictive: hold the charge in cheap intervals if it pays off
     "target_auto": False,   # predictive: target = lowest state of charge that covers the forecast (target_soc = maximum)
     "adapt_caution": True,  # learn from mis-charged and short days: margin and PV quantile (see misload.py)
+    "shape_power": True,    # power per interval: full power in the cheapest, shared power in equally priced ones
     "feedin_price": 0.0,    # ct/kWh feed-in tariff; > 0: the automatic target is the cheapest (cost criterion)
 }
-BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold", "target_auto", "adapt_caution")
+BOOL_SETTINGS = ("active", "predictive", "reserve_charge", "hold", "target_auto", "adapt_caution", "shape_power")
 AUTO_TARGET_EVERY = timedelta(minutes=15)   # the automatic target is searched again at most this often
 SETTINGS_LIMITS: dict[str, tuple[float, float]] = {
     "price_limit": (-20.0, 100.0),
@@ -434,7 +437,7 @@ class GridChargeController:
             if not math.isfinite(fv):
                 raise tagged(ValueError, self.lang, "value_not_finite", name=key)
             value = max(lo, min(hi, fv))
-        if key in ("predictive", "reserve_charge", "hold", "target_auto", "adapt_caution"):
+        if key in ("predictive", "reserve_charge", "hold", "target_auto", "adapt_caution", "shape_power"):
             value = bool(value)
         if key == "mode" and value == "off":
             # Switching off must take effect at once, also during an error pause.
@@ -530,6 +533,15 @@ class GridChargeController:
             return round(v * ah / 1000.0, 1)
         return _num(self.entry.data.get(CONF_BATTERY_NOMINAL_CAPACITY_KWH, DEFAULT_BATTERY_NOMINAL_CAPACITY_KWH))
 
+    def min_charge_kw(self) -> float:
+        """Lowest shaped charging power: 20 % of the rated power (below that the inverter works poorly)."""
+        return round(max(0.5, MIN_SHAPE_SHARE * self.rated_w() / 1000.0), 2)
+
+    def charge_kw_now(self) -> float:
+        """Power of the running charging block (shaped), else the set maximum."""
+        kw = getattr(self.result, "current_kw", None) if self.result else None
+        return float(kw) if kw else float(self.settings["charge_kw"])
+
     def rated_w(self) -> float:
         """Inverter rated power in W (register, else configured value)."""
         rated = _num((self.hub.data or {}).get("power_rated"))
@@ -600,6 +612,7 @@ class GridChargeController:
             now=now, slots=self.slots, mode=s["mode"], soc=self._soc(),
             capacity_kwh=self.capacity_kwh(), target_soc=float(s["target_soc"]),
             charge_kw=float(s["charge_kw"]), price_limit=float(s["price_limit"]),
+            shape_power=bool(s.get("shape_power", True)), min_charge_kw=self.min_charge_kw(),
             min_spread=float(s["min_spread"]), efficiency=float(s["efficiency"]) / 100.0,
             pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
             **self._predictive_input(), **self._reserve_input(now),
@@ -680,7 +693,7 @@ class GridChargeController:
         kind = None
         if enabled and self.result.current_block:
             start, end = write_window(self.result.current_block, now)
-            pct = int(round(min(100.0, max(1.0, float(self.settings["charge_kw"]) * 1000.0
+            pct = int(round(min(100.0, max(1.0, self.charge_kw_now() * 1000.0
                                            / self.rated_w() * 100.0))))
             want, kind = (start, end, pct), self.result.block_kind or "price"
             if start == end:      # e.g. daylight saving change: no valid window
@@ -721,8 +734,12 @@ class GridChargeController:
             self._applied_kind = kind
             return
         # Hysteresis: the same running window with an end moved by at most 15 minutes and
-        # the same power stays as it is (forecast and real state of charge never match exactly).
-        if self._applied and want[0] == self._applied[0] and want[2] == self._applied[2]:
+        # nearly the same power (less than 10 points of the rated power apart) stays as it is
+        # (forecast and real state of charge never match exactly; no write for every small change).
+        same_pct = want[2] == (self._applied[2] if self._applied else None) or (
+            self._applied and kind == self._applied_kind and kind != "hold"
+            and abs(int(want[2]) - int(self._applied[2])) < PCT_HYSTERESIS)
+        if self._applied and want[0] == self._applied[0] and same_pct:
             try:
                 to_min = lambda hm: int(hm[:2]) * 60 + int(hm[3:5])  # noqa: E731
                 if abs(to_min(want[1]) - to_min(self._applied[1])) <= 15:
@@ -806,7 +823,7 @@ class GridChargeController:
             # Activity log: a new window or a changed power, with the plan's explanation.
             try:
                 self._log("start" if self._applied is None else "change", *self.result.parts,
-                          start=start, end=end, pct=pct, kw=float(self.settings["charge_kw"]),
+                          start=start, end=end, pct=pct, kw=self.charge_kw_now(),
                           window=kind or "price", **self._plan_data())
             except Exception:  # the log must never undo a correctly written window
                 _LOGGER.debug("Activity event could not be recorded", exc_info=True)
@@ -889,7 +906,9 @@ class GridChargeController:
                 return 2 if start in res_only else 1
             return 3 if start in held else 0
 
-        prices = [[s.start.isoformat(), round(s.price, 2), mark(s.start), r.slot_thresholds.get(s.start)]
+        # Fifth value: planned charging power in kW (power shaping), None where nothing is charged.
+        prices = [[s.start.isoformat(), round(s.price, 2), mark(s.start), r.slot_thresholds.get(s.start),
+                   (r.slot_kw or {}).get(s.start) if s.start in sel else None]
                   for s in self.slots if s.end > horizon]
         # Forecast state of charge (predictive mode), one value per 15 minutes.
         fc = lambda rows: [[t.isoformat(), v] for t, v in rows]  # noqa: E731
@@ -920,6 +939,10 @@ class GridChargeController:
             "target_auto_why": self.auto_target_reason,
             "target_auto_ms": self.auto_target_ms,
             "adapt_caution": bool(self.settings.get("adapt_caution")),
+            "shape_power": bool(self.settings.get("shape_power", True)),
+            "charge_kw_now": round(self.charge_kw_now(), 2) if self.result and self.result.current_block else None,
+            "min_charge_kw": self.min_charge_kw(),
+            "next_kw": getattr(self.result, "next_kw", None) if self.result else None,
             "caution": self.caution(),
             "feedin_price": self.settings.get("feedin_price"),
             "misload": self.misload.summary(dt_util.now().date()),

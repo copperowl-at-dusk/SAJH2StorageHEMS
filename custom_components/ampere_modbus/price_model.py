@@ -191,13 +191,31 @@ def profile_estimate(history: dict[str, float], when: datetime, today: date
 
 
 def yesterday_estimate(history: dict[str, float], when: datetime) -> Optional[tuple[float, float, float]]:
-    """Last resort: the same hour on the latest day with a known price (no band)."""
+    """Last resort: the same hour on the latest day with a known price.
+
+    The band comes from the same hour on the days of the last week that are known (at least the
+    minimum band), so even this level says how uncertain it is.
+    """
+    same: list[float] = []
     for back in range(1, 8):
         iso = (when - timedelta(days=back)).replace(minute=0, second=0, microsecond=0).isoformat()
         if iso in history:
-            p = history[iso]
-            return p, p, p
-    return None
+            same.append(history[iso])
+    if not same:
+        return None
+    p = same[0]
+    return min(p, min(same)), p, max(p, max(same))
+
+
+# Smallest band around the middle value: no estimate is certain (± this share of |P50|, at least 1 ct).
+MIN_BAND_SHARE = 0.08
+MIN_BAND_CT = 1.0
+
+
+def _widen(p10: float, p50: float, p90: float) -> tuple[float, float, float]:
+    """Make the band at least the minimum width on both sides (never narrower than computed)."""
+    half = max(MIN_BAND_CT, abs(p50) * MIN_BAND_SHARE)
+    return min(p10, p50 - half), p50, max(p90, p50 + half)
 
 
 @dataclass
@@ -241,14 +259,16 @@ def estimate(when: datetime, today: date, history: dict[str, float], knn: Knn, t
             spot = knn.predict(feat)
             if spot is not None:
                 a, b = tmap.coef()
-                p10, p50, p90 = (a + b * s for s in spot)
+                p10, p50, p90 = _widen(*(a + b * s for s in spot))
                 return round(p10, 2), round(p50, 2), round(p90, 2), "model"
     prof = profile_estimate(history, when, today)
     if prof is not None:
-        return round(prof[0], 2), round(prof[1], 2), round(prof[2], 2), "profile"
+        p10, p50, p90 = _widen(*prof)
+        return round(p10, 2), round(p50, 2), round(p90, 2), "profile"
     y = yesterday_estimate(history, when)
     if y is not None:
-        return round(y[0], 2), round(y[1], 2), round(y[2], 2), "yesterday"
+        p10, p50, p90 = _widen(*y)
+        return round(p10, 2), round(p50, 2), round(p90, 2), "yesterday"
     return None
 
 

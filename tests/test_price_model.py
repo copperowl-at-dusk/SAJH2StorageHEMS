@@ -64,7 +64,11 @@ class Model(unittest.TestCase):
         self.assertTrue(29.0 <= e[1] <= 33.0)
         # only one day of own prices: tomorrow like today
         one = {(t - timedelta(days=1)).isoformat(): 27.5}
-        self.assertEqual(pm.estimate(t, t.date(), one, pm.Knn(), tmap, None), (27.5, 27.5, 27.5, "yesterday"))
+        # (with the minimum band of ±8 %: no estimate is certain)
+        self.assertEqual(pm.estimate(t, t.date(), one, pm.Knn(), tmap, None), (25.3, 27.5, 29.7, "yesterday"))
+        # several known days at that hour widen the band to their range
+        week = {(t - timedelta(days=d)).isoformat(): v for d, v in ((1, 27.5), (2, 20.0), (3, 40.0))}
+        self.assertEqual(pm.estimate(t, t.date(), week, pm.Knn(), tmap, None)[:3], (20.0, 27.5, 40.0))
         # nothing at all
         self.assertIsNone(pm.estimate(t, t.date(), {}, pm.Knn(), tmap, None))
 

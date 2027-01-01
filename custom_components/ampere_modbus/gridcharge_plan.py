@@ -102,6 +102,10 @@ class PlanInput:
     # grid energy the forecast needs there; grid charging is still planned only in known intervals.
     est_slots: list[PriceSlot] = field(default_factory=list)
     reserve_active: bool = False         # a reserve window is running (no hysteresis then)
+    # Power shaping: charge_kw is the maximum; the cheapest interval of a block gets full power,
+    # equally priced ones share the energy at lower power (later ones first), never below min_charge_kw.
+    shape_power: bool = False
+    min_charge_kw: float = 0.0
 
 
 @dataclass
@@ -139,6 +143,9 @@ class PlanResult:
     block_kind: Optional[str] = None     # "price" or "reserve" for the running charging block
     priced_slots: list[PriceSlot] = field(default_factory=list)   # chosen because they pay off
     at_target: bool = False              # the state of charge has reached the target
+    slot_kw: dict = field(default_factory=dict)   # start → planned grid charging power in kW
+    current_kw: Optional[float] = None   # power of the running charging block
+    next_kw: Optional[float] = None      # power of the next charging block
 
     @property
     def charging_now(self) -> bool:
@@ -172,6 +179,129 @@ def merge_blocks(slots: Iterable[PriceSlot]) -> list[tuple[datetime, datetime]]:
         else:
             blocks.append([slot.start, slot.end])
     return [(a, b) for a, b in blocks]
+
+
+# Power shaping: prices within this band count as equal; power is rounded up to this step.
+SHAPE_PRICE_BAND = 0.5      # ct/kWh
+SHAPE_KW_STEP = 0.5         # kW
+
+
+def shape_power(energy: dict[PriceSlot, float], max_kw: float, min_kw: float, now: datetime,
+                shaping: bool = True, pool: Optional[Iterable[PriceSlot]] = None,
+                fixed: Optional[Iterable[PriceSlot]] = None) -> tuple[dict[datetime, float], dict[datetime, float]]:
+    """Charging power per interval (kW) for the grid energy the plan puts into each interval.
+
+    Energy is only moved inside a block of neighbouring intervals, so the state of charge at
+    the end of every block stays as planned (inside a block the house runs on the grid).
+    Inside a block the cheapest intervals get full power; the energy left for the next
+    price level (prices within ``SHAPE_PRICE_BAND``) is spread evenly over its intervals,
+    later ones first, and never below ``min_kw`` (below that the inverter works poorly).
+    Lower power means lower current: less heat and fewer losses in battery and inverter.
+    Intervals that get no energy drop out (0 kW). Without ``shaping`` every chosen interval
+    runs at ``max_kw`` as before.
+
+    ``pool``: further intervals that may be charged (they pass their own threshold). A block
+    grows into neighbouring pool intervals that cost at most as much as its dearest chosen
+    interval (plus the band), so the same energy can be spread wider at the same price.
+
+    ``fixed``: intervals whose block keeps full power and does not grow (reserve charging has a
+    deadline and stops at the reserve: its energy must not move later or get less power).
+    The running interval stays first in its price level, so a block that has started is not
+    dropped when the real state of charge runs ahead of the plan.
+
+    Returns (kW per interval start, grid energy per interval start); the energy of each block
+    is kept exactly (rounding only raises the power, not the planned energy).
+    """
+    out: dict[datetime, float] = {}
+    got: dict[datetime, float] = {}
+    if not energy:
+        return out, got
+    if not shaping or max_kw <= 0:
+        return ({slot.start: round(max_kw, 2) for slot, e in energy.items() if e > 1e-6},
+                {slot.start: e for slot, e in energy.items() if e > 1e-6})
+    fixed_starts = {x.start for x in (fixed or [])}
+    min_kw = max(0.0, min(min_kw, max_kw))
+
+    def hours(slot: PriceSlot) -> float:
+        return max(0.0, (slot.end - max(slot.start, now)).total_seconds() / 3600.0)
+
+    def up(kw: float) -> float:
+        """Round up to the power step, within min and max."""
+        step = SHAPE_KW_STEP
+        return round(min(max_kw, max(min_kw, -(-kw // step) * step if kw > 0 else 0.0)), 2)
+
+    chosen = sorted((x for x, e in energy.items() if e > 1e-6), key=lambda x: x.start)
+    by_start = {x.start: x for x in (pool or [])}
+    by_end = {x.end: x for x in (pool or [])}
+    taken = {x.start for x in chosen}
+    for a, b in merge_blocks(chosen):
+        block = [x for x in chosen if a <= x.start < b and hours(x) > 0]
+        left = sum(energy[x] for x in block)
+        if not block:
+            continue
+        if any(x.start in fixed_starts for x in block):
+            # Reserve in this block: full power as planned, no growth.
+            for x in block:
+                out[x.start] = round(max_kw, 2)
+                got[x.start] = energy[x]
+            continue
+        # Grow into neighbouring pool intervals at (about) the same price.
+        top = max(x.price for x in block) + SHAPE_PRICE_BAND
+        nxt = by_start.get(b)
+        while nxt is not None and nxt.start not in taken and nxt.price <= top and hours(nxt) > 0:
+            block.append(nxt)
+            taken.add(nxt.start)
+            nxt = by_start.get(nxt.end)
+        prv = by_end.get(a)
+        while prv is not None and prv.start not in taken and prv.price <= top and hours(prv) > 0:
+            block.append(prv)
+            taken.add(prv.start)
+            prv = by_end.get(prv.start)
+        # Cheapest first; with equal prices the running interval first (no flapping), then the
+        # later interval first (less time at a high charge).
+        order = sorted(block, key=lambda x: (x.price, 0 if x.start <= now < x.end else 1, -x.start.timestamp()))
+        i = 0
+        while i < len(order) and left > 1e-6:
+            level = [order[i]]
+            while i + len(level) < len(order) and order[i + len(level)].price <= order[i].price + SHAPE_PRICE_BAND:
+                level.append(order[i + len(level)])
+            i += len(level)
+            cap = sum(max_kw * hours(x) for x in level)
+            if left >= cap - 1e-6:
+                for x in level:
+                    out[x.start] = round(max_kw, 2)
+                    got[x.start] = max_kw * hours(x)
+                left -= cap
+                continue
+            # Spread the rest: as many intervals as possible (latest first) at ≥ min power.
+            use = list(level)
+            while len(use) > 1 and left / sum(hours(x) for x in use) < min_kw:
+                use.pop()           # drop the earliest of the level (order is latest first)
+            span = sum(hours(x) for x in use)
+            kw = up(left / span)
+            for x in use:
+                out[x.start] = kw
+                got[x.start] = left * hours(x) / span
+            left = 0.0
+    return out, got
+
+
+def _shaped(chosen: list[PriceSlot], kw: dict[datetime, float], pool: Iterable[PriceSlot]) -> list[PriceSlot]:
+    """The intervals that charge after shaping (chosen or grown into), in time order."""
+    byk = {x.start: x for x in list(pool) + list(chosen)}
+    return sorted((byk[t] for t, v in kw.items() if v > 0 and t in byk), key=lambda x: x.start)
+
+
+def merge_blocks_kw(slots: Iterable[PriceSlot], kw: dict[datetime, float]) -> list[tuple[datetime, datetime, float]]:
+    """Join adjacent intervals with the same power into (start, end, kW) blocks."""
+    blocks: list[list] = []
+    for slot in sorted(slots, key=lambda x: x.start):
+        p = kw.get(slot.start)
+        if blocks and blocks[-1][1] == slot.start and blocks[-1][2] == p:
+            blocks[-1][1] = slot.end
+        else:
+            blocks.append([slot.start, slot.end, p])
+    return [(a, b, p) for a, b, p in blocks]
 
 
 def slots_from_entries(entries: list[dict[str, Any]], offset_ct: float = 0.0,
@@ -319,12 +449,14 @@ def plan(inp: PlanInput) -> PlanResult:
 
     # Take intervals until the needed grid energy is covered.
     chosen: list[PriceSlot] = []
+    per_energy: dict[PriceSlot, float] = {}
     energy = cost = 0.0
     for slot in candidates:
         if energy >= grid_needed - 1e-9:
             break
         part = min(inp.charge_kw * _slot_hours(slot, now), grid_needed - energy)
         chosen.append(slot)
+        per_energy[slot] = part
         energy += part
         cost += part * slot.price / 100.0
     energy_price = energy
@@ -336,10 +468,18 @@ def plan(inp: PlanInput) -> PlanResult:
             continue
         part = min(inp.charge_kw * _slot_hours(slot, now), r_left)
         chosen.append(slot)
+        per_energy[slot] = part
         r_left -= part
         energy += part
         cost += part * slot.price / 100.0
 
+    # Power per interval (shaping moves energy only inside a block); unused intervals drop out.
+    res.slot_kw, got = shape_power(per_energy, inp.charge_kw, inp.min_charge_kw, now, inp.shape_power,
+                                   pool=candidates, fixed=res.reserve_slots)
+    chosen = _shaped(chosen, res.slot_kw, candidates + list(res.reserve_slots))
+    priced = [x for x in chosen if x in priced or (x in candidates and x not in res.reserve_slots)]
+    # Cost with the energy per interval after shaping (the same energy per block).
+    cost = sum(got.get(x.start, 0.0) * x.price / 100.0 for x in chosen)
     # Results in time order.
     res.selected = sorted(chosen, key=lambda s: s.start)
     if inp.mode == "auto" and priced:
@@ -375,13 +515,16 @@ def _blocks(res: PlanResult, now: datetime) -> None:
     for the reserve only; the controller then stops it once the reserve is reached.
     """
     reserve_only = set(res.reserve_slots) - set(res.priced_slots)
-    for a, b in merge_blocks(res.selected):
+    # A change of power starts a new block (the inverter window has one power).
+    for a, b, kw in merge_blocks_kw(res.selected, res.slot_kw):
         if a <= now < b and res.current_block is None:
             res.current_block = (a, b)
+            res.current_kw = kw
             inside = [s for s in res.selected if a <= s.start < b]
             res.block_kind = "reserve" if inside and all(s in reserve_only for s in inside) else "price"
         elif a > now and res.next_block is None:
             res.next_block = (a, b)
+            res.next_kw = kw
     for a, b in merge_blocks(res.holds):
         if a <= now < b and res.current_hold is None:
             res.current_hold = (a, b)
@@ -474,13 +617,23 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
     res.target_eff = float(inp.target_soc)
     # Battery-side energy per interval → grid energy and cost.
     chosen, energy, cost = [], 0.0, 0.0
+    per_energy: dict[PriceSlot, float] = {}
     for slot in prices:
         kwh = sum(v for t, v in charges.items() if slot.start <= t < slot.end)
         if kwh > 1e-6:
-            chosen.append(slot)
-            grid = kwh / eta_charge
-            energy += grid
-            cost += grid * slot.price / 100.0
+            per_energy[slot] = kwh / eta_charge
+    # Power per interval: energy moves only inside a block, so the forecast's state of charge at the
+    # end of every block is unchanged (inside a block the house runs on the grid).
+    # Pool for growing a block: candidates that are not held (holding and charging exclude each other).
+    pool = [x for x in candidates if not any(x.start <= t < x.end for t in held)]
+    res.slot_kw, got = shape_power(per_energy, inp.charge_kw, inp.min_charge_kw, now, inp.shape_power,
+                                   pool=pool, fixed=res.reserve_slots)
+    chosen = _shaped(list(per_energy), res.slot_kw, pool + list(res.reserve_slots))
+    # Grid energy and cost with the energy per interval after shaping (the same energy per block).
+    for x in chosen:
+        part = got.get(x.start, 0.0)
+        energy += part
+        cost += part * x.price / 100.0
     res.need_kwh = round(sum(charges.values()), 2)
     res.selected = chosen
     # Chosen for price: intervals that pass their own threshold (a reserve interval may too).

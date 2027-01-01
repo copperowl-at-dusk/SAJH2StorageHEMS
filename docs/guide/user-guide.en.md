@@ -137,6 +137,16 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - How: charge window 7 at 1 % power. The window ends in the inverter at the written time, even if Home Assistant fails.
 - PV surplus during a hold interval is counted as not stored, to stay on the safe side.
 
+**Adapt power** (switch *Grid charging adapt power*, default: on): *Charging power, maximum* is the upper limit. The plan sets the power per interval:
+- The cheapest interval of a charging block charges at full power (up to the limit, e.g. 10 kW).
+- Intervals at (almost) the same price (up to 0.5 ct/kWh apart) share the rest of the energy evenly, rounded to 0.5 kW. For that the block may grow into neighbouring intervals at the same price that pay off as well.
+- With equal prices later intervals come first, so the battery stands full for a shorter time.
+- Never below 20 % of the rated power (at 10 kW: 2 kW), because the inverter works less well below that.
+- Energy only moves inside a block; the state of charge at the end of every block stays as planned.
+- Why: lower current means less heat and fewer losses. For the ageing of LFP batteries what counts most is how long they stand full and warm; the charging power hardly matters up to about 0.5 C.
+- The inverter gets a new charge window when the power changes; small changes (below 10 points of the rated power) are not written. Off = every planned interval at the limit as before.
+- In the card the row *Adapt power* shows the current power; tapping the price chart shows the planned power per interval.
+
 **Own price forecast** (sensor *Price forecast*, switches *Price forecast from the internet* and *Use price forecast in the plan*):
 - Prices are known only up to the end of the next day (tomorrow's prices arrive in the early afternoon). For the hours after that the integration estimates the prices itself, up to 48 h ahead: a cautious value (10 %), a middle one and a high one (90 %).
 - Three levels; the best available one applies:
@@ -376,7 +386,8 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Grid charging predictive | forecast the state of charge instead of filling the gap to the target | off | – |
 | Grid charging price limit | threshold in mode *Price limit* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
 | Grid charging target state of charge | upper limit of grid charging | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
-| Grid charging power | power in the charge window | 0.5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Grid charging power maximum | upper limit of the power in the charge window (with *Adapt power* per interval below it) | 0.5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Grid charging adapt power | full power in the cheapest interval, equally priced ones share the power (at least 20 % of the rated power) | on | [`kw`](#v-kw), [`pct`](#v-pct) |
 | Grid charging minimum spread | advantage an interval must bring at least | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
 | Grid charging efficiency | losses when charging and discharging | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
 | Grid charging PV credit | share of the PV forecast that lowers the target | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |

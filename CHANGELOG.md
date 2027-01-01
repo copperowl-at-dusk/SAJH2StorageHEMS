@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.11.0 – charging power per interval (power shaping)
+
+- **New switch *Grid charging adapt power*** (default on): *Grid charging power* becomes the maximum. The cheapest interval of a charging block charges at full power; intervals at about the same price (within 0.5 ct/kWh) share the rest of the energy evenly, rounded up to 0.5 kW, later intervals first (shorter time at a high state of charge), never below 20 % of the rated power. A block may grow into neighbouring intervals at the same price that pay off as well.
+- Energy only moves inside a block, so the state of charge at the end of every block stays as planned – also in predictive charging.
+- The running window is written with its own power; a power change starts a new window, changes below 10 points of the rated power are not written (no write storms).
+- **Grid charging card 1.7.0:** switch row with the current power; the tap readout shows the planned power per interval; the charging power slider is labelled as the maximum.
+- Background: lower current means less heat and fewer losses; for LFP ageing the time spent full and warm counts far more than charging power up to about 0.5 C.
+
 ## 3.10.2 – price estimate visible, with band, and values on tap
 
 - **Grid charging card 1.6.4:** the price chart now shows at least 24 h of estimate after the last known price (at most 48 h from now). Before, the chart ended 36 h ahead, so after tomorrow's prices were published (about 35 h known) almost no estimate was visible. With the longer span the time axis labels every 6 h.

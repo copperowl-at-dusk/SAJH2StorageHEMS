@@ -137,6 +137,16 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter zur geschriebenen Uhrzeit, auch wenn Home Assistant ausfällt.
 - PV-Überschuss in einem Halte-Intervall rechnet die Planung vorsichtig als nicht gespeichert.
 
+**Leistung anpassen** (Schalter *Netzladen Leistung anpassen*, Standard: an): Die *Ladeleistung höchstens* ist die Obergrenze. Die Planung verteilt die Leistung je Intervall:
+- Das günstigste Intervall eines Ladeblocks lädt mit voller Leistung (bis zur Obergrenze, z. B. 10 kW).
+- Intervalle mit (fast) gleichem Preis (bis 0,5 ct/kWh Unterschied) teilen sich die restliche Energie gleichmäßig, gerundet auf 0,5 kW. Der Block darf dafür in benachbarte Intervalle zum selben Preis wachsen, die sich ebenfalls lohnen.
+- Bei gleichem Preis kommen spätere Intervalle zuerst dran: Der Speicher steht so kürzer voll.
+- Nie unter 20 % der Nennleistung (bei 10 kW: 2 kW), weil der Wechselrichter darunter schlechter arbeitet.
+- Energie wird nur innerhalb eines Blocks verschoben; der Ladezustand am Ende jedes Blocks bleibt wie geplant.
+- Warum: Niedrigerer Strom bedeutet weniger Wärme und weniger Verluste. Für die Alterung von LFP-Speichern zählt vor allem, wie lange sie voll und warm stehen; die Ladeleistung spielt bis etwa 0,5 C kaum eine Rolle.
+- Der Wechselrichter bekommt ein neues Ladefenster, wenn sich die Leistung ändert; kleine Änderungen (unter 10 Prozentpunkten der Nennleistung) werden nicht geschrieben. Aus = jedes geplante Intervall mit der Obergrenze wie bisher.
+- In der Karte zeigt die Zeile *Leistung anpassen* die aktuelle Leistung; beim Tippen ins Preisdiagramm steht die geplante Leistung je Intervall.
+
 **Eigene Preisprognose** (Sensor *Preisprognose*, Schalter *Preisprognose aus dem Internet* und *Preisprognose im Plan nutzen*):
 - Die Strompreise sind nur bis zum Ende des Folgetags bekannt (die Preise für morgen kommen am frühen Nachmittag). Für die Stunden danach schätzt die Integration die Preise selbst, bis 48 h voraus: ein vorsichtiger Wert (10 %), ein mittlerer und ein hoher (90 %).
 - Drei Stufen, die beste verfügbare gilt:
@@ -376,7 +386,8 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Netzladen vorausschauend | Ladezustand vorausrechnen statt Lücke zum Ziel füllen | aus | – |
 | Netzladen Preisgrenze | Schwelle im Modus *Preisgrenze* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
 | Netzladen Ziel-Ladezustand | Obergrenze der Netzladung | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
-| Netzladen Ladeleistung | Leistung im Ladefenster | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Netzladen Ladeleistung höchstens | Obergrenze der Leistung im Ladefenster (mit *Leistung anpassen* je Intervall darunter) | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Netzladen Leistung anpassen | volle Leistung im günstigsten Intervall, gleich teure teilen sich die Leistung (mind. 20 % der Nennleistung) | an | [`kw`](#v-kw), [`pct`](#v-pct) |
 | Netzladen Mindestabstand | Vorteil, den ein Intervall mindestens bringen muss | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
 | Netzladen Wirkungsgrad | Verluste beim Laden und Entladen | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
 | Netzladen PV-Anrechnung | Anteil der PV-Prognose, der das Ziel senkt | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |

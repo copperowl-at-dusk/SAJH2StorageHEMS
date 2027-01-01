@@ -137,6 +137,16 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 - Hoe: laadvenster 7 met 1 % vermogen. Het venster eindigt in de omvormer op de geschreven tijd, ook als Home Assistant uitvalt.
 - PV-overschot tijdens een vasthoudinterval telt voor de zekerheid als niet opgeslagen.
 
+**Vermogen aanpassen** (schakelaar *Laden uit het net vermogen aanpassen*, standaard: aan): *Laadvermogen net, maximaal* is de bovengrens. De planning bepaalt het vermogen per interval:
+- Het goedkoopste interval van een laadblok laadt met vol vermogen (tot de grens, bijv. 10 kW).
+- Intervallen met (bijna) dezelfde prijs (tot 0,5 ct/kWh verschil) delen de rest van de energie gelijk, afgerond op 0,5 kW. Het blok mag daarvoor groeien in aangrenzende intervallen met dezelfde prijs die ook lonen.
+- Bij gelijke prijs komen latere intervallen eerst: de batterij staat zo korter vol.
+- Nooit onder 20 % van het nominale vermogen (bij 10 kW: 2 kW), omdat de omvormer daaronder slechter werkt.
+- Energie verschuift alleen binnen een blok; het laadniveau aan het einde van elk blok blijft zoals gepland.
+- Waarom: lagere stroom betekent minder warmte en minder verlies. Voor de veroudering van LFP-batterijen telt vooral hoe lang ze vol en warm staan; het laadvermogen speelt tot ongeveer 0,5 C nauwelijks een rol.
+- De omvormer krijgt een nieuw laadvenster als het vermogen verandert; kleine wijzigingen (onder 10 procentpunten van het nominale vermogen) worden niet geschreven. Uit = elk gepland interval met de grens zoals voorheen.
+- In de kaart toont de rij *Vermogen aanpassen* het huidige vermogen; tikken in de prijsgrafiek toont het geplande vermogen per interval.
+
 **Eigen prijsprognose** (sensor *Prijsprognose*, schakelaars *Prijsprognose via internet* en *Prijsprognose in het plan gebruiken*):
 - Prijzen zijn alleen bekend tot het einde van de volgende dag (de prijzen voor morgen komen begin van de middag). Voor de uren daarna schat de integratie de prijzen zelf, tot 48 u vooruit: een voorzichtige waarde (10 %), een middelste en een hoge (90 %).
 - Drie niveaus; het beste beschikbare geldt:
@@ -377,7 +387,8 @@ Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonne
 | Laden uit het net vooruitziend | laadniveau voorspellen in plaats van het gat tot het doel te vullen | uit | – |
 | Laden uit het net prijsgrens | drempel in de modus *Prijsgrens* | −20 … 100 ct/kWh, 22 | [`threshold`](#v-threshold) |
 | Laden uit het net doel-laadniveau | bovengrens van het laden uit het net | 10 … 100 %, 80 | [`target_soc`](#v-target_soc), [`max`](#v-max) |
-| Laadvermogen net | vermogen in het laadvenster | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Laadvermogen net, maximaal | bovengrens van het vermogen in het laadvenster (met *Vermogen aanpassen* per interval daaronder) | 0,5 … 20 kW, 3 | [`kw`](#v-kw), [`pct`](#v-pct) |
+| Laden uit het net vermogen aanpassen | vol vermogen in het goedkoopste interval, even dure delen het vermogen (minstens 20 % van het nominale vermogen) | aan | [`kw`](#v-kw), [`pct`](#v-pct) |
 | Laden uit het net minimaal prijsverschil | voordeel dat een interval minstens moet opleveren | 0 … 30 ct/kWh, 5 | [`threshold`](#v-threshold) |
 | Laden uit het net rendement | verliezen bij laden en ontladen | 60 … 100 %, 90 | [`threshold`](#v-threshold) |
 | Laden uit het net: zonneprognose meetellen | aandeel van de zonneprognose dat het doel verlaagt | 0 … 100 %, 50 | [`target_soc`](#v-target_soc), [`pv_kwh`](#v-pv_kwh) |

@@ -25,4 +25,9 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
         from .reserve_ha import BackupModeSwitch, BackupReserveAutoSwitch
         async_add_entities([BackupReserveAutoSwitch(reserve, entry.entry_id, name, device_info),
                             BackupModeSwitch(reserve, entry.entry_id, name, device_info)])
+    prices = hass.data.get("ampere_modbus", {}).get(entry.entry_id, {}).get("prices")
+    if prices is not None:
+        from .price_ha import PriceInternetSwitch, PricePlanSwitch
+        async_add_entities([PriceInternetSwitch(prices, entry.entry_id, device_info),
+                            PricePlanSwitch(prices, entry.entry_id, device_info)])
     return True

@@ -137,6 +137,17 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - How: charge window 7 at 1 % power. The window ends in the inverter at the written time, even if Home Assistant fails.
 - PV surplus during a hold interval is counted as not stored, to stay on the safe side.
 
+**Own price forecast** (sensor *Price forecast*, switches *Price forecast from the internet* and *Use price forecast in the plan*):
+- Prices are known only up to the end of the next day (tomorrow's prices arrive in the early afternoon). For the hours after that the integration estimates the prices itself, up to 48 h ahead: a cautious value (10 %), a middle one and a high one (90 %).
+- Three levels; the best available one applies:
+  1. **Weather model:** spot price from wind, sun, temperature, day type and hour (similar hours of the last 90 days), converted into your tariff price with the learned relation tariff ↔ spot. Needs the internet and at least 14 days of training data.
+  2. **Own prices:** your tariff prices of the last 28 days at the same hour and day type (workday, Saturday, Sunday/holiday); recent days count more. Needs no internet.
+  3. **Like today:** today's price at the same hour.
+- **Without internet** (or with the switch off) it carries on with level 2 or 3. After an error it tries again after 1 h.
+- **In the plan** the estimate counts only if *Use price forecast in the plan* is on (default: off) and the quality is proven: checked on at least 14 days and on average closer than "tomorrow like today". The forecast then values the hours after the known prices at the cautious value. Charging still happens only in intervals with a known price.
+- The card shows the estimate dashed with the 10–90 % band, below it the source, the quality and whether it counts in the plan.
+- Data sources (internet only): spot prices from Energy-Charts.info (Fraunhofer ISE; Bundesnetzagentur | SMARD.de, CC BY 4.0), weather from Open-Meteo.com. 10 fixed places in Germany are queried; no data of your home is sent.
+
 **Automatic target state of charge** (switch *Grid charging target automatic*, predictive only):
 - The *target state of charge* slider becomes the **maximum**. The plan searches, in 5 % steps, the lowest target that avoids as much expensive grid power as the maximum. Charging more would only buy grid power that the sun delivers the next day anyway.
 - The search runs at most every 15 min or when prices, maximum, state of charge or caution change. Its run time is in the attribute `target_auto_ms` of the plan sensor.
@@ -378,6 +389,8 @@ Changing tilt, azimuth or PV nominal power resets what the solar forecast has le
 | Grid charging reserve reached within | time from raising the reserve | 1 … 48 h, 12 | – |
 | Grid charging reserve price cap | no reserve charging above this price (0 = no cap) | 0 … 100 ct/kWh, 0 | – |
 | Grid charging hold in cheap hours | keeps the charge in cheap intervals if it pays off (predictive only) | on | [`window`](#v-window) |
+| Price forecast from the internet | fetches spot prices and weather for the own price forecast; off = own prices only | on | – |
+| Use price forecast in the plan | values the hours after the known prices at the cautious estimate (only with proven quality) | off | – |
 
 **Solar shift**
 

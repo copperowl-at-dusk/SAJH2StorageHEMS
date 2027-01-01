@@ -379,6 +379,9 @@
           "holding": "Holding the charge"
         }
       },
+      "price_forecast": {
+        "name": "Price forecast"
+      },
       "forecast_pv": {
         "name": "PV forecast 24 h"
       },
@@ -506,6 +509,12 @@
       },
       "gridcharge_adapt_caution": {
         "name": "Grid charging learn caution"
+      },
+      "price_forecast_internet": {
+        "name": "Price forecast from the internet"
+      },
+      "price_forecast_plan": {
+        "name": "Use price forecast in the plan"
       }
     },
     "select": {

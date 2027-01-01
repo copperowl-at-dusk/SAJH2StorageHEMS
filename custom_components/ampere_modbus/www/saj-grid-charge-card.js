@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.5.0";
+const GC_VERSION = "1.6.0";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -20,7 +20,7 @@ const GC_TEXT = {
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
-     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)",
+     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)", lg_est: "Schätzung (Mitte, Band 10–90 %)", est_line: "Schätzung: {s} · {q} · {p}", src_model: "Wettermodell", src_profile: "eigene Preise der letzten Wochen", src_yesterday: "wie heute", q_ok: "geprüft ({d} Tage, Fehler {m} ct)", q_learn: "lernt ({d} von 14 Tagen)", q_bad: "noch nicht besser als „morgen wie heute“", est_in_plan: "zählt im Plan", est_not_plan: "zählt nicht im Plan", est_offline: "Internet nicht erreichbar – eigene Preise", est_data: "Daten: {a}",
     slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
@@ -65,7 +65,7 @@ const GC_TEXT = {
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
-     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)",
+     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)", lg_est: "estimate (middle, 10–90 % band)", est_line: "Estimate: {s} · {q} · {p}", src_model: "weather model", src_profile: "own prices of recent weeks", src_yesterday: "like today", q_ok: "checked ({d} days, error {m} ct)", q_learn: "learning ({d} of 14 days)", q_bad: "not yet better than “tomorrow like today”", est_in_plan: "counts in the plan", est_not_plan: "does not count in the plan", est_offline: "internet not reachable – own prices", est_data: "Data: {a}",
     slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
@@ -110,7 +110,7 @@ const GC_TEXT = {
     off: "关闭", limit: "价格上限", auto: "自动",
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
-     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）",
+     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）", lg_est: "估计（中值，10–90% 区间）", est_line: "估计：{s} · {q} · {p}", src_model: "天气模型", src_profile: "近几周的自有电价", src_yesterday: "与今天相同", q_ok: "已验证（{d} 天，误差 {m} 分）", q_learn: "学习中（{d} / 14 天）", q_bad: "尚未优于“明天同今天”", est_in_plan: "计入计划", est_not_plan: "不计入计划", est_offline: "无法连接互联网——使用自有电价", est_data: "数据：{a}",
     slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
@@ -155,7 +155,7 @@ const GC_TEXT = {
     off: "オフ", limit: "価格上限", auto: "自動",
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
-     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）",
+     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）", lg_est: "推定（中央値、10–90% の幅）", est_line: "推定：{s} · {q} · {p}", src_model: "気象モデル", src_profile: "直近数週間の自宅料金", src_yesterday: "今日と同じ", q_ok: "検証済み（{d} 日、誤差 {m} ct）", q_learn: "学習中（14 日中 {d} 日）", q_bad: "まだ「明日も今日と同じ」より良くない", est_in_plan: "計画に反映", est_not_plan: "計画に反映しない", est_offline: "インターネットに接続できません – 自宅の料金を使用", est_data: "データ：{a}",
     slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
@@ -212,6 +212,18 @@ const GC_TEXT = {
     "st_holding": "Vasthouden",
     "lg_reserve": "laden voor de reserve",
     "lg_hold": "vasthouden (niet ontladen)",
+    "lg_est": "schatting (midden, band 10–90 %)",
+    "est_line": "Schatting: {s} · {q} · {p}",
+    "src_model": "weermodel",
+    "src_profile": "eigen prijzen van de afgelopen weken",
+    "src_yesterday": "zoals vandaag",
+    "q_ok": "gecontroleerd ({d} dagen, afwijking {m} ct)",
+    "q_learn": "leert ({d} van 14 dagen)",
+    "q_bad": "nog niet beter dan „morgen zoals vandaag”",
+    "est_in_plan": "telt mee in het plan",
+    "est_not_plan": "telt niet mee in het plan",
+    "est_offline": "internet niet bereikbaar – eigen prijzen",
+    "est_data": "Gegevens: {a}",
     "slot": "loont tot (per interval)",
     "below": "onder de drempel",
     "crit_ok": "Interval {t}: {p} ct – loont tot {thr} ct, {d} ct marge.",
@@ -501,6 +513,14 @@ class SajGridChargeCard extends HTMLElement {
     return this._autoId;
   }
 
+  /** Attributes of the own price forecast sensor (R05), or null. */
+  _priceFc() {
+    if (this._pfId && this._hass?.states[this._pfId]) return this._hass.states[this._pfId].attributes;
+    const hit = Object.values(this._hass?.states || {}).find((s) => s.attributes?.ampere_price_forecast === true);
+    this._pfId = hit?.entity_id;
+    return hit?.attributes || null;
+  }
+
   /** Number formatted for the card language, optionally with unit; '–' for missing values. */
   _num(v, d = 1, unit = "") {
     if (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) return "–";
@@ -569,6 +589,11 @@ class SajGridChargeCard extends HTMLElement {
     const until = new Date(now.getTime() + this._config.hours * 3600e3);
     const data = rows.filter((r) => r.t <= until);
     if (!data.length) return `<div class="empty">–</div>`;
+    // Own price forecast (R05) after the known prices: band P10–P90 and dashed middle (P50).
+    const pf = this._priceFc();
+    const knownEnd = data[data.length - 1].t.getTime() + (data.length > 1 ? data[1].t - data[0].t : 3600e3);
+    const est = (pf?.points || []).map(([t, p10, p50, p90]) => ({ t: new Date(t).getTime(), p10: Number(p10), p50: Number(p50), p90: Number(p90) }))
+      .filter((e) => e.t >= knownEnd && e.t < until.getTime() && [e.p10, e.p50, e.p90].every(Number.isFinite));
     // width in real pixels so the text is not distorted
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
@@ -576,14 +601,15 @@ class SajGridChargeCard extends HTMLElement {
     // Limit mode: one line; automatic mode: each interval's own "pays off up to" price as steps.
     const line = a.mode === "limit" ? Number(a.price_limit) : null;
     const steps = a.mode === "auto" ? data.filter((r) => r.thr != null && Number.isFinite(r.thr)) : [];
-    const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : [], steps.map((r) => r.thr));
+    const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : [], steps.map((r) => r.thr),
+      est.map((e) => e.p90), est.map((e) => e.p10));
     let lo = Math.min(0, ...vals), hi = Math.max(...vals);
     if (hi - lo < 1) hi = lo + 1;
     hi += (hi - lo) * 0.08;
     const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
     const t0 = data[0].t.getTime();
     const step = data.length > 1 ? data[1].t - data[0].t : 3600e3;
-    const t1 = data[data.length - 1].t.getTime() + step;
+    const t1 = Math.max(data[data.length - 1].t.getTime() + step, est.length ? est[est.length - 1].t + 3600e3 : 0);
     const x = (t) => L + (W - L - R) * ((t - t0) / (t1 - t0));
     const bw = Math.max(1, x(t0 + step) - x(t0) - (step <= 900e3 ? 0.6 : 1.5));
     const bars = data.map((r) => {
@@ -618,17 +644,36 @@ class SajGridChargeCard extends HTMLElement {
       });
       lineSvg = `<path class="limit steps" d="${d}"/>`;
     }
+    let estSvg = "";
+    if (est.length) {
+      const band = est.map((e) => `<rect class="estband" x="${x(e.t).toFixed(1)}" y="${y(e.p90).toFixed(1)}" width="${Math.max(1, x(e.t + 3600e3) - x(e.t)).toFixed(1)}" height="${Math.max(1, y(e.p10) - y(e.p90)).toFixed(1)}"><title>${gcEsc(`${this._time(new Date(e.t))} · ${this._num(e.p50, 1, "ct/kWh")} (${this._num(e.p10, 1)}–${this._num(e.p90, 1)})`)}</title></rect>`).join("");
+      let d = "";
+      est.forEach((e, i) => { d += `${i ? "L" : "M"}${x(e.t).toFixed(1)},${y(e.p50).toFixed(1)}L${x(e.t + 3600e3).toFixed(1)},${y(e.p50).toFixed(1)}`; });
+      estSvg = `${band}<path class="estmid" d="${d}"/>`;
+    }
     const yt = [lo, (lo + hi) / 2, hi].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
     return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("chart"))}">
       ${ticks.join("")}${yt}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(Math.max(lo, 0))}" y2="${y(Math.max(lo, 0))}"/>
-      ${bars}${lineSvg}${nowX}</svg>
+      ${bars}${estSvg}${lineSvg}${nowX}</svg>
       <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span>
         ${rows.some((r) => r.resv) ? `<span><i class="sw resv"></i>${gcEsc(this._t("lg_reserve"))}</span>` : ""}
         ${rows.some((r) => r.hold) ? `<span><i class="sw hold"></i>${gcEsc(this._t("lg_hold"))}</span>` : ""}
         ${line != null || steps.length ? `<span><i class="sw ok"></i>${gcEsc(this._t("below"))}</span>` : ""}
         <span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span>
-        ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("slot"))}</span>` : ""}</div>
+        ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("slot"))}</span>` : ""}
+        ${est.length ? `<span><i class="sw est"></i>${gcEsc(this._t("lg_est"))}</span>` : ""}</div>
+      ${est.length ? this._estLine(pf) : ""}
       ${this._socChart(a, x, t0, t1, W, L, R)}`;
+  }
+
+  /** One line under the price chart: source, quality and use of the own price forecast, then the data credit. */
+  _estLine(pf) {
+    const src = this._t(pf.internet_ok === false && pf.source !== "model" ? "est_offline" : "src_" + pf.source);
+    const q = pf.quality_ok ? this._t("q_ok", { d: pf.quality_days, m: this._num(pf.mae_ct, 1) })
+      : Number(pf.quality_days) < 14 ? this._t("q_learn", { d: pf.quality_days ?? 0 }) : this._t("q_bad");
+    const use = this._t(pf.use_in_plan && pf.quality_ok ? "est_in_plan" : "est_not_plan");
+    const data = pf.use_internet && pf.trained_days > 0 && pf.attribution ? `<div class="credit">${gcEsc(this._t("est_data", { a: pf.attribution }))}</div>` : "";
+    return `<div class="hint estline">${gcEsc(this._t("est_line", { s: src, q, p: use }))}</div>${data}`;
   }
 
   /** Forecast state of charge (predictive charging): with the plan and without grid charging. */
@@ -1151,6 +1196,11 @@ class SajGridChargeCard extends HTMLElement {
             background: var(--secondary-text-color); opacity: .45; }
       .sw.sel { background: ${GC_ACCENT}; opacity: 1; }
       .sw.resv { background: ${GC_RESV}; opacity: 1; } .sw.hold { background: ${GC_HOLD}; opacity: .85; }
+      .estband { fill: ${GC_ACCENT}; opacity: .14; }
+      .estmid { fill: none; stroke: ${GC_ACCENT}; stroke-width: 1.6; stroke-dasharray: 4 3; }
+      .sw.est { background: ${GC_ACCENT}; opacity: .3; border: 1px dashed ${GC_ACCENT}; box-sizing: border-box; }
+      .estline { margin: 6px 0 0; font-size: 13px; }
+      .credit { color: var(--secondary-text-color); font-size: 12px; line-height: 1.3; }
       .hint { color: var(--secondary-text-color); font-size: 15px; line-height: 1.35; margin-bottom: 6px; }
       .tnav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; grid-column: 1 / -1; }
       .tnb { min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 10px; font: inherit; cursor: pointer;

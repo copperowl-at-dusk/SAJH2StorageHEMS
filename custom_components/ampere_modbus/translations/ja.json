@@ -379,6 +379,9 @@
           "holding": "充電量を保持中"
         }
       },
+      "price_forecast": {
+        "name": "電気料金の予測"
+      },
       "forecast_pv": {
         "name": "太陽光予測 24 時間"
       },
@@ -506,6 +509,12 @@
       },
       "gridcharge_adapt_caution": {
         "name": "系統充電の慎重さを学習"
+      },
+      "price_forecast_internet": {
+        "name": "インターネットから料金予測"
+      },
+      "price_forecast_plan": {
+        "name": "計画に料金予測を使用"
       }
     },
     "select": {

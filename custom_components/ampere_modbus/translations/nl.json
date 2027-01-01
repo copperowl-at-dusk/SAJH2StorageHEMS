@@ -379,6 +379,9 @@
           "holding": "Lading vasthouden"
         }
       },
+      "price_forecast": {
+        "name": "Prijsprognose"
+      },
       "forecast_pv": {
         "name": "PV-prognose 24 u"
       },
@@ -506,6 +509,12 @@
       },
       "gridcharge_adapt_caution": {
         "name": "Laden uit het net voorzichtigheid leren"
+      },
+      "price_forecast_internet": {
+        "name": "Prijsprognose via internet"
+      },
+      "price_forecast_plan": {
+        "name": "Prijsprognose in het plan gebruiken"
       }
     },
     "select": {

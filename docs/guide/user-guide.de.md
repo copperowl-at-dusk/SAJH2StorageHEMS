@@ -137,6 +137,17 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Umsetzung: Ladefenster 7 mit 1 % Leistung. Das Fenster endet im Wechselrichter zur geschriebenen Uhrzeit, auch wenn Home Assistant ausfällt.
 - PV-Überschuss in einem Halte-Intervall rechnet die Planung vorsichtig als nicht gespeichert.
 
+**Eigene Preisprognose** (Sensor *Preisprognose*, Schalter *Preisprognose aus dem Internet* und *Preisprognose im Plan nutzen*):
+- Die Strompreise sind nur bis zum Ende des Folgetags bekannt (die Preise für morgen kommen am frühen Nachmittag). Für die Stunden danach schätzt die Integration die Preise selbst, bis 48 h voraus: ein vorsichtiger Wert (10 %), ein mittlerer und ein hoher (90 %).
+- Drei Stufen, die beste verfügbare gilt:
+  1. **Wettermodell:** Börsenpreis aus Wind, Sonne, Temperatur, Tagtyp und Stunde (ähnliche Stunden der letzten 90 Tage), umgerechnet in deinen Tarifpreis über die gelernte Beziehung Tarif ↔ Börse. Braucht Internet und mindestens 14 Tage Lerndaten.
+  2. **Eigene Preise:** deine Tarifpreise der letzten 28 Tage zur gleichen Stunde und am gleichen Tagtyp (Werktag, Samstag, Sonn-/Feiertag); neuere Tage zählen mehr. Braucht kein Internet.
+  3. **Wie heute:** der heutige Preis zur gleichen Stunde.
+- **Ohne Internet** (oder Schalter aus) rechnet sie mit Stufe 2 oder 3 weiter. Nach einem Fehler versucht sie es nach 1 h erneut.
+- **Im Plan** zählt die Schätzung nur, wenn *Preisprognose im Plan nutzen* an ist (Standard: aus) und die Güte belegt ist: mindestens 14 Tage geprüft und im Mittel genauer als „morgen wie heute“. Dann bewertet die Vorhersage die Stunden nach den bekannten Preisen mit dem vorsichtigen Wert. Geladen wird weiterhin nur in Intervallen mit bekanntem Preis.
+- Die Karte zeigt die Schätzung gestrichelt mit dem Band 10–90 %, darunter Quelle, Güte und ob sie im Plan zählt.
+- Datenquellen (nur mit Internet): Börsenpreise von Energy-Charts.info (Fraunhofer ISE; Bundesnetzagentur | SMARD.de, CC BY 4.0), Wetter von Open-Meteo.com. Abgefragt werden 10 feste Orte in Deutschland; es werden keine Daten deines Hauses gesendet.
+
 **Automatischer Ziel-Ladezustand** (Schalter *Netzladen Ziel-Ladezustand automatisch*, nur vorausschauend):
 - Der Regler *Ziel-Ladezustand* wird zum **Höchstwert**. Die Planung sucht in 5-%-Schritten das niedrigste Ziel, das laut Prognose genauso viel teuren Netzstrom vermeidet wie der Höchstwert. Mehr zu laden brächte nur Netzstrom, den die Sonne am nächsten Tag ohnehin liefert.
 - Gesucht wird höchstens alle 15 min oder wenn sich Preise, Höchstwert, Ladezustand oder Vorsicht ändern. Die Rechenzeit steht im Attribut `target_auto_ms` des Plan-Sensors.
@@ -378,6 +389,8 @@ Eine Änderung von Neigung, Ausrichtung oder PV-Nennleistung setzt das Gelernte 
 | Netzladen Reserve erreichen in | Zeit ab dem Anheben der Reserve | 1 … 48 h, 12 | – |
 | Netzladen Höchstpreis Reserve | kein Reserve-Laden über diesem Preis (0 = ohne Grenze) | 0 … 100 ct/kWh, 0 | – |
 | Netzladen Halten in Billigphasen | hält die Ladung in günstigen Intervallen, wenn es sich lohnt (nur vorausschauend) | an | [`window`](#v-window) |
+| Preisprognose aus dem Internet | holt Börsenpreise und Wetter für die eigene Preisprognose; aus = nur eigene Preise | an | – |
+| Preisprognose im Plan nutzen | bewertet die Stunden nach den bekannten Preisen mit der vorsichtigen Schätzung (nur mit belegter Güte) | aus | – |
 
 **Solarverschiebung**
 

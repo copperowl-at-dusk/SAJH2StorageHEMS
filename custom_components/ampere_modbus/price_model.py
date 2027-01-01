@@ -67,6 +67,24 @@ def day_type(d: date) -> int:
     return 2 if wd == 6 else 1 if wd == 5 else 0
 
 
+def reduced_demand(d: date) -> bool:
+    """Days with less demand than their day type suggests: 24 Dec – 1 Jan and bridge days.
+
+    A bridge day is a workday between a public holiday and the weekend (e.g. the Friday
+    after Ascension Day or the Monday before a Tuesday holiday).
+    """
+    if (d.month == 12 and d.day >= 24) or (d.month == 1 and d.day == 1):
+        return True
+    if day_type(d) != 0:
+        return False
+    hol = holidays_de(d.year) | holidays_de(d.year + 1) | holidays_de(d.year - 1)
+    prev, nxt = d - timedelta(days=1), d + timedelta(days=1)
+    return (prev in hol and day_type(nxt) != 0) or (nxt in hol and day_type(prev) != 0)
+
+
+FEATURE_VERSION = 2          # 2: feature "reduced demand" (holiday season, bridge days) added
+
+
 @dataclass
 class Weather:
     """Weather for Germany at one hour (means over a few locations)."""
@@ -84,7 +102,8 @@ def features(t: datetime, wx: Weather) -> Optional[tuple[float, ...]]:
     dt = day_type(t.date())
     return (math.sin(2 * math.pi * h / 24) * 1.0, math.cos(2 * math.pi * h / 24) * 1.0,
             0.8 if dt == 0 else 0.0, 0.8 if dt == 2 else 0.0,
-            wx.wind / 6.0, wx.solar / 250.0, (wx.temp if wx.temp is not None else 8.0) / 12.0)
+            wx.wind / 6.0, wx.solar / 250.0, (wx.temp if wx.temp is not None else 8.0) / 12.0,
+            0.8 if reduced_demand(t.date()) else 0.0)
 
 
 def _wquantiles(pairs: list[tuple[float, float]], qs: Iterable[float]) -> list[float]:
@@ -122,11 +141,15 @@ class Knn:
     def days(self) -> int:
         return len({s[0][:10] for s in self.samples})
 
-    def predict(self, feat: tuple[float, ...]) -> Optional[tuple[float, float, float]]:
-        """(P10, P50, P90) spot in ct/kWh, or None with too few samples."""
-        if len(self.samples) < K * 4:
+    def predict(self, feat: tuple[float, ...], before: Optional[str] = None) -> Optional[tuple[float, float, float]]:
+        """(P10, P50, P90) spot in ct/kWh, or None with too few samples.
+
+        ``before``: use only samples with an earlier key (no look at the hour being checked).
+        """
+        samples = self.samples if before is None else [s for s in self.samples if s[0] < before]
+        if len(samples) < K * 4:
             return None
-        dist = sorted((math.dist(feat, f), p) for _, f, p in self.samples)[:K]
+        dist = sorted((math.dist(feat, f), p) for _, f, p in samples)[:K]
         pairs = [(p, 1.0 / (d + 0.05)) for d, p in dist]
         p10, p50, p90 = _wquantiles(pairs, (0.1, 0.5, 0.9))
         return p10, p50, p90
@@ -314,17 +337,53 @@ def backtest(knn: Knn, slope: float = 1.0, days: int = BACKTEST_DAYS) -> dict[st
             "ok": len(used) >= QUALITY_MIN_DAYS and mae < base}
 
 
+LEVEL_MIN_HOURS = 12         # known hours needed for the level correction
+LEVEL_MAX_CT = 15.0          # the level correction is capped (a larger gap points to a data error)
+
+
+def level_offset(pairs: Iterable[tuple[float, float]]) -> tuple[float, int]:
+    """Level correction from (estimate, real) of hours whose price is already known.
+
+    Median of real − estimate (robust against single spikes), capped at ±LEVEL_MAX_CT;
+    0 with fewer than LEVEL_MIN_HOURS hours. It corrects what the weather model cannot
+    see: the tariff offset not yet learned and a shift of the price level (fuel prices,
+    season) since the learned days.
+    """
+    diffs = sorted(real - est for est, real in pairs)
+    if len(diffs) < LEVEL_MIN_HOURS:
+        return 0.0, len(diffs)
+    n = len(diffs)
+    med = diffs[n // 2] if n % 2 else (diffs[n // 2 - 1] + diffs[n // 2]) / 2
+    return round(max(-LEVEL_MAX_CT, min(LEVEL_MAX_CT, med)), 2), n
+
+
+def model_estimate(when: datetime, knn: Knn, tmap: TariffMap, wx: Optional[Weather],
+                   before: Optional[str] = None) -> Optional[tuple[float, float, float]]:
+    """Tariff price (P10, P50, P90) of the weather model alone, without level correction.
+
+    ``before``: only samples with a key before this (UTC ISO) – for checking known hours
+    without using them (or their own day) as neighbours.
+    """
+    if wx is None or knn.days < QUALITY_MIN_DAYS:
+        return None
+    feat = features(when, wx)
+    spot = knn.predict(feat, before) if feat is not None else None
+    if spot is None:
+        return None
+    a, b = tmap.coef()
+    return tuple(a + b * x for x in spot)  # type: ignore[return-value]
+
+
 def estimate(when: datetime, today: date, history: dict[str, float], knn: Knn, tmap: TariffMap,
-             wx: Optional[Weather]) -> Optional[tuple[float, float, float, str]]:
-    """(P10, P50, P90, source) in ct/kWh tariff price for one hour, best level available."""
-    if wx is not None and knn.days >= QUALITY_MIN_DAYS:
-        feat = features(when, wx)
-        if feat is not None:
-            spot = knn.predict(feat)
-            if spot is not None:
-                a, b = tmap.coef()
-                p10, p50, p90 = _widen(*(a + b * s for s in spot))
-                return round(p10, 2), round(p50, 2), round(p90, 2), "model"
+             wx: Optional[Weather], offset: float = 0.0) -> Optional[tuple[float, float, float, str]]:
+    """(P10, P50, P90, source) in ct/kWh tariff price for one hour, best level available.
+
+    ``offset``: level correction (see ``level_offset``), applied to the weather model only.
+    """
+    m = model_estimate(when, knn, tmap, wx)
+    if m is not None:
+        p10, p50, p90 = _widen(*(x + offset for x in m))
+        return round(p10, 2), round(p50, 2), round(p90, 2), "model"
     prof = profile_estimate(history, when, today)
     if prof is not None:
         p10, p50, p90 = _widen(*prof)

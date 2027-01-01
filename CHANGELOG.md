@@ -2,6 +2,15 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.13.0 – price forecast: level correction, tariff relation learned at once, holiday season
+
+Field observation: the estimate after the known prices sat about 8–12 ct above the known night prices – a steady offset, not a wrong daily shape.
+
+- **Level correction:** the weather model also estimates the last 36 known hours; the median of real own price minus estimate (from 12 hours, capped at ±15 ct) is added to the model's estimates after the known prices. It covers a tariff offset not yet learned and a shift of the price level since the learned days. Shown in the card ("weather model, level −8.3 ct") and logged (*Price forecast: level adjusted*, `level_offset_ct`, `level_hours`, `tariff_a`, `tariff_b`).
+- **Tariff relation learned at once:** spot prices of yesterday … tomorrow are fetched with the weather every 3 h (Energy-Charts, else SMARD), so hours with both the spot and the own tariff price exist right away; before, the relation stayed at the default 18 ct + 1.19 × spot.
+- **New feature "reduced demand":** 24 Dec – 1 Jan and bridge days (a workday between a public holiday and the weekend). The model learns again once after the update (about six portions, logged as *Price forecast learns again*).
+- Grid charging card 1.7.3, overview card 1.5.2, guides DE/EN/ZH/NL, inventory of log variables.
+
 ## 3.12.0 – backtest of the price forecast on the learned days
 
 - **Backtest:** after training, the weather model is tested on the last 30 learned days as if each day had been estimated in advance (only samples at least two days older are used), against "tomorrow like today". Errors are on the spot price, converted with the learned tariff slope. Computed once per newly learned day, off the event loop (about 0.5 s for 90 days).

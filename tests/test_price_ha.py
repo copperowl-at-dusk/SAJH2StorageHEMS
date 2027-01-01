@@ -237,3 +237,48 @@ def test_backtest_approval_feeds_only_model_estimates():
     m.knn.samples = []
     run(m._async_backtest())
     assert m.quality.backtest is None         # no learned days: no backtest approval
+
+
+def test_recent_spot_teaches_the_tariff_and_the_level_is_corrected():
+    now = ph.dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    m = _model([])
+    logged = []
+    m._log = lambda kind, *parts, **data: logged.append((kind, data))
+    # a learned model: spot 10 ct at every hour
+    for h in range(24 * 20):
+        t = now - timedelta(days=21) + timedelta(hours=h)
+        m.knn.add(t, ph.features(ph.dt_util.as_local(t), ph.Weather(5.0, 0.0, 3.0)), 10.0)
+    m.trained_until = (now - timedelta(days=1)).date().isoformat()
+    m.quality.backtest = {"days": 0, "ok": False, "until": m.trained_until}
+    # own tariff prices of the last 36 h: 22 ct, far below 18 + 1.19 × 10 = 29.9 ct
+    for h in range(1, 37):
+        m.history[(now - timedelta(hours=h)).isoformat()] = 22.0
+
+    async def fake(url, params, timeout=ph.TIMEOUT_S):
+        if "energy-charts" in url:
+            s, e = int(params["start"]), int(params["end"])
+            secs = list(range(s, e, 3600))
+            return {"unix_seconds": secs, "price": [100.0] * len(secs), "unit": "EUR / MWh"}
+        return _wx_answer(now - timedelta(days=1), 24 * 4)
+
+    m._get_json = fake
+    run(m._async_tick())
+    assert len(m.tmap.pairs) >= 36, "recent spot prices pair with the own prices at once"
+    assert m.level_hours >= 12
+    assert m.source() == "model"
+    # after the correction the estimate sits near the own level, not at 29.9 ct
+    assert all(abs(p[2] - 22.0) < 2.5 for p in m.points if p[4] == "model"), m.points[:3]
+    assert "price_level" in [k for k, _ in logged]
+
+
+def test_old_features_trigger_learning_again():
+    m = _model([])
+
+    class Old(FakeStore):
+        async def async_load(self):
+            return {"knn": [["2026-12-01T00:00:00+00:00", [0.1] * 7, 10.0]], "trained_until": "2026-12-31"}
+
+    m._store = Old()
+    ph.async_track_time_interval = lambda *a, **k: (lambda: None)
+    run(m.async_setup())
+    assert m.knn.samples == [] and m.trained_until is None and m._retrain_reason

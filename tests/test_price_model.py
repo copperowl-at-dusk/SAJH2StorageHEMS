@@ -167,3 +167,34 @@ class Backtest(unittest.TestCase):
         self.assertFalse(s["ok"])
         self.assertTrue(s["veto"])
         self.assertEqual(s["basis"], "none")
+
+
+class LevelAndDays(unittest.TestCase):
+    def test_reduced_demand_days(self):
+        self.assertTrue(pm.reduced_demand(date(2026, 12, 28)))     # between the years
+        self.assertTrue(pm.reduced_demand(date(2027, 1, 1)))
+        self.assertTrue(pm.reduced_demand(date(2027, 5, 7)))       # Friday after Ascension (6 May 2027)
+        self.assertFalse(pm.reduced_demand(date(2027, 1, 12)))     # an ordinary Tuesday
+        self.assertFalse(pm.reduced_demand(date(2027, 5, 8)))      # the Saturday itself is already a Saturday
+        self.assertEqual(len(pm.features(datetime(2027, 1, 12, 8), pm.Weather(3, 0, 2))), 8)
+
+    def test_level_offset_median_cap_and_minimum(self):
+        self.assertEqual(pm.level_offset([(30.0, 25.0)] * 11), (0.0, 11))          # too few hours
+        off, n = pm.level_offset([(30.0, 25.0)] * 20 + [(30.0, 60.0)])            # one spike
+        self.assertEqual((off, n), (-5.0, 21))
+        self.assertEqual(pm.level_offset([(10.0, 40.0)] * 20)[0], 15.0)            # capped
+
+    def test_offset_moves_only_the_model(self):
+        rnd = random.Random(1)
+        k = pm.Knn()
+        for h in range(24 * 20):
+            t = T0 + timedelta(hours=h)
+            w = pm.Weather(rnd.uniform(0, 10), 0.0, 4.0)
+            k.add(t, pm.features(t, w), spot_of(t, w.wind, w.solar))
+        t = datetime(2026, 11, 25, 3)
+        w = pm.Weather(4.0, 0.0, 4.0)
+        a = pm.estimate(t, t.date(), {}, k, pm.TariffMap(), w)
+        b = pm.estimate(t, t.date(), {}, k, pm.TariffMap(), w, offset=-6.0)
+        self.assertAlmostEqual(b[1], a[1] - 6.0, places=1)
+        hist = {(t - timedelta(days=d)).isoformat(): 25.0 for d in range(1, 8)}
+        self.assertEqual(pm.estimate(t, t.date(), hist, k, pm.TariffMap(), None, offset=-6.0)[1], 25.0)

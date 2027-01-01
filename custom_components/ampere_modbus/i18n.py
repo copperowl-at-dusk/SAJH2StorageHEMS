@@ -368,6 +368,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "电价预测已通过回测：{d} 天，误差 {m} 分，“与今天相同”为 {b} 分——可用于计划；实时检验可撤销此结论。",
         "ja": "料金予測をバックテストで検証：{d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）– 計画に利用可能。実運用の検証で取り消される場合があります。",
     },
+    "pf_level": {
+        "de": "Preisprognose: Niveau {o} ct/kWh angepasst (aus {n} bekannten Stunden); Umrechnung Tarif = {a} ct + {b} × Börse ({p} Stundenpaare).",
+        "en": "Price forecast: level adjusted by {o} ct/kWh (from {n} known hours); conversion tariff = {a} ct + {b} × spot ({p} hour pairs).",
+        "zh-Hans": "电价预测：水平调整 {o} 分/kWh（来自 {n} 个已知小时）；换算 电价 = {a} 分 + {b} × 现货（{p} 对小时数据）。",
+        "ja": "料金予測：水準を {o} ct/kWh 調整（既知の {n} 時間から）。換算 料金 = {a} ct + {b} × 市場価格（{p} 組）。",
+    },
+    "pf_retrain": {
+        "de": "Preisprognose lernt neu an ({why}): zusätzliche Größe „Brückentag oder zwischen den Jahren“.",
+        "en": "Price forecast learns again ({why}): additional feature “bridge day or holiday season”.",
+        "zh-Hans": "电价预测重新学习（{why}）：新增特征“桥接日或年末假期”。",
+        "ja": "料金予測を再学習（{why}）：特徴量「飛び石連休・年末年始」を追加。",
+    },
     "pf_backtest_ok": {
         "de": "Nachtest der Preisprognose: {d} Tage, Fehler {m} ct statt {b} ct bei „wie heute“ – besser.",
         "en": "Backtest of the price forecast: {d} days, error {m} ct instead of {b} ct for “like today” – better.",

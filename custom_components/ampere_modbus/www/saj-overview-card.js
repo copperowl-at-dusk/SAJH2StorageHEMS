@@ -16,7 +16,7 @@
  * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.5.1";
+const OV_VERSION = "1.5.2";
 const OV_RANGES = [12, 24, 48];
 
 // UI texts per card language; reasons from the backend arrive in every language.
@@ -46,7 +46,7 @@ const OV_TEXT = {
     ev_shift_reset: "Lernstand zurückgesetzt", ev_shift_problem: "Solarverschiebung: Problem",
     ev_system_island_start: "Stromausfall – Inselbetrieb", ev_system_island_end: "Netz wieder da", ev_system_reserve_set: "Backup-Reserve geschrieben – bestätigt", ev_system_reserve_mismatch: "Backup-Reserve abweichend", ev_system_backup_mode_on: "Backup-Modus eingeschaltet", ev_system_backup_mode_off: "Backup-Modus ausgeschaltet",
     d_island_end: "Dauer {m} min", d_reserve: "Soll {t} % · Ist {a} %", d_reserve_set: "Entladegrenze netzparallel {t} %", band_island: "Inselbetrieb",
-    ev_system_start: "Home Assistant gestartet", ev_system_price_fetch_error: "Preisprognose: Internetdaten fehlen", ev_system_price_fetch_ok: "Preisprognose: Internetdaten da", ev_system_price_trained: "Preisprognose angelernt", ev_system_price_source: "Preisprognose: andere Quelle", ev_system_price_quality: "Preisprognose: Güte geändert", ev_system_price_setting: "Preisprognose: Einstellung geändert", ev_system_price_spot_fallback: "Börsenpreise von SMARD", ev_system_price_backtest: "Preisprognose: Nachtest", ev_grid_setting: "Netzladen: Einstellung geändert", d_trained: "{s} – {e} · {n} h · {d} Tage", d_pf_quality: "{d} Tage · Fehler {m} / {b} ct", d_kw_shape: "{kw} von {max} kW", ev_system_relearn: "Tagesbilanz neu angelernt",
+    ev_system_start: "Home Assistant gestartet", ev_system_price_fetch_error: "Preisprognose: Internetdaten fehlen", ev_system_price_fetch_ok: "Preisprognose: Internetdaten da", ev_system_price_trained: "Preisprognose angelernt", ev_system_price_source: "Preisprognose: andere Quelle", ev_system_price_quality: "Preisprognose: Güte geändert", ev_system_price_setting: "Preisprognose: Einstellung geändert", ev_system_price_spot_fallback: "Börsenpreise von SMARD", ev_system_price_backtest: "Preisprognose: Nachtest", ev_system_price_level: "Preisprognose: Niveau angepasst", ev_system_price_retrain: "Preisprognose lernt neu an", ev_grid_setting: "Netzladen: Einstellung geändert", d_trained: "{s} – {e} · {n} h · {d} Tage", d_pf_quality: "{d} Tage · Fehler {m} / {b} ct", d_kw_shape: "{kw} von {max} kW", ev_system_relearn: "Tagesbilanz neu angelernt",
     d_window: "{start}–{end} · {kw} kW", d_price: "Preis {p} ct · Schwelle {thr} ct", d_limit: "Preis {p} ct · Preisgrenze {thr} ct", d_need: "fehlen {need} kWh",
     d_brake: "{kw} kW bis {at}", d_offset: "Versatz {n} min", d_soc: "Ladezustand {soc} %",
     stop_plan: "kein Ladefenster mehr im Plan", stop_error: "Fehler beim Setzen", stop_stop: "Home Assistant wird beendet",
@@ -81,7 +81,7 @@ const OV_TEXT = {
     ev_shift_reset: "Learning reset", ev_shift_problem: "Solar shift: problem",
     ev_system_island_start: "Power cut – off-grid operation", ev_system_island_end: "Grid back", ev_system_reserve_set: "Backup reserve written – confirmed", ev_system_reserve_mismatch: "Backup reserve differs", ev_system_backup_mode_on: "Backup mode on", ev_system_backup_mode_off: "Backup mode off",
     d_island_end: "duration {m} min", d_reserve: "target {t} % · actual {a} %", d_reserve_set: "on-grid discharge limit {t} %", band_island: "Off-grid",
-    ev_system_start: "Home Assistant started", ev_system_price_fetch_error: "Price forecast: internet data missing", ev_system_price_fetch_ok: "Price forecast: internet data available", ev_system_price_trained: "Price forecast trained", ev_system_price_source: "Price forecast: other source", ev_system_price_quality: "Price forecast: quality changed", ev_system_price_setting: "Price forecast: setting changed", ev_system_price_spot_fallback: "Spot prices from SMARD", ev_system_price_backtest: "Price forecast: backtest", ev_grid_setting: "Grid charging: setting changed", d_trained: "{s} – {e} · {n} h · {d} days", d_pf_quality: "{d} days · error {m} / {b} ct", d_kw_shape: "{kw} of {max} kW", ev_system_relearn: "Daily balance re-learned",
+    ev_system_start: "Home Assistant started", ev_system_price_fetch_error: "Price forecast: internet data missing", ev_system_price_fetch_ok: "Price forecast: internet data available", ev_system_price_trained: "Price forecast trained", ev_system_price_source: "Price forecast: other source", ev_system_price_quality: "Price forecast: quality changed", ev_system_price_setting: "Price forecast: setting changed", ev_system_price_spot_fallback: "Spot prices from SMARD", ev_system_price_backtest: "Price forecast: backtest", ev_system_price_level: "Price forecast: level adjusted", ev_system_price_retrain: "Price forecast learns again", ev_grid_setting: "Grid charging: setting changed", d_trained: "{s} – {e} · {n} h · {d} days", d_pf_quality: "{d} days · error {m} / {b} ct", d_kw_shape: "{kw} of {max} kW", ev_system_relearn: "Daily balance re-learned",
     d_window: "{start}–{end} · {kw} kW", d_price: "Price {p} ct · threshold {thr} ct", d_limit: "Price {p} ct · price limit {thr} ct", d_need: "{need} kWh missing",
     d_brake: "{kw} kW until {at}", d_offset: "Offset {n} min", d_soc: "State of charge {soc} %",
     stop_plan: "no charge window left in the plan", stop_error: "error while setting", stop_stop: "Home Assistant is stopping",
@@ -115,7 +115,7 @@ const OV_TEXT = {
     ev_shift_reset: "学习状态已重置", ev_shift_problem: "光伏充电延后：问题",
     ev_system_island_start: "停电——离网运行", ev_system_island_end: "电网恢复", ev_system_reserve_set: "备用电量已写入——已确认", ev_system_reserve_mismatch: "备用电量不一致", ev_system_backup_mode_on: "备用模式已开启", ev_system_backup_mode_off: "备用模式已关闭",
     d_island_end: "持续 {m} 分钟", d_reserve: "目标 {t} % · 实际 {a} %", d_reserve_set: "并网放电下限 {t} %", band_island: "离网运行",
-    ev_system_start: "Home Assistant 已启动", ev_system_price_fetch_error: "电价预测：缺少互联网数据", ev_system_price_fetch_ok: "电价预测：互联网数据可用", ev_system_price_trained: "电价预测已学习", ev_system_price_source: "电价预测：来源变更", ev_system_price_quality: "电价预测：质量变化", ev_system_price_setting: "电价预测：设置已更改", ev_system_price_spot_fallback: "现货价格来自 SMARD", ev_system_price_backtest: "电价预测：回测", ev_grid_setting: "电网充电：设置已更改", d_trained: "{s} – {e} · {n} 小时 · {d} 天", d_pf_quality: "{d} 天 · 误差 {m} / {b} 分", d_kw_shape: "{kw} / {max} kW", ev_system_relearn: "日能量平衡已重新学习",
+    ev_system_start: "Home Assistant 已启动", ev_system_price_fetch_error: "电价预测：缺少互联网数据", ev_system_price_fetch_ok: "电价预测：互联网数据可用", ev_system_price_trained: "电价预测已学习", ev_system_price_source: "电价预测：来源变更", ev_system_price_quality: "电价预测：质量变化", ev_system_price_setting: "电价预测：设置已更改", ev_system_price_spot_fallback: "现货价格来自 SMARD", ev_system_price_backtest: "电价预测：回测", ev_system_price_level: "电价预测：水平已调整", ev_system_price_retrain: "电价预测重新学习", ev_grid_setting: "电网充电：设置已更改", d_trained: "{s} – {e} · {n} 小时 · {d} 天", d_pf_quality: "{d} 天 · 误差 {m} / {b} 分", d_kw_shape: "{kw} / {max} kW", ev_system_relearn: "日能量平衡已重新学习",
     d_window: "{start}–{end} · {kw} kW", d_price: "电价 {p} 欧分 · 阈值 {thr} 欧分", d_limit: "电价 {p} 欧分 · 价格上限 {thr} 欧分", d_need: "缺少 {need} kWh",
     d_brake: "{kw} kW 至 {at}", d_offset: "偏移 {n} 分钟", d_soc: "荷电状态 {soc} %",
     stop_plan: "计划中已无充电时段", stop_error: "设置时出错", stop_stop: "Home Assistant 正在停止",
@@ -151,7 +151,7 @@ const OV_TEXT = {
     ev_shift_reset: "学習状態をリセット", ev_shift_problem: "太陽光充電シフト：問題",
     ev_system_island_start: "停電 – 自立運転", ev_system_island_end: "系統が復旧", ev_system_reserve_set: "バックアップ残量を書き込み – 確認済み", ev_system_reserve_mismatch: "バックアップ残量が不一致", ev_system_backup_mode_on: "バックアップモード オン", ev_system_backup_mode_off: "バックアップモード オフ",
     d_island_end: "継続 {m} 分", d_reserve: "目標 {t} % · 実際 {a} %", d_reserve_set: "系統連系時の放電下限 {t} %", band_island: "自立運転",
-    ev_system_start: "Home Assistant を起動", ev_system_price_fetch_error: "料金予測：インターネットのデータなし", ev_system_price_fetch_ok: "料金予測：インターネットのデータあり", ev_system_price_trained: "料金予測を学習", ev_system_price_source: "料金予測：ソース変更", ev_system_price_quality: "料金予測：精度が変化", ev_system_price_setting: "料金予測：設定を変更", ev_system_price_spot_fallback: "市場価格を SMARD から取得", ev_system_price_backtest: "料金予測：バックテスト", ev_grid_setting: "系統充電：設定を変更", d_trained: "{s} – {e} · {n} 時間 · {d} 日", d_pf_quality: "{d} 日 · 誤差 {m} / {b} ct", d_kw_shape: "{kw} / {max} kW", ev_system_relearn: "1 日の電力収支を再学習",
+    ev_system_start: "Home Assistant を起動", ev_system_price_fetch_error: "料金予測：インターネットのデータなし", ev_system_price_fetch_ok: "料金予測：インターネットのデータあり", ev_system_price_trained: "料金予測を学習", ev_system_price_source: "料金予測：ソース変更", ev_system_price_quality: "料金予測：精度が変化", ev_system_price_setting: "料金予測：設定を変更", ev_system_price_spot_fallback: "市場価格を SMARD から取得", ev_system_price_backtest: "料金予測：バックテスト", ev_system_price_level: "料金予測：水準を調整", ev_system_price_retrain: "料金予測を再学習", ev_grid_setting: "系統充電：設定を変更", d_trained: "{s} – {e} · {n} 時間 · {d} 日", d_pf_quality: "{d} 日 · 誤差 {m} / {b} ct", d_kw_shape: "{kw} / {max} kW", ev_system_relearn: "1 日の電力収支を再学習",
     d_window: "{start}–{end} · {kw} kW", d_price: "価格 {p} ct · しきい値 {thr} ct", d_limit: "価格 {p} ct · 価格上限 {thr} ct", d_need: "不足 {need} kWh",
     d_brake: "{at} まで {kw} kW", d_offset: "オフセット {n} 分", d_soc: "充電率 {soc} %",
     stop_plan: "計画に充電時間帯がなくなりました", stop_error: "設定中のエラー", stop_stop: "Home Assistant を停止中",
@@ -247,6 +247,8 @@ const OV_TEXT = {
     "ev_system_price_setting": "Prijsprognose: instelling gewijzigd",
     "ev_system_price_spot_fallback": "Beursprijzen van SMARD",
     "ev_system_price_backtest": "Prijsprognose: nabeoordeling",
+    "ev_system_price_level": "Prijsprognose: niveau aangepast",
+    "ev_system_price_retrain": "Prijsprognose leert opnieuw",
     "ev_grid_setting": "Laden uit het net: instelling gewijzigd",
     "d_trained": "{s} – {e} · {n} u · {d} dagen",
     "d_pf_quality": "{d} dagen · afwijking {m} / {b} ct",

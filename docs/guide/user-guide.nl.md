@@ -150,7 +150,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 **Eigen prijsprognose** (sensor *Prijsprognose*, schakelaars *Prijsprognose via internet* en *Prijsprognose in het plan gebruiken*):
 - Prijzen zijn alleen bekend tot het einde van de volgende dag (de prijzen voor morgen komen begin van de middag). Voor de uren daarna schat de integratie de prijzen zelf, tot 48 u vooruit: een voorzichtige waarde (10 %), een middelste en een hoge (90 %).
 - Drie niveaus; het beste beschikbare geldt:
-  1. **Weermodel:** beursprijs uit wind, zon, temperatuur, dagtype en uur (vergelijkbare uren van de laatste 90 dagen), omgerekend naar jouw tariefprijs met de geleerde relatie tarief ↔ beurs. Heeft internet en minstens 14 dagen leergegevens nodig.
+  1. **Weermodel:** beursprijs uit wind, zon, temperatuur, dagtype en uur (vergelijkbare uren van de laatste 90 dagen) en „brugdag of tussen de feestdagen” (24-12 – 1-1 en werkdagen tussen een feestdag en het weekend), omgerekend naar jouw tariefprijs met de geleerde relatie tarief ↔ beurs. De relatie wordt geleerd uit uren waarvoor de beursprijs en jouw tariefprijs bekend zijn; daarvoor worden de beursprijzen van gisteren tot morgen elke 3 u opgehaald. **Niveaucorrectie:** het model schat ook de laatste 36 bekende uren; de mediaan van de afwijking ten opzichte van je echte prijzen (vanaf 12 uur, hoogstens ±15 ct) wordt op de schatting daarna toegepast. De kaart toont die als „weermodel, niveau … ct”. Heeft internet en minstens 14 dagen leergegevens nodig.
   2. **Eigen prijzen:** jouw tariefprijzen van de laatste 28 dagen op hetzelfde uur en dagtype (werkdag, zaterdag, zon-/feestdag); recente dagen tellen zwaarder. Geen internet nodig.
   3. **Zoals vandaag:** de prijs van vandaag op hetzelfde uur.
 - **Zonder internet** (of met de schakelaar uit) rekent ze verder met niveau 2 of 3. Na een fout probeert ze het na 1 u opnieuw.
@@ -612,6 +612,8 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
 | `kw_max` | kW | bovengrens van het laadvermogen (*Laadvermogen net, maximaal*) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
 | `kw_min` | kW | ondergrens bij het aanpassen van het vermogen (20 % van het nominale vermogen) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
+| `level_hours` | h | bekende uren achter de niveaucorrectie (werkzaam vanaf 12) | Prijsprognose: niveau aangepast |
+| `level_offset_ct` | ct/kWh | niveaucorrectie van het weermodel: mediaan van echte prijs min schatting van de bekende uren (hoogstens ±15 ct) | Prijsprognose: niveau aangepast |
 | `mae_base_ct` | ct/kWh | gemiddelde afwijking van „zoals vandaag” (vergelijking) | Prijsprognose: kwaliteit gewijzigd; Prijsprognose: nabeoordeling |
 | `mae_ct` | ct/kWh | gemiddelde afwijking van de schatting | Prijsprognose: kwaliteit gewijzigd; Prijsprognose: nabeoordeling |
 | `mae_nn_pct` | % | gemiddelde absolute fout van de prognose met correctie, in % van de heldere-hemel-energie (gewogen, laatste 60 dagen) | Correctie van de zonneprognose actief / uit |
@@ -628,7 +630,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `pct` | % | laden uit het net: vermogen van het laadvenster in % van het nominale vermogen (vasthouden: 1 %); zonneverschuiving: grens laadvermogen 0x364D in % van het nominale vermogen | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast; Vol laadvermogen vrijgegeven; Grens laadvermogen elders gewijzigd |
 | `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
 | `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
-| `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven |
+| `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven; Prijsprognose leert opnieuw |
 | `register` | – | adres van het gewijzigde register (hexadecimaal) | Instelling van de netbeheerder gewijzigd |
 | `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
 | `result` | – | resultaat van het ontgrendelen: ok, wrong = verkeerd wachtwoord, blocked = te veel mislukte pogingen, no_password = geen wachtwoord ingesteld | Expertmodus ontgrendeld / ontgrendelen mislukt / vergrendeld |
@@ -650,7 +652,9 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `surplus_kwh` | kWh | gemiddeld zonne-overschot van de afgelopen 7 dagen thuis (zonder dagen met extra verbruik) | Zonneverschuiving gepland / vandaag niet |
 | `target` | % | doelwaarde ontlaadgrens net 0x3644 (handmatige reserve) | Back-upreserve geschreven / wijkt af |
 | `target_soc` | % | gebruikt doel-laadniveau (automatisch of ingesteld) | Laden uit het net gestart / aangepast / beëindigd |
-| `tariff_pairs` | – | uren met beurs- en eigen tariefprijs (omrekening beurs → tarief) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Prijsprognose getraind |
+| `tariff_a` | ct/kWh | geleerd vast deel van de omrekening tarief = a + b × beurs | Prijsprognose: niveau aangepast |
+| `tariff_b` | – | geleerde factor van de omrekening (bijv. 1,19 met btw) | Prijsprognose: niveau aangepast |
+| `tariff_pairs` | – | uren met beurs- en eigen tariefprijs (omrekening beurs → tarief) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Prijsprognose getraind; Prijsprognose: niveau aangepast |
 | `threshold` | ct/kWh | prijsdrempel “loont tot” of prijsgrens | Laden uit het net gestart / aangepast / beëindigd |
 | `to` | % · 0,4–1,0 | waarde erna (zoals frm) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast; Prijsprognose: andere bron |
 | `trained_days` | dagen | dagen in het weermodel (bruikbaar vanaf 14) | Prijsprognose: internetgegevens ontbreken / beschikbaar; Prijsprognose getraind; Prijsprognose: andere bron |

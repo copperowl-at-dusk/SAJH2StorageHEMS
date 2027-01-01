@@ -150,7 +150,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 **Own price forecast** (sensor *Price forecast*, switches *Price forecast from the internet* and *Use price forecast in the plan*):
 - Prices are known only up to the end of the next day (tomorrow's prices arrive in the early afternoon). For the hours after that the integration estimates the prices itself, up to 48 h ahead: a cautious value (10 %), a middle one and a high one (90 %).
 - Three levels; the best available one applies:
-  1. **Weather model:** spot price from wind, sun, temperature, day type and hour (similar hours of the last 90 days), converted into your tariff price with the learned relation tariff ↔ spot. Needs the internet and at least 14 days of training data.
+  1. **Weather model:** spot price from wind, sun, temperature, day type and hour (similar hours of the last 90 days) and "bridge day or holiday season" (24 Dec – 1 Jan and workdays between a holiday and the weekend), converted into your tariff price with the learned relation tariff ↔ spot. The relation is learned from hours where both the spot price and your tariff price are known; for that the spot prices from yesterday to tomorrow are fetched every 3 h. **Level correction:** the model also estimates the last 36 known hours; the median deviation from your real prices (from 12 hours, at most ±15 ct) is applied to the estimate after them. The card shows it as "weather model, level … ct". Needs the internet and at least 14 days of training data.
   2. **Own prices:** your tariff prices of the last 28 days at the same hour and day type (workday, Saturday, Sunday/holiday); recent days count more. Needs no internet.
   3. **Like today:** today's price at the same hour.
 - **Without internet** (or with the switch off) it carries on with level 2 or 3. After an error it tries again after 1 h.
@@ -904,6 +904,8 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
 | `kw_max` | kW | upper limit of the charging power (*Charging power, maximum*) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
 | `kw_min` | kW | lower limit when adapting the power (20 % of the rated power) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
+| `level_hours` | h | known hours behind the level correction (effective from 12) | Price forecast: level adjusted |
+| `level_offset_ct` | ct/kWh | level correction of the weather model: median of real price minus estimate of the known hours (at most ±15 ct) | Price forecast: level adjusted |
 | `mae_base_ct` | ct/kWh | mean error of “like today” (baseline) | Price forecast: quality changed; Price forecast: backtest |
 | `mae_ct` | ct/kWh | mean error of the estimate | Price forecast: quality changed; Price forecast: backtest |
 | `mae_nn_pct` | % | mean absolute error of the forecast with the correction, in % of clear-sky energy (weighted, last 60 days) | Solar forecast correction active / off |
@@ -920,7 +922,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `pct` | % | grid charging: charge window power in % of rated power (hold: 1 %); solar shift: charge power limit 0x364D in % of rated power | Grid charging started / adjusted / ended; Charging slowed / brake adjusted; Full charge power released; Charge power limit changed elsewhere |
 | `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
 | `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
-| `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released |
+| `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released; Price forecast learns again |
 | `register` | – | address of the changed register (hexadecimal) | Grid operator setting changed |
 | `release_at` | date and time | planned release of full charge power | Solar shift planned / none today; Charging slowed / brake adjusted |
 | `result` | – | result of unlocking: ok, wrong = wrong password, blocked = too many failed attempts, no_password = no password set | Expert mode unlocked / unlock failed / locked |
@@ -942,7 +944,9 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `surplus_kwh` | kWh | average solar surplus of the last 7 days at home (without days of higher demand) | Solar shift planned / none today |
 | `target` | % | target on-grid discharge limit 0x3644 (manual reserve) | Backup reserve written / differs |
 | `target_soc` | % | target state of charge in use (automatic or set) | Grid charging started / adjusted / ended |
-| `tariff_pairs` | – | hours with spot and own tariff price (spot → tariff conversion) | Price forecast: internet data missing / available; Price forecast trained |
+| `tariff_a` | ct/kWh | learned fixed part of the conversion tariff = a + b × spot | Price forecast: level adjusted |
+| `tariff_b` | – | learned factor of the conversion (e.g. 1.19 with VAT) | Price forecast: level adjusted |
+| `tariff_pairs` | – | hours with spot and own tariff price (spot → tariff conversion) | Price forecast: internet data missing / available; Price forecast trained; Price forecast: level adjusted |
 | `threshold` | ct/kWh | price threshold “worthwhile up to” or price limit | Grid charging started / adjusted / ended |
 | `to` | % · 0.4–1.0 | value after (as frm) | Automatic target state of charge changed; Grid charging caution adjusted; Price forecast: other source |
 | `trained_days` | days | days in the weather model (usable from 14) | Price forecast: internet data missing / available; Price forecast trained; Price forecast: other source |

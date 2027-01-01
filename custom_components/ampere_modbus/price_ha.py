@@ -29,7 +29,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_entity import async_check_user
-from .price_model import QUALITY_MIN_DAYS, Knn, Quality, TariffMap, Weather, backtest, end_value, estimate, features
+from .price_model import (FEATURE_VERSION, QUALITY_MIN_DAYS, Knn, Quality, TariffMap, Weather, backtest, end_value,
+                          estimate, features, level_offset, model_estimate)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ HORIZON_H = 48
 TIMEOUT_S = 25
 TIMEOUT_HISTORY_S = 60     # archive answers for many places and days take longer
 TRAIN_CHUNK_DAYS = 15      # training data in portions: small answers, progress kept after each one
+LEVEL_HOURS = 36           # known hours before the estimate used for the level correction
 # Energy-Charts licenses day-ahead prices per bidding zone and names the licence in the answer
 # (``license_info``); the credit shows that text. Open-Meteo: CC BY 4.0, credit with a link.
 SPOT_CREDIT = "Energy-Charts.info (Fraunhofer ISE)"
@@ -169,6 +171,11 @@ class PriceForecastModel:
         self.trained_until: Optional[str] = None     # last day (UTC date) in the KNN
         self.spot_license: Optional[str] = None      # licence text Energy-Charts sent with the prices
         self.spot_source: Optional[str] = None       # "energy-charts" or "smard" (last successful source)
+        self.level_offset = 0.0                      # level correction of the weather model (ct/kWh)
+        self.level_hours = 0                         # known hours behind it
+        self._logged_level: Optional[float] = None
+        self._retrain_reason: Optional[str] = None
+        self._spot_at: Optional[datetime] = None
         self.points: list[tuple[datetime, float, float, float, str]] = []
         self.internet_ok: Optional[bool] = None
         self.last_error: Optional[str] = None
@@ -184,6 +191,12 @@ class PriceForecastModel:
             d = await self._store.async_load() or {}
             self.history = {str(k): float(v) for k, v in (d.get("history") or {}).items()}
             self.knn.samples = [(s[0], tuple(s[1]), float(s[2])) for s in d.get("knn") or []]
+            if d.get("feature_version") != FEATURE_VERSION and self.knn.samples:
+                # New features: learn again (the stored samples lack them); about six portions.
+                self._retrain_reason = f"features v{d.get('feature_version') or 1} → v{FEATURE_VERSION}"
+                self.knn.samples = []
+                d["trained_until"] = None
+                d["backtest"] = None
             self.tmap.pairs = [(p[0], float(p[1]), float(p[2])) for p in d.get("tmap") or []]
             self.quality.made = {k: (float(v[0]), str(v[1])) for k, v in (d.get("made") or {}).items()}
             self.quality.errors = [(e[0], float(e[1]), float(e[2]), str(e[3]) if len(e) > 3 else "unknown")
@@ -212,7 +225,7 @@ class PriceForecastModel:
                 "errors": [list(e) for e in self.quality.errors], "use_internet": self.use_internet,
                 "use_in_plan": self.use_in_plan, "trained_until": self.trained_until,
                 "spot_license": self.spot_license, "spot_source": self.spot_source,
-                "backtest": self.quality.backtest}
+                "backtest": self.quality.backtest, "feature_version": FEATURE_VERSION}
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
@@ -242,6 +255,16 @@ class PriceForecastModel:
             self._log("price_fetch_ok", msg("pf_fetch_ok", d=self.knn.days),
                       trained_days=self.knn.days, tariff_pairs=len(self.tmap.pairs))
             self._logged_error, self._logged_ok = None, True
+        if self._retrain_reason:
+            self._log("price_retrain", msg("pf_retrain", why=self._retrain_reason), reason=self._retrain_reason)
+            self._retrain_reason = None
+        if self.level_hours and (self._logged_level is None or abs(self.level_offset - self._logged_level) >= 1.0):
+            a, b = self.tmap.coef()
+            self._log("price_level", msg("pf_level", o=f"{self.level_offset:+.1f}", n=self.level_hours,
+                                         a=round(a, 1), b=round(b, 2), p=len(self.tmap.pairs)),
+                      level_offset_ct=self.level_offset, level_hours=self.level_hours,
+                      tariff_a=round(a, 2), tariff_b=round(b, 3), tariff_pairs=len(self.tmap.pairs))
+            self._logged_level = self.level_offset
         src = self.source()
         if src != self._logged_source:
             if self._logged_source is not None:
@@ -368,6 +391,15 @@ class PriceForecastModel:
                     raise RuntimeError("no usable weather data in the answer")
                 self.weather = wx
                 self._weather_at = now
+            # Spot prices of yesterday … tomorrow every 3 h: pairs with the own tariff price right away
+            # (tariff relation). A failure is logged but does not stop the training.
+            if self._spot_at is None or now - self._spot_at >= WEATHER_EVERY:
+                today = dt_util.utcnow().date()
+                try:
+                    self._add_spot(await self._async_spot(today - timedelta(days=1), today + timedelta(days=1)))
+                    self._spot_at = now
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.info("Price forecast: recent spot prices not available (%s)", err)
             yesterday = (dt_util.utcnow() - timedelta(days=1)).date()
             step = "training"
             # Training in portions of TRAIN_CHUNK_DAYS; each finished portion is kept.
@@ -389,8 +421,8 @@ class PriceForecastModel:
             self._retry_at = now + RETRY_AFTER
             _LOGGER.info("Price forecast: internet data not available (%s); using own prices", self.last_error)
 
-    async def _async_train(self, start: date, end: date) -> None:
-        """Spot prices and the weather forecasts of those days → KNN samples (raises with the step name set)."""
+    async def _async_spot(self, start: date, end: date) -> dict[str, float]:
+        """Spot prices of the days start … end: Energy-Charts, else SMARD (raises a named step error)."""
         s_unix = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
         e_unix = int(datetime(end.year, end.month, end.day, 23, 59, tzinfo=timezone.utc).timestamp())
         spot, first_err = {}, None
@@ -417,6 +449,19 @@ class PriceForecastModel:
             if switched:        # log the change of source once, not for every portion
                 self._log("price_spot_fallback", msg("pf_spot_fallback", error=_short(first_err)),
                           error=_short(first_err), spot_source="smard", start=start.isoformat(), end=end.isoformat())
+        return spot
+
+    def _add_spot(self, spot: dict[str, float]) -> None:
+        """Keep recent spot prices and learn the tariff relation from hours with an own price."""
+        cut = (dt_util.utcnow() - timedelta(days=30)).isoformat()
+        self.spot = {**{k: v for k, v in self.spot.items() if k >= cut}, **spot}
+        for key, ct in spot.items():
+            if key in self.history:
+                self.tmap.add(datetime.fromisoformat(key), ct, self.history[key])
+
+    async def _async_train(self, start: date, end: date) -> None:
+        """Spot prices and the weather forecasts of those days → KNN samples (raises with the step name set)."""
+        spot = await self._async_spot(start, end)
         try:
             wx = parse_weather(await self._get_json(URL_HISTORY, {**self._loc_params(), "start_date": start.isoformat(),
                                                                  "end_date": end.isoformat()},
@@ -433,10 +478,7 @@ class PriceForecastModel:
             if feat is not None:
                 self.knn.add(t, feat, ct)
                 added += 1
-        self.spot = {**{k: v for k, v in self.spot.items() if k >= (start - timedelta(days=30)).isoformat()}, **spot}
-        for key, ct in spot.items():
-            if key in self.history:
-                self.tmap.add(datetime.fromisoformat(key), ct, self.history[key])
+        self._add_spot(spot)
         self.trained_until = end.isoformat()
         _LOGGER.info("Price forecast: %s hours learned (%s – %s)", added, start, end)
         from .i18n import msg
@@ -454,11 +496,25 @@ class PriceForecastModel:
         today = dt_util.now().date()
         pts = []
         hist = self._local_history()
+        # Level correction: the model's estimate of the last known hours against the real own prices.
+        pairs = []
+        t = start - timedelta(hours=LEVEL_HOURS)
+        while t < start:
+            key = t.isoformat()
+            real = self.history.get(key)
+            # Neighbours only from days before the checked hour's day (like an estimate made in advance).
+            day0 = t.replace(hour=0).isoformat()
+            m = model_estimate(dt_util.as_local(t), self.knn, self.tmap, self.weather.get(key), before=day0) \
+                if real is not None else None
+            if m is not None:
+                pairs.append((m[1], real))
+            t += timedelta(hours=1)
+        self.level_offset, self.level_hours = level_offset(pairs)
         t = start
         while t < stop:
             key = t.isoformat()
             local = dt_util.as_local(t)
-            e = estimate(local, today, hist, self.knn, self.tmap, self.weather.get(key))
+            e = estimate(local, today, hist, self.knn, self.tmap, self.weather.get(key), self.level_offset)
             if e is not None:
                 pts.append((local, e[0], e[1], e[2], e[3]))
                 self.quality.remember(key, e[1], e[3])
@@ -558,6 +614,7 @@ class PriceForecastModel:
             "source": self.source(), "use_internet": self.use_internet, "use_in_plan": self.use_in_plan,
             "internet_ok": self.internet_ok, "last_error": self.last_error,
             "quality_days": q["days"], "mae_ct": q["mae"], "mae_base_ct": q["mae_base"], "quality_ok": q["ok"],
+            "level_offset_ct": self.level_offset, "level_hours": self.level_hours,
             "quality_basis": q["basis"], "quality_veto": q["veto"], "backtest_days": q["bt_days"],
             "backtest_mae_ct": q["bt_mae"], "backtest_mae_base_ct": q["bt_mae_base"], "backtest_ok": q["bt_ok"],
             "trained_days": self.knn.days, "tariff_relation": [round(x, 3) for x in self.tmap.coef()],

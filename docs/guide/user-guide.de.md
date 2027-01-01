@@ -150,7 +150,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 **Eigene Preisprognose** (Sensor *Preisprognose*, Schalter *Preisprognose aus dem Internet* und *Preisprognose im Plan nutzen*):
 - Die Strompreise sind nur bis zum Ende des Folgetags bekannt (die Preise für morgen kommen am frühen Nachmittag). Für die Stunden danach schätzt die Integration die Preise selbst, bis 48 h voraus: ein vorsichtiger Wert (10 %), ein mittlerer und ein hoher (90 %).
 - Drei Stufen, die beste verfügbare gilt:
-  1. **Wettermodell:** Börsenpreis aus Wind, Sonne, Temperatur, Tagtyp und Stunde (ähnliche Stunden der letzten 90 Tage), umgerechnet in deinen Tarifpreis über die gelernte Beziehung Tarif ↔ Börse. Braucht Internet und mindestens 14 Tage Lerndaten.
+  1. **Wettermodell:** Börsenpreis aus Wind, Sonne, Temperatur, Tagtyp und Stunde (ähnliche Stunden der letzten 90 Tage) sowie „Brückentag oder zwischen den Jahren“ (24.12.–1.1. und Werktage zwischen Feiertag und Wochenende), umgerechnet in deinen Tarifpreis über die gelernte Beziehung Tarif ↔ Börse. Die Beziehung lernt sie aus Stunden, für die Börsenpreis und dein Tarifpreis bekannt sind; dafür holt sie die Börsenpreise von gestern bis morgen alle 3 h. **Niveaukorrektur:** Das Modell schätzt auch die letzten 36 bekannten Stunden; der Median der Abweichung zu deinen echten Preisen (ab 12 Stunden, höchstens ±15 ct) wird auf die Schätzung danach angerechnet. Die Karte zeigt ihn als „Wettermodell, Niveau … ct“. Braucht Internet und mindestens 14 Tage Lerndaten.
   2. **Eigene Preise:** deine Tarifpreise der letzten 28 Tage zur gleichen Stunde und am gleichen Tagtyp (Werktag, Samstag, Sonn-/Feiertag); neuere Tage zählen mehr. Braucht kein Internet.
   3. **Wie heute:** der heutige Preis zur gleichen Stunde.
 - **Ohne Internet** (oder Schalter aus) rechnet sie mit Stufe 2 oder 3 weiter. Nach einem Fehler versucht sie es nach 1 h erneut.
@@ -904,6 +904,8 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
 | `kw_max` | kW | Obergrenze der Ladeleistung (*Ladeleistung höchstens*) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
 | `kw_min` | kW | Untergrenze beim Anpassen der Leistung (20 % der Nennleistung) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
+| `level_hours` | h | bekannte Stunden hinter der Niveaukorrektur (ab 12 wirksam) | Preisprognose: Niveau angepasst |
+| `level_offset_ct` | ct/kWh | Niveaukorrektur des Wettermodells: Median von echtem Preis minus Schätzung der bekannten Stunden (höchstens ±15 ct) | Preisprognose: Niveau angepasst |
 | `mae_base_ct` | ct/kWh | mittlerer Fehler von „wie heute“ (Vergleich) | Preisprognose: Güte geändert; Preisprognose: Nachtest |
 | `mae_ct` | ct/kWh | mittlerer Fehler der Schätzung | Preisprognose: Güte geändert; Preisprognose: Nachtest |
 | `mae_nn_pct` | % | mittlerer absoluter Fehler der Prognose mit Korrektur, in % der Klarhimmel-Energie (gewichtet, letzte 60 Tage) | Korrektur der Solarprognose aktiv / aus |
@@ -920,7 +922,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `pct` | % | Netzladen: Leistung des Ladefensters in % der Nennleistung (Halten: 1 %); Solarverschiebung: Ladeleistungsgrenze 0x364D in % der Nennleistung | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst; Volle Ladeleistung freigegeben; Ladeleistungsgrenze von außen geändert |
 | `price` | ct/kWh | Strompreis jetzt | Netzladen gestartet / angepasst / beendet |
 | `pv_kwh` | kWh | Solarprognose der nächsten 24 h (sonst PV-Sensor aus den Optionen), zur Information; die Suche selbst rechnet mit der PV-Reihe je Viertelstunde | Ziel-Ladezustand automatisch angepasst |
-| `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben |
+| `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben; Preisprognose lernt neu an |
 | `register` | – | Adresse des geänderten Registers (hexadezimal) | Netzbetreiber-Einstellung geändert |
 | `release_at` | Zeitpunkt | geplante Freigabe der vollen Ladeleistung | Solarverschiebung geplant / heute keine; Laden gebremst / Bremse angepasst |
 | `result` | – | Ergebnis des Entsperrens: ok, wrong = falsches Passwort, blocked = zu viele Fehlversuche, no_password = kein Passwort gesetzt | Expertenmodus entsperrt / Entsperren fehlgeschlagen / gesperrt |
@@ -942,7 +944,9 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `surplus_kwh` | kWh | mittlerer Solarüberschuss der letzten 7 Tage zu Hause (ohne Tage mit Mehrbedarf) | Solarverschiebung geplant / heute keine |
 | `target` | % | Soll-Wert der Entladegrenze netzparallel 0x3644 (Reserve von Hand) | Backup-Reserve geschrieben / abweichend |
 | `target_soc` | % | wirksamer Ziel-Ladezustand (automatisch oder eingestellt) | Netzladen gestartet / angepasst / beendet |
-| `tariff_pairs` | – | Stunden mit Börsen- und eigenem Tarifpreis (Umrechnung Börse → Tarif) | Preisprognose: Internetdaten fehlen / da; Preisprognose angelernt |
+| `tariff_a` | ct/kWh | gelernter Festanteil der Umrechnung Tarif = a + b × Börse | Preisprognose: Niveau angepasst |
+| `tariff_b` | – | gelernter Faktor der Umrechnung (z. B. 1,19 mit Umsatzsteuer) | Preisprognose: Niveau angepasst |
+| `tariff_pairs` | – | Stunden mit Börsen- und eigenem Tarifpreis (Umrechnung Börse → Tarif) | Preisprognose: Internetdaten fehlen / da; Preisprognose angelernt; Preisprognose: Niveau angepasst |
 | `threshold` | ct/kWh | Preisschwelle „lohnt bis“ bzw. Preisgrenze | Netzladen gestartet / angepasst / beendet |
 | `to` | % · 0,4–1,0 | Wert nachher (wie frm) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst; Preisprognose: andere Quelle |
 | `trained_days` | Tage | Tage im Wettermodell (ab 14 nutzbar) | Preisprognose: Internetdaten fehlen / da; Preisprognose angelernt; Preisprognose: andere Quelle |

@@ -54,6 +54,7 @@ EXTRA = {
   "gc_off": "Laden uit het net staat uit.",
   "gc_override": "Een ander systeem heeft de instellingen overschreven ({keys}). De sturing is uitgeschakeld – schakel het laden op basis van de prijs in het andere systeem uit.",
   "gc_planned": "Volgende lading uit het net {start}–{end} – {why}.",
+  "gc_power_plan": "Laadvermogen gepland: {n} laadblokken, samen {kwh} kWh uit het net (hoogstens {max} kW per interval).",
   "gc_pred_empty": "Prognose: de batterij zou leeg zijn om {at}; dan zou {kwh} kWh uit het net komen.",
   "gc_pred_enough": "Prognose: de batterij houdt het vol tot het einde van de bekende prijzen (laagste {soc} % om {at}). Geen laden uit het net.",
   "gc_pred_keep": "Prognose: de lading vervangt later duurdere netstroom.",

@@ -1,0 +1,54 @@
+"""Activity log of the planned charging power per block (needs Home Assistant)."""
+import pathlib
+import sys
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+pytest.importorskip("homeassistant.helpers.storage")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "custom_components"))
+from ampere_modbus import gridcharge as gc  # noqa: E402
+from ampere_modbus.gridcharge_plan import PlanResult, PriceSlot  # noqa: E402
+
+T0 = datetime(2027, 1, 2, 1, 0, tzinfo=timezone.utc)
+
+
+def ctl(slot_kw, prices, shape=True):
+    c = object.__new__(gc.GridChargeController)
+    c.settings = {"shape_power": shape, "mode": "price", "charge_kw": 10.0}
+    c.min_charge_kw = lambda: 2.0
+    slots = [PriceSlot(T0 + timedelta(hours=i), T0 + timedelta(hours=i + 1), p) for i, p in enumerate(prices)]
+    c.result = PlanResult(status="planned", message="", selected=slots,
+                          slot_kw={s.start: k for s, k in zip(slots, slot_kw)}, grid_kwh=sum(slot_kw))
+    c.logged = []
+    c._log = lambda kind, *parts, **data: c.logged.append((kind, data))
+    return c
+
+
+def test_blocks_with_power_energy_and_price():
+    c = ctl([10.0, 4.5, 4.5], [20.0, 22.0, 22.4])
+    rows = c._power_plan()
+    assert [r[2] for r in rows] == [10.0, 4.5]
+    assert rows[0][3] == 10.0 and rows[1][3] == 9.0          # kWh = kW × hours
+    assert rows[1][4] == 22.2                                 # mean price of the block
+
+
+def test_logged_once_and_again_on_change_not_when_a_block_ends():
+    c = ctl([10.0, 4.5, 4.5], [20.0, 22.0, 22.4])
+    c._log_power_plan(T0)
+    c._log_power_plan(T0 + timedelta(minutes=1))
+    assert [k for k, _ in c.logged] == ["power_plan"]
+    assert c.logged[0][1]["power_plan"][0][2] == 10.0 and c.logged[0][1]["shaped"] is True
+    for h in (1, 2):                                          # power only: at most every 15 min
+        c.result.slot_kw[T0 + timedelta(hours=h)] = 6.0
+    c._log_power_plan(T0 + timedelta(minutes=5))
+    assert len(c.logged) == 1
+    c._log_power_plan(T0 + timedelta(minutes=20))
+    assert len(c.logged) == 2
+    c._log_power_plan(T0 + timedelta(hours=1, minutes=1))    # first block ended: no new entry
+    assert len(c.logged) == 2
+
+def test_nothing_logged_with_adapt_power_off():
+    c = ctl([10.0, 10.0], [20.0, 21.0], shape=False)
+    c._log_power_plan(T0)
+    assert c.logged == []

@@ -146,6 +146,7 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 - Waarom: lagere stroom betekent minder warmte en minder verlies. Voor de veroudering van LFP-batterijen telt vooral hoe lang ze vol en warm staan; het laadvermogen speelt tot ongeveer 0,5 C nauwelijks een rol.
 - De omvormer krijgt een nieuw laadvenster als het vermogen verandert; kleine wijzigingen (onder 10 procentpunten van het nominale vermogen) worden niet geschreven. Uit = elk gepland interval met de grens zoals voorheen.
 - In de kaart toont de rij *Vermogen aanpassen* het huidige vermogen; tikken in de prijsgrafiek toont het geplande vermogen per interval.
+- Het logboek toont *Laadvermogen gepland* met elk laadblok: begin–einde · kW · kWh uit het net · gemiddelde prijs (niveau 2; niveau 3: variabele `power_plan`). Een nieuwe regel komt als de blokken veranderen; verandert alleen het vermogen, dan hoogstens elke 15 minuten. *Laden uit het net gestart / aangepast* bevat dezelfde lijst.
 
 **Eigen prijsprognose** (sensor *Prijsprognose*, schakelaars *Prijsprognose via internet* en *Prijsprognose in het plan gebruiken*):
 - Prijzen zijn alleen bekend tot het einde van de volgende dag (de prijzen voor morgen komen begin van de middag). Voor de uren daarna schat de integratie de prijzen zelf, tot 48 u vooruit: een voorzichtige waarde (10 %), een middelste en een hoge (90 %).
@@ -604,14 +605,14 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `feedin_ct` | ct/kWh | ingestelde terugleververgoeding | Automatisch doel-laadniveau gewijzigd |
 | `frm` | % · 0,4–1,0 | waarde ervoor: doel-laadniveau (automatisch doel) of voorzichtigheid (voorzichtigheid aangepast) | Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast; Prijsprognose: andere bron |
 | `full_time` | tijdstip | tijdstip waarop de batterij vol was (leeg = niet vol geworden) | Zonneverschuiving geleerd |
-| `grid_kwh` | kWh | geplande netenergie (laden uit het net, automatisch doel); bij de voorzichtigheid: 's nachts uit het net in de batterij geladen | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast |
+| `grid_kwh` | kWh | geplande netenergie (laden uit het net, automatisch doel); bij de voorzichtigheid: 's nachts uit het net in de batterij geladen | Laden uit het net gestart / aangepast / beëindigd; Automatisch doel-laadniveau gewijzigd; Voorzichtigheid laden uit het net aangepast; Laadvermogen gepland |
 | `hours` | – | geleerde uren in dit deel | Prijsprognose getraind |
 | `how` | – | aanleiding: manual = knop, auto = vanzelf (opgeslagen dagbalans onbruikbaar, opnieuw geleerd) | Leren gereset / dagbalans opnieuw geleerd |
 | `key` | – | gewijzigde instelling (schakelaar) | Prijsprognose / laden uit het net: instelling gewijzigd |
 | `keys` | – | registers die een ander systeem heeft gewijzigd | Ander systeem heeft de sturing overgenomen |
 | `kw` | kW | ingesteld laadvermogen (laden uit het net; bij vasthouden niet het geschreven vermogen) of ingesteld remvermogen (zonneverschuiving) | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast |
-| `kw_max` | kW | bovengrens van het laadvermogen (*Laadvermogen net, maximaal*) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
-| `kw_min` | kW | ondergrens bij het aanpassen van het vermogen (20 % van het nominale vermogen) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd |
+| `kw_max` | kW | bovengrens van het laadvermogen (*Laadvermogen net, maximaal*) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd; Laadvermogen gepland |
+| `kw_min` | kW | ondergrens bij het aanpassen van het vermogen (20 % van het nominale vermogen) | Laden uit het net gestart / aangepast / beëindigd; Prijsprognose / laden uit het net: instelling gewijzigd; Laadvermogen gepland |
 | `level_hours` | h | bekende uren achter de niveaucorrectie (werkzaam vanaf 12) | Prijsprognose: niveau aangepast |
 | `level_offset_ct` | ct/kWh | niveaucorrectie van het weermodel: mediaan van echte prijs min schatting van de bekende uren (hoogstens ±15 ct) | Prijsprognose: niveau aangepast |
 | `mae_base_ct` | ct/kWh | gemiddelde afwijking van „zoals vandaag” (vergelijking) | Prijsprognose: kwaliteit gewijzigd; Prijsprognose: nabeoordeling |
@@ -628,6 +629,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `offset_min` | min | geleerde afwijking van de vrijgavetijd | Zonneverschuiving gepland / vandaag niet; Zonneverschuiving geleerd |
 | `ok` | ja/nee | kwaliteit bewezen (≥ 14 dagen en nauwkeuriger dan „zoals vandaag”) | Prijsprognose: kwaliteit gewijzigd; Prijsprognose / laden uit het net: instelling gewijzigd; Prijsprognose: nabeoordeling |
 | `pct` | % | laden uit het net: vermogen van het laadvenster in % van het nominale vermogen (vasthouden: 1 %); zonneverschuiving: grens laadvermogen 0x364D in % van het nominale vermogen | Laden uit het net gestart / aangepast / beëindigd; Laden vertraagd / rem aangepast; Vol laadvermogen vrijgegeven; Grens laadvermogen elders gewijzigd |
+| `power_plan` | Liste | geplande laadblokken met vermogen: begin–einde · kW · kWh uit het net · gemiddelde prijs in ct/kWh | Laden uit het net gestart / aangepast / beëindigd; Laadvermogen gepland |
 | `price` | ct/kWh | stroomprijs nu | Laden uit het net gestart / aangepast / beëindigd |
 | `pv_kwh` | kWh | zonneprognose van de komende 24 u (anders de PV-sensor uit de opties), ter informatie; de zoektocht zelf rekent met de PV-reeks per kwartier | Automatisch doel-laadniveau gewijzigd |
 | `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven; Prijsprognose leert opnieuw |
@@ -638,7 +640,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `rule` | – | regel van de netbeheerder: 14a = § 14a EnWG (netafname dimmen), eeg9 = § 9 EEG of aansluitovereenkomst (teruglevering begrenzen) | Instelling van de netbeheerder gewijzigd |
 | `run_ms` | ms | rekentijd van de zoektocht naar het doel | Automatisch doel-laadniveau gewijzigd |
 | `saved_pct` | % | oorspronkelijke grens laadvermogen 0x364D, na de rem hersteld | Laden vertraagd / rem aangepast |
-| `shaped` | ja/nee | vermogen aangepast: het venster laadt onder de bovengrens | Laden uit het net gestart / aangepast / beëindigd |
+| `shaped` | ja/nee | vermogen aangepast: het venster laadt onder de bovengrens | Laden uit het net gestart / aangepast / beëindigd; Laadvermogen gepland |
 | `shift` | ja/nee | vandaag verschuiven (true) of niet (false) | Zonneverschuiving gepland / vandaag niet |
 | `short` | kWh | netenergie volgens de prognose bij het gekozen doel: op dure tijden plus huisverbruik uit het net tijdens laad- of vasthoudvensters | Automatisch doel-laadniveau gewijzigd |
 | `short_below` | kWh | hetzelfde bij de volgende lagere stap | Automatisch doel-laadniveau gewijzigd |

@@ -146,6 +146,7 @@ The **hub** is the only part that talks to the inverter. It polls cyclically (de
 - Why: lower current means less heat and fewer losses. For the ageing of LFP batteries what counts most is how long they stand full and warm; the charging power hardly matters up to about 0.5 C.
 - The inverter gets a new charge window when the power changes; small changes (below 10 points of the rated power) are not written. Off = every planned interval at the limit as before.
 - In the card the row *Adapt power* shows the current power; tapping the price chart shows the planned power per interval.
+- The activity log shows *Charging power planned* with every charging block: start–end · kW · kWh from the grid · average price (level 2; level 3: variable `power_plan`). A new entry comes when the blocks change; if only the power changes, at most every 15 minutes. *Grid charging started / adjusted* carries the same list.
 
 **Own price forecast** (sensor *Price forecast*, switches *Price forecast from the internet* and *Use price forecast in the plan*):
 - Prices are known only up to the end of the next day (tomorrow's prices arrive in the early afternoon). For the hours after that the integration estimates the prices itself, up to 48 h ahead: a cautious value (10 %), a middle one and a high one (90 %).
@@ -896,14 +897,14 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `feedin_ct` | ct/kWh | feed-in tariff set | Automatic target state of charge changed |
 | `frm` | % · 0.4–1.0 | value before: target state of charge (automatic target) or caution (caution adjusted) | Automatic target state of charge changed; Grid charging caution adjusted; Price forecast: other source |
 | `full_time` | time | time the battery became full (empty = did not get full) | Solar shift learned |
-| `grid_kwh` | kWh | planned grid energy (grid charging, automatic target); for the caution: charged from the grid into the battery overnight | Grid charging started / adjusted / ended; Automatic target state of charge changed; Grid charging caution adjusted |
+| `grid_kwh` | kWh | planned grid energy (grid charging, automatic target); for the caution: charged from the grid into the battery overnight | Grid charging started / adjusted / ended; Automatic target state of charge changed; Grid charging caution adjusted; Charging power planned |
 | `hours` | – | hours learned in this portion | Price forecast trained |
 | `how` | – | trigger: manual = button, auto = by itself (stored daily balance unusable, re-learned) | Learning reset / daily balance re-learned |
 | `key` | – | changed setting (switch) | Price forecast / grid charging: setting changed |
 | `keys` | – | registers another system changed | Another system took over |
 | `kw` | kW | charge power set (grid charging; not the power written in a hold window) or brake power set (solar shift) | Grid charging started / adjusted / ended; Charging slowed / brake adjusted |
-| `kw_max` | kW | upper limit of the charging power (*Charging power, maximum*) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
-| `kw_min` | kW | lower limit when adapting the power (20 % of the rated power) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed |
+| `kw_max` | kW | upper limit of the charging power (*Charging power, maximum*) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed; Charging power planned |
+| `kw_min` | kW | lower limit when adapting the power (20 % of the rated power) | Grid charging started / adjusted / ended; Price forecast / grid charging: setting changed; Charging power planned |
 | `level_hours` | h | known hours behind the level correction (effective from 12) | Price forecast: level adjusted |
 | `level_offset_ct` | ct/kWh | level correction of the weather model: median of real price minus estimate of the known hours (at most ±15 ct) | Price forecast: level adjusted |
 | `mae_base_ct` | ct/kWh | mean error of “like today” (baseline) | Price forecast: quality changed; Price forecast: backtest |
@@ -920,6 +921,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `offset_min` | min | learned offset of the release time | Solar shift planned / none today; Solar shift learned |
 | `ok` | yes/no | quality proven (≥ 14 days and closer than “like today”) | Price forecast: quality changed; Price forecast / grid charging: setting changed; Price forecast: backtest |
 | `pct` | % | grid charging: charge window power in % of rated power (hold: 1 %); solar shift: charge power limit 0x364D in % of rated power | Grid charging started / adjusted / ended; Charging slowed / brake adjusted; Full charge power released; Charge power limit changed elsewhere |
+| `power_plan` | Liste | planned charging blocks with power: start–end · kW · kWh from the grid · average price in ct/kWh | Grid charging started / adjusted / ended; Charging power planned |
 | `price` | ct/kWh | electricity price now | Grid charging started / adjusted / ended |
 | `pv_kwh` | kWh | solar forecast of the next 24 h (else the PV sensor from the options), for information; the search itself uses the PV series per quarter hour | Automatic target state of charge changed |
 | `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released; Price forecast learns again |
@@ -930,7 +932,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `rule` | – | grid operator rule: 14a = § 14a EnWG (dimming the grid draw), eeg9 = § 9 EEG or grid connection agreement (feed-in limit) | Grid operator setting changed |
 | `run_ms` | ms | computing time of the search for the target | Automatic target state of charge changed |
 | `saved_pct` | % | original charge power limit 0x364D, restored after the brake | Charging slowed / brake adjusted |
-| `shaped` | yes/no | power adapted: the window charges below the upper limit | Grid charging started / adjusted / ended |
+| `shaped` | yes/no | power adapted: the window charges below the upper limit | Grid charging started / adjusted / ended; Charging power planned |
 | `shift` | yes/no | shift today (true) or not (false) | Solar shift planned / none today |
 | `short` | kWh | grid energy forecast at the chosen target: at dear times plus house consumption from the grid during charge or hold windows | Automatic target state of charge changed |
 | `short_below` | kWh | the same at the next lower step | Automatic target state of charge changed |

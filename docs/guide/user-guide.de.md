@@ -146,6 +146,7 @@ Der **Hub** ist die einzige Stelle, die mit dem Wechselrichter spricht. Er liest
 - Warum: Niedrigerer Strom bedeutet weniger Wärme und weniger Verluste. Für die Alterung von LFP-Speichern zählt vor allem, wie lange sie voll und warm stehen; die Ladeleistung spielt bis etwa 0,5 C kaum eine Rolle.
 - Der Wechselrichter bekommt ein neues Ladefenster, wenn sich die Leistung ändert; kleine Änderungen (unter 10 Prozentpunkten der Nennleistung) werden nicht geschrieben. Aus = jedes geplante Intervall mit der Obergrenze wie bisher.
 - In der Karte zeigt die Zeile *Leistung anpassen* die aktuelle Leistung; beim Tippen ins Preisdiagramm steht die geplante Leistung je Intervall.
+- Im Protokoll steht *Ladeleistung geplant* mit jedem Ladeblock: Beginn–Ende · kW · kWh aus dem Netz · mittlerer Preis (Stufe 2; Stufe 3: Variable `power_plan`). Ein neuer Eintrag kommt, wenn sich die Blöcke ändern; ändert sich nur die Leistung, höchstens alle 15 Minuten. *Netzladen gestartet / angepasst* enthält dieselbe Liste.
 
 **Eigene Preisprognose** (Sensor *Preisprognose*, Schalter *Preisprognose aus dem Internet* und *Preisprognose im Plan nutzen*):
 - Die Strompreise sind nur bis zum Ende des Folgetags bekannt (die Preise für morgen kommen am frühen Nachmittag). Für die Stunden danach schätzt die Integration die Preise selbst, bis 48 h voraus: ein vorsichtiger Wert (10 %), ein mittlerer und ein hoher (90 %).
@@ -896,14 +897,14 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `feedin_ct` | ct/kWh | eingestellte Einspeisevergütung | Ziel-Ladezustand automatisch angepasst |
 | `frm` | % · 0,4–1,0 | Wert vorher: Ziel-Ladezustand (Ziel automatisch) bzw. Vorsicht (Vorsicht angepasst) | Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst; Preisprognose: andere Quelle |
 | `full_time` | Uhrzeit | Uhrzeit, zu der die Batterie voll war (leer = nicht voll geworden) | Solarverschiebung gelernt |
-| `grid_kwh` | kWh | geplante Netzenergie (Netzladen, Ziel automatisch); bei der Vorsicht: nachts aus dem Netz in die Batterie geladen | Netzladen gestartet / angepasst / beendet; Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst |
+| `grid_kwh` | kWh | geplante Netzenergie (Netzladen, Ziel automatisch); bei der Vorsicht: nachts aus dem Netz in die Batterie geladen | Netzladen gestartet / angepasst / beendet; Ziel-Ladezustand automatisch angepasst; Vorsicht beim Netzladen angepasst; Ladeleistung geplant |
 | `hours` | – | angelernte Stunden dieser Portion | Preisprognose angelernt |
 | `how` | – | Auslöser: manual = Knopf, auto = von selbst (gespeicherte Tagesbilanz unbrauchbar, neu angelernt) | Lernstand zurückgesetzt / Tagesbilanz neu angelernt |
 | `key` | – | geänderte Einstellung (Schalter) | Preisprognose / Netzladen: Einstellung geändert |
 | `keys` | – | Register, die ein anderes System geändert hat | Anderes System hat übernommen |
 | `kw` | kW | eingestellte Ladeleistung (Netzladen; beim Halten nicht die geschriebene Leistung) bzw. eingestellte Bremsleistung (Solarverschiebung) | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst |
-| `kw_max` | kW | Obergrenze der Ladeleistung (*Ladeleistung höchstens*) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
-| `kw_min` | kW | Untergrenze beim Anpassen der Leistung (20 % der Nennleistung) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert |
+| `kw_max` | kW | Obergrenze der Ladeleistung (*Ladeleistung höchstens*) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert; Ladeleistung geplant |
+| `kw_min` | kW | Untergrenze beim Anpassen der Leistung (20 % der Nennleistung) | Netzladen gestartet / angepasst / beendet; Preisprognose / Netzladen: Einstellung geändert; Ladeleistung geplant |
 | `level_hours` | h | bekannte Stunden hinter der Niveaukorrektur (ab 12 wirksam) | Preisprognose: Niveau angepasst |
 | `level_offset_ct` | ct/kWh | Niveaukorrektur des Wettermodells: Median von echtem Preis minus Schätzung der bekannten Stunden (höchstens ±15 ct) | Preisprognose: Niveau angepasst |
 | `mae_base_ct` | ct/kWh | mittlerer Fehler von „wie heute“ (Vergleich) | Preisprognose: Güte geändert; Preisprognose: Nachtest |
@@ -920,6 +921,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `offset_min` | min | gelernter Versatz der Freigabezeit | Solarverschiebung geplant / heute keine; Solarverschiebung gelernt |
 | `ok` | ja/nein | Güte belegt (≥ 14 Tage und genauer als „wie heute“) | Preisprognose: Güte geändert; Preisprognose / Netzladen: Einstellung geändert; Preisprognose: Nachtest |
 | `pct` | % | Netzladen: Leistung des Ladefensters in % der Nennleistung (Halten: 1 %); Solarverschiebung: Ladeleistungsgrenze 0x364D in % der Nennleistung | Netzladen gestartet / angepasst / beendet; Laden gebremst / Bremse angepasst; Volle Ladeleistung freigegeben; Ladeleistungsgrenze von außen geändert |
+| `power_plan` | Liste | geplante Ladeblöcke mit Leistung: Beginn–Ende · kW · kWh aus dem Netz · mittlerer Preis in ct/kWh | Netzladen gestartet / angepasst / beendet; Ladeleistung geplant |
 | `price` | ct/kWh | Strompreis jetzt | Netzladen gestartet / angepasst / beendet |
 | `pv_kwh` | kWh | Solarprognose der nächsten 24 h (sonst PV-Sensor aus den Optionen), zur Information; die Suche selbst rechnet mit der PV-Reihe je Viertelstunde | Ziel-Ladezustand automatisch angepasst |
 | `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben; Preisprognose lernt neu an |
@@ -930,7 +932,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `rule` | – | Vorgabe des Netzbetreibers: 14a = § 14a EnWG (Netzbezug dimmen), eeg9 = § 9 EEG bzw. Netzanschlussvertrag (Einspeisung begrenzen) | Netzbetreiber-Einstellung geändert |
 | `run_ms` | ms | Rechenzeit der Suche nach dem Ziel | Ziel-Ladezustand automatisch angepasst |
 | `saved_pct` | % | ursprüngliche Ladeleistungsgrenze 0x364D, die nach der Bremse zurückgestellt wird | Laden gebremst / Bremse angepasst |
-| `shaped` | ja/nein | Leistung angepasst: das Fenster lädt mit weniger als der Obergrenze | Netzladen gestartet / angepasst / beendet |
+| `shaped` | ja/nein | Leistung angepasst: das Fenster lädt mit weniger als der Obergrenze | Netzladen gestartet / angepasst / beendet; Ladeleistung geplant |
 | `shift` | ja/nein | heute verschieben (true) oder nicht (false) | Solarverschiebung geplant / heute keine |
 | `short` | kWh | Netzenergie laut Vorhersage beim gewählten Ziel: zu teuren Zeiten sowie Hausverbrauch aus dem Netz während Lade- oder Haltefenstern | Ziel-Ladezustand automatisch angepasst |
 | `short_below` | kWh | dasselbe bei der nächstniedrigeren Stufe | Ziel-Ladezustand automatisch angepasst |

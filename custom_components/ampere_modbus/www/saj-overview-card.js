@@ -16,7 +16,7 @@
  * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.5.2";
+const OV_VERSION = "1.5.3";
 const OV_RANGES = [12, 24, 48];
 
 // UI texts per card language; reasons from the backend arrive in every language.
@@ -38,7 +38,7 @@ const OV_TEXT = {
     no_hist: "Noch keine Verlaufsdaten – die Kurven entstehen ab der Installation von Version 2.1.",
     notFound: "Kein Sensor „Aktivitätsprotokoll“ gefunden. Bitte Integration ab Version 2.1.0b1 verwenden oder entity angeben.",
     today: "Heute", yesterday: "Gestern",
-    ev_grid_start: "Netzladen gestartet", ev_grid_change: "Netzladen angepasst", ev_grid_stop: "Netzladen beendet",
+    ev_grid_start: "Netzladen gestartet", ev_grid_change: "Netzladen angepasst", ev_grid_stop: "Netzladen beendet", ev_grid_power_plan: "Ladeleistung geplant", d_pp_row: "{a}–{b} · {kw} kW · {kwh} kWh · {ct} ct",
     ev_grid_override: "Anderes System hat übernommen", ev_grid_problem: "Netzladen: Problem", ev_grid_target_auto: "Ziel-Ladezustand automatisch angepasst", ev_grid_caution: "Vorsicht beim Netzladen angepasst", d_caution: "Vorsicht {f} → {t}", d_target_auto: "{f} → {t} % (höchstens {m} %)",
     ev_shift_decision_on: "Solarverschiebung geplant", ev_shift_decision_off: "Heute keine Solarverschiebung",
     ev_shift_brake: "Laden gebremst (Solarverschiebung)", ev_shift_change: "Bremse angepasst",
@@ -73,7 +73,7 @@ const OV_TEXT = {
     no_hist: "No history yet – the curves start once version 2.1 is installed.",
     notFound: "No “activity log” sensor found. Use integration 2.1.0b1 or newer, or set entity.",
     today: "Today", yesterday: "Yesterday",
-    ev_grid_start: "Grid charging started", ev_grid_change: "Grid charging adjusted", ev_grid_stop: "Grid charging ended",
+    ev_grid_start: "Grid charging started", ev_grid_change: "Grid charging adjusted", ev_grid_stop: "Grid charging ended", ev_grid_power_plan: "Charging power planned", d_pp_row: "{a}–{b} · {kw} kW · {kwh} kWh · {ct} ct",
     ev_grid_override: "Another system took over", ev_grid_problem: "Grid charging: problem", ev_grid_target_auto: "Automatic target state of charge changed", ev_grid_caution: "Grid charging caution adjusted", d_caution: "caution {f} → {t}", d_target_auto: "{f} → {t} % (at most {m} %)",
     ev_shift_decision_on: "Solar shift planned", ev_shift_decision_off: "No solar shift today",
     ev_shift_brake: "Charging slowed (solar shift)", ev_shift_change: "Brake adjusted",
@@ -107,7 +107,7 @@ const OV_TEXT = {
     no_hist: "尚无历史数据——曲线从安装 2.1 版本后开始记录。",
     notFound: "未找到“运行记录”传感器。请使用 2.1.0b1 或更新版本的集成，或设置 entity。",
     today: "今天", yesterday: "昨天",
-    ev_grid_start: "电网充电已开始", ev_grid_change: "电网充电已调整", ev_grid_stop: "电网充电已结束",
+    ev_grid_start: "电网充电已开始", ev_grid_change: "电网充电已调整", ev_grid_stop: "电网充电已结束", ev_grid_power_plan: "已计划充电功率", d_pp_row: "{a}–{b} · {kw} kW · {kwh} kWh · {ct} 分",
     ev_grid_override: "其他系统已接管", ev_grid_problem: "电网充电：问题", ev_grid_target_auto: "自动目标荷电状态已调整", ev_grid_caution: "电网充电谨慎度已调整", d_caution: "谨慎度 {f} → {t}", d_target_auto: "{f} → {t} %（上限 {m} %）",
     ev_shift_decision_on: "已计划光伏充电延后", ev_shift_decision_off: "今天不延后光伏充电",
     ev_shift_brake: "充电已限功率（光伏充电延后）", ev_shift_change: "限功率已调整",
@@ -143,7 +143,7 @@ const OV_TEXT = {
     no_hist: "履歴データはまだありません。曲線はバージョン 2.1 のインストール後に記録されます。",
     notFound: "「動作ログ」センサーが見つかりません。統合 2.1.0b1 以降を使うか、entity を指定してください。",
     today: "今日", yesterday: "昨日",
-    ev_grid_start: "系統充電を開始", ev_grid_change: "系統充電を調整", ev_grid_stop: "系統充電を終了",
+    ev_grid_start: "系統充電を開始", ev_grid_change: "系統充電を調整", ev_grid_stop: "系統充電を終了", ev_grid_power_plan: "充電出力を計画", d_pp_row: "{a}–{b} · {kw} kW · {kwh} kWh · {ct} ct",
     ev_grid_override: "別のシステムが制御を引き継ぎました", ev_grid_problem: "系統充電：問題", ev_grid_target_auto: "目標充電率を自動調整", ev_grid_caution: "系統充電の慎重度を調整", d_caution: "慎重度 {f} → {t}", d_target_auto: "{f} → {t} %（上限 {m} %）",
     ev_shift_decision_on: "太陽光充電シフトを予定", ev_shift_decision_off: "今日は太陽光充電シフトなし",
     ev_shift_brake: "充電を抑制（太陽光充電シフト）", ev_shift_change: "抑制を調整",
@@ -213,6 +213,8 @@ const OV_TEXT = {
     "ev_grid_start": "Laden uit het net gestart",
     "ev_grid_change": "Laden uit het net aangepast",
     "ev_grid_stop": "Laden uit het net beëindigd",
+    "ev_grid_power_plan": "Laadvermogen gepland",
+    "d_pp_row": "{a}–{b} · {kw} kW · {kwh} kWh · {ct} ct",
     "ev_grid_override": "Ander systeem heeft de sturing overgenomen",
     "ev_grid_problem": "Laden uit het net: probleem",
     "ev_grid_target_auto": "Automatisch doel-laadniveau gewijzigd",
@@ -599,6 +601,8 @@ class SajOverviewCard extends HTMLElement {
       if (d.price != null) bits.push(this._t(d.mode === "limit" ? "d_limit" : "d_price", { p: this._num(d.price, 1), thr: this._num(d.threshold, 1) }));
       if (d.need_kwh != null) bits.push(this._t("d_need", { need: this._num(d.need_kwh, 1) }));
       if (d.shaped) bits.push(this._t("d_kw_shape", { kw: this._num(d.kw, 1), max: this._num(d.kw_max, 1) }));
+    } else if (e.src === "grid" && e.kind === "power_plan") {
+      bits.push(this._ppRows(d.power_plan).join("; "));
     } else if (e.src === "system" && e.kind === "price_trained") {
       bits.push(this._t("d_trained", { s: d.start || "–", e: d.end || "–", n: d.hours ?? 0, d: d.trained_days ?? 0 }));
     } else if (e.src === "system" && (e.kind === "price_quality" || e.kind === "price_backtest")) {
@@ -840,14 +844,20 @@ class SajOverviewCard extends HTMLElement {
     this._bind();
   }
 
+  /** Rows of a power plan ([[start, end, kW, kWh, ct], ...]) as readable text, one per block. */
+  _ppRows(rows) {
+    return (Array.isArray(rows) ? rows : []).filter(Array.isArray).map(([a, b, kw, kwh, ct]) => this._t("d_pp_row", {
+      a: a ?? "–", b: b ?? "–", kw: this._num(kw, 1), kwh: this._num(kwh, 1), ct: ct != null ? this._num(ct, 1) : "–" }));
+  }
+
   /** State data of an event for level 3: every number and flag the decision used, as name = value. */
   _evData(e) {
     const d = e.data || {};
-    const fmt = (v) => typeof v === "number" ? this._num(v, Number.isInteger(v) ? 0 : 2)
+    const fmt = (v, k) => k === "power_plan" ? this._ppRows(v).join("; ") : typeof v === "number" ? this._num(v, Number.isInteger(v) ? 0 : 2)
       : Array.isArray(v) ? v.join(" – ") : typeof v === "object" && v ? JSON.stringify(v) : String(v);
     // Each name links to its row in the inventory of the guide (Appendix B, id "v-<name>").
     const page = ovHelpPage(this._lang());
-    return Object.keys(d).sort().map((k) => `<span><a class="var" href="/ampere_modbus/help/${page}.html#v-${encodeURIComponent(k)}" target="_blank" rel="noopener" title="${ovEsc(this._t("var_help"))}"><code>${ovEsc(k)}</code></a> = ${ovEsc(fmt(d[k]))}</span>`).join("");
+    return Object.keys(d).sort().map((k) => `<span><a class="var" href="/ampere_modbus/help/${page}.html#v-${encodeURIComponent(k)}" target="_blank" rel="noopener" title="${ovEsc(this._t("var_help"))}"><code>${ovEsc(k)}</code></a> = ${ovEsc(fmt(d[k], k))}</span>`).join("");
   }
 
   /** The activity log alone: period, level of detail (1 results, 2 + reasons, 3 + state data) and the events. */

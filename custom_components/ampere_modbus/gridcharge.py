@@ -45,7 +45,7 @@ from .const import (
     DOMAIN,
 )
 from .activity import SRC_GRID, activity_for
-from .gridcharge_plan import PlanInput, PlanResult, auto_target, auto_target_why, plan, target_why_parts, slots_from_entries, write_window
+from .gridcharge_plan import PlanInput, PlanResult, auto_target, auto_target_why, merge_blocks_kw, plan, target_why_parts, slots_from_entries, write_window
 from .flows import signed_flows
 from .i18n import fnum, language_of, msg, render, render_all, t, tagged
 from .misload import CAUTION_MAX, Tracker
@@ -121,6 +121,9 @@ class _Refused(RuntimeError):
         """Keep the reason part; the English text is the exception message."""
         self.part = part
         super().__init__(render("en", part))
+
+
+POWER_PLAN_EVERY = timedelta(minutes=15)   # power-only changes of the plan are logged at most this often
 
 
 def _num(v: Any) -> Optional[float]:
@@ -234,6 +237,55 @@ class GridChargeController:
         return {"need_kwh": round(r.need_kwh, 2), "grid_kwh": round(r.grid_kwh, 2),
                 "price": r.current_price, "avg_price": r.avg_price, "threshold": r.threshold,
                 "mode": self.settings["mode"], "target_soc": self.target_effective(), "soc": self._soc()}
+
+    def _power_plan(self, now: Optional[datetime] = None) -> list[list]:
+        """Planned charging blocks with their power: [[start, end, kW, kWh, ct/kWh], ...].
+
+        One row per block of equal power (start and end local HH:MM), energy drawn from the
+        grid and the average price of its intervals. Blocks that have ended are left out.
+        """
+        r = self.result
+        if r is None or not r.selected:
+            return []
+        rows = []
+        for a, b, kw in merge_blocks_kw(r.selected, r.slot_kw or {}):
+            if kw is None or (now is not None and b <= now):
+                continue
+            inside = [x for x in r.selected if a <= x.start < b]
+            hours = sum((x.end - x.start).total_seconds() for x in inside) / 3600.0
+            price = sum(x.price * (x.end - x.start).total_seconds() for x in inside) / (hours * 3600.0) if hours else None
+            rows.append([f"{dt_util.as_local(a):%H:%M}", f"{dt_util.as_local(b):%H:%M}", round(kw, 1),
+                         round(kw * hours, 2), round(price, 1) if price is not None else None])
+        return rows
+
+    def _log_power_plan(self, now: datetime) -> None:
+        """Log the planned power per block when it changes (not when a block just ends).
+
+        Only while *Adapt power* is on: then the power differs per block and explains the plan.
+        """
+        if not bool(self.settings.get("shape_power", True)) or self.settings["mode"] == "off":
+            self._logged_power_plan = None
+            return
+        rows = self._power_plan(now)
+        # Block end and power: the start of the running block moves on with every interval.
+        sig = [(r[1], r[2]) for r in rows]
+        old = getattr(self, "_logged_power_plan", None)
+        if old is not None and (sig == old or (len(sig) < len(old) and sig == old[len(old) - len(sig):])):
+            self._logged_power_plan = sig   # only finished blocks fell off the front
+            return
+        # Only the power moved (same blocks): at most every POWER_PLAN_EVERY, no log storm while replanning.
+        at = getattr(self, "_power_plan_at", None)
+        if old is not None and [e for e, _ in sig] == [e for e, _ in old] and at is not None \
+                and now - at < POWER_PLAN_EVERY:
+            return
+        self._logged_power_plan, self._power_plan_at = sig, now
+        if not rows:
+            return
+        kw_max = float(self.settings["charge_kw"])
+        self._log("power_plan", msg("gc_power_plan", n=len(rows),
+                                    kwh=fnum(sum(r[3] for r in rows), 1), max=fnum(kw_max, 1)),
+                  power_plan=rows, kw_max=kw_max, kw_min=self.min_charge_kw(),
+                  grid_kwh=round(self.result.grid_kwh, 2), shaped=any(r[2] < kw_max - 1e-6 for r in rows))
 
     def _auto_on(self) -> bool:
         """True while the target is set automatically (needs predictive charging)."""
@@ -660,6 +712,10 @@ class GridChargeController:
         self.result = await self.hass.async_add_executor_job(plan, PlanInput(**kw))
         await self._async_apply(now)
         try:
+            self._log_power_plan(now)
+        except Exception:  # the log must never break a control step
+            _LOGGER.debug("Power plan could not be recorded", exc_info=True)
+        try:
             self._log_problem()
         except Exception:  # the log must never break a control step
             _LOGGER.debug("Activity problem could not be recorded", exc_info=True)
@@ -834,6 +890,7 @@ class GridChargeController:
                 self._log("start" if self._applied is None else "change", *self.result.parts, *extra,
                           start=start, end=end, pct=pct, kw=kw_now, kw_max=kw_max, kw_min=self.min_charge_kw(),
                           shaped=shaped, next_kw=getattr(self.result, "next_kw", None),
+                          power_plan=self._power_plan(dt_util.now()) or None,
                           window=kind or "price", **self._plan_data())
             except Exception:  # the log must never undo a correctly written window
                 _LOGGER.debug("Activity event could not be recorded", exc_info=True)

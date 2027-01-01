@@ -2,6 +2,12 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.13.1 – activity log: planned charging power per block
+
+- New log entry *Charging power planned*: every charging block with start–end, kW, kWh from the grid and average price (level 2 as text, level 3 as `power_plan`). Logged when the blocks change; power-only changes at most every 15 minutes; only while *Adapt power* is on.
+- *Grid charging started / adjusted* now also carries `power_plan`.
+- Overview card 1.5.3.
+
 ## 3.13.0 – price forecast: level correction, tariff relation learned at once, holiday season
 
 Field observation: the estimate after the known prices sat about 8–12 ct above the known night prices – a steady offset, not a wrong daily shape.

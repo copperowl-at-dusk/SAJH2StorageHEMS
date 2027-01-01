@@ -412,6 +412,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "功率已调整：{kw} kW 而非 {max} kW——同价时段平分电量（至少 {min} kW）。",
         "ja": "出力を調整：{max} kW ではなく {kw} kW – 同じ価格の時間帯でエネルギーを分配（最低 {min} kW）。",
     },
+    "gc_power_plan": {
+        "de": "Ladeleistung geplant: {n} Ladeblöcke, zusammen {kwh} kWh aus dem Netz (höchstens {max} kW je Intervall).",
+        "en": "Charging power planned: {n} charging blocks, {kwh} kWh from the grid in total (at most {max} kW per interval).",
+        "zh-Hans": "已计划充电功率：{n} 个充电块，共从电网取电 {kwh} kWh（每个时段最多 {max} kW）。",
+        "ja": "充電出力を計画：充電ブロック {n} 個、系統から合計 {kwh} kWh（各時間帯最大 {max} kW）。",
+    },
     "gc_set_shape_on": {"de": "Leistung anpassen eingeschaltet.", "en": "Adapt power switched on.",
                         "zh-Hans": "已开启调整功率。", "ja": "出力調整をオン。"},
     "gc_set_shape_off": {"de": "Leistung anpassen ausgeschaltet – jedes Intervall mit voller Leistung.", "en": "Adapt power switched off – every interval at full power.",

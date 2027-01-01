@@ -110,3 +110,52 @@ def test_plan_gets_estimates_only_with_switch_and_quality():
     assert len(est) == 24 and est[0].price == 30.0 and est[0].end - est[0].start == timedelta(hours=1)
     m.quality.summary = lambda: {"days": 20, "mae": 4.0, "mae_base": 3.0, "ok": False}
     assert m.plan_est_slots(now + timedelta(hours=6)) == []      # worse than "tomorrow like today"
+
+
+def _wx_answer(start, hours):
+    t = [(start + timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(hours)]
+    loc = {"hourly": {"time": t, "wind_speed_80m": [20.0] * hours, "shortwave_radiation": [0.0] * hours,
+                      "temperature_2m": [3.0] * hours}}
+    return [loc] * 10
+
+
+def test_timeout_is_named_with_step_and_type():
+    m = _model([])
+
+    async def slow(url, params, timeout=ph.TIMEOUT_S):
+        if "energy-charts" in url:
+            raise asyncio.TimeoutError()          # str() is empty
+        return _wx_answer(ph.dt_util.utcnow().replace(minute=0, second=0, microsecond=0), 24)
+
+    m._get_json = slow
+    run(m._async_tick())
+    assert m.internet_ok is False
+    assert m.last_error.startswith("Energy-Charts prices: TimeoutError"), m.last_error
+    assert m.weather, "the weather forecast is kept even though training failed"
+
+
+def test_training_in_portions_keeps_progress():
+    m = _model([])
+    calls = []
+
+    async def fake(url, params, timeout=ph.TIMEOUT_S):
+        calls.append((url, params.get("start_date") or params.get("start"), timeout))
+        if "energy-charts" in url:
+            s, e = int(params["start"]), int(params["end"])
+            secs = list(range(s, e, 3600))
+            return {"unix_seconds": secs, "price": [80.0] * len(secs), "unit": "EUR / MWh"}
+        if "historical" in url:
+            d0 = datetime.fromisoformat(params["start_date"]).replace(tzinfo=timezone.utc)
+            d1 = datetime.fromisoformat(params["end_date"]).replace(tzinfo=timezone.utc)
+            if len([c for c in calls if "historical" in c[0]]) == 3:
+                raise asyncio.TimeoutError()      # the third portion fails
+            return _wx_answer(d0, int((d1 - d0).total_seconds() // 3600) + 24)
+        return _wx_answer(ph.dt_util.utcnow().replace(minute=0, second=0, microsecond=0), 24)
+
+    m._get_json = fake
+    run(m._async_tick())
+    hist = [c for c in calls if "historical" in c[0]]
+    assert len(hist) == 3 and all(c[2] == ph.TIMEOUT_HISTORY_S for c in hist)
+    assert m.trained_until is not None                       # two portions (30 days) kept
+    assert m.knn.days >= 28
+    assert m.last_error.startswith("Open-Meteo history: TimeoutError")

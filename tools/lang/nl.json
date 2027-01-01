@@ -525,6 +525,7 @@
  "Real time": "Echte tijd",
  "Real-time status": "Realtime status",
  "Reason": "Reden",
+ "Reason: {e} – next try in 1 h": "Reden: {e} – nieuwe poging over 1 u",
  "Reasons": "Redenen",
  "Rebuild dashboard": "Dashboard opnieuw opbouwen",
  "Recent days": "Afgelopen dagen",

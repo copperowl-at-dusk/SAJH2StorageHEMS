@@ -130,7 +130,7 @@ def test_timeout_is_named_with_step_and_type():
     m._get_json = slow
     run(m._async_tick())
     assert m.internet_ok is False
-    assert m.last_error.startswith("Energy-Charts prices: TimeoutError"), m.last_error
+    assert m.last_error.startswith("Spot prices: Energy-Charts TimeoutError; SMARD"), m.last_error
     assert m.weather, "the weather forecast is kept even though training failed"
 
 
@@ -159,3 +159,63 @@ def test_training_in_portions_keeps_progress():
     assert m.trained_until is not None                       # two portions (30 days) kept
     assert m.knn.days >= 28
     assert m.last_error.startswith("Open-Meteo history: TimeoutError")
+
+
+def test_smard_fallback_when_energy_charts_times_out():
+    m = _model([])
+    logged = []
+    m._log = lambda kind, *parts, **data: logged.append((kind, data))
+    day = 86400
+
+    async def fake(url, params, timeout=ph.TIMEOUT_S):
+        if "energy-charts" in url:
+            raise asyncio.TimeoutError()
+        if "smard" in url and "index_hour" in url:
+            base = (int(ph.dt_util.utcnow().timestamp()) // (7 * day) - 20) * 7 * day * 1000
+            return {"timestamps": [base + i * 7 * day * 1000 for i in range(21)]}
+        if "smard" in url:
+            t0 = int(url.rsplit("_", 1)[1].split(".")[0])
+            return {"series": [[t0 + h * 3600_000, 90.0] for h in range(7 * 24)] + [[t0, None]]}
+        if "historical" in url:
+            d0 = datetime.fromisoformat(params["start_date"]).replace(tzinfo=timezone.utc)
+            d1 = datetime.fromisoformat(params["end_date"]).replace(tzinfo=timezone.utc)
+            return _wx_answer(d0, int((d1 - d0).total_seconds() // 3600) + 24)
+        return _wx_answer(ph.dt_util.utcnow().replace(minute=0, second=0, microsecond=0), 24)
+
+    m._get_json = fake
+    run(m._async_tick())
+    assert m.internet_ok is True, m.last_error
+    assert m.spot_source == "smard" and "SMARD" in m.spot_license
+    assert m.knn.days >= 80
+    kinds = [k for k, _ in logged]
+    assert "price_spot_fallback" in kinds and kinds.count("price_trained") == 6 and "price_fetch_ok" in kinds
+    assert "SMARD.de" in m.attribution()
+
+
+def test_parse_smard():
+    t0 = 1767225600000
+    out = ph.parse_smard({"series": [[t0, 100.0], [t0 + 900_000, 120.0], [t0 + 3600_000, None]]})
+    assert list(out.values()) == [11.0]
+    assert ph.parse_smard(None) == {} and ph.parse_smard({"series": "x"}) == {}
+
+
+def test_log_only_on_change_and_texts_render():
+    from ampere_modbus.i18n import render_all
+
+    m = _model([])
+    logged = []
+    m._log = lambda kind, *parts, **data: logged.append((kind, parts, data))
+
+    async def down(url, params, timeout=ph.TIMEOUT_S):
+        raise asyncio.TimeoutError()
+
+    m._get_json = down
+    run(m._async_tick())
+    m._retry_at = None
+    run(m._async_tick())                   # same error again: no second entry
+    kinds = [k for k, _, _ in logged]
+    assert kinds.count("price_fetch_error") == 1
+    _k, parts, data = logged[0]
+    assert data["error"].startswith("Open-Meteo forecast: TimeoutError") and data["retry_at"] != "–"
+    texts = render_all(*parts)
+    assert "Open-Meteo forecast: TimeoutError" in texts["de"] and "{" not in texts["de"]

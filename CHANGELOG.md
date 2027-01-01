@@ -2,6 +2,10 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.10.2 – price estimate always visible in the chart
+
+- **Grid charging card 1.6.2:** the price chart now shows at least 24 h of estimate after the last known price (at most 48 h from now). Before, the chart ended 36 h ahead, so after tomorrow's prices were published (about 35 h known) almost no estimate was visible. With the longer span the time axis labels every 6 h.
+
 ## 3.10.1 – price forecast switches in the grid charging card
 
 - **Grid charging card 1.6.1:** the switches *Price forecast from the internet* and *Use price forecast in the plan* are now in the card below *Predictive charging* (while predictive charging is on), each with its state in words; until the quality is proven the plan switch says so and shows the learning progress.

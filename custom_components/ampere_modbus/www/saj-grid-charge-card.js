@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.6.1";
+const GC_VERSION = "1.6.2";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -602,9 +602,12 @@ class SajGridChargeCard extends HTMLElement {
     if (!data.length) return `<div class="empty">–</div>`;
     // Own price forecast (R05) after the known prices: band P10–P90 and dashed middle (P50).
     const pf = this._priceFc();
-    const knownEnd = data[data.length - 1].t.getTime() + (data.length > 1 ? data[1].t - data[0].t : 3600e3);
+    const knownEnd = rows[rows.length - 1].t.getTime() + (rows.length > 1 ? rows[1].t - rows[0].t : 3600e3);
+    // The estimate gets its own stretch after the known prices (at least 24 h, at most 48 h from now),
+    // so it stays visible also after tomorrow's prices are published (then known for about 35 h).
+    const estUntil = Math.max(until.getTime(), Math.min(now.getTime() + 48 * 3600e3, knownEnd + 24 * 3600e3));
     const est = (pf?.points || []).map(([t, p10, p50, p90]) => ({ t: new Date(t).getTime(), p10: Number(p10), p50: Number(p50), p90: Number(p90) }))
-      .filter((e) => e.t >= knownEnd && e.t < until.getTime() && [e.p10, e.p50, e.p90].every(Number.isFinite));
+      .filter((e) => e.t >= knownEnd && e.t < estUntil && [e.p10, e.p50, e.p90].every(Number.isFinite));
     // width in real pixels so the text is not distorted
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
@@ -638,7 +641,8 @@ class SajGridChargeCard extends HTMLElement {
     const first = new Date(t0); first.setMinutes(0, 0, 0);
     for (let t = first.getTime(); t <= t1; t += 3600e3) {
       const d = new Date(t);
-      if (t < t0 || d.getHours() % 3) continue;
+      // Every 3 h; every 6 h when the chart spans more than 40 h (estimate shown), so labels do not overlap.
+      if (t < t0 || d.getHours() % (t1 - t0 > 40 * 3600e3 ? 6 : 3)) continue;
       const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : `${String(d.getHours()).padStart(2, "0")}`;
       ticks.push(`<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${x(t)}" y="${H - 8}" text-anchor="middle">${gcEsc(lbl)}</text>`);
     }

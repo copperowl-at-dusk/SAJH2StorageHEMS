@@ -297,6 +297,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # grid charging is optional
         _LOGGER.warning("Grid charging could not be set up.", exc_info=True)
 
+    # Own price forecast beyond the known prices (R05); acts on charging only when switched on and proven.
+    if "gridcharge" in hass.data[DOMAIN][entry.entry_id]:
+        from .price_ha import PriceForecastModel
+
+        prices = PriceForecastModel(hass, entry, gridcharge)
+        try:
+            await prices.async_setup()
+            hass.data[DOMAIN][entry.entry_id]["prices"] = prices
+        except Exception:  # the price forecast is optional
+            _LOGGER.warning("Price forecast could not be set up.", exc_info=True)
+
     shift = ShiftController(hass, entry, hub, balance, gridcharge)
     try:
         await shift.async_setup()
@@ -321,6 +332,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Solar, reserve and activity log hold timers, a hub listener and pending saves: release them too.
         for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
                       hass.data[DOMAIN][entry.entry_id].get("shadow"),
+                      hass.data[DOMAIN][entry.entry_id].get("prices"),
                       hass.data[DOMAIN][entry.entry_id].get("activity")):
             if model is not None:
                 try:
@@ -424,6 +436,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     shadow = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("shadow")
     if shadow is not None:
         await shadow.async_unload()
+    prices = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("prices")
+    if prices is not None:
+        await prices.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

@@ -123,6 +123,22 @@ class PredictivePlanTests(unittest.TestCase):
         d.update(kw)
         return gp.PlanInput(**d)
 
+    def test_estimated_prices_after_known_make_charging_pay(self):
+        """Known prices end soon and are flat: only dear estimated prices after them (own price
+        forecast, R05) make charging now worthwhile; cheap estimates change nothing."""
+        slots = prices(NOW, [17.0] * 6)
+        base = gp.plan(self.inp(slots=slots, soc=40.0, profile=flat(load=0.3)))
+        est = prices(NOW + timedelta(hours=6), [30.0] * 30)
+        more = gp.plan(self.inp(slots=slots, soc=40.0, profile=flat(load=0.3), est_slots=est))
+        self.assertEqual(len(base.selected), 0)
+        self.assertGreater(len(more.selected), 0)
+        self.assertIn("estimated prices", more.message)
+        self.assertNotIn("estimated prices", base.message)
+        # cheap estimates after the known prices change nothing
+        low = gp.plan(self.inp(slots=slots, soc=40.0, profile=flat(load=0.3),
+                               est_slots=prices(NOW + timedelta(hours=6), [12.0] * 30)))
+        self.assertEqual(len(low.selected), 0)
+
     def test_auto_target_is_lowest_that_covers(self):
         """Automatic target: no shortfall with it, a shortfall one step lower; never above the maximum."""
         kw = dict(now=NOW, slots=night_cheap(), mode="auto", soc=30.0, capacity_kwh=20.0, target_soc=95.0,

@@ -604,6 +604,12 @@ class GridChargeController:
             pv_forecast_kwh=self.pv_forecast(), pv_credit=float(s["pv_credit"]), lang=self.lang,
             **self._predictive_input(), **self._reserve_input(now),
         )
+        try:
+            prices = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("prices")
+            known_end = max((x.end for x in self.slots), default=None)
+            kw["est_slots"] = prices.plan_est_slots(known_end) if prices is not None else []
+        except Exception:  # noqa: BLE001 - the forecast must never break planning
+            kw["est_slots"] = []
         # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
         try:
             self._track_misload(now)

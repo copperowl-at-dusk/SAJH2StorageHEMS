@@ -42,6 +42,7 @@ EXTRA = {
   "fc_too_many": "{key}: hoogstens {max} waarden",
   "gc_charging": "Laden uit het net tot {end} – {why}.",
   "gc_clock": "De klok van de omvormer wijkt {minutes} min af – druk op “Tijd omvormer gelijkzetten”. Geen laadvenster ingesteld.",
+  "gc_est_used": "(Na {at} met geschatte prijzen, voorzichtig gerekend; er wordt alleen geladen bij een bekende prijs.)",
   "gc_full": "De batterij heeft het doel van {target} % bereikt – laden uit het net is niet nodig.",
   "gc_hold": "Lading vasthouden tot {end}: netstroom is nu goedkoop, de batterij wordt bewaard voor de duurdere uren.",
   "gc_hold_next": "Volgende vasthoudperiode {start}–{end}.",

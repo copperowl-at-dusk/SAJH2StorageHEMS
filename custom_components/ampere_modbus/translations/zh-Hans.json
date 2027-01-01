@@ -379,6 +379,9 @@
           "holding": "保持电量"
         }
       },
+      "price_forecast": {
+        "name": "电价预测"
+      },
       "forecast_pv": {
         "name": "光伏预测 24 小时"
       },
@@ -506,6 +509,12 @@
       },
       "gridcharge_adapt_caution": {
         "name": "电网充电学习谨慎度"
+      },
+      "price_forecast_internet": {
+        "name": "从互联网获取电价预测"
+      },
+      "price_forecast_plan": {
+        "name": "在计划中使用电价预测"
       }
     },
     "select": {

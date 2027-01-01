@@ -137,6 +137,17 @@ De **hub** is het enige deel dat met de omvormer praat. Hij leest cyclisch uit (
 - Hoe: laadvenster 7 met 1 % vermogen. Het venster eindigt in de omvormer op de geschreven tijd, ook als Home Assistant uitvalt.
 - PV-overschot tijdens een vasthoudinterval telt voor de zekerheid als niet opgeslagen.
 
+**Eigen prijsprognose** (sensor *Prijsprognose*, schakelaars *Prijsprognose via internet* en *Prijsprognose in het plan gebruiken*):
+- Prijzen zijn alleen bekend tot het einde van de volgende dag (de prijzen voor morgen komen begin van de middag). Voor de uren daarna schat de integratie de prijzen zelf, tot 48 u vooruit: een voorzichtige waarde (10 %), een middelste en een hoge (90 %).
+- Drie niveaus; het beste beschikbare geldt:
+  1. **Weermodel:** beursprijs uit wind, zon, temperatuur, dagtype en uur (vergelijkbare uren van de laatste 90 dagen), omgerekend naar jouw tariefprijs met de geleerde relatie tarief ↔ beurs. Heeft internet en minstens 14 dagen leergegevens nodig.
+  2. **Eigen prijzen:** jouw tariefprijzen van de laatste 28 dagen op hetzelfde uur en dagtype (werkdag, zaterdag, zon-/feestdag); recente dagen tellen zwaarder. Geen internet nodig.
+  3. **Zoals vandaag:** de prijs van vandaag op hetzelfde uur.
+- **Zonder internet** (of met de schakelaar uit) rekent ze verder met niveau 2 of 3. Na een fout probeert ze het na 1 u opnieuw.
+- **In het plan** telt de schatting alleen als *Prijsprognose in het plan gebruiken* aan staat (standaard: uit) en de kwaliteit bewezen is: op minstens 14 dagen gecontroleerd en gemiddeld nauwkeuriger dan „morgen zoals vandaag”. De prognose waardeert dan de uren na de bekende prijzen met de voorzichtige waarde. Er wordt nog steeds alleen geladen in intervallen met een bekende prijs.
+- De kaart toont de schatting gestreept met de band 10–90 %, daaronder bron, kwaliteit en of ze meetelt in het plan.
+- Gegevensbronnen (alleen met internet): beursprijzen van Energy-Charts.info (Fraunhofer ISE), weer van Open-Meteo.com (CC BY 4.0). Energy-Charts geeft de licentie van de prijzen per biedzone mee; de kaart toont precies die tekst. Afhankelijk van de zone zijn de prijzen vrij te gebruiken (bijv. CC BY 4.0, Bundesnetzagentur | SMARD.de) of alleen voor privé- en intern gebruik – genoeg voor de sturing van je eigen huis. Er worden 10 vaste plaatsen in Duitsland opgevraagd; er worden geen gegevens van je huis verstuurd.
+
 **Automatisch doel-laadniveau** (schakelaar *Laden uit het net doel automatisch*, alleen vooruitziend):
 - De schuifregelaar *doel-laadniveau* wordt het **maximum**. Het plan zoekt in stappen van 5 % het laagste doel dat evenveel dure netstroom vermijdt als het maximum. Meer laden zou alleen netstroom kopen die de zon de volgende dag toch levert.
 - De zoektocht loopt hoogstens elke 15 min of als prijzen, maximum, laadniveau of voorzichtigheid veranderen. De rekentijd staat in het attribuut `target_auto_ms` van de plansensor.
@@ -379,6 +390,8 @@ Wijzigen van helling, oriëntatie of nominaal PV-vermogen zet terug wat de zonne
 | Reserve uit het net bereikt binnen | tijd vanaf het verhogen van de reserve | 1 … 48 u, 12 | – |
 | Laden uit het net maximumprijs reserve | boven deze prijs geen laden voor de reserve (0 = geen grens) | 0 … 100 ct/kWh, 0 | – |
 | Laden uit het net vasthouden in goedkope uren | houdt de lading vast in goedkope intervallen als dat loont (alleen vooruitziend) | aan | [`window`](#v-window) |
+| Prijsprognose via internet | haalt beursprijzen en weer op voor de eigen prijsprognose; uit = alleen eigen prijzen | aan | – |
+| Prijsprognose in het plan gebruiken | waardeert de uren na de bekende prijzen met de voorzichtige schatting (alleen bij bewezen kwaliteit) | uit | – |
 
 **Zonneverschuiving**
 

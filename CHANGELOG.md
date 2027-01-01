@@ -2,6 +2,14 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.10.0 – own price forecast beyond the known prices
+
+- **New sensor *Price forecast*:** estimates the prices for up to 48 h after the last known price, per hour with a cautious (10 %), middle and high (90 %) value.
+- **Three levels with fallback:** weather model (spot price from wind, sun, temperature, day type and hour, converted with the learned tariff relation; needs the internet and 14 days of training data) → own tariff prices of the last 28 days at the same hour and day type → "tomorrow like today". Without the internet the forecast carries on with the own prices and tries again after 1 h.
+- **Two switches:** *Price forecast from the internet* (default on) and *Use price forecast in the plan* (default off). The plan uses the estimate only if the switch is on and the forecast has been closer than "tomorrow like today" on at least 14 days. It then values the hours after the known prices at the cautious estimate, so the battery can stay full before dear hours that are not yet published. Grid charging still happens only in intervals with a known price.
+- **Grid charging card 1.6.0** shows the estimate dashed with the 10–90 % band, the source, the quality and whether it counts in the plan, plus the data credit.
+- Data sources: Energy-Charts.info (Fraunhofer ISE; the card shows the licence text Energy-Charts sends for the bidding zone) and Open-Meteo.com (CC BY 4.0, credited with a link).
+
 ## 3.9.5 – minimum charge on the grid and off-grid
 
 - **Two new expert settings:** *Minimum charge on the grid* (0x3644) and *Minimum charge off-grid* (0x3645), 10–80 %, written to the inverter while expert mode is unlocked.

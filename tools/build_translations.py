@@ -257,6 +257,7 @@ SENSORS = {
     # Feature sensors.
     "battery_health": ("Battery health", "Batteriezustand", "电池健康", "蓄電池の健全性"),
     "gridcharge_plan": ("Grid charging plan", "Netzladen Plan", "电网充电计划", "系統充電の計画"),
+    "price_forecast": ("Price forecast", "Preisprognose", "电价预测", "電気料金の予測"),
     "forecast_pv": ("PV forecast 24 h", "PV-Prognose 24 h", "光伏预测 24 小时", "太陽光予測 24 時間"),
     "forecast_dunkelflaute": ("Dark-doldrums probability", "Dunkelflaute-Wahrscheinlichkeit", "无风无光概率", "暗い凪の確率"),
     "balance_model": ("Daily balance", "Tagesbilanz", "日能量平衡", "1 日の電力収支"),
@@ -334,6 +335,8 @@ SWITCHES = {
     "backup_mode_active": ("Backup mode", "Backup-Modus", "备用模式", "バックアップモード"),
     "backup_reserve_auto": ("Backup reserve automatic", "Backup-Reserve automatisch", "备用电量自动", "バックアップ残量の自動設定"),
     "gridcharge_adapt_caution": ("Grid charging learn caution", "Netzladen Vorsicht lernen", "电网充电学习谨慎度", "系統充電の慎重さを学習"),
+    "price_forecast_internet": ("Price forecast from the internet", "Preisprognose aus dem Internet", "从互联网获取电价预测", "インターネットから料金予測"),
+    "price_forecast_plan": ("Use price forecast in the plan", "Preisprognose im Plan nutzen", "在计划中使用电价预测", "計画に料金予測を使用"),
 }
 OFF = ("Off", "Aus", "关闭", "オフ")
 AUTO = ("Automatic", "Automatisch", "自动", "自動")

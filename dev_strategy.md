@@ -33,7 +33,7 @@ Status: 3.6.0 (December 2026; first stable release 3.0.0). This document covers 
 | Grid charging without contradicting PV: mis-charge figure, learned caution, cost criterion with feed-in tariff | done (3.6.0), field test open |
 | Migration tool for history and references after a reinstall | done (`tools/migrate_entity_ids.py`) |
 | Remaining independence from dboeni: connection handling in `hub.py` | planned (3.9), next development step |
-| Own price forecast beyond the known prices (+48 h) | planned (3.4) |
+| Own price forecast beyond the known prices (+48 h) with offline fallback | done (3.10.0), use in the plan optional after 14 days of proven quality; field check open |
 | Outer forecast loop: own self-adapting solar forecast (3 sources, meta forecast, Kalman plant model) | done (2.2.0b1); residual analysis and neural correction done (3.9.0), field check open |
 | MiSpeL shadow balance of the battery (information only) and battery never into the grid | done (3.9.0); billing-grade MiSpeL only with direct marketing and calibrated meters |
 | §14a EnWG controllable consumption device | planned (3.5), signal through EEBUS (3.8) |
@@ -129,6 +129,13 @@ The day-ahead auction closes at 12:00 CET and publishes around 13:00. So prices 
 **Done when**
 - The forecast error (MAE) after 30 days in the field is better than "tomorrow like today".
 - In a backtest the plan with synthetic prices saves money compared to the plan without them.
+
+**Status (3.10.0)**
+- Built as pure logic (`price_model.py`) with a thin Home Assistant layer (`price_ha.py`). Instead of a neural network a nearest-neighbour model (K = 25) on hour, day type, wind, sun and temperature; spot → tariff as a learned line a + b·spot (default 18 ct + 1.19 × spot).
+- Three levels, best available first: weather model (internet, ≥ 14 training days) → own tariff prices of the last 28 days, same hour and day type (half-life 10 days) → "tomorrow like today". The two fallbacks need no internet; after a fetch error the next try is 1 h later.
+- Output P10 / P50 / P90 per hour up to +48 h. The plan uses P10 after the known prices only with the switch on and when the prequential check shows ≥ 14 days and an MAE below "tomorrow like today". Grid charging stays limited to intervals with a known price; estimated hours only raise the value of stored energy.
+- Data: Energy-Charts (Fraunhofer ISE; licence per bidding zone, taken from `license_info` of the answer and shown in the card; the Bundesnetzagentur is reviewing the licensing of wholesale prices) and Open-Meteo (CC BY 4.0, credit with link), 10 fixed places in Germany, no data of the home sent. The archive of the historical forecast API starts around 2022; 90 training days are well inside.
+- Open: field check of the error after 30 days, backtest of the savings, quarter-hour output.
 
 ### 3.5 §14a EnWG – controllable consumption device
 

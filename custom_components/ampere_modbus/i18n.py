@@ -322,6 +322,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "下次保持 {start}–{end}。",
         "ja": "次回の保持 {start}–{end}。",
     },
+    "gc_est_used": {
+        "de": "(Nach {at} Uhr mit geschätzten Preisen, vorsichtig gerechnet; geladen wird nur bei bekanntem Preis.)",
+        "en": "(After {at} with estimated prices, valued cautiously; charging only at known prices.)",
+        "zh-Hans": "（{at} 之后使用估计电价，按谨慎值计算；只在电价已知时充电。）",
+        "ja": "（{at} 以降は推定料金を慎重に評価。充電は料金が確定した時間のみ。）",
+    },
     "gc_pred_no_profile": {
         "de": "(Vorausschauend: noch kein Verbrauchsprofil – es gilt das Ziel-Laden.)",
         "en": "(Predictive: no consumption profile yet – target charging applies.)",

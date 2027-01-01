@@ -379,6 +379,9 @@
           "holding": "Hält die Ladung"
         }
       },
+      "price_forecast": {
+        "name": "Preisprognose"
+      },
       "forecast_pv": {
         "name": "PV-Prognose 24 h"
       },
@@ -506,6 +509,12 @@
       },
       "gridcharge_adapt_caution": {
         "name": "Netzladen Vorsicht lernen"
+      },
+      "price_forecast_internet": {
+        "name": "Preisprognose aus dem Internet"
+      },
+      "price_forecast_plan": {
+        "name": "Preisprognose im Plan nutzen"
       }
     },
     "select": {

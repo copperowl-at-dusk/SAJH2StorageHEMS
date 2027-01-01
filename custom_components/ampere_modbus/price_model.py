@@ -1,0 +1,266 @@
+"""Own price forecast beyond the known tariff prices (R05) – pure logic, no Home Assistant.
+
+Three levels, the best available one is used per hour:
+
+1. ``model``: nearest-neighbour estimate (KNN) of the day-ahead spot price from weather
+   forecasts for Germany (wind, solar radiation, temperature), hour of day and type of day,
+   converted to the own tariff price with a learned linear relation.  Needs the internet
+   (weather forecast, spot price history for training).
+2. ``profile``: the own recorded tariff prices of the last weeks per type of day and hour
+   (works without the internet).
+3. ``yesterday``: the same hour of the last known day ("tomorrow like today").
+
+Every estimate carries a band: P10 (cautious, used for decisions), P50 and P90.
+The quality is measured prequentially: as soon as a price becomes known, the estimate made
+before is compared with it and with the "tomorrow like today" baseline.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from typing import Any, Iterable, Optional
+
+K = 25                       # neighbours
+MAX_SAMPLES = 24 * 120       # hourly samples kept for the KNN (about 120 days)
+PROFILE_DAYS = 28            # days of own prices for the fallback profile
+PROFILE_HALF_LIFE = 10.0     # days
+QUALITY_DAYS = 30            # rolling window of the quality measurement
+QUALITY_MIN_DAYS = 14        # the estimate counts as proven only after this many days
+MAP_MIN_PAIRS = 48           # hourly pairs spot/tariff before the learned relation is used
+# Until then: typical German dynamic tariff = (spot + net fees, levies) × VAT (rough start values).
+MAP_DEFAULT = (18.0, 1.19)   # ct/kWh offset, factor on the spot price (ct/kWh)
+
+# Fixed German public holidays (month, day); movable ones are added by ``holidays_de``.
+_FIXED_HOLIDAYS = ((1, 1), (5, 1), (10, 3), (12, 25), (12, 26))
+
+
+def _easter(year: int) -> date:
+    """Easter Sunday (Gregorian, anonymous algorithm)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = b // 4, b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def holidays_de(year: int) -> set[date]:
+    """Nationwide German public holidays (enough for the price level; regional ones are left out)."""
+    e = _easter(year)
+    days = {date(year, m, d) for m, d in _FIXED_HOLIDAYS}
+    days |= {e - timedelta(days=2), e + timedelta(days=1), e + timedelta(days=39), e + timedelta(days=50)}
+    return days
+
+
+def day_type(d: date) -> int:
+    """0 workday, 1 Saturday, 2 Sunday or public holiday (also 24 and 31 December)."""
+    if d in holidays_de(d.year) or (d.month == 12 and d.day in (24, 31)):
+        return 2
+    wd = d.weekday()
+    return 2 if wd == 6 else 1 if wd == 5 else 0
+
+
+@dataclass
+class Weather:
+    """Weather for Germany at one hour (means over a few locations)."""
+
+    wind: Optional[float] = None       # m/s at hub height
+    solar: Optional[float] = None      # W/m² shortwave radiation
+    temp: Optional[float] = None       # °C
+
+
+def features(t: datetime, wx: Weather) -> Optional[tuple[float, ...]]:
+    """Feature vector for the KNN, or None without weather."""
+    if wx.wind is None or wx.solar is None:
+        return None
+    h = t.hour + t.minute / 60.0
+    dt = day_type(t.date())
+    return (math.sin(2 * math.pi * h / 24) * 1.0, math.cos(2 * math.pi * h / 24) * 1.0,
+            0.8 if dt == 0 else 0.0, 0.8 if dt == 2 else 0.0,
+            wx.wind / 6.0, wx.solar / 250.0, (wx.temp if wx.temp is not None else 8.0) / 12.0)
+
+
+def _wquantiles(pairs: list[tuple[float, float]], qs: Iterable[float]) -> list[float]:
+    """Weighted quantiles of (value, weight)."""
+    pairs = sorted(pairs)
+    total = sum(w for _, w in pairs) or 1.0
+    out = []
+    for q in qs:
+        acc = 0.0
+        val = pairs[-1][0]
+        for v, w in pairs:
+            acc += w
+            if acc >= q * total:
+                val = v
+                break
+        out.append(val)
+    return out
+
+
+@dataclass
+class Knn:
+    """Nearest-neighbour estimate of the spot price (ct/kWh) from the features."""
+
+    samples: list[tuple[str, tuple[float, ...], float]] = field(default_factory=list)   # (iso hour, features, ct)
+
+    def add(self, when: datetime, feat: tuple[float, ...], spot_ct: float) -> None:
+        key = when.replace(minute=0, second=0, microsecond=0).isoformat()
+        self.samples = [s for s in self.samples if s[0] != key]
+        self.samples.append((key, tuple(round(x, 4) for x in feat), round(float(spot_ct), 3)))
+        if len(self.samples) > MAX_SAMPLES:
+            self.samples.sort(key=lambda s: s[0])
+            del self.samples[:len(self.samples) - MAX_SAMPLES]
+
+    @property
+    def days(self) -> int:
+        return len({s[0][:10] for s in self.samples})
+
+    def predict(self, feat: tuple[float, ...]) -> Optional[tuple[float, float, float]]:
+        """(P10, P50, P90) spot in ct/kWh, or None with too few samples."""
+        if len(self.samples) < K * 4:
+            return None
+        dist = sorted((math.dist(feat, f), p) for _, f, p in self.samples)[:K]
+        pairs = [(p, 1.0 / (d + 0.05)) for d, p in dist]
+        p10, p50, p90 = _wquantiles(pairs, (0.1, 0.5, 0.9))
+        return p10, p50, p90
+
+
+@dataclass
+class TariffMap:
+    """Own tariff price (ct/kWh) = a + b × spot (ct/kWh), learned from hours with both prices."""
+
+    pairs: list[tuple[str, float, float]] = field(default_factory=list)    # (iso hour, spot ct, tariff ct)
+
+    def add(self, when: datetime, spot_ct: float, tariff_ct: float) -> None:
+        key = when.replace(minute=0, second=0, microsecond=0).isoformat()
+        self.pairs = [p for p in self.pairs if p[0] != key]
+        self.pairs.append((key, float(spot_ct), float(tariff_ct)))
+        self.pairs = sorted(self.pairs)[-24 * 60:]
+
+    def coef(self) -> tuple[float, float]:
+        if len(self.pairs) < MAP_MIN_PAIRS:
+            return MAP_DEFAULT
+        xs = [p[1] for p in self.pairs]
+        ys = [p[2] for p in self.pairs]
+        n = len(xs)
+        mx, my = sum(xs) / n, sum(ys) / n
+        vx = sum((x - mx) ** 2 for x in xs)
+        if vx < 1e-6:
+            return my - MAP_DEFAULT[1] * mx, MAP_DEFAULT[1]
+        b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / vx
+        b = min(1.6, max(0.8, b))            # plausible: VAT and percentage surcharges
+        return my - b * mx, b
+
+    def tariff(self, spot_ct: float) -> float:
+        a, b = self.coef()
+        return a + b * spot_ct
+
+
+def profile_estimate(history: dict[str, float], when: datetime, today: date
+                     ) -> Optional[tuple[float, float, float]]:
+    """Fallback without the internet: own tariff prices of the last weeks, same type of day and hour.
+
+    ``history``: ISO start of the hour → tariff price in ct/kWh.
+    """
+    dt = day_type(when.date())
+    pairs, any_hour = [], []
+    for iso, price in history.items():
+        try:
+            t = datetime.fromisoformat(iso)
+        except ValueError:
+            continue
+        age = (today - t.date()).days
+        if age < 0 or age > PROFILE_DAYS or t.hour != when.hour:
+            continue
+        w = 0.5 ** (age / PROFILE_HALF_LIFE)
+        any_hour.append((price, w))
+        if day_type(t.date()) == dt:
+            pairs.append((price, w))
+    use = pairs if len(pairs) >= 3 else any_hour
+    if len(use) < 3:
+        return None
+    p10, p50, p90 = _wquantiles(use, (0.1, 0.5, 0.9))
+    return p10, p50, p90
+
+
+def yesterday_estimate(history: dict[str, float], when: datetime) -> Optional[tuple[float, float, float]]:
+    """Last resort: the same hour on the latest day with a known price (no band)."""
+    for back in range(1, 8):
+        iso = (when - timedelta(days=back)).replace(minute=0, second=0, microsecond=0).isoformat()
+        if iso in history:
+            p = history[iso]
+            return p, p, p
+    return None
+
+
+@dataclass
+class Quality:
+    """Prequential error of the estimate and of the baseline "tomorrow like today"."""
+
+    made: dict[str, tuple[float, str]] = field(default_factory=dict)     # iso hour → (P50 made earlier, source)
+    errors: list[tuple[str, float, float]] = field(default_factory=list)  # (iso hour, |model − real|, |base − real|)
+
+    def remember(self, iso: str, p50: float, source: str) -> None:
+        self.made.setdefault(iso, (round(p50, 3), source))
+
+    def score(self, iso: str, real: float, base: Optional[float]) -> None:
+        """A price became known: compare the estimate made before (once per hour)."""
+        est = self.made.pop(iso, None)
+        if est is None or base is None:
+            return
+        self.errors.append((iso, abs(est[0] - real), abs(base - real)))
+
+    def trim(self, today: date) -> None:
+        cut = (today - timedelta(days=QUALITY_DAYS)).isoformat()
+        self.errors = [e for e in self.errors if e[0][:10] >= cut]
+        self.made = {k: v for k, v in self.made.items() if k[:10] >= cut}
+
+    def summary(self) -> dict[str, Any]:
+        days = len({e[0][:10] for e in self.errors})
+        if not self.errors:
+            return {"days": 0, "mae": None, "mae_base": None, "ok": False}
+        mae = sum(e[1] for e in self.errors) / len(self.errors)
+        base = sum(e[2] for e in self.errors) / len(self.errors)
+        return {"days": days, "mae": round(mae, 2), "mae_base": round(base, 2),
+                "ok": days >= QUALITY_MIN_DAYS and mae < base}
+
+
+def estimate(when: datetime, today: date, history: dict[str, float], knn: Knn, tmap: TariffMap,
+             wx: Optional[Weather]) -> Optional[tuple[float, float, float, str]]:
+    """(P10, P50, P90, source) in ct/kWh tariff price for one hour, best level available."""
+    if wx is not None and knn.days >= QUALITY_MIN_DAYS:
+        feat = features(when, wx)
+        if feat is not None:
+            spot = knn.predict(feat)
+            if spot is not None:
+                a, b = tmap.coef()
+                p10, p50, p90 = (a + b * s for s in spot)
+                return round(p10, 2), round(p50, 2), round(p90, 2), "model"
+    prof = profile_estimate(history, when, today)
+    if prof is not None:
+        return round(prof[0], 2), round(prof[1], 2), round(prof[2], 2), "profile"
+    y = yesterday_estimate(history, when)
+    if y is not None:
+        return round(y[0], 2), round(y[1], 2), round(y[2], 2), "yesterday"
+    return None
+
+
+def end_value(points: list[tuple[datetime, float, float, float, str]], after: datetime,
+              hours: float = 12.0) -> Optional[float]:
+    """Cautious value (ct/kWh) of stored energy at the end of the known prices.
+
+    Mean of the P10 estimates of the first ``hours`` after ``after`` (when the stored energy
+    is used up at the latest), or None without estimates.
+    """
+    end = after + timedelta(hours=hours)
+    vals = [p10 for t, p10, _p50, _p90, _src in points if after <= t < end]
+    if not vals:
+        return None
+    return round(sum(vals) / len(vals), 2)

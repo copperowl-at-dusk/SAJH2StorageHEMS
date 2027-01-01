@@ -98,6 +98,9 @@ class PlanInput:
     reserve_deadline: Optional[datetime] = None
     reserve_max_price: float = 0.0       # ct/kWh, 0 = no cap
     hold: bool = False                   # holding allowed (predictive mode)
+    # Own price forecast (R05): cautious estimated prices (P10) after the known prices. They value the
+    # grid energy the forecast needs there; grid charging is still planned only in known intervals.
+    est_slots: list[PriceSlot] = field(default_factory=list)
     reserve_active: bool = False         # a reserve window is running (no hysteresis then)
 
 
@@ -209,6 +212,8 @@ def plan(inp: PlanInput) -> PlanResult:
     now, lang = inp.now, inp.lang
     # Intervals that still have at least MIN_SLOT_REST left, and the running one.
     future = [s for s in inp.slots if s.end - max(s.start, now) >= MIN_SLOT_REST]
+    known_end = max((s.end for s in future), default=None)
+    est = [s for s in inp.est_slots if known_end is not None and s.start >= known_end]
     current = next((s for s in inp.slots if s.contains(now)), None)
     res = PlanResult(status="off", message="", current_price=current.price if current else None)
 
@@ -270,7 +275,7 @@ def plan(inp: PlanInput) -> PlanResult:
         threshold = float(inp.price_limit)
         why = msg("gc_why_limit", limit=fnum(threshold, 1))
     else:
-        ref = quantile([s.price for s in future], 0.75)
+        ref = quantile([s.price for s in future] + [s.price for s in est], 0.75)
         res.reference_price = round(ref, 2)
         threshold = ref * inp.efficiency - inp.min_spread
         why = msg("gc_why_auto", spread=fnum(inp.min_spread, 1), ref=fnum(ref, 1))
@@ -286,7 +291,7 @@ def plan(inp: PlanInput) -> PlanResult:
         # interval (those are the hours the stored energy replaces).
         ok = []
         for slot in future:
-            later = [x.price for x in future if x.start > slot.start]
+            later = [x.price for x in future if x.start > slot.start] + [x.price for x in est]
             if len(later) < 4:
                 continue
             thr = quantile(later, 0.75) * inp.efficiency - inp.min_spread
@@ -297,6 +302,8 @@ def plan(inp: PlanInput) -> PlanResult:
     # Cheapest first; ties go to the earlier interval.
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
 
+    if est:
+        extra += [" ", msg("gc_est_used", at=f"{known_end:%H:%M}")]
     # Predictive charging: the forecast decides how much and where.
     if inp.predictive and inp.profile is not None:
         return _plan_predictive(inp, res, future, candidates, why, eta_charge, say)
@@ -431,9 +438,14 @@ def _plan_predictive(inp: PlanInput, res: PlanResult, future: list[PriceSlot], c
                    efficiency=inp.efficiency, margin=inp.margin, absent=inp.absent, pv_at=inp.pv_at,
                    load_at=inp.load_at)
 
+    est = [s for s in inp.est_slots if s.start >= prices[-1].end]
+
     def price_at(t: datetime) -> Optional[float]:
-        """Grid price at a moment (None outside the known prices)."""
+        """Grid price at a moment: known, else the cautious estimate (R05), else None."""
         for slot in prices:
+            if slot.start <= t < slot.end:
+                return slot.price
+        for slot in est:
             if slot.start <= t < slot.end:
                 return slot.price
         return None

@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.8.1";
+const GC_VERSION = "1.9.0";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -20,7 +20,7 @@ const GC_TEXT = {
     off: "Aus", limit: "Preisgrenze", auto: "Automatisch",
     st_off: "Aus", st_no_prices: "Keine Preise", st_no_data: "Keine Daten", st_full: "Ziel erreicht",
     st_waiting: "Wartet", st_planned: "Geplant", st_charging: "Lädt",
-     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)", lg_est: "Schätzung (Mitte, Band 10–90 %)", pc_hint: "Tippe ins Diagramm, um die Werte einer Stunde zu sehen.", pc_est: "{d} · Schätzung {v} (Spanne {a}–{b})", pc_known: "{d} · {v}", pc_thr: "lohnt bis {v}", lg_thr_est: "lohnt bis, mit Schätzung", lg_thr_show: "lohnt bis mit Schätzung (zählt nicht im Plan)", pc_thr_show: "mit Schätzung {v}", est_why: "Grund: {e} – neuer Versuch in 1 h", sp_t: "Leistung anpassen", sp_on: "Ein – günstigstes Intervall mit bis zu {max}, gleich teure teilen sich die Leistung (mind. {min})", sp_now: "; jetzt {kw}", sp_off: "Aus – jedes geplante Intervall mit {max}", pl_learn: "Gütetest: {d} von 14 Tagen geprüft – voraussichtlich ab {date} bereit.", pl_err: " Fehler bisher {m} ct, „wie heute“ {b} ct.", pl_ready: "Gütetest: bereit – {d} Tage geprüft, Fehler {m} ct statt {b} ct bei „wie heute“.", pl_readyOff: " Einschalten ist jetzt sinnvoll.", pl_worse: "Gütetest: {d} Tage geprüft, Fehler {m} ct – noch nicht besser als „wie heute“ ({b} ct). Bitte noch warten.", pf_net: "Preisprognose aus dem Internet", pf_netOn: "Ein – Börsenpreise und Wetter von Energy-Charts und Open-Meteo", pf_netOff: "Aus – nur eigene Preise, keine Abfragen", pf_plan: "Preisprognose im Plan nutzen", pf_planOn: "Ein – die Schätzung zählt im Plan", pf_planWait: "Ein – zählt, sobald die Güte belegt ist", pf_planOff: "Aus – Schätzung nur zur Anzeige", est_line: "Schätzung: {s} · {q} · {p}", src_model: "Wettermodell", src_level: "Wettermodell, Niveau {o} ct", src_profile: "eigene Preise der letzten Wochen", src_yesterday: "wie heute", q_ok: "geprüft ({d} Tage, Fehler {m} ct)", q_ok_bt: "geprüft im Nachtest ({d} Tage, Fehler {m} statt {b} ct)", pl_ready_bt: "Gütetest: bereit nach Nachtest – {d} Tage der gelernten Daten, Fehler {m} ct statt {b} ct bei „wie heute“; der laufende Test prüft weiter.", pl_bt_bad: " Nachtest: {d} Tage, Fehler {m} gegen {b} ct – nicht besser.", pl_veto: " Der laufende Test widerspricht dem Nachtest – es zählt nur der laufende Test.", q_learn: "geprüft an {d} von 14 Tagen", q_bad: "noch nicht besser als „morgen wie heute“", est_in_plan: "zählt im Plan", est_not_plan: "zählt nicht im Plan", est_offline: "Internet nicht erreichbar – eigene Preise", est_data: "Daten: {a}",
+     st_enough: "Reicht", st_holding: "Hält", lg_reserve: "Laden für die Reserve", lg_hold: "Halten (keine Entladung)", lg_est: "Schätzung (Mitte, Band 10–90 %)", pc_hint: "Tippe ins Diagramm, um die Werte einer Stunde zu sehen.", pc_est: "{d} · Schätzung {v} (Spanne {a}–{b})", pc_known: "{d} · {v}", pc_thr: "lohnt bis {v}", lg_thr_est: "lohnt bis, mit Schätzung", lg_thr_solid: "lohnt bis (entscheidet, bekannte Preise)", lg_est_mid: "Schätzung (Mitte)", lg_est_band: "Spanne 10–90 %", lg_est_band_cut: "Spanne 10–90 % (oben abgeschnitten)", lg_now: "jetzt", lg_cursor: "angetippte Stunde", lg_thr_show: "lohnt bis mit Schätzung (zählt nicht im Plan)", pc_thr_show: "mit Schätzung {v}", est_why: "Grund: {e} – neuer Versuch in 1 h", sp_t: "Leistung anpassen", sp_on: "Ein – günstigstes Intervall mit bis zu {max}, gleich teure teilen sich die Leistung (mind. {min})", sp_now: "; jetzt {kw}", sp_off: "Aus – jedes geplante Intervall mit {max}", pl_learn: "Gütetest: {d} von 14 Tagen geprüft – voraussichtlich ab {date} bereit.", pl_err: " Fehler bisher {m} ct, „wie heute“ {b} ct.", pl_ready: "Gütetest: bereit – {d} Tage geprüft, Fehler {m} ct statt {b} ct bei „wie heute“.", pl_readyOff: " Einschalten ist jetzt sinnvoll.", pl_worse: "Gütetest: {d} Tage geprüft, Fehler {m} ct – noch nicht besser als „wie heute“ ({b} ct). Bitte noch warten.", pf_net: "Preisprognose aus dem Internet", pf_netOn: "Ein – Börsenpreise und Wetter von Energy-Charts und Open-Meteo", pf_netOff: "Aus – nur eigene Preise, keine Abfragen", pf_plan: "Preisprognose im Plan nutzen", pf_planOn: "Ein – die Schätzung zählt im Plan", pf_planWait: "Ein – zählt, sobald die Güte belegt ist", pf_planOff: "Aus – Schätzung nur zur Anzeige", est_line: "Schätzung: {s} · {q} · {p}", src_model: "Wettermodell", src_level: "Wettermodell, Niveau {o} ct", src_profile: "eigene Preise der letzten Wochen", src_yesterday: "wie heute", q_ok: "geprüft ({d} Tage, Fehler {m} ct)", q_ok_bt: "geprüft im Nachtest ({d} Tage, Fehler {m} statt {b} ct)", pl_ready_bt: "Gütetest: bereit nach Nachtest – {d} Tage der gelernten Daten, Fehler {m} ct statt {b} ct bei „wie heute“; der laufende Test prüft weiter.", pl_bt_bad: " Nachtest: {d} Tage, Fehler {m} gegen {b} ct – nicht besser.", pl_veto: " Der laufende Test widerspricht dem Nachtest – es zählt nur der laufende Test.", q_learn: "geprüft an {d} von 14 Tagen", q_bad: "noch nicht besser als „morgen wie heute“", est_in_plan: "zählt im Plan", est_not_plan: "zählt nicht im Plan", est_offline: "Internet nicht erreichbar – eigene Preise", est_data: "Daten: {a}",
     slot: "lohnt bis (je Intervall)", below: "unter seiner Schwelle", crit_ok: "Intervall {t}: {p} ct – lohnt bis {thr} ct, also {d} ct Vorteil.", crit_no: "Bestes Intervall {t}: {p} ct – lohnt nur bis {thr} ct, also {d} ct zu teuer.", pred: "Vorausschauend laden", predOn: "Ein – Ladezustand wird aus dem gelernten Verbrauch vorhergesagt", predOff: "Aus – lädt bis zum Ziel-Ladezustand", predNoProfile: "Noch kein Verbrauchsprofil – gilt erst nach einigen Tagen Statistik", s_margin: "Verbrauchszuschlag", soc_fc: "Ladezustand (Prognose)", soc_with: "mit Plan", soc_without: "ohne Netzladen", empty: "leer um {t}", hint_pred: "Rechnet den Ladezustand bis zum Ende der bekannten Preise voraus und lädt nur so viel, wie später teurer Netzstrom ersetzt wird.",
     priceNow: "Preis jetzt", avgPrice: "Ø Ladepreis", gridKwh: "Netzbezug geplant", cost: "Kosten geplant",
     chart: "Strompreis", unit: "ct/kWh", planned: "geplante Ladung", line_limit: "Preisgrenze", line_auto: "Lohnt-Schwelle",
@@ -65,7 +65,7 @@ const GC_TEXT = {
     off: "Off", limit: "Price limit", auto: "Automatic",
     st_off: "Off", st_no_prices: "No prices", st_no_data: "No data", st_full: "Target reached",
     st_waiting: "Waiting", st_planned: "Planned", st_charging: "Charging",
-     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)", lg_est: "estimate (middle, 10–90 % band)", pc_hint: "Tap the chart to see the values of an hour.", pc_est: "{d} · estimate {v} (range {a}–{b})", pc_known: "{d} · {v}", pc_thr: "pays off up to {v}", lg_thr_est: "pays off up to, with estimate", lg_thr_show: "pays off up to with estimate (not in the plan)", pc_thr_show: "with estimate {v}", est_why: "Reason: {e} – next try in 1 h", sp_t: "Adapt power", sp_on: "On – cheapest interval at up to {max}, equally priced ones share the power (at least {min})", sp_now: "; now {kw}", sp_off: "Off – every planned interval at {max}", pl_learn: "Quality check: {d} of 14 days checked – likely ready from {date} on.", pl_err: " Error so far {m} ct, “like today” {b} ct.", pl_ready: "Quality check: ready – {d} days checked, error {m} ct instead of {b} ct for “like today”.", pl_readyOff: " Switching on makes sense now.", pl_worse: "Quality check: {d} days checked, error {m} ct – not yet better than “like today” ({b} ct). Please wait.", pf_net: "Price forecast from the internet", pf_netOn: "On – spot prices and weather from Energy-Charts and Open-Meteo", pf_netOff: "Off – own prices only, no requests", pf_plan: "Use price forecast in the plan", pf_planOn: "On – the estimate counts in the plan", pf_planWait: "On – counts once the quality is proven", pf_planOff: "Off – estimate shown only", est_line: "Estimate: {s} · {q} · {p}", src_model: "weather model", src_level: "weather model, level {o} ct", src_profile: "own prices of recent weeks", src_yesterday: "like today", q_ok: "checked ({d} days, error {m} ct)", q_ok_bt: "proven in the backtest ({d} days, error {m} instead of {b} ct)", pl_ready_bt: "Quality check: ready after backtest – {d} days of the learned data, error {m} ct instead of {b} ct for “like today”; the live check goes on.", pl_bt_bad: " Backtest: {d} days, error {m} vs {b} ct – not better.", pl_veto: " The live check contradicts the backtest – only the live check counts.", q_learn: "checked on {d} of 14 days", q_bad: "not yet better than “tomorrow like today”", est_in_plan: "counts in the plan", est_not_plan: "does not count in the plan", est_offline: "internet not reachable – own prices", est_data: "Data: {a}",
+     st_enough: "Lasts", st_holding: "Holding", lg_reserve: "charging for the reserve", lg_hold: "holding (no discharge)", lg_est: "estimate (middle, 10–90 % band)", pc_hint: "Tap the chart to see the values of an hour.", pc_est: "{d} · estimate {v} (range {a}–{b})", pc_known: "{d} · {v}", pc_thr: "pays off up to {v}", lg_thr_est: "pays off up to, with estimate", lg_thr_solid: "pays off up to (decides, known prices)", lg_est_mid: "estimate (middle)", lg_est_band: "range 10–90 %", lg_est_band_cut: "range 10–90 % (cut at the top)", lg_now: "now", lg_cursor: "tapped hour", lg_thr_show: "pays off up to with estimate (not in the plan)", pc_thr_show: "with estimate {v}", est_why: "Reason: {e} – next try in 1 h", sp_t: "Adapt power", sp_on: "On – cheapest interval at up to {max}, equally priced ones share the power (at least {min})", sp_now: "; now {kw}", sp_off: "Off – every planned interval at {max}", pl_learn: "Quality check: {d} of 14 days checked – likely ready from {date} on.", pl_err: " Error so far {m} ct, “like today” {b} ct.", pl_ready: "Quality check: ready – {d} days checked, error {m} ct instead of {b} ct for “like today”.", pl_readyOff: " Switching on makes sense now.", pl_worse: "Quality check: {d} days checked, error {m} ct – not yet better than “like today” ({b} ct). Please wait.", pf_net: "Price forecast from the internet", pf_netOn: "On – spot prices and weather from Energy-Charts and Open-Meteo", pf_netOff: "Off – own prices only, no requests", pf_plan: "Use price forecast in the plan", pf_planOn: "On – the estimate counts in the plan", pf_planWait: "On – counts once the quality is proven", pf_planOff: "Off – estimate shown only", est_line: "Estimate: {s} · {q} · {p}", src_model: "weather model", src_level: "weather model, level {o} ct", src_profile: "own prices of recent weeks", src_yesterday: "like today", q_ok: "checked ({d} days, error {m} ct)", q_ok_bt: "proven in the backtest ({d} days, error {m} instead of {b} ct)", pl_ready_bt: "Quality check: ready after backtest – {d} days of the learned data, error {m} ct instead of {b} ct for “like today”; the live check goes on.", pl_bt_bad: " Backtest: {d} days, error {m} vs {b} ct – not better.", pl_veto: " The live check contradicts the backtest – only the live check counts.", q_learn: "checked on {d} of 14 days", q_bad: "not yet better than “tomorrow like today”", est_in_plan: "counts in the plan", est_not_plan: "does not count in the plan", est_offline: "internet not reachable – own prices", est_data: "Data: {a}",
     slot: "pays off up to (per interval)", below: "below its threshold", crit_ok: "Interval {t}: {p} ct – pays off up to {thr} ct, {d} ct to spare.", crit_no: "Best interval {t}: {p} ct – pays off only up to {thr} ct, {d} ct too expensive.", pred: "Predictive charging", predOn: "On – state of charge forecast from the learned consumption", predOff: "Off – charges up to the target state of charge", predNoProfile: "No consumption profile yet – needs a few days of statistics", s_margin: "Consumption margin", soc_fc: "State of charge (forecast)", soc_with: "with plan", soc_without: "without grid charging", empty: "empty at {t}", hint_pred: "Forecasts the state of charge up to the end of the known prices and charges only what replaces expensive grid power later.",
     priceNow: "Price now", avgPrice: "Avg. charge price", gridKwh: "Planned grid energy", cost: "Planned cost",
     chart: "Electricity price", unit: "ct/kWh", planned: "planned charging", line_limit: "Price limit", line_auto: "Worthwhile threshold",
@@ -110,7 +110,7 @@ const GC_TEXT = {
     off: "关闭", limit: "价格上限", auto: "自动",
     st_off: "关闭", st_no_prices: "无电价", st_no_data: "无数据", st_full: "已达目标",
     st_waiting: "等待中", st_planned: "已计划", st_charging: "充电中",
-     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）", lg_est: "估计（中值，10–90% 区间）", pc_hint: "点击图表查看某一小时的数值。", pc_est: "{d} · 估计 {v}（范围 {a}–{b}）", pc_known: "{d} · {v}", pc_thr: "划算上限 {v}", lg_thr_est: "划算上限（含估计）", lg_thr_show: "划算上限（含估计，不计入计划）", pc_thr_show: "含估计 {v}", est_why: "原因：{e} – 1 小时后重试", sp_t: "调整功率", sp_on: "开 – 最便宜的时段最高 {max}，电价相同的时段平分功率（至少 {min}）", sp_now: "；当前 {kw}", sp_off: "关 – 每个计划时段均为 {max}", pl_learn: "质量检验：已验证 {d} / 14 天——预计 {date} 起可用。", pl_err: " 目前误差 {m} 分，“与今天相同” {b} 分。", pl_ready: "质量检验：已就绪——已验证 {d} 天，误差 {m} 分，“与今天相同”为 {b} 分。", pl_readyOff: " 现在可以打开。", pl_worse: "质量检验：已验证 {d} 天，误差 {m} 分——尚未优于“与今天相同”（{b} 分）。请再等等。", pf_net: "从互联网获取电价预测", pf_netOn: "开 – 来自 Energy-Charts 和 Open-Meteo 的现货价格与天气", pf_netOff: "关 – 仅用自有电价，不发出请求", pf_plan: "在计划中使用电价预测", pf_planOn: "开 – 估计值计入计划", pf_planWait: "开 – 质量证实后计入", pf_planOff: "关 – 估计值仅作显示", est_line: "估计：{s} · {q} · {p}", src_model: "天气模型", src_level: "天气模型，水平 {o} 分", src_profile: "近几周的自有电价", src_yesterday: "与今天相同", q_ok: "已验证（{d} 天，误差 {m} 分）", q_ok_bt: "回测已验证（{d} 天，误差 {m} 分，基准 {b} 分）", pl_ready_bt: "质量检验：回测后已就绪——学习数据 {d} 天，误差 {m} 分，“与今天相同”为 {b} 分；实时检验继续进行。", pl_bt_bad: " 回测：{d} 天，误差 {m} 对 {b} 分——并不更好。", pl_veto: " 实时检验与回测矛盾——仅以实时检验为准。", q_learn: "已验证 {d} / 14 天", q_bad: "尚未优于“明天同今天”", est_in_plan: "计入计划", est_not_plan: "不计入计划", est_offline: "无法连接互联网——使用自有电价", est_data: "数据：{a}",
+     st_enough: "充足", st_holding: "保持中", lg_reserve: "为备用电量充电", lg_hold: "保持（不放电）", lg_est: "估计（中值，10–90% 区间）", pc_hint: "点击图表查看某一小时的数值。", pc_est: "{d} · 估计 {v}（范围 {a}–{b}）", pc_known: "{d} · {v}", pc_thr: "划算上限 {v}", lg_thr_est: "划算上限（含估计）", lg_thr_solid: "划算上限（用于决策，已知电价）", lg_est_mid: "估计（中值）", lg_est_band: "范围 10–90 %", lg_est_band_cut: "范围 10–90 %（顶部截断）", lg_now: "现在", lg_cursor: "所点的小时", lg_thr_show: "划算上限（含估计，不计入计划）", pc_thr_show: "含估计 {v}", est_why: "原因：{e} – 1 小时后重试", sp_t: "调整功率", sp_on: "开 – 最便宜的时段最高 {max}，电价相同的时段平分功率（至少 {min}）", sp_now: "；当前 {kw}", sp_off: "关 – 每个计划时段均为 {max}", pl_learn: "质量检验：已验证 {d} / 14 天——预计 {date} 起可用。", pl_err: " 目前误差 {m} 分，“与今天相同” {b} 分。", pl_ready: "质量检验：已就绪——已验证 {d} 天，误差 {m} 分，“与今天相同”为 {b} 分。", pl_readyOff: " 现在可以打开。", pl_worse: "质量检验：已验证 {d} 天，误差 {m} 分——尚未优于“与今天相同”（{b} 分）。请再等等。", pf_net: "从互联网获取电价预测", pf_netOn: "开 – 来自 Energy-Charts 和 Open-Meteo 的现货价格与天气", pf_netOff: "关 – 仅用自有电价，不发出请求", pf_plan: "在计划中使用电价预测", pf_planOn: "开 – 估计值计入计划", pf_planWait: "开 – 质量证实后计入", pf_planOff: "关 – 估计值仅作显示", est_line: "估计：{s} · {q} · {p}", src_model: "天气模型", src_level: "天气模型，水平 {o} 分", src_profile: "近几周的自有电价", src_yesterday: "与今天相同", q_ok: "已验证（{d} 天，误差 {m} 分）", q_ok_bt: "回测已验证（{d} 天，误差 {m} 分，基准 {b} 分）", pl_ready_bt: "质量检验：回测后已就绪——学习数据 {d} 天，误差 {m} 分，“与今天相同”为 {b} 分；实时检验继续进行。", pl_bt_bad: " 回测：{d} 天，误差 {m} 对 {b} 分——并不更好。", pl_veto: " 实时检验与回测矛盾——仅以实时检验为准。", q_learn: "已验证 {d} / 14 天", q_bad: "尚未优于“明天同今天”", est_in_plan: "计入计划", est_not_plan: "不计入计划", est_offline: "无法连接互联网——使用自有电价", est_data: "数据：{a}",
     slot: "划算上限（每个时段）", below: "低于其阈值", crit_ok: "时段 {t}：{p} 欧分——划算上限 {thr} 欧分，富余 {d} 欧分。", crit_no: "最接近的时段 {t}：{p} 欧分——仅在 {thr} 欧分以下划算，贵了 {d} 欧分。", pred: "预测充电", predOn: "开——根据学习到的用电量预测荷电状态", predOff: "关——充电至目标荷电状态", predNoProfile: "尚无用电曲线——需要几天的统计数据", s_margin: "用电余量", soc_fc: "荷电状态（预测）", soc_with: "按计划", soc_without: "不进行电网充电", empty: "{t} 耗尽", hint_pred: "预测直到已知电价结束时的荷电状态，只充入之后能替代高价电网用电的电量。",
     priceNow: "当前电价", avgPrice: "平均充电电价", gridKwh: "计划购电量", cost: "计划费用",
     chart: "电价", unit: "欧分/kWh", planned: "计划充电", line_limit: "价格上限", line_auto: "划算阈值",
@@ -155,7 +155,7 @@ const GC_TEXT = {
     off: "オフ", limit: "価格上限", auto: "自動",
     st_off: "オフ", st_no_prices: "価格なし", st_no_data: "データなし", st_full: "目標達成",
     st_waiting: "待機中", st_planned: "計画済み", st_charging: "充電中",
-     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）", lg_est: "推定（中央値、10–90% の幅）", pc_hint: "グラフをタップすると、その時間の値が表示されます。", pc_est: "{d} · 推定 {v}（幅 {a}–{b}）", pc_known: "{d} · {v}", pc_thr: "{v} まで有利", lg_thr_est: "有利な上限（推定を含む）", lg_thr_show: "有利な上限（推定を含む・計画に反映しない）", pc_thr_show: "推定込み {v}", est_why: "理由：{e} – 1 時間後に再試行", sp_t: "出力を調整", sp_on: "オン – 最も安い時間帯は最大 {max}、同じ価格の時間帯で出力を分配（最低 {min}）", sp_now: "、現在 {kw}", sp_off: "オフ – 計画した各時間帯を {max} で充電", pl_learn: "精度検証：14 日中 {d} 日検証済み – {date} 頃から利用可能の見込み。", pl_err: " これまでの誤差 {m} ct、「今日と同じ」{b} ct。", pl_ready: "精度検証：準備完了 – {d} 日検証、誤差 {m} ct（「今日と同じ」は {b} ct）。", pl_readyOff: " 今オンにするのが適切です。", pl_worse: "精度検証：{d} 日検証、誤差 {m} ct – まだ「今日と同じ」（{b} ct）より良くありません。もう少しお待ちください。", pf_net: "インターネットから料金予測", pf_netOn: "オン – Energy-Charts と Open-Meteo の市場価格と天気", pf_netOff: "オフ – 自宅の料金のみ、問い合わせなし", pf_plan: "計画に料金予測を使用", pf_planOn: "オン – 推定を計画に反映", pf_planWait: "オン – 精度が確認されたら反映", pf_planOff: "オフ – 推定は表示のみ", est_line: "推定：{s} · {q} · {p}", src_model: "気象モデル", src_level: "気象モデル、水準 {o} ct", src_profile: "直近数週間の自宅料金", src_yesterday: "今日と同じ", q_ok: "検証済み（{d} 日、誤差 {m} ct）", q_ok_bt: "バックテストで検証済み（{d} 日、誤差 {m} ct、基準 {b} ct）", pl_ready_bt: "精度検証：バックテスト後に準備完了 – 学習データ {d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）。実運用の検証を継続。", pl_bt_bad: " バックテスト：{d} 日、誤差 {m} 対 {b} ct – 良くない。", pl_veto: " 実運用の検証がバックテストと矛盾 – 実運用の検証のみ有効。", q_learn: "14 日中 {d} 日を検証", q_bad: "まだ「明日も今日と同じ」より良くない", est_in_plan: "計画に反映", est_not_plan: "計画に反映しない", est_offline: "インターネットに接続できません – 自宅の料金を使用", est_data: "データ：{a}",
+     st_enough: "十分", st_holding: "保持中", lg_reserve: "予備容量のための充電", lg_hold: "保持（放電しない）", lg_est: "推定（中央値、10–90% の幅）", pc_hint: "グラフをタップすると、その時間の値が表示されます。", pc_est: "{d} · 推定 {v}（幅 {a}–{b}）", pc_known: "{d} · {v}", pc_thr: "{v} まで有利", lg_thr_est: "有利な上限（推定を含む）", lg_thr_solid: "有利な上限（判断用・既知の価格）", lg_est_mid: "推定（中央値）", lg_est_band: "幅 10–90 %", lg_est_band_cut: "幅 10–90 %（上部を省略）", lg_now: "現在", lg_cursor: "タップした時間", lg_thr_show: "有利な上限（推定を含む・計画に反映しない）", pc_thr_show: "推定込み {v}", est_why: "理由：{e} – 1 時間後に再試行", sp_t: "出力を調整", sp_on: "オン – 最も安い時間帯は最大 {max}、同じ価格の時間帯で出力を分配（最低 {min}）", sp_now: "、現在 {kw}", sp_off: "オフ – 計画した各時間帯を {max} で充電", pl_learn: "精度検証：14 日中 {d} 日検証済み – {date} 頃から利用可能の見込み。", pl_err: " これまでの誤差 {m} ct、「今日と同じ」{b} ct。", pl_ready: "精度検証：準備完了 – {d} 日検証、誤差 {m} ct（「今日と同じ」は {b} ct）。", pl_readyOff: " 今オンにするのが適切です。", pl_worse: "精度検証：{d} 日検証、誤差 {m} ct – まだ「今日と同じ」（{b} ct）より良くありません。もう少しお待ちください。", pf_net: "インターネットから料金予測", pf_netOn: "オン – Energy-Charts と Open-Meteo の市場価格と天気", pf_netOff: "オフ – 自宅の料金のみ、問い合わせなし", pf_plan: "計画に料金予測を使用", pf_planOn: "オン – 推定を計画に反映", pf_planWait: "オン – 精度が確認されたら反映", pf_planOff: "オフ – 推定は表示のみ", est_line: "推定：{s} · {q} · {p}", src_model: "気象モデル", src_level: "気象モデル、水準 {o} ct", src_profile: "直近数週間の自宅料金", src_yesterday: "今日と同じ", q_ok: "検証済み（{d} 日、誤差 {m} ct）", q_ok_bt: "バックテストで検証済み（{d} 日、誤差 {m} ct、基準 {b} ct）", pl_ready_bt: "精度検証：バックテスト後に準備完了 – 学習データ {d} 日、誤差 {m} ct（「今日と同じ」は {b} ct）。実運用の検証を継続。", pl_bt_bad: " バックテスト：{d} 日、誤差 {m} 対 {b} ct – 良くない。", pl_veto: " 実運用の検証がバックテストと矛盾 – 実運用の検証のみ有効。", q_learn: "14 日中 {d} 日を検証", q_bad: "まだ「明日も今日と同じ」より良くない", est_in_plan: "計画に反映", est_not_plan: "計画に反映しない", est_offline: "インターネットに接続できません – 自宅の料金を使用", est_data: "データ：{a}",
     slot: "割安上限（区間ごと）", below: "しきい値未満", crit_ok: "区間 {t}：{p} ct ― {thr} ct まで割安、{d} ct の余裕。", crit_no: "最も近い区間 {t}：{p} ct ― 割安なのは {thr} ct まで、{d} ct 高すぎます。", pred: "予測充電", predOn: "オン ― 学習した消費から充電率を予測", predOff: "オフ ― 目標充電率まで充電", predNoProfile: "消費プロファイルがまだありません（数日分の統計が必要）", s_margin: "消費マージン", soc_fc: "充電率（予測）", soc_with: "計画あり", soc_without: "系統充電なし", empty: "{t} に空", hint_pred: "既知の価格の終わりまで充電率を予測し、後の高い系統電力を置き換える分だけ充電します。",
     priceNow: "現在の価格", avgPrice: "平均充電価格", gridKwh: "予定買電量", cost: "予定コスト",
     chart: "電力価格", unit: "ct/kWh", planned: "計画充電", line_limit: "価格上限", line_auto: "採算しきい値",
@@ -218,6 +218,12 @@ const GC_TEXT = {
     "pc_known": "{d} · {v}",
     "pc_thr": "loont tot {v}",
     "lg_thr_est": "loont tot, met schatting",
+    "lg_thr_solid": "loont tot (beslist, bekende prijzen)",
+    "lg_est_mid": "schatting (midden)",
+    "lg_est_band": "bereik 10–90 %",
+    "lg_est_band_cut": "bereik 10–90 % (bovenaan afgesneden)",
+    "lg_now": "nu",
+    "lg_cursor": "aangetikt uur",
     "lg_thr_show": "loont tot met schatting (telt niet in het plan)",
     "pc_thr_show": "met schatting {v}",
     "est_why": "Reden: {e} – nieuwe poging over 1 u",
@@ -634,25 +640,30 @@ class SajGridChargeCard extends HTMLElement {
     // width in real pixels so the text is not distorted
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
-    const H = host >= 700 ? 220 : 190, L = 30, R = 6, T = 10, B = 24;
+    const H = host >= 700 ? 300 : 260, L = 30, R = 6, T = 10, B = 24;
     // Limit mode: one line; automatic mode: each interval's own "pays off up to" price as steps.
     const line = a.mode === "limit" ? Number(a.price_limit) : null;
     const steps = a.mode === "auto" ? data.filter((r) => r.thr != null && Number.isFinite(r.thr)) : [];
     const t0Known = data[0].t.getTime();
+    const step = data.length > 1 ? data[1].t - data[0].t : 3600e3;
     // "Pays off up to" for the estimated hours (only while the estimate counts in the plan): dotted.
     const estThr = a.mode === "auto" ? (a.est_thresholds || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: Number(v) }))
       .filter((r) => Number.isFinite(r.t) && Number.isFinite(r.v) && r.t >= knownEnd && r.t < estUntil) : [];
     // Estimate not in the plan: the same line over the known intervals as it would be with the estimate.
     const showThr = a.mode === "auto" ? (a.show_thresholds || []).map(([t, v]) => ({ t: new Date(t).getTime(), v: Number(v) }))
-      .filter((r) => Number.isFinite(r.t) && Number.isFinite(r.v) && r.t >= t0Known && r.t < knownEnd) : [];
+      .filter((r) => Number.isFinite(r.t) && Number.isFinite(r.v) && r.t >= t0Known && r.t < knownEnd
+        && r.t >= (steps.length ? steps[steps.length - 1].t.getTime() + step : t0Known)) : [];
     const vals = data.map((r) => r.p).concat(line != null && !Number.isNaN(line) ? [line] : [], steps.map((r) => r.thr), estThr.map((r) => r.v), showThr.map((r) => r.v),
-      est.map((e) => e.p90), est.map((e) => e.p10));
+      est.map((e) => e.p50), est.map((e) => e.p10));
     let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    // The 90 % edge of the band counts only up to 1.3 × the rest; above that the band is cut at the top.
+    const p90max = est.length ? Math.max(...est.map((e) => e.p90)) : -Infinity;
+    const clipped = p90max > hi * 1.3;
+    hi = Math.max(hi, Math.min(p90max, hi * 1.3));
     if (hi - lo < 1) hi = lo + 1;
     hi += (hi - lo) * 0.08;
     const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
     const t0 = data[0].t.getTime();
-    const step = data.length > 1 ? data[1].t - data[0].t : 3600e3;
     const t1 = Math.max(data[data.length - 1].t.getTime() + step, est.length ? est[est.length - 1].t + 3600e3 : 0);
     const x = (t) => L + (W - L - R) * ((t - t0) / (t1 - t0));
     const bw = Math.max(1, x(t0 + step) - x(t0) - (step <= 900e3 ? 0.6 : 1.5));
@@ -692,28 +703,29 @@ class SajGridChargeCard extends HTMLElement {
     if (estThr.length || showThr.length) {
       // One dotted line: over the known intervals (if the estimate does not count in the plan) and on
       // over the estimated hours; otherwise it starts where the last solid step ends.
+      // It starts where the last solid step ends (same height) and goes on as steps, so the line has no gap.
       const last = steps.length ? steps[steps.length - 1] : null;
-      let d = "";
-      showThr.forEach((r, i) => {
+      const pts = showThr.map((r) => ({ a: r.t, b: r.t + step, v: r.v })).concat(estThr.map((r) => ({ a: r.t, b: r.t + 3600e3, v: r.v })));
+      let d = "", endT = null;
+      if (last && pts.length && pts[0].a - (last.t.getTime() + step) <= 60e3) {
+        d = `M${x(last.t.getTime() + step).toFixed(1)},${y(last.thr).toFixed(1)}`;
+        endT = last.t.getTime() + step;
+      }
+      pts.forEach((r) => {
         const yy = y(r.v).toFixed(1);
-        d += `${i === 0 || r.t - showThr[i - 1].t > step ? "M" : "L"}${x(r.t).toFixed(1)},${yy}L${x(r.t + step).toFixed(1)},${yy}`;
-      });
-      if (!showThr.length && last && last.t.getTime() + step >= knownEnd - 1) d = `M${x(knownEnd).toFixed(1)},${y(last.thr).toFixed(1)}`;
-      estThr.forEach((r, i) => {
-        const yy = y(r.v).toFixed(1);
-        const gap = i > 0 ? r.t - estThr[i - 1].t > 3600e3 : showThr.length > 0 && r.t - (showThr[showThr.length - 1].t + step) > 60e3;
-        d += `${!d || gap ? "M" : "L"}${x(r.t).toFixed(1)},${yy}L${x(r.t + 3600e3).toFixed(1)},${yy}`;
+        d += `${!d || (endT != null && r.a - endT > 60e3) ? "M" : "L"}${x(r.a).toFixed(1)},${yy}L${x(r.b).toFixed(1)},${yy}`;
+        endT = r.b;
       });
       lineSvg += `<path class="limit steps estthr" d="${d}"/>`;
     }
     let estSvg = "";
     if (est.length) {
-      const band = est.map((e) => `<rect class="estband" x="${x(e.t).toFixed(1)}" y="${y(e.p90).toFixed(1)}" width="${Math.max(1, x(e.t + 3600e3) - x(e.t)).toFixed(1)}" height="${Math.max(1, y(e.p10) - y(e.p90)).toFixed(1)}"><title>${gcEsc(`${this._time(new Date(e.t))} · ${this._num(e.p50, 1, "ct/kWh")} (${this._num(e.p10, 1)}–${this._num(e.p90, 1)})`)}</title></rect>`).join("");
+      const band = est.map((e) => { const top = y(Math.min(e.p90, hi)); return `<rect class="estband" x="${x(e.t).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(1, x(e.t + 3600e3) - x(e.t)).toFixed(1)}" height="${Math.max(1, y(e.p10) - top).toFixed(1)}"><title>${gcEsc(`${this._time(new Date(e.t))} · ${this._num(e.p50, 1, "ct/kWh")} (${this._num(e.p10, 1)}–${this._num(e.p90, 1)})`)}</title></rect>`; }).join("");
       let d = "";
       est.forEach((e, i) => { d += `${i ? "L" : "M"}${x(e.t).toFixed(1)},${y(e.p50).toFixed(1)}L${x(e.t + 3600e3).toFixed(1)},${y(e.p50).toFixed(1)}`; });
       estSvg = `${band}<path class="estmid" d="${d}"/>`;
     }
-    const yt = [lo, (lo + hi) / 2, hi].map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
+    const yt = [0, 0.25, 0.5, 0.75, 1].map((f) => lo + (hi - lo) * f).map((v) => `<text class="tick" x="${L - 5}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join("");
     // Tap readout: remember the scale; the chosen hour stays marked across re-renders.
     this._pc = { t0, t1, L, R, W };
     const sel = this._pcSel != null && this._pcSel >= t0 && this._pcSel < t1 ? this._pcSel : null;
@@ -743,14 +755,18 @@ class SajGridChargeCard extends HTMLElement {
       <svg class="pchart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("chart"))}">
       ${ticks.join("")}${yt}<line class="axis" x1="${L}" x2="${W - R}" y1="${y(Math.max(lo, 0))}" y2="${y(Math.max(lo, 0))}"/>
       ${bars}${estSvg}${lineSvg}${nowX}${cursor}</svg>
-      <div class="legend"><span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span>
+      <div class="legend">
+        <span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span>
+        ${rows.some((r) => r.sel && !r.resv) ? `<span><i class="sw sel"></i>${gcEsc(this._t("planned"))}</span>` : ""}
         ${rows.some((r) => r.resv) ? `<span><i class="sw resv"></i>${gcEsc(this._t("lg_reserve"))}</span>` : ""}
         ${rows.some((r) => r.hold) ? `<span><i class="sw hold"></i>${gcEsc(this._t("lg_hold"))}</span>` : ""}
-        ${line != null || steps.length ? `<span><i class="sw ok"></i>${gcEsc(this._t("below"))}</span>` : ""}
-        <span><i class="sw"></i>${gcEsc(this._t("chart"))} (${gcEsc(this._t("unit"))})</span>
-        ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("slot"))}</span>` : ""}
-        ${estThr.length || showThr.length ? `<span><i class="sw line dot"></i>${gcEsc(this._t(showThr.length ? "lg_thr_show" : "lg_thr_est"))}</span>` : ""}
-        ${est.length ? `<span><i class="sw est"></i>${gcEsc(this._t("lg_est"))}</span>` : ""}</div>
+        ${bars.includes('class="bar ok"') ? `<span><i class="sw ok"></i>${gcEsc(this._t("below"))}</span>` : ""}
+        ${line != null && !Number.isNaN(line) ? `<span><i class="sw line lim"></i>${gcEsc(this._t("line_limit"))}</span>` : ""}
+        ${steps.length ? `<span><i class="sw line"></i>${gcEsc(this._t("lg_thr_solid"))}</span>` : ""}
+        ${estThr.length || showThr.length ? `<span><i class="sw line dot"></i>${gcEsc(this._t((a.show_thresholds || []).length ? "lg_thr_show" : "lg_thr_est"))}</span>` : ""}
+        ${est.length ? `<span><i class="sw estmid"></i>${gcEsc(this._t("lg_est_mid"))}</span><span><i class="sw est"></i>${gcEsc(this._t(clipped ? "lg_est_band_cut" : "lg_est_band"))}</span>` : ""}
+        ${nowX ? `<span><i class="sw vline"></i>${gcEsc(this._t("lg_now"))}</span>` : ""}
+        ${cursor ? `<span><i class="sw vline dotv"></i>${gcEsc(this._t("lg_cursor"))}</span>` : ""}</div>
       ${est.length ? this._estLine(pf) : ""}
       ${this._socChart(a, x, t0, t1, W, L, R)}`;
   }
@@ -1435,6 +1451,12 @@ class SajGridChargeCard extends HTMLElement {
       .sw.ok { background: color-mix(in srgb, ${GC_ACCENT} 35%, var(--disabled-text-color, #bdbdbd)); }
       .sw.line { height: 2px; vertical-align: 3px; background: var(--warning-color, #ffa600); }
       .sw.line.dot { background: repeating-linear-gradient(90deg, var(--warning-color, #ffa600) 0 2px, transparent 2px 5px); }
+      .sw.line, .sw.estmid { width: 16px; }
+      .sw.estmid { height: 0; border-radius: 0; border-top: 2px dashed ${GC_ACCENT}; vertical-align: 3px; background: none; }
+      .sw.line.lim { background: repeating-linear-gradient(90deg, var(--warning-color, #ffa600) 0 5px, transparent 5px 9px); }
+      .sw.vline { width: 0; height: 12px; border-radius: 0; border-left: 1.5px solid var(--primary-text-color); background: none; opacity: .7; vertical-align: -2px; }
+      .sw.vline.dotv { border-left-style: dotted; opacity: 1; }
+      .legend { row-gap: 6px; }
       .crit { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: 15px; line-height: 1.35;
               background: var(--secondary-background-color, rgba(127,127,127,.08)); }
       .socfc { display: block; margin-top: 6px; }

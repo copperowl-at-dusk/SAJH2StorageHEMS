@@ -253,8 +253,6 @@ Japanese stays in the app; no Japanese guide. Swedish, Vietnamese, Thai and Urdu
 
 ### Open follow-ups of finished items
 - Field tests for 3.2–3.6: backup mode on/off (also during a charge window), automatic target against a fixed target, status symbols, mis-charge figure and caution over several weeks.
-- AI chapter (Appendix B, EU AI Act): independent check against the original texts, then EN/ZH; add the automatic target (search over plan runs) and the learned caution (bounded statistical adjustment) as rule-based automation, not AI.
-- PDF manuals DE/EN/ZH from the updated user guides.
 
 ## 4. Release process
 

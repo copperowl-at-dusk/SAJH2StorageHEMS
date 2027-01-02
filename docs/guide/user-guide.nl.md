@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.9.5. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.15.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -18,6 +18,7 @@ Versie 3.9.5. Deze handleiding beschrijft het hele systeem: wat het doet, hoe he
 11. [Begrippen](#11-begrippen)
 12. [Bijlage A – Veldtests](#12-bijlage-a--veldtests)
 13. [Bijlage B – Variabelen in het activiteitenlogboek](#13-bijlage-b--variabelen-in-het-activiteitenlogboek)
+14. [Bijlage C – Kunstmatige intelligentie en de EU AI Act](#14-bijlage-c--kunstmatige-intelligentie-en-de-eu-ai-act)
 
 ---
 
@@ -277,7 +278,7 @@ Technische beschrijving met formules en verwijzingen naar de code: [SOLAR_FORECA
 - **Geleerde correctie:** een klein neuraal netwerk (8 invoerwaarden: prognose ten opzichte van de heldere hemel, zonnehoogte, zonnestand ten opzichte van de panelen, seizoen, tijd van de dag, temperatuur; 8 verborgen knopen) leert uit dezelfde kwartieren hoever de prognose ernaast zit. Het is zelf geschreven, zonder bibliotheken van derden.
 - **Alleen als het aantoonbaar helpt:** het netwerk wordt voor elke leerstap getoetst (het kent het kwartier dan nog niet). De correctie wordt pas gebruikt na 60 dagen gegevens en alleen zolang ze de gemiddelde fout met minstens 3 % verlaagt. Ze verschuift de hele band en is begrensd tot ±30 % van de heldere-hemel-energie. Wordt ze actief of weer uitgeschakeld, dan staat dat met de reden in het activiteitenlogboek.
 - **Uitschakelen:** *Configureren* → *Zonneprognose* → *Geleerde correctie van de prognose*. De restfoutanalyse loopt altijd.
-- **Indeling:** het netwerk is een lerend model en daarmee het eerste AI-onderdeel in de zin van de EU AI Act; het verandert alleen de prognose, nooit rechtstreeks een schrijfactie. De indeling staat in het AI-hoofdstuk.
+- **Indeling:** het netwerk is een lerend model en daarmee het eerste AI-onderdeel in de zin van de EU AI Act; het verandert alleen de prognose, nooit rechtstreeks een schrijfactie. De indeling staat in [bijlage C](#14-bijlage-c--kunstmatige-intelligentie-en-de-eu-ai-act).
 
 **Statuslampje per bron:** groen = actueel · geel = niet actueel, wordt nog gebruikt · rood = niet bereikbaar, niet gebruikt · grijs = uit. Alleen groene en gele bronnen worden gebruikt.
 
@@ -635,6 +636,7 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `reason` | – | laden uit het net beëindigd: plan, error, override, off, stop, unload, other; vrijgave: time, export, behind, grid, end, stop, unload, mode_off, control_off | Laden uit het net gestart / aangepast / beëindigd; Vol laadvermogen vrijgegeven; Prijsprognose leert opnieuw |
 | `register` | – | adres van het gewijzigde register (hexadecimaal) | Instelling van de netbeheerder gewijzigd |
 | `release_at` | tijdstip | geplande vrijgave van het volle laadvermogen | Zonneverschuiving gepland / vandaag niet; Laden vertraagd / rem aangepast |
+| `removed_checks` | Zahl | verworpen vergelijkingen van het oude model in de lopende kwaliteitstoets | Kwaliteitstoets van de prijsprognose begint opnieuw |
 | `result` | – | resultaat van het ontgrendelen: ok, wrong = verkeerd wachtwoord, blocked = te veel mislukte pogingen, no_password = geen wachtwoord ingesteld | Expertmodus ontgrendeld / ontgrendelen mislukt / vergrendeld |
 | `retry_at` | tijdstip | tijd van de volgende poging | Prijsprognose: internetgegevens ontbreken / beschikbaar |
 | `rule` | – | regel van de netbeheerder: 14a = § 14a EnWG (netafname dimmen), eeg9 = § 9 EEG of aansluitovereenkomst (teruglevering begrenzen) | Instelling van de netbeheerder gewijzigd |
@@ -666,3 +668,81 @@ Deze lijst legt elke variabele uit die niveau 3 van het activiteitenlogboek als 
 | `why` | – | reden van de wijziging: mis = onnodige netlading, short = batterij leeg | Voorzichtigheid laden uit het net aangepast |
 | `window` | – | soort venster: price = prijs, reserve = reserve vullen, hold = vasthouden | Laden uit het net gestart / aangepast / beëindigd |
 <!-- log-variables:end -->
+
+---
+
+## 14. Bijlage C – Kunstmatige intelligentie en de EU AI Act
+
+Stand 2 januari 2027. Dit hoofdstuk is een eigen inschatting van de ontwikkelaar en geen juridisch advies. Bindend zijn de verordening zelf en uiteindelijk de rechtspraak van het Hof van Justitie van de EU; de richtsnoeren van de Commissie helpen bij de uitleg.
+
+### 14.1 Resultaat
+
+- **Twee onderdelen zijn AI in de zin van de AI-verordening (EU) 2024/1689:**
+  - de **geleerde correctie van de zonneprognose**, een klein neuraal netwerk,
+  - het **weermodel van de prijsprognose**, een naaste-burenmethode die leert uit 90 dagen weer en beursprijzen.
+- **Al het andere is regelgebaseerde automatisering of eenvoudige statistiek** en dus geen AI in de zin van de verordening. Daaronder vallen het laadplan uit het net, de automatische doel-laadtoestand, de geleerde voorzichtigheid, de verbruiks- en pv-profielen, de weging van de zonnebronnen en de restfoutanalyse.
+- **In de praktijk ontstaan voor dit project geen verplichtingen uit de AI-verordening:**
+  - De integratie staat onder een vrije opensourcelicentie (MIT). Ze is geen verboden praktijk en geen systeem met een hoog risico, en valt niet onder artikel 50. Voor zulke systemen geldt de verordening niet (artikel 2, lid 12).
+  - Wie haar thuis privé gebruikt, is als natuurlijke persoon in een louter persoonlijke, niet-beroepsmatige activiteit vrijgesteld van de verplichtingen voor gebruiksverantwoordelijken (artikel 2, lid 10).
+  - Een hoog risico is er niet. Bijlage III, punt 2, betreft AI-systemen die bedoeld zijn als **veiligheidscomponent** bij het beheer en de exploitatie van kritieke digitale infrastructuur, het wegverkeer of de levering van water, gas, verwarming of **elektriciteit**. De integratie stuurt alleen een privéthuisbatterij achter de netaansluiting en speelt geen rol bij de exploitatie van de elektriciteitsvoorziening. Bovendien zijn de AI-onderdelen geen veiligheidscomponenten in de zin van artikel 3, punt 14 (overweging 55): ze veranderen alleen prognoses; de beschermingsgrenzen zijn vaste regels.
+- **Vrijwillig geldt toch:** beide AI-onderdelen zijn uit te schakelen, tonen hun leerstand en werken alleen als ze aantoonbaar beter zijn dan een eenvoudige vergelijkingsregel. Elke beslissing staat met reden in het logboek.
+
+### 14.2 Principe en regels
+
+**Wat is een AI-systeem?** Artikel 3, punt 1, definieert het begrip; de richtsnoeren van de Commissie splitsen de definitie op in zeven elementen. Een AI-systeem is
+1. machinegebaseerd,
+2. ontworpen om met verschillende niveaus van autonomie te werken,
+3. kan na de uitrol aanpassingsvermogen vertonen,
+4. gericht op expliciete of impliciete doelstellingen;
+5. het leidt uit de ontvangen input af hoe het output genereert,
+6. zoals voorspellingen, inhoud, aanbevelingen of beslissingen,
+7. die fysieke of virtuele omgevingen kunnen beïnvloeden.
+
+Element 5, het **afleiden** ("inference"), is doorslaggevend. Het onderscheidt AI van gewone software die vaste regels volgt. Technieken die afleiden zijn volgens overweging 12 en de richtsnoeren vooral **machinaal leren** (leren uit data, bijvoorbeeld gesuperviseerd leren en neurale netwerken) en op logica en kennis gebaseerde benaderingen.
+
+**Wat er uitdrukkelijk niet onder valt** (richtsnoeren van de Commissie C(2025) 5053, randnummers 41–51):
+- **systemen die wiskundige optimalisatie verbeteren** of lang gevestigde methoden zoals lineaire of logistische regressie versnellen (rn. 42–45);
+- **eenvoudige gegevensverwerking** volgens vaste instructies, ook sorteren, filteren, gemiddelden en beschrijvende analyse en visualisatie (rn. 46–47);
+- **klassieke heuristieken**, dus regels, ervaringswaarden of zoekmethoden zonder leren uit data (rn. 48);
+- **eenvoudige voorspellingssystemen** waarvan de prestatie al met een eenvoudige statistische leerregel haalbaar is – ook als technisch machinaal leren wordt gebruikt –, zoals "historisch gemiddelde" of "zoals vorige week" (rn. 49–51).
+
+**Wanneer geldt de verordening niet, ook al zit er AI in?**
+- **Artikel 2, lid 12:** niet voor AI-systemen onder vrije en opensourcelicenties, tenzij ze in de handel worden gebracht of in gebruik worden gesteld als AI-systeem met een hoog risico, als verboden praktijk (artikel 5) of als AI-systeem dat onder artikel 50 valt. De vrijstelling vervalt als de software tegen betaling wordt aangeboden of anders te gelde wordt gemaakt, bijvoorbeeld via betaalde ondersteuning; alleen publiceren op GitHub is geen tegeldemaking (overweging 103).
+- **Artikel 2, lid 10:** niet voor de verplichtingen van gebruiksverantwoordelijken die natuurlijke personen zijn en AI gebruiken in het kader van een louter persoonlijke, niet-beroepsmatige activiteit.
+
+**Tijdlijn** (met de wijzigingen door Verordening (EU) 2026/1744, de "Digital Omnibus on AI", van kracht sinds 27 juli 2026):
+- sinds 2 februari 2025: definities, verboden (artikel 5) en AI-geletterdheid (artikel 4). Sinds 27 juli 2026 vraagt artikel 4 van aanbieders en gebruiksverantwoordelijken maatregelen om de AI-geletterdheid van hun personeel te bevorderen, maar geen bepaald kennisniveau van individuele personen.
+- sinds 2 augustus 2026: transparantieverplichtingen (artikel 50); voor de machineleesbare markering (artikel 50, lid 2) van generatieve systemen die vóór 2 augustus 2026 in de handel zijn gebracht, een overgangstermijn tot 2 december 2026;
+- vanaf 2 december 2027: verplichtingen voor systemen met een hoog risico volgens bijlage III;
+- vanaf 2 augustus 2028: verplichtingen voor AI met een hoog risico in producten volgens bijlage I.
+
+**Regels die het project zichzelf oplegt** (voor beide AI-onderdelen):
+1. De AI verandert alleen **prognoses**, nooit rechtstreeks een schrijfactie naar de omvormer. Tussen prognose en register staan altijd de vaste beschermingsregels: geen ontlading naar het net, minimale laadtoestand, § 14a EnWG en § 9 EEG, de grenzen van de fabrikant.
+2. **Alleen met bewijs:** een AI-onderdeel werkt pas als het op de eigen data beter is dan een eenvoudige vergelijkingsregel. Valt het terug, dan werkt het niet meer.
+3. **Uit te schakelen** met een eigen schakelaar, zonder dat de andere functies eronder lijden.
+4. **Navolgbaar:** leerstand in de kaart; inschakelen, uitschakelen en kwaliteit met reden in het logboek.
+5. **Begrensd:** correcties hebben vaste grenzen.
+6. **Eigen implementatie** zonder bibliotheken van derden en zonder cloud-AI. Er wordt alleen geleerd uit de eigen meetwaarden en uit vrij beschikbare weer- en beursgegevens, zonder persoonsgegevens van derden.
+
+### 14.3 Details per onderdeel
+
+| Onderdeel | Methode | AI in de zin van de verordening? | Reden | Werking en bescherming |
+|---|---|---|---|---|
+| Geleerde correctie van de zonneprognose (4.5) | neuraal netwerk 8-8-1, gesuperviseerd leren uit kwartieren | **ja** | machinaal leren uit data; leidt de correctie zelf af (element 5) | alleen prognose; pas na 60 dagen en alleen bij ≥ 3 % minder fout; begrensd op ±30 % van de heldere-hemelenergie; schakelaar *Geleerde correctie van de prognose* |
+| Weermodel van de prijsprognose (4.1) | k-naaste buren (K = 25) over wind, zon, temperatuur, dagtype, uur, brugdag; 90 dagen | **ja** (voorzichtige indeling) | gesuperviseerd, op gevallen gebaseerd leren uit data zonder vaste formule; de richtsnoeren noemen de methode niet. Ze valt alleen buiten de eenvoudige voorspellingen (rn. 49–51) zolang ze beter is dan "morgen zoals vandaag" – precies dat is de voorwaarde voor gebruik | alleen prognose; in het plan alleen met de schakelaar *Prijsprognose in het plan gebruiken* en bewezen kwaliteit; voorzichtige waarde P10; laden alleen bij bekende prijs |
+| Niveaucorrectie en tariefomrekening (deel van de prijsprognose) | mediaan van de afwijkingen; lineair verband tarief = a + b · beurs | nee (op zich) | eenvoudige statistiek en lineaire regressie (rn. 42, 46) | begrensd op ±15 ct; werkt alleen op het weermodel |
+| Terugvalniveaus van de prijsprognose | eigen prijzen van de laatste 28 dagen; "morgen zoals vandaag" | nee | eenvoudige voorspelling (rn. 49–51) | band minstens ±8 % |
+| Weging van de zonnebronnen, werkzaam vermogen, schaduwkaart, drift | lopende fouten, factoren, gemiddelden | nee | eenvoudige statistiek (rn. 46, 49–51) | alleen prognose |
+| Restfoutanalyse | groepsgemiddelden met standaardfout | nee | beschrijvende analyse (rn. 47) | alleen hints in de kaart |
+| Dagtype, verbruiks- en pv-profiel, dagverbruik, meerverbruik, vrijgavetijd | gemiddelden en verhoudingen per uur of dag | nee | eenvoudige voorspelling (rn. 49–51) | startwaarden, leerstand in de kaart |
+| Geleerde voorzichtigheid bij laden uit het net | vaste stapregel: na een mislading een stap omlaag, na een tekort een stap omhoog (0,4–1,0) | nee | regel zonder een model te leren (rn. 48) | schakelaar *Laden uit het net voorzichtigheid leren*; logboek |
+| Automatische doel-laadtoestand | zoeken over planrondes: elk niveau simuleren, het goedkoopste nemen | nee | klassieke zoekmethode over enkele vaste niveaus met een door mensen vastgelegde kostenregel; geen leren, geen redeneren uit gecodeerde kennis (overweging 12; rn. 46, 48) | het maximum blijft de grens; schakelaar |
+| Laadplan uit het net, vermogen aanpassen, vasthouden, reserve, zonneverschuiving | vaste regels en simulatie | nee | vooraf vastgelegde instructies (rn. 46, 48) | beschermingsregels, schakelaars, logboek |
+
+**Als iemand de integratie beroepsmatig gebruikt** (bijvoorbeeld een installateur voor installaties van klanten), geldt de vrijstelling voor privégebruik niet. De indeling als geen hoog risico blijft; subsidiair regelt artikel 6, lid 3, wanneer een in bijlage III genoemd systeem toch geen hoog risico heeft. De opensourcevrijstelling geldt ook voor gewijzigde versies, zolang ze vrij gelicentieerd zijn, niet te gelde worden gemaakt en geen hoog risico hebben. Wie een gewijzigde versie onder eigen naam verspreidt, moet de indeling zelf nagaan (voor de rolwisseling bij systemen met een hoog risico: artikel 25).
+
+**Bronnen:**
+- Verordening (EU) 2024/1689 (AI-verordening), artikelen 2, 3 (punten 1, 14, 62), 4, 5, 6, 25, 50, 113, bijlage III, overwegingen 12, 55, 103: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+- Verordening (EU) 2026/1744 (Digital Omnibus on AI), PB van 24 juli 2026, van kracht sinds 27 juli 2026: https://eur-lex.europa.eu/eli/reg/2026/1744/oj
+- Richtsnoeren van de Commissie over de definitie van een AI-systeem, C(2025) 5053 van 29 juli 2025: https://ai-act-service-desk.ec.europa.eu/
+- Richtlijn (EU) 2022/2557 (weerbaarheid van kritieke entiteiten), artikel 2, punt 4 – artikel 3, punt 62, van de AI-verordening verwijst ernaar voor het begrip "kritieke infrastructuur"

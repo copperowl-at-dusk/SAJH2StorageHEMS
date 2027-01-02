@@ -2,6 +2,17 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.15.0 – AI chapter (EU AI Act) and PDF manuals
+
+- User guides DE/EN/NL/ZH: new Appendix C "Artificial intelligence and the EU AI Act" (as amended by Regulation (EU) 2026/1744). Two components count as AI (learned solar correction, weather model of the price forecast); everything else is rule-based automation or simple statistics. Exemptions: free open-source licence (Art. 2(12)), private use (Art. 2(10)); not high-risk (Annex III point 2, not a safety component). Checked independently against EUR-Lex and the Commission guidelines C(2025) 5053.
+- `tools/build_pdf.py`: builds the user guides as PDF (pandoc + Chromium via playwright, fallback wkhtmltopdf); output in `build/pdf/` (not committed, for release assets). Page header and numbers, working internal links including the log variables.
+- Guides show version 3.15.0.
+
+## 3.14.4 – price forecast: live quality check restarts when the model changed
+
+- The live quality check kept the comparisons of the model before 3.13.0 (without level correction and the new feature). With three such days it vetoed the backtest, so the card stayed at "checked on 3 of 14 days · does not count in the plan". The store now has `quality_version`; on a change (and on every forced retraining) the old comparisons are dropped once and the live check starts again. The backtest can approve at once.
+- Log entry *Price forecast quality check starts again* with `removed_checks`; overview card 1.6.2.
+
 ## 3.14.3 – state-of-charge chart with room for its labels, groups on all dashboards
 
 - Price chart back to its earlier height (190 px phones, 220 px wide).

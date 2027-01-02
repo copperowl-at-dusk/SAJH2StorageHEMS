@@ -3,3 +3,4 @@ __pycache__
 docs/private/
 *.pdf
 *.xlsx
+build/

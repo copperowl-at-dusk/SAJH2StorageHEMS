@@ -374,6 +374,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "zh-Hans": "电价预测：水平调整 {o} 分/kWh（来自 {n} 个已知小时）；换算 电价 = {a} 分 + {b} × 现货（{p} 对小时数据）。",
         "ja": "料金予測：水準を {o} ct/kWh 調整（既知の {n} 時間から）。換算 料金 = {a} ct + {b} × 市場価格（{p} 組）。",
     },
+    "pf_quality_reset": {
+        "de": "Gütetest der Preisprognose beginnt neu: Das Modell hat sich geändert, {n} alte Vergleiche zählen nicht mehr. Bis 14 neue Tage geprüft sind, kann der Nachtest freigeben.",
+        "en": "Price forecast quality check starts again: the model changed, {n} old comparisons no longer count. Until 14 new days are checked, the backtest can approve.",
+        "zh-Hans": "电价预测质量检验重新开始：模型已更改，{n} 条旧比较不再计入。在检验满 14 个新日之前，可由回测批准。",
+        "ja": "料金予測の品質チェックをやり直し：モデルが変わり、古い比較 {n} 件は数えません。新しい 14 日を確認するまでは、バックテストで承認できます。",
+    },
     "pf_retrain": {
         "de": "Preisprognose lernt neu an ({why}): zusätzliche Größe „Brückentag oder zwischen den Jahren“.",
         "en": "Price forecast learns again ({why}): additional feature “bridge day or holiday season”.",

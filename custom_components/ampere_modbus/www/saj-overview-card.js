@@ -16,8 +16,12 @@
  * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.5.3";
+const OV_VERSION = "1.6.0";
 const OV_RANGES = [12, 24, 48];
+const OV_LOG_RANGES = [12, 24, 48, 168, 720];   // log view: up to 30 days on one page
+const OV_LOG_KEEP_DAYS = 180;                   // the backend keeps the log this long
+const OV_LOG_SHOWN_MS = 3 * 24 * 3600e3 - 600e3; // the sensor itself carries the last 3 days
+const OV_LOG_FILTERS = ["all", "grid", "shift", "system", "warn"];
 
 // UI texts per card language; reasons from the backend arrive in every language.
 const OV_TEXT = {
@@ -30,7 +34,7 @@ const OV_TEXT = {
     now_grid: "Lädt aus dem Netz", now_pv: "Lädt mit Solarstrom", now_dis: "Entlädt", now_idle: "Ruht", now_unknown: "Keine Daten",
     pv: "PV", house: "Haus", battery: "Batterie", grid: "Netz", soc: "Ladezustand",
     why_grid: "Netzladen", why_shift: "Solarverschiebung",
-    h: "{n} h", chart: "Leistungen", chart_soc: "Ladezustand",
+    h: "{n} h", chart: "Leistungen", d: "{n} Tage", f_label: "Filter", f_all: "Alle", f_grid: "Netzladen", f_shift: "Solar", f_system: "System", f_warn: "Warnungen", q_ph: "Suchen: Titel, Begründung, Variable", q_label: "Protokoll durchsuchen", n_of: "{n} von {m} Einträgen", loading: "Ältere Einträge werden geladen …", load_err: "Ältere Einträge konnten nicht geladen werden.", keep_note: "Das Protokoll reicht {n} Tage zurück.", chart_soc: "Ladezustand",
     band_grid: "Netzladefenster", band_brake: "Solarbremse",
     sum_charged: "Geladen", sum_from_grid: "davon aus dem Netz ≈", sum_discharged: "Entladen",
     sum_import: "Bezug", sum_export: "Einspeisung", sum_pv: "PV-Erzeugung",
@@ -65,7 +69,7 @@ const OV_TEXT = {
     now_grid: "Charging from the grid", now_pv: "Charging from solar", now_dis: "Discharging", now_idle: "Idle", now_unknown: "No data",
     pv: "PV", house: "House", battery: "Battery", grid: "Grid", soc: "State of charge",
     why_grid: "Grid charging", why_shift: "Solar shift",
-    h: "{n} h", chart: "Power", chart_soc: "State of charge",
+    h: "{n} h", chart: "Power", d: "{n} days", f_label: "Filter", f_all: "All", f_grid: "Grid charging", f_shift: "Solar", f_system: "System", f_warn: "Warnings", q_ph: "Search: title, reason, variable", q_label: "Search the log", n_of: "{n} of {m} entries", loading: "Loading older entries …", load_err: "Older entries could not be loaded.", keep_note: "The log goes back {n} days.", chart_soc: "State of charge",
     band_grid: "Grid charge window", band_brake: "Solar brake",
     sum_charged: "Charged", sum_from_grid: "from the grid ≈", sum_discharged: "Discharged",
     sum_import: "Import", sum_export: "Export", sum_pv: "PV production",
@@ -99,7 +103,7 @@ const OV_TEXT = {
     now_grid: "正在从电网充电", now_pv: "正在用光伏充电", now_dis: "正在放电", now_idle: "空闲", now_unknown: "无数据",
     pv: "光伏", house: "家庭", battery: "电池", grid: "电网", soc: "荷电状态",
     why_grid: "电网充电", why_shift: "光伏充电延后",
-    h: "{n} 小时", chart: "功率", chart_soc: "荷电状态",
+    h: "{n} 小时", chart: "功率", d: "{n} 天", f_label: "筛选", f_all: "全部", f_grid: "电网充电", f_shift: "光伏", f_system: "系统", f_warn: "警告", q_ph: "搜索：标题、原因、变量", q_label: "搜索日志", n_of: "{m} 条中的 {n} 条", loading: "正在加载较早的条目……", load_err: "无法加载较早的条目。", keep_note: "日志可追溯 {n} 天。", chart_soc: "荷电状态",
     band_grid: "电网充电时段", band_brake: "光伏限功率",
     sum_charged: "已充电", sum_from_grid: "其中来自电网 ≈", sum_discharged: "已放电",
     sum_import: "取电", sum_export: "馈网", sum_pv: "光伏发电",
@@ -135,7 +139,7 @@ const OV_TEXT = {
     now_grid: "系統から充電中", now_pv: "太陽光で充電中", now_dis: "放電中", now_idle: "待機中", now_unknown: "データなし",
     pv: "太陽光", house: "家庭", battery: "蓄電池", grid: "系統", soc: "充電率",
     why_grid: "系統充電", why_shift: "太陽光充電シフト",
-    h: "{n} 時間", chart: "電力", chart_soc: "充電率",
+    h: "{n} 時間", chart: "電力", d: "{n} 日", f_label: "フィルター", f_all: "すべて", f_grid: "系統充電", f_shift: "太陽光", f_system: "システム", f_warn: "警告", q_ph: "検索：タイトル、理由、変数", q_label: "ログを検索", n_of: "{m} 件中 {n} 件", loading: "以前の記録を読み込み中…", load_err: "以前の記録を読み込めませんでした。", keep_note: "ログは {n} 日前まで保存されます。", chart_soc: "充電率",
     band_grid: "系統充電の時間帯", band_brake: "太陽光の充電抑制",
     sum_charged: "充電量", sum_from_grid: "うち系統から ≈", sum_discharged: "放電量",
     sum_import: "買電", sum_export: "売電", sum_pv: "太陽光発電量",
@@ -193,6 +197,19 @@ const OV_TEXT = {
     "why_shift": "Zonneverschuiving",
     "h": "{n} u",
     "chart": "Vermogen",
+    "d": "{n} dagen",
+    "f_label": "Filter",
+    "f_all": "Alle",
+    "f_grid": "Laden uit het net",
+    "f_shift": "Zon",
+    "f_system": "Systeem",
+    "f_warn": "Waarschuwingen",
+    "q_ph": "Zoeken: titel, reden, variabele",
+    "q_label": "Logboek doorzoeken",
+    "n_of": "{n} van {m} regels",
+    "loading": "Oudere regels worden geladen …",
+    "load_err": "Oudere regels konden niet worden geladen.",
+    "keep_note": "Het logboek gaat {n} dagen terug.",
     "chart_soc": "Laadniveau",
     "band_grid": "Laadvenster net",
     "band_brake": "Zonnerem",
@@ -393,7 +410,13 @@ class SajOverviewCard extends HTMLElement {
     let lvl = 2;
     try { lvl = Number(window.localStorage.getItem("saj-log-level") ?? window.localStorage.getItem("ampere-log-level")) || 2; } catch (e) { /* storage blocked */ }
     this._level = [1, 2, 3].includes(lvl) ? lvl : 2;
-    this._hours = OV_RANGES.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
+    const ranges = this._isLog ? OV_LOG_RANGES : OV_RANGES;
+    this._hours = ranges.includes(Number(this._config.hours)) ? Number(this._config.hours) : 24;
+    let flt = "all";
+    try { flt = window.localStorage.getItem("saj-log-filter") || "all"; } catch (e) { /* storage blocked */ }
+    this._filter = OV_LOG_FILTERS.includes(flt) ? flt : "all";
+    this._q = "";
+    this._arch = new Map();   // older log periods from the backend: key → {events, at} | {error}
     this._hist = null;
     this._histAt = 0;
     this._end = null;      // end of the shown period in ms; null = live up to now
@@ -430,6 +453,8 @@ class SajOverviewCard extends HTMLElement {
     // The flows change every few seconds; the card follows them at most every 30 s.
     const key = [st, hass.states[ids.plan], hass.states[ids.shift]];
     const changed = key.some((s, i) => s !== this._lastKey?.[i]);
+    // While someone types in the log search, a state update must not take the focus away.
+    if (this._isLog && this._rendered && this.shadowRoot?.activeElement?.classList?.contains("q")) return;
     if (!changed && this._rendered && (this._hovering || Date.now() - (this._renderedAt || 0) < 30e3)) return;
     this._lastKey = key;
     this._render();
@@ -531,6 +556,9 @@ class SajOverviewCard extends HTMLElement {
 
   /** Move the shown period: back or forward by one period, to a day, or back to live. */
   _goto(end) {
+    // The log goes back OV_LOG_KEEP_DAYS days: the period never starts before that.
+    const oldest = Date.now() - OV_LOG_KEEP_DAYS * 864e5;
+    if (this._isLog && end != null) end = Math.max(end, oldest + this._hours * 3600e3);
     this._end = end == null || end >= Date.now() - 60e3 ? null : end;
     this._showAll = false;
     this._render();
@@ -758,8 +786,8 @@ class SajOverviewCard extends HTMLElement {
     const fmt = (t) => new Date(t).toLocaleString(this._loc(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const btn = (cls, label, sym, dis) => `<button class="b nb ${cls}" type="button" aria-label="${ovEsc(this._t(label))}" title="${ovEsc(this._t(label))}"${dis ? " disabled" : ""}>${sym}</button>`;
     return `<div class="nav">
-        ${btn("nav-back", "nav_back", "◀", false)}
-        <input class="nav-date" type="date" aria-label="${ovEsc(this._t("nav_date"))}" max="${day(Date.now())}" value="${day(s.t1 - 1)}">
+        ${btn("nav-back", "nav_back", "◀", this._isLog && s.t0 <= Date.now() - OV_LOG_KEEP_DAYS * 864e5 + 60e3)}
+        <input class="nav-date" type="date" aria-label="${ovEsc(this._t("nav_date"))}"${this._isLog ? ` min="${day(Date.now() - OV_LOG_KEEP_DAYS * 864e5)}"` : ""} max="${day(Date.now())}" value="${day(s.t1 - 1)}">
         ${btn("nav-fwd", "nav_fwd", "▶", live)}
         ${live ? "" : `<button class="b nb nav-live" type="button">${ovEsc(this._t("nav_live"))}</button>`}
       </div>
@@ -860,11 +888,52 @@ class SajOverviewCard extends HTMLElement {
     return Object.keys(d).sort().map((k) => `<span><a class="var" href="/ampere_modbus/help/${page}.html#v-${encodeURIComponent(k)}" target="_blank" rel="noopener" title="${ovEsc(this._t("var_help"))}"><code>${ovEsc(k)}</code></a> = ${ovEsc(fmt(d[k], k))}</span>`).join("");
   }
 
-  /** The activity log alone: period, level of detail (1 results, 2 + reasons, 3 + state data) and the events. */
-  _renderLog(a) {
-    const t1 = this._t1(), t0 = t1 - this._hours * 3600e3;
-    const s = { t0, t1, empty: true };
-    const events = this._events(a).filter((e) => e.ts >= t0 && e.ts <= t1).reverse();
+  /** Events of the log period: the sensor's last days plus older ones read from the backend. */
+  _logEvents(a, t0, t1) {
+    const own = this._events(a);
+    if (t0 >= Date.now() - OV_LOG_SHOWN_MS) return { events: own, state: "ok" };
+    // Older periods: one request per period of at most 31 days, kept for 5 minutes.
+    // Live view: one key per period length (refreshed every 5 min), not a new request every minute.
+    const key = this._end == null ? `live|${this._hours}` : `${Math.floor(t0 / 60e3)}|${Math.ceil(t1 / 60e3)}`;
+    const got = this._arch.get(key);
+    if (!got || (got.at && Date.now() - got.at > 300e3 && !got.busy)) this._fetchLog(a, key, t0, t1);
+    if (!got || got.busy) return { events: own, state: "loading" };
+    if (got.error) return { events: own, state: "error" };
+    const seen = new Set(own.map((e) => `${e.t}|${e.src}|${e.kind}`));
+    const old = this._events({ events: got.events }).filter((e) => !seen.has(`${e.t}|${e.src}|${e.kind}`));
+    return { events: old.concat(own).sort((x, y) => x.ts - y.ts), state: "ok" };
+  }
+
+  /** Read an older period of the log from the backend (WebSocket, read only). */
+  _fetchLog(a, key, t0, t1) {
+    const id = this._entityId();
+    if (!id || !this._hass?.callWS) { this._arch.set(key, { error: true, at: Date.now() }); return; }
+    this._arch.set(key, { busy: true, events: [], at: Date.now() });
+    if (this._arch.size > 12) this._arch.delete(this._arch.keys().next().value);
+    this._hass.callWS({ type: "ampere_modbus/activity_events", entity_id: id,
+      start: new Date(t0).toISOString(), end: new Date(t1).toISOString() })
+      .then((r) => { this._arch.set(key, { events: r?.events || [], at: Date.now() }); this._render(); })
+      .catch(() => { this._arch.set(key, { error: true, at: Date.now() }); this._render(); });
+  }
+
+  /** True if an event passes the chosen source filter and the search text. */
+  _logMatch(e) {
+    const f = this._filter;
+    const warn = e.kind === "problem" || e.kind === "override" || e.kind === "price_fetch_error" || e.kind === "reserve_mismatch";
+    if (f === "warn" ? !warn : f !== "all" && e.src !== f) return false;
+    const q = (this._q || "").trim().toLowerCase();
+    if (!q) return true;
+    const det = this._evDetail(e);
+    const hay = [this._evTitle(e), det.nums, det.why, ...Object.entries(e.data || {}).map(([k, v]) => `${k} ${JSON.stringify(v)}`)]
+      .join(" ").toLowerCase();
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  /** List of log entries (newest first) with day headings, the count and the "show all" button. */
+  _logList(a, t0, t1) {
+    const got = this._logEvents(a, t0, t1);
+    const inRange = got.events.filter((e) => e.ts >= t0 && e.ts <= t1);
+    const events = inRange.filter((e) => this._logMatch(e)).reverse();
     const limit = this._showAll ? events.length : Math.max(30, Number(this._config.events) || 0);
     let lastDay = "";
     const items = events.slice(0, limit).map((e) => {
@@ -881,18 +950,46 @@ class SajOverviewCard extends HTMLElement {
     }).join("");
     const more = events.length > limit || this._showAll
       ? `<button class="b more" type="button">${ovEsc(this._showAll ? this._t("show_less") : this._t("show_all", { n: events.length }))}</button>` : "";
-    const ranges = OV_RANGES.map((h) => `<button class="seg${h === this._hours ? " on" : ""}" type="button" data-h="${h}" aria-pressed="${h === this._hours}">${ovEsc(this._t("h", { n: h }))}</button>`).join("");
+    const filtered = this._filter !== "all" || (this._q || "").trim();
+    const count = filtered && inRange.length ? `<div class="period" aria-live="polite">${ovEsc(this._t("n_of", { n: events.length, m: inRange.length }))}</div>` : "";
+    const state = got.state === "loading" ? `<div class="period" aria-live="polite">${ovEsc(this._t("loading"))}</div>`
+      : got.state === "error" ? `<div class="period warn">${ovEsc(this._t("load_err"))}</div>` : "";
+    const atEnd = t0 <= Date.now() - OV_LOG_KEEP_DAYS * 864e5 + 60e3
+      ? `<div class="period">${ovEsc(this._t("keep_note", { n: OV_LOG_KEEP_DAYS }))}</div>` : "";
+    return `${state}${count}${items ? `<ul>${items}</ul>${more}` : got.state === "loading" ? "" : `<div class="nodata">${ovEsc(this._t("none"))}</div>`}${atEnd}`;
+  }
+
+  /** The activity log alone: period, level of detail (1 results, 2 + reasons, 3 + state data), filter, search and the events. */
+  _renderLog(a) {
+    const t1 = this._t1(), t0 = Math.max(t1 - this._hours * 3600e3, Date.now() - OV_LOG_KEEP_DAYS * 864e5);
+    const s = { t0, t1, empty: true };
+    this._logA = a;
+    const label = (h) => h >= 48 && h % 24 === 0 && h > 48 ? this._t("d", { n: h / 24 }) : this._t("h", { n: h });
+    const ranges = OV_LOG_RANGES.map((h) => `<button class="seg rng${h === this._hours ? " on" : ""}" type="button" data-h="${h}" aria-pressed="${h === this._hours}">${ovEsc(label(h))}</button>`).join("");
     const levels = [1, 2, 3].map((n) => `<button class="seg lvl${n === this._level ? " on" : ""}" type="button" data-l="${n}" aria-pressed="${n === this._level}"><b>${ovEsc(this._t("lvl_n", { n }))}</b><small>${ovEsc(this._t("lvl" + n))}</small></button>`).join("");
+    const filters = OV_LOG_FILTERS.map((f) => `<button class="seg flt${f === this._filter ? " on" : ""}" type="button" data-f="${f}" aria-pressed="${f === this._filter}">${ovEsc(this._t("f_" + f))}</button>`).join("");
     this.shadowRoot.innerHTML = `
       <ha-card>
         <div class="head"><div class="htop"><span class="tgrp"><span class="htitle">${ovEsc(this._config.title || this._t("log_title"))}</span>${ovHelp(this._lang(), "s4-6")}</span></div></div>
         <div class="segs" role="group" aria-label="${ovEsc(this._t("lvl"))}">${levels}</div>
-        <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges.replace(/class="seg/g, 'class="seg rng')}</div>
+        <div class="segs wide" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
         ${this._nav(s)}
-        <div class="evsec">${items ? `<ul>${items}</ul>${more}` : `<div class="nodata">${ovEsc(this._t("none"))}</div>`}</div>
+        <div class="segs wide flts" role="group" aria-label="${ovEsc(this._t("f_label"))}">${filters}</div>
+        <div class="qrow"><input class="q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
+          aria-label="${ovEsc(this._t("q_label"))}" placeholder="${ovEsc(this._t("q_ph"))}" value="${ovEsc(this._q || "")}"></div>
+        <div class="evsec">${this._logList(a, t0, t1)}</div>
       </ha-card>${this._style()}`;
+    this._logT = [t0, t1];
     this._rendered = true;
     this._bind();
+  }
+
+  /** Redraw only the entries (typing in the search keeps the focus in the field). */
+  _renderLogList() {
+    const sec = this.shadowRoot.querySelector(".evsec");
+    if (!sec || !this._logA || !this._logT) { this._render(); return; }
+    sec.innerHTML = this._logList(this._logA, this._logT[0], this._logT[1]);
+    sec.querySelector(".more")?.addEventListener("click", () => { this._showAll = !this._showAll; this._renderLogList(); });
   }
 
   /** Attach event handlers after rendering. */
@@ -918,6 +1015,15 @@ class SajOverviewCard extends HTMLElement {
       this._goto(new Date(y, m - 1, d + 1).getTime());
     });
     root.querySelector(".more")?.addEventListener("click", () => { this._showAll = !this._showAll; this._render(); });
+    root.querySelectorAll(".seg[data-f]").forEach((b) => b.addEventListener("click", () => {
+      this._filter = b.dataset.f;
+      this._showAll = false;
+      try { window.localStorage.setItem("saj-log-filter", this._filter); } catch (e) { /* storage blocked */ }
+      this._render();
+    }));
+    const q = root.querySelector("input.q");
+    q?.addEventListener("input", () => { this._q = q.value; this._showAll = false; this._renderLogList(); });
+    q?.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && q.value) { q.value = ""; this._q = ""; this._renderLogList(); } });
     // Hover or tap on the chart: vertical line and tooltip with the values at that time.
     const svg = root.querySelector(".chartwrap svg"), tip = root.querySelector(".tip");
     const hit = root.querySelector(".hit"), line = root.querySelector(".hover");
@@ -976,6 +1082,14 @@ class SajOverviewCard extends HTMLElement {
       .kpi b, .sum b { font-size: 22px; } .kpi small, .sum small { color: var(--secondary-text-color); margin-left: 3px; }
       .sum em { display: block; font-style: normal; font-size: 13px; color: var(--secondary-text-color); }
       .segs { display: flex; gap: 6px; padding: 8px 18px 0; max-width: 360px; }
+      .segs.wide { max-width: 560px; flex-wrap: wrap; }
+      .segs.wide .seg { flex: 1 0 auto; min-width: 64px; }
+      .qrow { padding: 8px 18px 0; max-width: 560px; }
+      input.q { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; font: inherit;
+        color: var(--primary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.08));
+        border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+      input.q:focus-visible { outline: 2px solid var(--amp-fill, var(--primary-color, #03a9f4)); outline-offset: 2px; }
+      .period.warn { color: var(--error-color, #db4437); }
       .nav { display: flex; gap: 6px; align-items: center; padding: 8px 18px 0; flex-wrap: wrap; }
       .nb { min-width: 44px; padding: 0 10px; margin-top: 0; }
       .nb:disabled { opacity: .35; cursor: default; }

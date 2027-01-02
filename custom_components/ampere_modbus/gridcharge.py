@@ -983,6 +983,8 @@ class GridChargeController:
         blk = lambda b: [b[0].isoformat(), b[1].isoformat()] if b else None  # noqa: E731
         return {
             "ampere_grid_charge": True,
+            # "Pays off up to" for estimated hours (only while the estimate counts in the plan), for the chart.
+            "est_thresholds": [[t.isoformat(), v] for t, v in sorted((r.est_thresholds or {}).items())],
             "mode": self.settings["mode"],
             "active": self.settings["active"],
             "write_allowed": self.write_allowed,

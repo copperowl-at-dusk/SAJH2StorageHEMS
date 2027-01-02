@@ -127,6 +127,7 @@ class PlanResult:
     current_block: Optional[tuple[datetime, datetime]] = None
     next_block: Optional[tuple[datetime, datetime]] = None
     slot_thresholds: dict = field(default_factory=dict)   # start → "pays off up to" price, ct/kWh
+    est_thresholds: dict = field(default_factory=dict)    # the same for estimated hours (display only)
     predictive: bool = False             # the forecast decided (not the gap to the target)
     soc_forecast: list = field(default_factory=list)       # [(time, soc %)] with the plan
     soc_forecast_base: list = field(default_factory=list)  # [(time, soc %)] without grid charging
@@ -429,6 +430,14 @@ def plan(inp: PlanInput) -> PlanResult:
             if slot.price <= thr:
                 ok.append(slot)
     res.slot_thresholds = {k: round(v, 2) for k, v in per_slot.items()}
+    # Estimated hours (only when the estimate counts in the plan): the same rule against the later
+    # estimates, for the chart only – charging still happens only at known prices.
+    if inp.mode != "limit" and est:
+        ests = sorted(est, key=lambda x: x.start)
+        for i, slot in enumerate(ests):
+            later = [x.price for x in ests[i + 1:]]
+            if len(later) >= 4:
+                res.est_thresholds[slot.start] = round(quantile(later, 0.75) * inp.efficiency - inp.min_spread, 2)
     # Cheapest first; ties go to the earlier interval.
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
 

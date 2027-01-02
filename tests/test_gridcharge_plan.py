@@ -30,6 +30,19 @@ class PlanTests(unittest.TestCase):
         d.update(kw)
         return gp.PlanInput(**d)
 
+    def test_estimated_hours_get_a_threshold_and_known_ones_reach_the_end(self):
+        """With estimates in the plan every known interval has its threshold; estimated hours get one too."""
+        known = hourly([30, 22, 18, 19])
+        est = hourly([35, 36, 40, 41, 38, 37, 36], start=T0 + timedelta(hours=4))
+        r = gp.plan(self.base(slots=known, mode="auto", min_spread=5.0, est_slots=est))
+        self.assertEqual(sorted(r.slot_thresholds), [s.start for s in known])
+        self.assertEqual(sorted(r.est_thresholds), [s.start for s in est[:3]])   # the last 3 lack 4 later hours
+        without = gp.plan(self.base(slots=known, mode="auto", min_spread=5.0))
+        self.assertEqual(without.est_thresholds, {})
+        self.assertEqual(len(without.slot_thresholds), 0)          # 4 known hours: no interval has 4 later ones
+        limit = gp.plan(self.base(slots=known, est_slots=est))
+        self.assertEqual(limit.est_thresholds, {})
+
     def test_off(self):
         self.assertEqual(gp.plan(self.base(mode="off")).status, "off")
 

@@ -242,6 +242,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await activity.async_setup()
         hass.data[DOMAIN][entry.entry_id]["activity"] = activity
+        from .activity import async_register_ws as _activity_ws
+        _activity_ws(hass)
     except Exception:  # the activity log is optional
         _LOGGER.warning("Activity log could not be set up.", exc_info=True)
 

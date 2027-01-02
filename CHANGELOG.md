@@ -2,6 +2,12 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.14.0 – activity log: filter, search, 180 days; threshold line over the estimate
+
+- Activity log keeps 180 days (was 7; at most 20 000 entries). The sensor still carries the last 3 days; the log card loads older periods through the new WebSocket command `ampere_modbus/activity_events` (read only, at most 31 days per request).
+- Log tab (overview card 1.6.0): periods 12 h, 24 h, 48 h, 7 days, 30 days; ◀ and the date field go back 180 days; filter *All / Grid charging / Solar / System / Warnings* (remembered by the browser); search field over title, reason and variables.
+- Grid charging: while the price estimate counts in the plan, estimated hours also get a "pays off up to" threshold (display only); every known interval now has its threshold up to the end. Grid-charge card 1.8.0 continues the orange line as a dotted line over the estimated hours and shows the threshold in the tap readout.
+
 ## 3.13.1 – activity log: planned charging power per block
 
 - New log entry *Charging power planned*: every charging block with start–end, kW, kWh from the grid and average price (level 2 as text, level 3 as `power_plan`). Logged when the blocks change; power-only changes at most every 15 minutes; only while *Adapt power* is on.

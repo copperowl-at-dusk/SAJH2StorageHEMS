@@ -10,7 +10,7 @@
  *   history_hours: 48                          # backup reserve / dark-doldrums history
  */
 
-const GC_VERSION = "1.9.0";
+const GC_VERSION = "1.10.0";
 
 // UI texts per card language; backend texts arrive already translated.
 const GC_TEXT = {
@@ -47,7 +47,7 @@ const GC_TEXT = {
     b_mode: "Backup-Modus", b_modeOn: "Ein – Betriebsart Backup, der Wechselrichter hält die Reserve", b_modeOff: "Aus – Betriebsart wie vorher", b_soc: "Reserve im Backup-Modus",
     t_auto: "Ziel-Ladezustand automatisch", t_autoOn: "Ein – jetzt {v} aus der Prognose von Erzeugung und Verbrauch", t_autoWait: "Ein – wird beim nächsten Planungslauf berechnet", t_autoOff: "Aus – fester Ziel-Ladezustand", t_max: "Ziel-Ladezustand höchstens",
     a_caut: "Vorsicht lernen", a_cautOn: "Ein – Vorsicht jetzt {c} (1,0 = wie eingestellt)", a_cautOff: "Aus – Verbrauchszuschlag und PV-Prognose wie eingestellt", s_feedin: "Einspeisevergütung (0 = aus)", mis_title: "Fehlladung", mis_sum: "14 Tage: {k} kWh an {n} Tagen · Engpasstage {e}", mis_hint: "aus Netz = nachts aus dem Netz in den Speicher geladen; PV bei voll = am Tag darauf eingespeist, weil der Speicher voll war; Fehlladung = der kleinere der beiden Werte.", mis_day: "Tag", mis_grid: "aus Netz", mis_spill: "PV bei voll", mis_mis: "Fehlladung", mis_none: "Noch keine abgeschlossenen Tage.",
-    tgt_auto: "Ziel automatisch {v} %", tgt_max: "höchstens {v} %", 
+    tgt_auto: "Ziel automatisch {v} %", tgt_max: "höchstens {v} %", soc_same: "deckt sich mit Plan", lg_empty: "Speicher ohne Netzladen leer", 
     pv_reserved: "reservierte PV-Speicherung", 
     fb_limit: "Grenze", fb_target: "Soll", fb_actual: "Ist", fb_state: "Status", fb_read: "gelesen", fb_pending: "wird geprüft", fb_missing: "nicht gelesen",
     fb_mismatch: "abweichend", fb_changed: "von einem anderen System geändert", fb_not_written: "noch nicht geschrieben", fb_r_ongrid: "Entladegrenze netzparallel", fb_r_offgrid: "Inselgrenze",
@@ -92,7 +92,7 @@ const GC_TEXT = {
     b_mode: "Backup mode", b_modeOn: "On – app mode Backup, the inverter keeps the reserve", b_modeOff: "Off – app mode as before", b_soc: "Reserve in backup mode",
     t_auto: "Target state of charge automatic", t_autoOn: "On – now {v} from the forecast of generation and consumption", t_autoWait: "On – calculated at the next planning run", t_autoOff: "Off – fixed target state of charge", t_max: "Target state of charge at most",
     a_caut: "Learn caution", a_cautOn: "On – caution now {c} (1.0 = as set)", a_cautOff: "Off – consumption margin and PV forecast as set", s_feedin: "Feed-in tariff (0 = off)", mis_title: "Mis-charge", mis_sum: "14 days: {k} kWh on {n} days · short days {e}", mis_hint: "from grid = charged into the battery from the grid at night; PV at full = fed in the next day because the battery was full; mis-charge = the smaller of the two.", mis_day: "Day", mis_grid: "from grid", mis_spill: "PV at full", mis_mis: "Mis-charge", mis_none: "No finished days yet.",
-    tgt_auto: "automatic target {v} %", tgt_max: "at most {v} %", 
+    tgt_auto: "automatic target {v} %", tgt_max: "at most {v} %", soc_same: "same as plan", lg_empty: "battery empty without grid charging", 
     pv_reserved: "reserved for PV storage", 
     fb_limit: "Limit", fb_target: "Target", fb_actual: "Actual", fb_state: "Status", fb_read: "read", fb_pending: "checking", fb_missing: "not read",
     fb_mismatch: "differs", fb_changed: "changed by another system", fb_not_written: "not written yet", fb_r_ongrid: "On-grid discharge limit", fb_r_offgrid: "Off-grid limit",
@@ -137,7 +137,7 @@ const GC_TEXT = {
     b_mode: "备用模式", b_modeOn: "开——运行模式为备用，逆变器保持备用电量", b_modeOff: "关——运行模式恢复为之前", b_soc: "备用模式备用电量",
     t_auto: "目标荷电状态自动", t_autoOn: "开——当前 {v}，来自发电和用电预测", t_autoWait: "开——在下次规划时计算", t_autoOff: "关——固定目标荷电状态", t_max: "目标荷电状态上限",
     a_caut: "学习谨慎度", a_cautOn: "开——当前谨慎度 {c}（1.0 = 按设定）", a_cautOff: "关——用电附加和光伏预测按设定", s_feedin: "馈网电价（0 = 关）", mis_title: "误充", mis_sum: "14 天：{n} 天共 {k} kWh · 短缺天数 {e}", mis_hint: "误充 = 夜间从电网充电，次日电池满时光伏馈网。", mis_day: "日期", mis_grid: "来自电网", mis_spill: "满时光伏", mis_mis: "误充", mis_none: "尚无完整的日子。",
-    tgt_auto: "自动目标 {v} %", tgt_max: "上限 {v} %", 
+    tgt_auto: "自动目标 {v} %", tgt_max: "上限 {v} %", soc_same: "与计划相同", lg_empty: "不进行电网充电时电池耗尽", 
     pv_reserved: "预留给光伏储能", 
     fb_limit: "限值", fb_target: "目标", fb_actual: "实际", fb_state: "状态", fb_read: "已读取", fb_pending: "检查中", fb_missing: "未读取",
     fb_mismatch: "不一致", fb_changed: "已被其他系统修改", fb_not_written: "尚未写入", fb_r_ongrid: "并网放电下限", fb_r_offgrid: "离网下限",
@@ -182,7 +182,7 @@ const GC_TEXT = {
     b_mode: "バックアップモード", b_modeOn: "オン – 運転モードはバックアップ、インバーターが予備容量を保持", b_modeOff: "オフ – 運転モードは元に戻る", b_soc: "バックアップモードの予備容量",
     t_auto: "目標充電率を自動設定", t_autoOn: "オン – 発電と消費の予測から現在 {v}", t_autoWait: "オン – 次の計画時に計算", t_autoOff: "オフ – 固定の目標充電率", t_max: "目標充電率の上限",
     a_caut: "慎重度を学習", a_cautOn: "オン – 現在の慎重度 {c}（1.0 = 設定どおり）", a_cautOff: "オフ – 消費の余裕と太陽光予測は設定どおり", s_feedin: "売電価格（0 = オフ）", mis_title: "誤充電", mis_sum: "14 日間：{n} 日で {k} kWh · 不足日 {e}", mis_hint: "誤充電 = 夜に系統から充電し、翌日満充電で太陽光を売電。", mis_day: "日", mis_grid: "系統から", mis_spill: "満充電時の太陽光", mis_mis: "誤充電", mis_none: "完了した日はまだありません。",
-    tgt_auto: "自動目標 {v} %", tgt_max: "上限 {v} %", 
+    tgt_auto: "自動目標 {v} %", tgt_max: "上限 {v} %", soc_same: "計画と同じ", lg_empty: "系統充電なしで電池が空", 
     pv_reserved: "PV充電用に確保", 
     fb_limit: "限度", fb_target: "目標", fb_actual: "実際", fb_state: "状態", fb_read: "読み取り済み", fb_pending: "確認中", fb_missing: "未読み取り",
     fb_mismatch: "不一致", fb_changed: "他のシステムが変更", fb_not_written: "まだ書き込まれていません", fb_r_ongrid: "系統連系時の放電下限", fb_r_offgrid: "自立運転の下限",
@@ -348,6 +348,8 @@ const GC_TEXT = {
     "mis_none": "Nog geen afgeronde dagen.",
     "tgt_auto": "automatisch doel {v} %",
     "tgt_max": "maximaal {v} %",
+    "soc_same": "gelijk aan plan",
+    "lg_empty": "batterij leeg zonder laden uit het net",
     "pv_reserved": "gereserveerd voor zonnestroom",
     "fb_limit": "Grens",
     "fb_target": "Doel",
@@ -640,7 +642,7 @@ class SajGridChargeCard extends HTMLElement {
     // width in real pixels so the text is not distorted
     const host = this.clientWidth || 600;
     const W = Math.max(260, Math.round((host >= 700 ? host * 0.6 : host) - 36));
-    const H = host >= 700 ? 300 : 260, L = 30, R = 6, T = 10, B = 24;
+    const H = host >= 700 ? 220 : 190, L = 30, R = 6, T = 10, B = 24;
     // Limit mode: one line; automatic mode: each interval's own "pays off up to" price as steps.
     const line = a.mode === "limit" ? Number(a.price_limit) : null;
     const steps = a.mode === "auto" ? data.filter((r) => r.thr != null && Number.isFinite(r.thr)) : [];
@@ -835,41 +837,58 @@ class SajGridChargeCard extends HTMLElement {
     if (!a.predictive_used || withPlan.length < 2) return "";
     const e1 = Math.max(t1, withPlan[withPlan.length - 1].t, base.length ? base[base.length - 1].t : 0);
     const xs = (t) => L + (W - L - R) * (t - t0) / Math.max(1, e1 - t0);
-    const H = 112, T = 16, B = 18;
+    // Taller than before, the title above the chart, labels never on top of each other.
+    const H = 190, T = 8, B = 20;
     const y = (v) => T + (H - T - B) * (1 - v / 100);
     const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${xs(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
     const empty = a.empty_at ? new Date(a.empty_at).getTime() : null;
-    const mark = empty && empty >= t0 && empty <= e1
-      ? `<line class="empty" x1="${xs(empty)}" x2="${xs(empty)}" y1="${T}" y2="${H - B}"/><text class="tick" x="${xs(empty) + 3}" y="${T + 9}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
+    const showEmpty = empty && empty >= t0 && empty <= e1;
+    // "empty at" sits at the foot of its line, inside the chart, right of the line (left of it near the end).
+    const ex = showEmpty ? xs(empty) : 0, eRight = ex < W - R - 110;
+    const mark = showEmpty
+      ? `<line class="empty" x1="${ex}" x2="${ex}" y1="${T}" y2="${H - B}"/><text class="tick lbl" x="${eRight ? ex + 4 : ex - 4}" y="${H - B - 6}" text-anchor="${eRight ? "start" : "end"}">${gcEsc(this._t("empty", { t: this._time(new Date(empty)) }))}</text>` : "";
     // Time ticks every 6 h (local), day name at midnight.
     const ticks = [];
     const d = new Date(t0); d.setMinutes(0, 0, 0); d.setHours(Math.ceil(d.getHours() / 6) * 6);
     for (; d.getTime() <= e1; d.setHours(d.getHours() + 6)) {
       const tx = xs(d.getTime());
       const lbl = d.getHours() === 0 ? d.toLocaleDateString(this._loc(), { weekday: "short" }) : String(d.getHours()).padStart(2, "0");
-      ticks.push(`<line class="grid" x1="${tx}" x2="${tx}" y1="${T}" y2="${H - B}"/><text class="tick" x="${tx}" y="${H - 3}" text-anchor="middle">${gcEsc(lbl)}</text>`);
+      ticks.push(`<line class="grid" x1="${tx}" x2="${tx}" y1="${T}" y2="${H - B}"/><text class="tick" x="${tx}" y="${H - 4}" text-anchor="middle">${gcEsc(lbl)}</text>`);
     }
     // Automatic target (dashed), set maximum (dotted) and the band up to the battery maximum
     // (charge limit 0x3646, else 100 %) that is kept free for PV.
     const auto = a.target_auto && a.target_auto_soc != null ? Number(a.target_auto_soc) : null;
     const upRow = (this._hass.states[a.entities?.backup]?.attributes?.feedback?.rows || []).find((r) => r.key === "charge_upper_limit");
     const top = Number.isFinite(Number(upRow?.actual)) ? Number(upRow.actual) : 100;
-    // Label above the line; ``below`` puts it under the line (the automatic target sits just under the maximum).
-    const line = (v, cls, lbl, below) => {
-      const ly = below ? Math.min(H - B - 2, y(v) + 15) : Math.max(T + 12, y(v) - 4);
-      return `<line class="${cls}" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${W - R - 3}" y="${ly.toFixed(1)}" text-anchor="end">${gcEsc(lbl)}</text>`;
-    };
+    const maxSoc = Number(a.target_soc);
+    const showMax = auto != null && maxSoc > auto;
+    // Labels right-aligned under their line; if two would touch, the lower one moves down.
+    const lines = [];
+    if (showMax) lines.push({ v: maxSoc, cls: "tgtmax", lbl: this._t("tgt_max", { v: this._num(maxSoc, 0) }) });
+    if (auto != null) lines.push({ v: auto, cls: "tgt", lbl: this._t("tgt_auto", { v: this._num(auto, 0) }) });
+    let lastY = -Infinity;
+    const tgt = lines.map((l) => {
+      let ly = Math.max(y(l.v) + 14, lastY + 15);
+      if (ly > H - B - 4) ly = Math.max(T + 11, y(l.v) - 5);
+      lastY = ly;
+      return `<line class="${l.cls}" x1="${L}" x2="${W - R}" y1="${y(l.v).toFixed(1)}" y2="${y(l.v).toFixed(1)}"/><text class="tick lbl" x="${W - R - 4}" y="${ly.toFixed(1)}" text-anchor="end">${gcEsc(l.lbl)}</text>`;
+    }).join("");
     const band = auto != null && top > auto ? `<rect class="pvres" x="${L}" y="${y(top).toFixed(1)}" width="${W - L - R}" height="${(y(auto) - y(top)).toFixed(1)}"/>` : "";
-    const tgt = auto == null ? "" : line(auto, "tgt", this._t("tgt_auto", { v: this._num(auto, 0) }), Number(a.target_soc) > auto)
-      + (Number(a.target_soc) > auto ? line(Number(a.target_soc), "tgtmax", this._t("tgt_max", { v: this._num(a.target_soc, 0) })) : "");
-    const leg = auto == null ? "" : `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>`
-      + (band ? `<span><i class="sw pvsw"></i>${gcEsc(this._t("pv_reserved"))}</span>` : "");
-    return `<svg class="socfc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("soc_fc"))}">
-      <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>${band}${ticks.join("")}
-      <text class="tick" x="${L - 5}" y="${y(100) + 4}" text-anchor="end">100</text><text class="tick" x="${L - 5}" y="${y(0)}" text-anchor="end">0</text>
-      <text class="tick" x="${L + 3}" y="${T - 4}">${gcEsc(this._t("soc_fc"))} %</text>
+    const yl = [0, 25, 50, 75, 100].map((v) => `<text class="tick" x="${L - 5}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`).join("");
+    const sameAsPlan = base.length === withPlan.length && base.every((p, i) => Math.abs(p.v - withPlan[i].v) < 0.05);
+    const leg = [
+      `<span><i class="sw ln socp"></i>${gcEsc(this._t("soc_with"))}</span>`,
+      `<span><i class="sw ln socb"></i>${gcEsc(this._t("soc_without"))}${sameAsPlan ? ` (${gcEsc(this._t("soc_same"))})` : ""}</span>`,
+      auto != null ? `<span><i class="sw tgtsw"></i>${gcEsc(this._t("tgt_auto", { v: this._num(auto, 0) }))}</span>` : "",
+      showMax ? `<span><i class="sw ln maxsw"></i>${gcEsc(this._t("tgt_max", { v: this._num(maxSoc, 0) }))}</span>` : "",
+      band ? `<span><i class="sw pvsw"></i>${gcEsc(this._t("pv_reserved"))}</span>` : "",
+      showEmpty ? `<span><i class="sw vln emptysw"></i>${gcEsc(this._t("lg_empty"))}</span>` : "",
+    ].join("");
+    return `<div class="ctitle">${gcEsc(this._t("soc_fc"))} (%)</div>
+      <svg class="socfc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${gcEsc(this._t("soc_fc"))}">
+      <rect class="socbg" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/>${band}${ticks.join("")}${yl}
       <path class="soc base" d="${path(base)}"/><path class="soc plan" d="${path(withPlan)}"/>${mark}${tgt}</svg>
-      <div class="legend"><span><i class="sw socp"></i>${gcEsc(this._t("soc_with"))}</span><span><i class="sw socb"></i>${gcEsc(this._t("soc_without"))}</span>${leg}</div>`;
+      <div class="legend">${leg}</div>`;
   }
 
   // ------------------------------------------------------------------ reserve & dark doldrums
@@ -1214,14 +1233,14 @@ class SajGridChargeCard extends HTMLElement {
               <div class="kpi"><span>${gcEsc(this._t("gridKwh"))}</span><b>${gcEsc(this._num(mode === "off" ? null : a.grid_kwh, 1))}</b><small>kWh</small></div>
               <div class="kpi"><span>${gcEsc(this._t("cost"))}</span><b>${gcEsc(this._num(mode === "off" ? null : a.est_cost_eur, 2))}</b><small>€</small></div>
             </div>
-            <div class="chart">${this._chart(a)}</div>
+            <div class="chart grp">${this._chart(a)}</div>
           </div>
           <div class="col side">
-            <div class="hint">${gcEsc(this._t(mode !== "off" && a.predictive ? "hint_pred" : "hint_" + mode))}</div>
-            ${crit ? `<div class="crit">${gcEsc(crit)}</div>` : ""}
-            ${mode !== "off" ? pctrl : ""}
-            ${sliders.join("")}
-            ${mode !== "off" ? ctrl : ""}
+            <div class="grp"><div class="hint">${gcEsc(this._t(mode !== "off" && a.predictive ? "hint_pred" : "hint_" + mode))}</div>
+            ${crit ? `<div class="crit">${gcEsc(crit)}</div>` : ""}</div>
+            ${mode !== "off" ? `<div class="grp">${pctrl}</div>` : ""}
+            ${sliders.length ? `<div class="grp">${sliders.join("")}</div>` : ""}
+            ${mode !== "off" ? `<div class="grp">${ctrl}</div>` : ""}
             ${err ? `<div class="err">${gcEsc(err)}</div>` : ""}
           </div>
         </div>
@@ -1326,7 +1345,11 @@ class SajGridChargeCard extends HTMLElement {
                border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
       a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
       .tgrp { display: inline-flex; align-items: center; min-width: 0; }
-      .learn { padding: 8px 18px 12px; }
+      .learn { padding: 14px 18px 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+      .ctext .learn { border-top: 0; }
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
       .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
@@ -1431,7 +1454,7 @@ class SajGridChargeCard extends HTMLElement {
                        background: #fff; transition: left .2s; }
       .toggle:checked { background: ${GC_ACCENT}; } .toggle:checked::after { left: 21px; }
       .err { margin-top: 10px; color: var(--error-color, #db4437); font-size: 15px; }
-      .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
+      .foot { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
               font-size: 13px; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .rsec { padding: 10px 18px 6px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .rsec svg { width: 100%; height: auto; display: block; margin-top: 6px; }
@@ -1459,7 +1482,15 @@ class SajGridChargeCard extends HTMLElement {
       .legend { row-gap: 6px; }
       .crit { margin: 6px 0 4px; padding: 8px 10px; border-radius: 10px; font-size: 15px; line-height: 1.35;
               background: var(--secondary-background-color, rgba(127,127,127,.08)); }
-      .socfc { display: block; margin-top: 6px; }
+      .socfc { display: block; margin-top: 4px; }
+      .ctitle { font-size: 13px; font-weight: 600; color: var(--secondary-text-color); margin-top: 14px; }
+      .socfc .lbl { font-size: 11px; }
+      .sw.ln { width: 16px; height: 0; border-radius: 0; background: none; vertical-align: 3px; }
+      .sw.ln.socp { border-top: 2px solid var(--success-color, #43a047); opacity: 1; }
+      .sw.ln.socb { border-top: 1.5px dashed var(--secondary-text-color, #8a8a8a); opacity: 1; }
+      .sw.ln.maxsw { border-top: 1.5px dotted var(--secondary-text-color, #8a8a8a); opacity: 1; }
+      .sw.vln { width: 0; height: 12px; border-radius: 0; background: none; vertical-align: -2px; }
+      .sw.emptysw { border-left: 1.5px dashed var(--error-color, #db4437); }
       .socbg { fill: var(--secondary-text-color); opacity: .06; }
       .soc { fill: none; stroke-width: 2; } .soc.plan { stroke: var(--success-color, #43a047); }
       .soc.base { stroke: var(--secondary-text-color); stroke-dasharray: 4 3; stroke-width: 1.4; }

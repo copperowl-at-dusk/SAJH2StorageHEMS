@@ -367,16 +367,16 @@ class SajShiftCard extends HTMLElement {
               <div class="kpi"><span>${shEsc(this._t("offset"))}</span><b>${shEsc((a.offset_min > 0 ? "+" : "") + (a.offset_min ?? 0))}</b><small>min</small></div>
               <div class="kpi"><span>${shEsc(this._t("brake"))}</span><b>${shEsc(this._num(a.brake_kw, 1))}</b><small>kW</small></div>
             </div>
-            <div class="tl">${this._timeline(a)}</div>
+            <div class="tl grp">${this._timeline(a)}</div>
           </div>
           <div class="col side">
-            <div class="hint">${shEsc(this._t("hint_" + mode))}</div>
-            ${mode === "auto" ? this._slider("brake_kw", this._t("s_brake"), a.brake_kw, 0.2, 6, 0.1, "kW", 1)
+            <div class="hint grp">${shEsc(this._t("hint_" + mode))}</div>
+            ${mode === "auto" ? `<div class="grp">` + this._slider("brake_kw", this._t("s_brake"), a.brake_kw, 0.2, 6, 0.1, "kW", 1)
               + this._slider("latest_release", this._t("s_latest"), a.latest_release, 11, 16, 0.5, "h", 1)
-              + this._slider("export_limit_pct", this._t("s_export"), a.export_limit_pct, 30, 100, 5, "%", 0) : ""}
-            ${mode === "auto" ? `<label class="ctrl${locked ? " locked" : ""}"><span class="ctext"><b>${shEsc(this._t("control"))}</b>
+              + this._slider("export_limit_pct", this._t("s_export"), a.export_limit_pct, 30, 100, 5, "%", 0) + `</div>` : ""}
+            ${mode === "auto" ? `<div class="grp"><label class="ctrl${locked ? " locked" : ""}"><span class="ctext"><b>${shEsc(this._t("control"))}</b>
               <small>${shEsc(locked ? this._t("controlLocked") : a.active ? this._t("controlOn") : this._t("controlOff"))}</small></span>
-              <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}></label>` : ""}
+              <input type="checkbox" class="toggle" ${a.active ? "checked" : ""} ${locked ? "disabled" : ""}></label></div>` : ""}
             ${this._err || a.error ? `<div class="err">${shEsc(this._err || this._msg(a.errors, a.error))}</div>` : ""}
           </div>
         </div>
@@ -445,6 +445,9 @@ class SajShiftCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       ha-card { font-size: 16px; line-height: 1.4; }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
@@ -456,7 +459,7 @@ class SajShiftCard extends HTMLElement {
                border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
       a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
       .tgrp { display: inline-flex; align-items: center; min-width: 0; }
-      .learn { padding: 8px 18px 12px; }
+      .learn { padding: 14px 18px 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
       .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }

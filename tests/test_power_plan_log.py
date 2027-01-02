@@ -52,3 +52,17 @@ def test_nothing_logged_with_adapt_power_off():
     c = ctl([10.0, 10.0], [20.0, 21.0], shape=False)
     c._log_power_plan(T0)
     assert c.logged == []
+
+
+def test_activity_log_keeps_180_days_and_serves_a_period():
+    from ampere_modbus import activity as act
+    from homeassistant.util import dt as dt_util
+    log = object.__new__(act.ActivityLog)
+    now = dt_util.now()
+    log.events = [{"t": (now - timedelta(days=d)).isoformat(timespec="seconds"), "src": "grid", "kind": "start"}
+                  for d in (200, 179, 100, 40, 1)]
+    log._trim()
+    assert len(log.events) == 4                                   # 200 days old is gone
+    got = log.between(now - timedelta(days=101), now - timedelta(days=39))
+    assert [e["t"] for e in got] == [log.events[1]["t"], log.events[2]["t"]]
+    assert len(log.view()) == 1                                   # the sensor carries the last 3 days

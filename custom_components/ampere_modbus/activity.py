@@ -7,9 +7,12 @@ comes from the activity log: every decision of grid charging and solar
 shifting is recorded as an event with language-neutral text parts
 (``i18n.msg``), so the card can show it in the viewer's language.
 
-The log keeps 7 days and at most ``MAX_EVENTS`` events and survives restarts
-(``.storage/ampere_modbus.activity.<entry>``).  Writing an event never raises:
-the log is an aid for understanding, not part of the control path.
+The log keeps 180 days and at most ``MAX_EVENTS`` events and survives restarts
+(``.storage/ampere_modbus.activity.<entry>``).  The sensor passes the last
+``SHOWN`` period to the card; older periods are read with the WebSocket command
+``ampere_modbus/activity_events`` (at most ``WS_MAX_SPAN`` per request).
+Writing an event never raises: the log is an aid for understanding, not part of
+the control path.
 """
 from __future__ import annotations
 
@@ -31,10 +34,11 @@ from .i18n import render_all
 _LOGGER = logging.getLogger(__name__)
 
 STORE_VERSION = 1
-KEEP = timedelta(days=7)        # events older than this are dropped
-MAX_EVENTS = 600                # hard cap (a busy week has about 100)
+KEEP = timedelta(days=180)      # events older than this are dropped
+MAX_EVENTS = 20000              # hard cap (a busy day has about 60)
 SHOWN = timedelta(days=3)       # events passed to the card as attributes
-SAVE_DELAY = 30                 # seconds; several events in a row are saved once
+SAVE_DELAY = 60                 # seconds; several events in a row are saved once
+WS_MAX_SPAN = timedelta(days=31)   # longest period of one WebSocket request
 
 # Event sources, used by the card for colour and icon.
 SRC_GRID = "grid"               # grid charging
@@ -91,32 +95,86 @@ class ActivityLog:
             _LOGGER.debug("Activity event could not be recorded", exc_info=True)
 
     def _trim(self) -> None:
-        """Drop events older than KEEP and keep at most MAX_EVENTS."""
+        """Drop events older than KEEP and keep at most MAX_EVENTS.
+
+        Events are appended in time order, so only the front has to be checked
+        (a full pass runs once at start, when the stored order may be unknown).
+        """
         limit = dt_util.now() - KEEP
-        kept = []
-        for event in self.events:
+        if not getattr(self, "_sorted", False):
+            kept = [e for e in self.events if (st := dt_util.parse_datetime(e["t"])) is not None and st >= limit]
+            kept.sort(key=lambda e: dt_util.parse_datetime(e["t"]))
+            self.events, self._sorted = kept, True
+        else:
+            drop = 0
+            for event in self.events:
+                stamp = dt_util.parse_datetime(event["t"])
+                if stamp is not None and stamp >= limit:
+                    break
+                drop += 1
+            if drop:
+                del self.events[:drop]
+        if len(self.events) > MAX_EVENTS:
+            del self.events[:len(self.events) - MAX_EVENTS]
+
+    @staticmethod
+    def _item(event: dict[str, Any]) -> dict[str, Any]:
+        """One event for the card: data and texts in all languages."""
+        item = {k: v for k, v in event.items() if k != "parts"}
+        if event.get("parts"):
+            item["texts"] = render_all(*event["parts"])
+        return item
+
+    def between(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        """Events from start to end (inclusive) for the card, oldest first."""
+        out = []
+        for event in reversed(self.events):
             stamp = dt_util.parse_datetime(event["t"])
-            if stamp is not None and stamp >= limit:
-                kept.append(event)
-        self.events = kept[-MAX_EVENTS:]
+            if stamp is None or stamp > end:
+                continue
+            if stamp < start:
+                break
+            out.append(self._item(event))
+        out.reverse()
+        return out
 
     def view(self) -> list[dict[str, Any]]:
         """Events of the last SHOWN period with texts in all languages (newest last)."""
-        limit = dt_util.now() - SHOWN
-        out = []
-        for event in self.events:
-            stamp = dt_util.parse_datetime(event["t"])
-            if stamp is None or stamp < limit:
-                continue
-            item = {k: v for k, v in event.items() if k != "parts"}
-            if event.get("parts"):
-                item["texts"] = render_all(*event["parts"])
-            out.append(item)
-        return out
+        now = dt_util.now()
+        return self.between(now - SHOWN, now + timedelta(minutes=5))
 
     async def async_unload(self) -> None:
         """Write pending events before the integration stops."""
         await self._store.async_save({"events": self.events})
+
+
+def async_register_ws(hass) -> None:
+    """WebSocket command for the log card: events of an earlier period (read only, 180 days back)."""
+    from homeassistant.components import websocket_api
+    from homeassistant.core import callback
+    import voluptuous as vol
+
+    if hass.data.get(f"{DOMAIN}_activity_ws"):
+        return
+    hass.data[f"{DOMAIN}_activity_ws"] = True
+
+    @websocket_api.websocket_command({
+        vol.Required("type"): f"{DOMAIN}/activity_events",
+        vol.Required("entity_id"): str,
+        vol.Required("start"): str,
+        vol.Required("end"): str,
+    })
+    @callback
+    def ws_events(hass, connection, msg) -> None:
+        ent = er.async_get(hass).async_get(msg["entity_id"])
+        log = activity_for(hass, ent.config_entry_id) if ent else None
+        start, end = dt_util.parse_datetime(msg["start"]), dt_util.parse_datetime(msg["end"])
+        if log is None or start is None or end is None or end <= start or end - start > WS_MAX_SPAN:
+            connection.send_error(msg["id"], "invalid", "unknown activity sensor or invalid period")
+            return
+        connection.send_result(msg["id"], {"events": log.between(start, end)})
+
+    websocket_api.async_register_command(hass, ws_events)
 
 
 def activity_for(hass, entry_id: str) -> Optional[ActivityLog]:

@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.14.2 – price chart: one continuous threshold line, taller chart, complete legend
+
+- One orange line: solid where the deciding threshold exists, dotted from there on (last hour of the known prices and the estimated hours), joined by a vertical step – no second dotted line over the known intervals any more.
+- Chart 260 px high on phones (300 px wide screens), five y labels; the 10–90 % band is cut at the top when it reaches more than 30 % above everything else, so prices and lines keep their room (tap shows the full range).
+- Legend lists exactly what is drawn: price, planned charging, reserve, hold, below threshold, price limit, solid and dotted threshold, estimate middle (dashed line), range (with "cut at the top"), now, tapped hour.
+- Grid-charge card 1.9.0.
+
 ## 3.14.1 – continuous "pays off up to" line also without the estimate in the plan
 
 - 3.14.0 drew the dotted continuation only when the estimate counts in the plan; in the field the quality check was not yet passed, so nothing changed. Now the plan also gets the estimates for display only (`show_est_slots`, never used to decide) and computes the line with the estimate over the known intervals (`show_thresholds`) and the estimated hours.

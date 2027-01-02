@@ -399,7 +399,7 @@ class SajBalanceCard extends HTMLElement {
           <div class="kpi"><span>${blEsc(this._t("full"))}</span><b>${blEsc(a.full_time_mean || this._t("never"))}</b>
             <em>${a.window_days ? `${blEsc(a.full_days ?? 0)}/${blEsc(a.window_days)}` : ""}</em></div>
         </div>
-        <div class="chart">${this._chart(days)}</div>
+        <div class="chart grp">${this._chart(days)}</div>
         ${a.error ? `<div class="err">${blEsc(this._msg(a.errors, a.error))}</div>` : ""}
         ${a.calendar_error ? `<div class="err">${blEsc(this._msg(a.calendar_errors, a.calendar_error))}</div>` : ""}
         ${this._err ? `<div class="err">${blEsc(this._err)}</div>` : ""}
@@ -441,6 +441,9 @@ class SajBalanceCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       ha-card { font-size: 16px; line-height: 1.4; }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
@@ -452,7 +455,7 @@ class SajBalanceCard extends HTMLElement {
                border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
       a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
       .tgrp { display: inline-flex; align-items: center; min-width: 0; }
-      .learn { padding: 8px 18px 12px; }
+      .learn { padding: 14px 18px 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
       .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
@@ -485,7 +488,7 @@ class SajBalanceCard extends HTMLElement {
       .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
       .sub { font-size: 13px; color: var(--secondary-text-color); margin-top: 4px; }
       .err { padding: 0 18px 8px; color: var(--error-color, #db4437); font-size: 15px; }
-      .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
+      .foot { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 10px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--secondary-text-color);
               font-size: 13px; padding: 10px 18px 14px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .shadow { padding: 12px 18px 10px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .shadow .rtitle { font-weight: 600; margin-bottom: 8px; }

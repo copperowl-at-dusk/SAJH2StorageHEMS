@@ -258,7 +258,7 @@ class SajHouseCard extends HTMLElement {
           <div class="pic" id="pic"></div>
           <svg class="over" viewBox="0 0 1200 900" id="over" aria-hidden="false"></svg>
         </div>
-        <div class="plan" id="plan"></div>
+        <div class="plan grp" id="plan"></div>
       </ha-card>${this._style()}`;
     // Tap areas: open the details of the matching entity.
     const over = this.shadowRoot.getElementById("over");
@@ -484,6 +484,9 @@ class SajHouseCard extends HTMLElement {
   /** CSS of the card (theme variables, accessibility layer, flow animation). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       ha-card { font-size: 16px; line-height: 1.4; }
       :host { display: block; }
       ha-card { overflow: hidden; }

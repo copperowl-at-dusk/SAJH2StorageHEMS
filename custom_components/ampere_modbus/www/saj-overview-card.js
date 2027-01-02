@@ -16,7 +16,7 @@
  * detailed history (recorder purge, default 10 days) use hourly long-term statistics.
  */
 
-const OV_VERSION = "1.6.0";
+const OV_VERSION = "1.6.1";
 const OV_RANGES = [12, 24, 48];
 const OV_LOG_RANGES = [12, 24, 48, 168, 720];   // log view: up to 30 days on one page
 const OV_LOG_KEEP_DAYS = 180;                   // the backend keeps the log this long
@@ -856,10 +856,11 @@ class SajOverviewCard extends HTMLElement {
           ${kv("pv", ids.pv)}${kv("house", ids.house)}${kv("battery", ids.battery)}${kv("grid", ids.grid)}
           <div class="kpi"><span>${ovEsc(this._t("soc"))}</span><b>${ovEsc(this._num(socV, 0))}</b><small>%</small></div>
         </div>
-        <div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
+        <div class="grp"><div class="segs" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
         ${this._nav(s)}
         <div class="chart">${s.empty ? `<div class="nodata">${ovEsc(this._t(this._histError ? "hist_error" : "no_hist"))}</div>` : this._chart(s, bands, events)}</div>
-        ${s.empty ? "" : `<div class="sums">
+        </div>
+        ${s.empty ? "" : `<div class="sums grp">
           ${sum("sum_charged", tot.charged, `<em>${ovEsc(this._t("sum_from_grid"))} ${ovEsc(this._num(tot.fromGrid, 1))}</em>`)}
           ${sum("sum_discharged", tot.discharged)}${sum("sum_import", tot.import)}${sum("sum_export", tot.export)}${sum("sum_pv", tot.pv)}
         </div>`}
@@ -972,11 +973,11 @@ class SajOverviewCard extends HTMLElement {
       <ha-card>
         <div class="head"><div class="htop"><span class="tgrp"><span class="htitle">${ovEsc(this._config.title || this._t("log_title"))}</span>${ovHelp(this._lang(), "s4-6")}</span></div></div>
         <div class="segs" role="group" aria-label="${ovEsc(this._t("lvl"))}">${levels}</div>
-        <div class="segs wide" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
-        ${this._nav(s)}
-        <div class="segs wide flts" role="group" aria-label="${ovEsc(this._t("f_label"))}">${filters}</div>
+        <div class="grp"><div class="segs wide" role="group" aria-label="${ovEsc(this._t("chart"))}">${ranges}</div>
+        ${this._nav(s)}</div>
+        <div class="grp"><div class="segs wide flts" role="group" aria-label="${ovEsc(this._t("f_label"))}">${filters}</div>
         <div class="qrow"><input class="q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
-          aria-label="${ovEsc(this._t("q_label"))}" placeholder="${ovEsc(this._t("q_ph"))}" value="${ovEsc(this._q || "")}"></div>
+          aria-label="${ovEsc(this._t("q_label"))}" placeholder="${ovEsc(this._t("q_ph"))}" value="${ovEsc(this._q || "")}"></div></div>
         <div class="evsec">${this._logList(a, t0, t1)}</div>
       </ha-card>${this._style()}`;
     this._logT = [t0, t1];
@@ -1050,6 +1051,9 @@ class SajOverviewCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       .seg.lvl { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.2; }
       .seg.lvl small { font-size: 13px; }
       .evdata { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; color: var(--secondary-text-color); }

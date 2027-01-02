@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.14.3 – state-of-charge chart with room for its labels, groups on all dashboards
+
+- Price chart back to its earlier height (190 px phones, 220 px wide).
+- State-of-charge forecast: 190 px instead of 112 px; title above the chart; y labels 0/25/50/75/100; target labels under their lines and never on top of each other; "empty at" at the foot of its line. Legend complete: with plan and without grid charging as line swatches ("same as plan" when both coincide), automatic target, set maximum, PV band, "battery empty without grid charging".
+- All dashboards: related content forms groups divided by a hairline and spacing (Apple HIG): grid charging (plan, reason, switches, sliders, writing, reserve, learning, footer), overview and log tab, solar shift, daily balance, solar forecast, inverter clock, house.
+- Grid-charge card 1.10.0, overview card 1.6.1.
+
 ## 3.14.2 – price chart: one continuous threshold line, taller chart, complete legend
 
 - One orange line: solid where the deciding threshold exists, dotted from there on (last hour of the known prices and the estimated hours), joined by a vertical step – no second dotted line over the known intervals any more.

@@ -205,7 +205,7 @@ class SajClockCard extends HTMLElement {
           <div class="tile"><span>${ckEsc(this._t("real"))}</span><b id="real">${ckEsc(this._fmtTime(new Date()))}</b></div>
           <div class="tile"><span>${ckEsc(this._t("inverter"))}</span><b id="inv">–</b></div>
         </div>
-        <div class="state"><i class="dot" style="background:${color}"></i>${ckEsc(this._t(level))}
+        <div class="state grp"><i class="dot" style="background:${color}"></i>${ckEsc(this._t(level))}
           ${readAt ? `<small>· ${ckEsc(this._t("read"))} ${ckEsc(this._fmtTime(readAt))} <span id="ago"></span></small>` : ""}</div>
         <div class="btns">
           <button class="b primary" data-k="sync" ${locked || this._busy ? "disabled" : ""}>${ckEsc(this._t("sync"))}</button>
@@ -224,6 +224,9 @@ class SajClockCard extends HTMLElement {
   /** CSS of the card (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       ha-card { font-size: 16px; line-height: 1.4; }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));

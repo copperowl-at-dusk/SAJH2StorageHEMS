@@ -444,8 +444,8 @@ class SajSolarCard extends HTMLElement {
           <div class="kpi"><span>${soEsc(this._t("tomorrow"))}</span><b>${soEsc(this._num(a.tomorrow_kwh, 1))}</b><small>kWh</small></div>
           <div class="kpi"><span>${soEsc(this._t("next24"))}</span><b>${soEsc(this._num(st.state, 1))}</b><small>kWh</small></div>
         </div>
-        ${this._nav()}
-        <div class="chart">${this._end == null ? this._chart(a) : this._histChart(a)}</div>
+        <div class="grp">${this._nav()}
+        <div class="chart">${this._end == null ? this._chart(a) : this._histChart(a)}</div></div>
         ${this._status(a)}
         ${this._quality(a)}
         <div class="sec plant"><div class="rtitle">${soEsc(this._t("plant"))}</div>
@@ -511,6 +511,9 @@ class SajSolarCard extends HTMLElement {
   /** CSS (theme variables, container queries, accessibility layer). */
   _style() {
     return `<style>
+      /* HIG: related content forms a group; groups are divided by a hairline and spacing. */
+      .grp { border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); margin-top: 14px; padding-top: 14px; }
+      .grp > :first-child { margin-top: 0; }
       ha-card { font-size: 16px; line-height: 1.4; }
       /* chart-halo: labels inside a chart get a rim in the card colour, so lines never run through text */
       svg text { paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff));
@@ -523,7 +526,7 @@ class SajSolarCard extends HTMLElement {
                border: 1.5px solid currentColor; font-weight: 700; font-size: 14px; line-height: 1; opacity: .9; }
       a.help:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
       .tgrp { display: inline-flex; align-items: center; min-width: 0; }
-      .learn { padding: 8px 18px 12px; }
+      .learn { padding: 14px 18px 12px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
       .ltitle { font-weight: 600; margin-bottom: 6px; }
       ul.lrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
       .lhead { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }

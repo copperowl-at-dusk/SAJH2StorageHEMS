@@ -530,6 +530,8 @@
  "Price forecast now uses “{to}” instead of “{frm}”.": "Prijsprognose gebruikt nu „{to}” in plaats van „{frm}”.",
  "Price forecast proven in the backtest: {d} days, error {m} ct instead of {b} ct for “like today” – can be used in the plan; the live check can withdraw this.": "Prijsprognose bewezen in de nabeoordeling: {d} dagen, afwijking {m} ct in plaats van {b} ct bij „zoals vandaag” – kan in het plan worden gebruikt; de lopende controle kan dit intrekken.",
  "Price forecast proven: {d} days, error {m} ct instead of {b} ct for “like today” – can be used in the plan.": "Prijsprognose bewezen: {d} dagen, afwijking {m} ct in plaats van {b} ct bij „zoals vandaag” – kan in het plan worden gebruikt.",
+ "Price forecast quality check starts again": "Kwaliteitstoets van de prijsprognose begint opnieuw",
+ "Price forecast quality check starts again: the model changed, {n} old comparisons no longer count. Until 14 new days are checked, the backtest can approve.": "Kwaliteitstoets van de prijsprognose begint opnieuw: het model is veranderd, {n} oude vergelijkingen tellen niet meer. Tot 14 nieuwe dagen zijn getoetst, kan de terugtoets vrijgeven.",
  "Price forecast trained": "Prijsprognose getraind",
  "Price forecast trained: {start} to {end}, {n} hours; now {d} days in the weather model (usable from 14).": "Prijsprognose getraind: {start} tot {end}, {n} uur; nu {d} dagen in het weermodel (bruikbaar vanaf 14).",
  "Price forecast: backtest": "Prijsprognose: nabeoordeling",

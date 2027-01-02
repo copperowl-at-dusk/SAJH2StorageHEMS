@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.14.4 – price forecast: live quality check restarts when the model changed
+
+- The live quality check kept the comparisons of the model before 3.13.0 (without level correction and the new feature). With three such days it vetoed the backtest, so the card stayed at "checked on 3 of 14 days · does not count in the plan". The store now has `quality_version`; on a change (and on every forced retraining) the old comparisons are dropped once and the live check starts again. The backtest can approve at once.
+- Log entry *Price forecast quality check starts again* with `removed_checks`; overview card 1.6.2.
+
 ## 3.14.3 – state-of-charge chart with room for its labels, groups on all dashboards
 
 - Price chart back to its earlier height (190 px phones, 220 px wide).

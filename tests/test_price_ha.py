@@ -282,3 +282,27 @@ def test_old_features_trigger_learning_again():
     ph.async_track_time_interval = lambda *a, **k: (lambda: None)
     run(m.async_setup())
     assert m.knn.samples == [] and m.trained_until is None and m._retrain_reason
+
+
+def test_live_checks_of_an_older_model_are_dropped_once():
+    m = _model([])
+    err = [["2027-01-01T10:00:00+00:00", 9.0, 3.0, "model"]] * 3
+
+    class Prev(FakeStore):
+        async def async_load(self):
+            return {"feature_version": ph.FEATURE_VERSION, "errors": err, "made": {"2027-01-03T10:00:00+00:00": [30.0, "model"]}}
+
+    m._store = Prev()
+    ph.async_track_time_interval = lambda *a, **k: (lambda: None)
+    run(m.async_setup())
+    assert m.quality.errors == [] and m.quality.made == {} and m._quality_reset == 3
+    assert m._data()["quality_version"] == ph.QUALITY_VERSION
+
+    class Now(FakeStore):
+        async def async_load(self):
+            return {"feature_version": ph.FEATURE_VERSION, "quality_version": ph.QUALITY_VERSION, "errors": err}
+
+    m2 = _model([])
+    m2._store = Now()
+    run(m2.async_setup())
+    assert len(m2.quality.errors) == 3 and m2._quality_reset == 0

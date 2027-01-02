@@ -927,6 +927,7 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `reason` | – | Netzladen beendet: plan, error, override, off, stop, unload, other; Freigabe: time, export, behind, grid, end, stop, unload, mode_off, control_off | Netzladen gestartet / angepasst / beendet; Volle Ladeleistung freigegeben; Preisprognose lernt neu an |
 | `register` | – | Adresse des geänderten Registers (hexadezimal) | Netzbetreiber-Einstellung geändert |
 | `release_at` | Zeitpunkt | geplante Freigabe der vollen Ladeleistung | Solarverschiebung geplant / heute keine; Laden gebremst / Bremse angepasst |
+| `removed_checks` | Zahl | verworfene Vergleiche des alten Modells im laufenden Gütetest | Gütetest der Preisprognose beginnt neu |
 | `result` | – | Ergebnis des Entsperrens: ok, wrong = falsches Passwort, blocked = zu viele Fehlversuche, no_password = kein Passwort gesetzt | Expertenmodus entsperrt / Entsperren fehlgeschlagen / gesperrt |
 | `retry_at` | Uhrzeit | Uhrzeit des nächsten Versuchs | Preisprognose: Internetdaten fehlen / da |
 | `rule` | – | Vorgabe des Netzbetreibers: 14a = § 14a EnWG (Netzbezug dimmen), eeg9 = § 9 EEG bzw. Netzanschlussvertrag (Einspeisung begrenzen) | Netzbetreiber-Einstellung geändert |

@@ -44,6 +44,7 @@ HORIZON_H = 48
 TIMEOUT_S = 25
 TIMEOUT_HISTORY_S = 60     # archive answers for many places and days take longer
 TRAIN_CHUNK_DAYS = 15      # training data in portions: small answers, progress kept after each one
+QUALITY_VERSION = 2        # model of the live check (2: features v2 + level correction, 3.13); a change restarts it
 LEVEL_HOURS = 36           # known hours before the estimate used for the level correction
 # Energy-Charts licenses day-ahead prices per bidding zone and names the licence in the answer
 # (``license_info``); the credit shows that text. Open-Meteo: CC BY 4.0, credit with a link.
@@ -175,6 +176,7 @@ class PriceForecastModel:
         self.level_hours = 0                         # known hours behind it
         self._logged_level: Optional[float] = None
         self._retrain_reason: Optional[str] = None
+        self._quality_reset: int = 0          # live checks dropped at start (model changed), for the log
         self._spot_at: Optional[datetime] = None
         self.points: list[tuple[datetime, float, float, float, str]] = []
         self.internet_ok: Optional[bool] = None
@@ -197,10 +199,15 @@ class PriceForecastModel:
                 self.knn.samples = []
                 d["trained_until"] = None
                 d["backtest"] = None
+                d["quality_version"] = None
             self.tmap.pairs = [(p[0], float(p[1]), float(p[2])) for p in d.get("tmap") or []]
             self.quality.made = {k: (float(v[0]), str(v[1])) for k, v in (d.get("made") or {}).items()}
             self.quality.errors = [(e[0], float(e[1]), float(e[2]), str(e[3]) if len(e) > 3 else "unknown")
                                    for e in d.get("errors") or []]
+            if d.get("quality_version") != QUALITY_VERSION and (self.quality.errors or self.quality.made):
+                # The model changed: comparisons of the old model would veto or approve the new one.
+                self._quality_reset = len(self.quality.errors)
+                self.quality.errors, self.quality.made = [], {}
             bt = d.get("backtest")
             self.quality.backtest = bt if isinstance(bt, dict) else None
             self.use_internet = bool(d.get("use_internet", True))
@@ -225,7 +232,8 @@ class PriceForecastModel:
                 "errors": [list(e) for e in self.quality.errors], "use_internet": self.use_internet,
                 "use_in_plan": self.use_in_plan, "trained_until": self.trained_until,
                 "spot_license": self.spot_license, "spot_source": self.spot_source,
-                "backtest": self.quality.backtest, "feature_version": FEATURE_VERSION}
+                "backtest": self.quality.backtest, "feature_version": FEATURE_VERSION,
+                "quality_version": QUALITY_VERSION}
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         self._listeners.append(cb)
@@ -255,6 +263,9 @@ class PriceForecastModel:
             self._log("price_fetch_ok", msg("pf_fetch_ok", d=self.knn.days),
                       trained_days=self.knn.days, tariff_pairs=len(self.tmap.pairs))
             self._logged_error, self._logged_ok = None, True
+        if self._quality_reset:
+            self._log("price_quality_reset", msg("pf_quality_reset", n=self._quality_reset), removed_checks=self._quality_reset)
+            self._quality_reset = 0
         if self._retrain_reason:
             self._log("price_retrain", msg("pf_retrain", why=self._retrain_reason), reason=self._retrain_reason)
             self._retrain_reason = None

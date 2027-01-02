@@ -927,6 +927,7 @@ data:
 | `reason` | – | 电网充电结束：plan、error、override、off、stop、unload、other；放开：time、export、behind、grid、end、stop、unload、mode_off、control_off | 电网充电开始 / 调整 / 结束; 已放开全部充电功率; 电价预测重新学习 |
 | `register` | – | 所更改寄存器的地址（十六进制） | 电网运营商设置已更改 |
 | `release_at` | 日期时间 | 计划放开全部充电功率的时刻 | 已计划光伏充电延后 / 今天不延后; 充电已限功率 / 限功率已调整 |
+| `removed_checks` | Zahl | 运行中质量检验里被舍弃的旧模型比较 | 电价预测质量检验重新开始 |
 | `result` | – | 解锁结果：ok，wrong = 密码错误，blocked = 失败次数过多，no_password = 未设置密码 | 专家模式已解锁 / 解锁失败 / 已锁定 |
 | `retry_at` | 时刻 | 下次尝试的时间 | 电价预测：缺少 / 恢复互联网数据 |
 | `rule` | – | 电网运营商规定：14a = § 14a EnWG（调低电网取电），eeg9 = § 9 EEG 或并网协议（限制馈网） | 电网运营商设置已更改 |

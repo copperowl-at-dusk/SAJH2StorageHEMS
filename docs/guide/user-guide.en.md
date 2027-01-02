@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.9.5. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.15.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -18,6 +18,7 @@ Version 3.9.5. This guide describes the whole system: what it does, how it decid
 11. [Terms](#11-terms)
 12. [Appendix A – Field tests (open tests)](#12-appendix-a--field-tests-open-tests)
 13. [Appendix B – Variables in the activity log](#13-appendix-b--variables-in-the-activity-log)
+14. [Appendix C – Artificial intelligence and the EU AI Act](#14-appendix-c--artificial-intelligence-and-the-eu-ai-act)
 
 ---
 
@@ -276,7 +277,7 @@ Technical description with formulas and code references: [SOLAR_FORECAST.md](htt
 - **Learned correction:** a small neural network (8 inputs: forecast relative to clear sky, sun elevation, sun position relative to the modules, season, time of day, temperature; 8 hidden units) learns from the same quarters how far the forecast is off. It is written in-house, without third-party libraries.
 - **Only when it demonstrably helps:** the network is scored before every learning step (it has not seen the quarter yet). The correction is used only after 60 days of data and only while it lowers the mean error by at least 3 %. It shifts the whole band and is limited to ±30 % of clear-sky energy. When it becomes active or is switched off again, the activity log records it with the reason.
 - **Switching off:** *Configure* → *Solar forecast* → *Learned correction of the forecast*. The residual analysis always runs.
-- **Classification:** the network is a learning model and so the first AI component in the sense of the EU AI Act; it only changes the forecast, never a write directly. The classification is in the AI chapter.
+- **Classification:** the network is a learning model and so the first AI component in the sense of the EU AI Act; it only changes the forecast, never a write directly. The classification is in [Appendix C](#14-appendix-c--artificial-intelligence-and-the-eu-ai-act).
 
 **Status light per source:** green = up to date · yellow = not up to date, still used · red = not reachable, not used · grey = off. Only green and yellow sources are used.
 
@@ -959,3 +960,81 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `why` | – | reason of the change: mis = mis-charge, short = battery empty | Grid charging caution adjusted |
 | `window` | – | kind of window: price, reserve (fill the reserve), hold | Grid charging started / adjusted / ended |
 <!-- log-variables:end -->
+
+---
+
+## 14. Appendix C – Artificial intelligence and the EU AI Act
+
+As of 2 January 2027. This chapter is the developer's own assessment, not legal advice. What counts is the Regulation itself and, in the end, the case law of the Court of Justice of the EU; the Commission's guidelines help with interpretation.
+
+### 14.1 Result
+
+- **Two components are AI in the sense of the AI Act, Regulation (EU) 2024/1689:**
+  - the **learned correction of the solar forecast**, a small neural network,
+  - the **weather model of the price forecast**, a nearest-neighbour method that learns from 90 days of weather and spot prices.
+- **Everything else is rule-based automation or simple statistics**, and so not AI in the sense of the Regulation. This covers the grid-charging plan, the automatic target state of charge, the learned caution, the consumption and PV profiles, the weighting of the solar sources and the residual analysis.
+- **In practice the AI Act creates no obligations for this project:**
+  - The integration is released under a free open-source licence (MIT). It is neither a prohibited practice nor a high-risk system, and it does not fall under Article 50. For such systems the Regulation does not apply (Article 2(12)).
+  - Anyone using it privately at home is, as a natural person in a purely personal, non-professional activity, exempt from the deployer obligations (Article 2(10)).
+  - It is not high-risk. Annex III point 2 covers AI systems intended to be used as **safety components** in the management and operation of critical digital infrastructure, road traffic, or in the supply of water, gas, heating or **electricity**. The integration only controls a private home battery behind the grid connection and takes no part in operating the electricity supply. Above all, the AI components are not safety components within the meaning of Article 3(14) (recital 55): they only change forecasts, and the protection limits are fixed rules.
+- **Voluntary safeguards still apply:** both AI components can be switched off, show their learning state and act only when they are demonstrably better than a simple reference rule. Every decision is logged with its reason.
+
+### 14.2 Principle and rules
+
+**What is an AI system?** Article 3(1) defines the term; the Commission's guidelines break the definition down into seven elements. An AI system is
+1. machine-based,
+2. designed to operate with varying levels of autonomy,
+3. may exhibit adaptiveness after deployment,
+4. works towards explicit or implicit objectives;
+5. it infers from the input it receives how to generate outputs,
+6. such as predictions, content, recommendations or decisions,
+7. that can influence physical or virtual environments.
+
+Element 5, **inference**, is the decisive one. It separates AI from conventional software that follows given rules. According to recital 12 and the Commission's guidelines, techniques that infer are above all **machine learning** (learning from data, for example supervised learning and neural networks) and logic- and knowledge-based approaches.
+
+**What is explicitly outside** (Commission guidelines C(2025) 5053, paragraphs 41–51):
+- **systems for improving mathematical optimisation** or for accelerating long-established methods such as linear or logistic regression (paras 42–45);
+- **basic data processing** following fixed instructions, including sorting, filtering, averages, and descriptive analysis and visualisation (paras 46–47);
+- **classical heuristics**, i.e. rules, experience-based values or search methods without learning from data (para 48);
+- **simple prediction systems** whose performance can be achieved with a basic statistical learning rule – even if machine learning is technically used – such as "historical mean" or "like last week" (paras 49–51).
+
+**When does the Regulation not apply even though AI is inside?**
+- **Article 2(12):** not to AI systems released under free and open-source licences, unless they are placed on the market or put into service as high-risk AI systems, as a prohibited practice (Article 5) or as an AI system that falls under Article 50. The exemption does not apply if the software is provided against a price or otherwise monetised, for example through paid support; publishing it on GitHub alone is not monetisation (recital 103).
+- **Article 2(10):** not to the obligations of deployers who are natural persons using AI in the course of a purely personal, non-professional activity.
+
+**Timeline** (with the changes made by Regulation (EU) 2026/1744, the "Digital Omnibus on AI", in force since 27 July 2026):
+- since 2 February 2025: definitions, prohibitions (Article 5) and AI literacy (Article 4). Since 27 July 2026, Article 4 requires providers and deployers to take measures to support the AI literacy of their staff, but no specific level of knowledge of any individual.
+- since 2 August 2026: transparency obligations (Article 50); for machine-readable marking (Article 50(2)) of generative systems placed on the market before 2 August 2026, a transition period until 2 December 2026;
+- from 2 December 2027: obligations for high-risk systems under Annex III;
+- from 2 August 2028: obligations for high-risk AI in products under Annex I.
+
+**Rules the project sets itself** (for both AI components):
+1. The AI only changes **forecasts**, never a write to the inverter directly. Between forecast and register there are always the fixed protection rules: no discharge into the grid, minimum state of charge, § 14a EnWG and § 9 EEG, the manufacturer's limits.
+2. **Only with evidence:** an AI component takes effect only once it is better than a simple reference rule on the plant's own data. If it falls behind, it stops taking effect.
+3. **Can be switched off** with its own switch, without harming the other functions.
+4. **Traceable:** learning state in the card; switching on, switching off and quality are logged with their reasons.
+5. **Bounded:** corrections have fixed limits.
+6. **Own implementation** without third-party libraries and without cloud AI. It learns only from the plant's own measurements and from freely available weather and spot-price data, without personal data of third parties.
+
+### 14.3 Details per component
+
+| Component | Method | AI in the sense of the Regulation? | Reason | Effect and safeguards |
+|---|---|---|---|---|
+| Learned correction of the solar forecast (4.5) | neural network 8-8-1, supervised learning from quarter hours | **yes** | machine learning from data; infers the correction itself (element 5) | forecast only; from 60 days and only with ≥ 3 % less error; limited to ±30 % of the clear-sky energy; switch *Learned correction of the forecast* |
+| Weather model of the price forecast (4.1) | k-nearest neighbours (K = 25) over wind, sun, temperature, day type, hour, bridge day; 90 days | **yes** (cautious classification) | supervised, instance-based learning from data without a fixed formula; the guidelines do not name the method. It stays outside the simple prediction systems (paras 49–51) only as long as it is better than "tomorrow like today" – which is exactly the condition for using it | forecast only; in the plan only with the switch *Use price forecast in the plan* and proven quality; cautious value P10; charging only at known prices |
+| Level correction and tariff conversion (part of the price forecast) | median of the deviations; linear relation tariff = a + b · spot | no (on their own) | simple statistics and linear regression (paras 42, 46) | limited to ±15 ct; acts only on the weather model |
+| Fallback levels of the price forecast | own prices of the last 28 days; "tomorrow like today" | no | simple prediction (paras 49–51) | band at least ±8 % |
+| Weighting of the solar sources, effective power, shading map, drift | running errors, factors, averages | no | simple statistics (paras 46, 49–51) | forecast only |
+| Residual analysis | group means with standard error | no | descriptive analysis (para 47) | only hints in the card |
+| Day type, consumption and PV profile, daily consumption, extra demand, release time | averages and ratios per hour or day | no | simple prediction (paras 49–51) | start values, learning state in the card |
+| Learned caution for grid charging | fixed step rule: one step down after a mis-charge, one step up after a shortfall (0.4–1.0) | no | rule without learning a model (para 48) | switch *Grid charging learn caution*; log |
+| Automatic target state of charge | search over plan runs: simulate every level, take the cheapest | no | classical search over a few fixed levels using a cost rule set by humans; no learning, no reasoning from encoded knowledge (recital 12; paras 46, 48) | the maximum stays the limit; switch |
+| Grid-charging plan, adapt power, hold, reserve, solar shift | fixed rules and simulation | no | predefined instructions (paras 46, 48) | protection rules, switches, log |
+
+**If someone uses the integration professionally** (for example an installer for customer plants), the exemption for private use does not apply. The classification as not high-risk remains; as a fallback, Article 6(3) sets out when a system listed in Annex III is nevertheless not high-risk. The open-source exemption also covers modified versions as long as they are freely licensed, not monetised and not high-risk. Anyone distributing a modified version under their own name must check the classification themselves (for the change of role with high-risk systems: Article 25).
+
+**Sources:**
+- Regulation (EU) 2024/1689 (AI Act), Articles 2, 3 (points 1, 14, 62), 4, 5, 6, 25, 50, 113, Annex III, recitals 12, 55, 103: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+- Regulation (EU) 2026/1744 (Digital Omnibus on AI), OJ of 24 July 2026, in force since 27 July 2026: https://eur-lex.europa.eu/eli/reg/2026/1744/oj
+- Commission guidelines on the definition of an AI system, C(2025) 5053 of 29 July 2025: https://ai-act-service-desk.ec.europa.eu/
+- Directive (EU) 2022/2557 (resilience of critical entities), Article 2 point 4 – Article 3(62) of the AI Act refers to it for the term "critical infrastructure"

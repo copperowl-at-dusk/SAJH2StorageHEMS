@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.9.5. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.15.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -18,6 +18,7 @@ Stand: Version 3.9.5. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, w
 11. [Begriffe](#11-begriffe)
 12. [Anhang A – Feldtests (offene Tests)](#12-anhang-a--feldtests-offene-tests)
 13. [Anhang B – Variablen im Protokoll](#13-anhang-b--variablen-im-protokoll)
+14. [Anhang C – Künstliche Intelligenz und EU AI Act](#14-anhang-c--künstliche-intelligenz-und-eu-ai-act)
 
 ---
 
@@ -276,7 +277,7 @@ Technische Beschreibung mit Formeln und Codestellen: [SOLAR_FORECAST.md](https:/
 - **Gelernte Korrektur:** Ein kleines neuronales Netz (8 Eingänge: Prognose im Verhältnis zum Klarhimmel, Sonnenhöhe, Sonnenstand zur Modulfläche, Jahreszeit, Tageszeit, Temperatur; 8 verdeckte Knoten) lernt aus denselben Viertelstunden, wie weit die Prognose danebenliegt. Es ist selbst geschrieben, ohne Fremdbibliotheken.
 - **Nur wenn es nachweislich hilft:** Das Netz wird vor jedem Lernschritt geprüft (es kennt die Viertelstunde noch nicht). Genutzt wird die Korrektur erst nach 60 Tagen mit Daten und nur, solange sie den mittleren Fehler um mindestens 3 % senkt. Sie verschiebt das ganze Band und ist auf ±30 % der Klarhimmel-Energie begrenzt. Wird sie aktiv oder wieder abgeschaltet, steht das mit Begründung im Protokoll.
 - **Abschalten:** *Konfigurieren* → *Solarprognose* → *Gelernte Korrektur der Prognose*. Die Restfehler-Analyse läuft immer.
-- **Einordnung:** Das Netz ist ein lernendes Modell und damit der erste KI-Baustein im Sinne des EU AI Act; es beeinflusst nur die Prognose, nie direkt einen Schreibvorgang. Die Einordnung steht im KI-Kapitel.
+- **Einordnung:** Das Netz ist ein lernendes Modell und damit der erste KI-Baustein im Sinne des EU AI Act; es beeinflusst nur die Prognose, nie direkt einen Schreibvorgang. Die Einordnung steht in [Anhang C](#14-anhang-c--künstliche-intelligenz-und-eu-ai-act).
 
 **Statusampel je Quelle:** grün = aktuell · gelb = nicht aktuell, wird weiter genutzt · rot = nicht abrufbar, wird nicht genutzt · grau = aus. Nur grüne und gelbe Quellen fließen ein.
 
@@ -959,3 +960,81 @@ Diese Liste erklärt jede Variable, die Stufe 3 des Protokolls als `Name = Wert`
 | `why` | – | Grund der Änderung: mis = Fehlladung, short = Batterie leer | Vorsicht beim Netzladen angepasst |
 | `window` | – | Art des Fensters: price = Preis, reserve = Reserve füllen, hold = Halten | Netzladen gestartet / angepasst / beendet |
 <!-- log-variables:end -->
+
+---
+
+## 14. Anhang C – Künstliche Intelligenz und EU AI Act
+
+Stand 02.01.2027. Dieses Kapitel ist eine Selbsteinschätzung der Entwicklung und keine Rechtsberatung. Verbindlich sind die Verordnung selbst und am Ende die Rechtsprechung des Europäischen Gerichtshofs; die Leitlinien der Kommission sind eine Auslegungshilfe.
+
+### 14.1 Ergebnis
+
+- **Zwei Bausteine sind KI im Sinne der KI-Verordnung (EU) 2024/1689:**
+  - die **gelernte Korrektur der Solarprognose**, ein kleines neuronales Netz,
+  - das **Wettermodell der Preisprognose**, ein Nächste-Nachbarn-Verfahren, das aus 90 Tagen Wetter und Börsenpreisen lernt.
+- **Alles andere ist regelbasierte Automatisierung oder einfache Statistik** und damit keine KI im Sinne der Verordnung. Dazu gehören der Netzladeplan, der automatische Ziel-Ladezustand, die gelernte Vorsicht, die Verbrauchs- und PV-Profile, die Gewichtung der Solarquellen und die Restfehler-Analyse.
+- **Pflichten aus der KI-Verordnung entstehen für dieses Projekt praktisch keine:**
+  - Die Integration steht unter einer freien Open-Source-Lizenz (MIT). Sie ist weder ein verbotenes Verfahren noch ein Hochrisiko-System, und es gibt keine Transparenzpflicht nach Artikel 50. Für solche Systeme gilt die Verordnung nicht (Artikel 2 Absatz 12).
+  - Wer sie zu Hause privat nutzt, ist als natürliche Person in rein persönlicher, nicht beruflicher Tätigkeit von den Betreiberpflichten ausgenommen (Artikel 2 Absatz 10).
+  - Hochrisiko ist sie nicht. Anhang III Nummer 2 erfasst KI-Systeme, die als **Sicherheitsbauteile** bei der Verwaltung und dem Betrieb kritischer digitaler Infrastruktur, des Straßenverkehrs oder der Wasser-, Gas-, Wärme- oder **Stromversorgung** eingesetzt werden sollen. Die Integration steuert nur einen privaten Heimspeicher hinter dem Netzanschluss und wirkt nicht beim Betrieb der Stromversorgung. Vor allem sind die KI-Bausteine keine Sicherheitsbauteile im Sinne von Artikel 3 Nummer 14 (Erwägungsgrund 55): Sie verändern nur Prognosen, die Schutzgrenzen sind feste Regeln.
+- **Freiwillig gilt trotzdem:** Beide KI-Bausteine lassen sich abschalten, zeigen ihren Lernstand und wirken nur, wenn sie nachweislich besser sind als eine einfache Vergleichsregel. Jede Entscheidung steht mit Begründung im Protokoll.
+
+### 14.2 Prinzip und Regeln
+
+**Was ist ein KI-System?** Artikel 3 Nummer 1 definiert den Begriff; die Leitlinien der Kommission zerlegen die Definition in sieben Merkmale. Ein KI-System ist
+1. maschinengestützt,
+2. für einen in unterschiedlichem Grade autonomen Betrieb ausgelegt,
+3. kann nach seiner Betriebsaufnahme anpassungsfähig sein,
+4. auf ausdrückliche oder implizite Ziele ausgerichtet;
+5. es leitet aus den Eingaben ab, wie es Ausgaben erzeugt,
+6. etwa Vorhersagen, Inhalte, Empfehlungen oder Entscheidungen,
+7. die physische oder virtuelle Umgebungen beeinflussen können.
+
+Entscheidend ist Merkmal 5, das **Ableiten** („inference“). Es unterscheidet KI von herkömmlicher Software, die vorgegebenen Regeln folgt. Techniken, die ableiten, sind laut Erwägungsgrund 12 und den Leitlinien der Kommission vor allem **maschinelles Lernen** (aus Daten lernen, z. B. überwachtes Lernen und neuronale Netze) sowie logik- und wissensbasierte Verfahren.
+
+**Was ausdrücklich nicht darunter fällt** (Leitlinien der Kommission C(2025) 5053, Randnummern 41–51):
+- **Systeme zur Verbesserung mathematischer Optimierung** oder zur Beschleunigung seit Langem etablierter Verfahren wie linearer oder logistischer Regression (Rn. 42–45);
+- **einfache Datenverarbeitung** nach festen Anweisungen, auch Sortieren, Filtern, Mittelwerte sowie beschreibende Auswertung und Darstellung (Rn. 46–47);
+- **klassische Heuristiken**, also Regeln, Erfahrungswerte oder Suchverfahren ohne Lernen aus Daten (Rn. 48);
+- **einfache Vorhersagen**, deren Leistung schon mit einer einfachen statistischen Lernregel erreichbar ist – auch wenn technisch maschinelles Lernen verwendet wird –, etwa „Mittelwert der Vergangenheit“ oder „wie letzte Woche“ (Rn. 49–51).
+
+**Wann gilt die Verordnung nicht, obwohl KI drin ist?**
+- **Artikel 2 Absatz 12:** nicht für KI-Systeme unter freien Open-Source-Lizenzen, außer sie werden als Hochrisiko-System, als verbotenes Verfahren (Artikel 5) oder als KI-System, das unter Artikel 50 fällt, in Verkehr gebracht oder in Betrieb genommen. Die Ausnahme entfällt, wenn die Software gegen Entgelt angeboten oder anders monetarisiert wird, etwa durch bezahlten Support; die Veröffentlichung auf GitHub allein ist keine Monetarisierung (Erwägungsgrund 103).
+- **Artikel 2 Absatz 10:** nicht für die Pflichten von Betreibern, die natürliche Personen sind und KI im Rahmen einer rein persönlichen, nicht beruflichen Tätigkeit nutzen.
+
+**Zeitplan** (mit den Änderungen durch die Verordnung (EU) 2026/1744, „Digital Omnibus on AI“, in Kraft seit 27.07.2026):
+- seit 02.02.2025: Begriffsbestimmung, Verbote (Artikel 5) und KI-Kompetenz (Artikel 4). Seit 27.07.2026 verlangt Artikel 4 von Anbietern und Betreibern Maßnahmen zur Förderung der KI-Kompetenz ihres Personals, aber keinen bestimmten Kenntnisstand einzelner Personen.
+- seit 02.08.2026: Transparenzpflichten (Artikel 50); für die maschinenlesbare Kennzeichnung (Artikel 50 Absatz 2) bei generativen Systemen, die vor dem 02.08.2026 in Verkehr gebracht wurden, Übergangsfrist bis 02.12.2026;
+- ab 02.12.2027: Pflichten für Hochrisiko-Systeme nach Anhang III;
+- ab 02.08.2028: Pflichten für Hochrisiko-KI in Produkten nach Anhang I.
+
+**Regeln, die sich das Projekt selbst gibt** (für beide KI-Bausteine):
+1. Die KI verändert nur **Prognosen**, nie direkt einen Schreibvorgang am Wechselrichter. Zwischen Prognose und Register stehen immer die festen Schutzregeln: keine Entladung ins Netz, Mindestfüllstand, § 14a EnWG und § 9 EEG, Grenzen des Herstellers.
+2. **Nur mit Nachweis:** Ein KI-Baustein wirkt erst, wenn er in eigenen Daten besser ist als eine einfache Vergleichsregel. Fällt er zurück, wirkt er nicht mehr.
+3. **Abschaltbar** über einen eigenen Schalter, ohne dass die übrigen Funktionen leiden.
+4. **Nachvollziehbar:** Lernstand in der Karte; Einschalten, Abschalten und Güte mit Begründung im Protokoll.
+5. **Begrenzt:** Korrekturen haben feste Obergrenzen.
+6. **Eigene Umsetzung** ohne Fremdbibliotheken und ohne Cloud-KI. Gelernt wird nur aus den eigenen Messwerten und aus frei verfügbaren Wetter- und Börsendaten, ohne personenbezogene Daten Dritter.
+
+### 14.3 Details je Baustein
+
+| Baustein | Verfahren | KI im Sinne der Verordnung? | Begründung | Wirkung und Schutz |
+|---|---|---|---|---|
+| Gelernte Korrektur der Solarprognose (4.5) | neuronales Netz 8-8-1, überwachtes Lernen aus Viertelstunden | **ja** | maschinelles Lernen aus Daten, leitet die Korrektur selbst ab (Merkmal 5) | nur Prognose; erst ab 60 Tagen und nur bei ≥ 3 % weniger Fehler; auf ±30 % der Klarhimmel-Energie begrenzt; Schalter *Gelernte Korrektur der Prognose* |
+| Wettermodell der Preisprognose (4.1) | k-nächste Nachbarn (K = 25) über Wind, Sonne, Temperatur, Tagtyp, Stunde, Brückentag; 90 Tage | **ja** (vorsichtige Einordnung) | überwachtes, fallbasiertes Lernen aus Daten, ohne feste Formel; das Verfahren wird in den Leitlinien nicht genannt. Es liegt nur solange außerhalb der einfachen Vorhersagen (Rn. 49–51), wie es besser ist als „morgen wie heute“ – genau das ist Bedingung für seine Nutzung | nur Prognose; im Plan nur mit Schalter *Preisprognose im Plan nutzen* und belegter Güte; vorsichtiger Wert P10; geladen wird nur bei bekanntem Preis |
+| Niveaukorrektur und Tarifumrechnung (Teil der Preisprognose) | Median der Abweichungen; lineare Beziehung Tarif = a + b · Börse | nein (für sich) | einfache Statistik und lineare Regression (Rn. 42, 46) | begrenzt auf ±15 ct; wirkt nur auf das Wettermodell |
+| Ersatzstufen der Preisprognose | eigene Preise der letzten 28 Tage; „morgen wie heute“ | nein | einfache Vorhersage (Rn. 49–51) | Band mindestens ±8 % |
+| Gewichtung der Solarquellen, wirksame Leistung, Verschattungskarte, Drift | gleitende Fehler, Faktoren, Mittelwerte | nein | einfache Statistik (Rn. 46, 49–51) | nur Prognose |
+| Restfehler-Analyse | Gruppen-Mittelwerte mit Standardfehler | nein | beschreibende Auswertung (Rn. 47) | nur Hinweise in der Karte |
+| Tagestyp, Verbrauchs- und PV-Profil, Tagesverbrauch, Mehrbedarf, Freigabezeit | Mittelwerte und Verhältnisse je Stunde oder Tag | nein | einfache Vorhersage (Rn. 49–51) | Startwerte, Lernstand in der Karte |
+| Gelernte Vorsicht beim Netzladen | feste Stufenregel: nach Fehlladung eine Stufe weniger, nach Engpass eine mehr (0,4–1,0) | nein | Regel ohne Lernen eines Modells (Rn. 48) | Schalter *Netzladen Vorsicht lernen*; Protokoll |
+| Automatischer Ziel-Ladezustand | Suche über Planläufe: jede Stufe simulieren, die günstigste nehmen | nein | klassisches Suchverfahren über wenige feste Stufen nach einer vom Menschen vorgegebenen Kostenregel; kein Lernen, kein Schlussfolgern aus kodiertem Wissen (Erwägungsgrund 12; Rn. 46, 48) | Höchstwert bleibt die Grenze; Schalter |
+| Netzladeplan, Leistung anpassen, Halten, Reserve, Solarverschiebung | feste Regeln und Simulation | nein | vorgegebene Anweisungen (Rn. 46, 48) | Schutzregeln, Schalter, Protokoll |
+
+**Wenn jemand die Integration beruflich einsetzt** (z. B. ein Installateur für Kundenanlagen), gilt die Ausnahme für private Nutzung nicht. Die Einordnung als nicht hochriskant bleibt; hilfsweise regelt Artikel 6 Absatz 3, wann ein in Anhang III genanntes System trotzdem nicht hochriskant ist. Die Ausnahme für Open Source gilt auch für veränderte Fassungen, solange sie frei lizenziert, nicht monetarisiert und nicht hochriskant sind. Wer eine veränderte Fassung unter eigenem Namen vertreibt, muss die Einordnung selbst prüfen (zum Rollenwechsel bei Hochrisiko-Systemen: Artikel 25).
+
+**Quellen:**
+- Verordnung (EU) 2024/1689 (KI-Verordnung), Artikel 2, 3 (Nummern 1, 14, 62), 4, 5, 6, 25, 50, 113, Anhang III, Erwägungsgründe 12, 55, 103: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+- Verordnung (EU) 2026/1744 (Digital Omnibus on AI), ABl. vom 24.07.2026, in Kraft seit 27.07.2026: https://eur-lex.europa.eu/eli/reg/2026/1744/oj
+- Leitlinien der Kommission zur Begriffsbestimmung „KI-System“, C(2025) 5053 vom 29.07.2025: https://ai-act-service-desk.ec.europa.eu/
+- Richtlinie (EU) 2022/2557 (Resilienz kritischer Einrichtungen), Artikel 2 Nummer 4 – auf sie verweist Artikel 3 Nummer 62 der KI-Verordnung für den Begriff „kritische Infrastruktur“

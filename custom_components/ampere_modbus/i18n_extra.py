@@ -98,6 +98,7 @@ EXTRA = {
   "pf_quality_lost": "Prijsprognose niet meer beter dan „zoals vandaag” ({d} dagen, afwijking {m} ct tegen {b} ct) – telt niet mee in het plan.",
   "pf_quality_ok": "Prijsprognose bewezen: {d} dagen, afwijking {m} ct in plaats van {b} ct bij „zoals vandaag” – kan in het plan worden gebruikt.",
   "pf_quality_ok_bt": "Prijsprognose bewezen in de nabeoordeling: {d} dagen, afwijking {m} ct in plaats van {b} ct bij „zoals vandaag” – kan in het plan worden gebruikt; de lopende controle kan dit intrekken.",
+  "pf_quality_reset": "Kwaliteitstoets van de prijsprognose begint opnieuw: het model is veranderd, {n} oude vergelijkingen tellen niet meer. Tot 14 nieuwe dagen zijn getoetst, kan de terugtoets vrijgeven.",
   "pf_retrain": "Prijsprognose leert opnieuw ({why}): extra kenmerk „brugdag of tussen de feestdagen”.",
   "pf_set_internet_off": "Prijsprognose via internet uitgeschakeld – alleen eigen prijzen.",
   "pf_set_internet_on": "Prijsprognose via internet ingeschakeld.",

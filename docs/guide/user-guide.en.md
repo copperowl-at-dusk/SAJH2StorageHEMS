@@ -927,6 +927,7 @@ This list explains every variable that level 3 of the activity log shows as `nam
 | `reason` | – | grid charging ended: plan, error, override, off, stop, unload, other; release: time, export, behind, grid, end, stop, unload, mode_off, control_off | Grid charging started / adjusted / ended; Full charge power released; Price forecast learns again |
 | `register` | – | address of the changed register (hexadecimal) | Grid operator setting changed |
 | `release_at` | date and time | planned release of full charge power | Solar shift planned / none today; Charging slowed / brake adjusted |
+| `removed_checks` | Zahl | dropped comparisons of the old model in the live quality check | Price forecast quality check starts again |
 | `result` | – | result of unlocking: ok, wrong = wrong password, blocked = too many failed attempts, no_password = no password set | Expert mode unlocked / unlock failed / locked |
 | `retry_at` | time | time of the next try | Price forecast: internet data missing / available |
 | `rule` | – | grid operator rule: 14a = § 14a EnWG (dimming the grid draw), eeg9 = § 9 EEG or grid connection agreement (feed-in limit) | Grid operator setting changed |

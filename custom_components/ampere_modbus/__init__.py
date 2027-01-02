@@ -61,9 +61,9 @@ PLATFORMS: list[str] = ["sensor", "binary_sensor", "number", "select", "switch",
 WWW = Path(__file__).parent / "www"
 CARDS = ("saj-battery-card.js", "saj-grid-charge-card.js", "saj-clock-card.js", "saj-balance-card.js",
          "saj-shift-card.js", "saj-overview-card.js", "saj-solar-card.js", "saj-house-card.js", "saj-wall-card.js",
-         "saj-expert-card.js")
+         "saj-expert-card.js", "saj-signal-card.js")
 # Card files up to 3.8.0; their resource entries are replaced by the new files (which also define the old tags).
-OLD_CARDS = tuple("ampere-" + n[len("saj-"):] for n in CARDS if n != "saj-expert-card.js")
+OLD_CARDS = tuple("ampere-" + n[len("saj-"):] for n in CARDS if n not in ("saj-expert-card.js", "saj-signal-card.js"))
 CARD_URL = f"/{DOMAIN}/saj-battery-card.js"
 
 
@@ -317,6 +317,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # solar shifting is optional
         _LOGGER.warning("Solar charge shifting could not be set up.", exc_info=True)
 
+    # Signal archive (actual values, forecasts and states per quarter hour) for the signal card.
+    from .signals_ha import SignalRecorder, async_register_ws as _signals_ws
+
+    signals = SignalRecorder(hass, entry, hub)
+    try:
+        await signals.async_setup()
+        hass.data[DOMAIN][entry.entry_id]["signals"] = signals
+        _signals_ws(hass)
+    except Exception:  # the signal archive is optional
+        _LOGGER.warning("Signal archive could not be set up.", exc_info=True)
+
     # Expert settings are shown only with expert mode (they start disabled; enable or hide them now).
     try:
         _sync_expert_entities(hass, entry, bool(entry.data.get(CONF_EXPERT_WRITE, DEFAULT_EXPERT_WRITE)))
@@ -335,6 +346,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         for model in (hass.data[DOMAIN][entry.entry_id].get("solar"), reserve,
                       hass.data[DOMAIN][entry.entry_id].get("shadow"),
                       hass.data[DOMAIN][entry.entry_id].get("prices"),
+                      hass.data[DOMAIN][entry.entry_id].get("signals"),
                       hass.data[DOMAIN][entry.entry_id].get("activity")):
             if model is not None:
                 try:
@@ -441,6 +453,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     prices = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("prices")
     if prices is not None:
         await prices.async_unload()
+    signals = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("signals")
+    if signals is not None:
+        await signals.async_unload()
     # Last: the controllers above may have recorded a final event.
     activity = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get("activity")
     if activity is not None:

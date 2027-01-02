@@ -419,6 +419,9 @@
       "activity": {
         "name": "Aktivitätsprotokoll"
       },
+      "signal_archive": {
+        "name": "Signalarchiv"
+      },
       "flow_pv": {
         "name": "PV-Leistung (Übersicht)"
       },

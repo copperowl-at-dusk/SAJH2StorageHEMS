@@ -2,7 +2,7 @@
 
 # User guide SAJ H2 Storage HEMS
 
-Version 3.15.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
+Version 3.16.0. This guide describes the whole system: what it does, how it decides, what every setting does and which behaviour to expect. In Home Assistant it opens from the **?** button in every card.
 
 ## Contents
 1. [At a glance](#1-at-a-glance)
@@ -331,6 +331,20 @@ data:
 **Battery never into the grid:** the integration contains no settings that could discharge the battery into the grid. As app mode it writes only self-use, time mode and backup; if the inverter reports another mode, grid charging does not start.
 
 ---
+
+### 4.10 Signal analysis (forecast against actual)
+
+**What for:** the *Signal analysis* page of the dashboard shows per system how good the forecasts are and how they improve with learning: solar, house consumption, electricity price, battery and grid, solar shift and balance.
+
+**What is stored (signal archive):**
+- per quarter hour the **actual value** (mean of the minute values): PV, house, battery (+ charging), grid (+ import), state of charge, tariff price, grid share in the battery;
+- the **forecast** as it stood **24 h, 6 h and 1 h before** this quarter hour: PV (with the 10–90 % range at 24 h), house consumption, price (with range), state of charge, planned grid charging;
+- the **states**: grid charging (waiting, planned, charging, holding …), learned correction, quality and use of the price estimate, level correction, automatic target, reserve, caution, solar shift, day type, absence.
+- 180 days; after that the oldest day is deleted. On first start the integration fills in the actual values once from the HA statistics (5-minute values of the last days, hourly before). Forecasts of the past do not exist: the comparison fills from the update on.
+
+**Use:** period 1, 3, 7 or 30 days; ◀ ▶, the date field or swiping across a chart move the window between *now − 180 days* and *now + the longest forecast horizon*; *Now* jumps back. "Now" is always a red vertical line; to its right a wide, pale line shows the current forecast. The leads 24 h, 6 h and 1 h can be shown or hidden (long dashes, short dashes, dots). Tapping shows the values of that quarter hour.
+
+**Reading the learning:** below each chart the **mean error** and the **bias** (forecast minus actual) per lead in the visible period. If the error falls over the weeks, the system is learning; a bias shows a systematic error (e.g. price level). The status bars below show when which component acted, for example from when the learned correction is active.
 
 ## 5. All settings and their effect
 

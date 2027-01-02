@@ -2,6 +2,13 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.16.0 – signal analysis: forecast against actual per system, 180 days
+
+- New signal archive (`signals.py`, `signals_ha.py`): per quarter hour the actual values (PV, house, battery, grid, state of charge, tariff price, grid share), the forecasts as they stood 24 h, 6 h and 1 h before (PV and price with 10–90 % range at 24 h, house, state of charge, planned grid charging) and the controller states (plan state, learned correction, price quality and use, level correction, automatic target, reserve, caution, solar shift, day type, absence). 180 days, UTC days of 96 values, saved at most every 15 min. On first start the actual values are filled in once from the HA statistics (5-minute values of the last days, hourly before) and the own tariff history.
+- Sensor *Signal archive* (days stored) and WebSocket `ampere_modbus/signal_series` (read only, ≤ 31 days, optional current forecast up to the horizon).
+- New card `custom:saj-signal-card` 1.0.0 and dashboard tab *Signal analysis*: groups solar, house, price, battery and grid, solar shift and balance; time series actual against the three leads (switchable), current forecast after now, status bars; 1/3/7/30 days; ◀ ▶, date and swipe between now − 180 days and now + horizon; "now" as red vertical line; tap readout; mean error and bias per lead for the visible period.
+- User guides: section 4.10.
+
 ## 3.15.0 – AI chapter (EU AI Act) and PDF manuals
 
 - User guides DE/EN/NL/ZH: new Appendix C "Artificial intelligence and the EU AI Act" (as amended by Regulation (EU) 2026/1744). Two components count as AI (learned solar correction, weather model of the price forecast); everything else is rule-based automation or simple statistics. Exemptions: free open-source licence (Art. 2(12)), private use (Art. 2(10)); not high-risk (Annex III point 2, not a safety component). Checked independently against EUR-Lex and the Commission guidelines C(2025) 5053.

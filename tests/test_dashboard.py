@@ -78,7 +78,7 @@ def test_old_card_names_still_defined():
         js = path.read_text(encoding="utf-8")
         name = path.stem
         assert f'customElements.define("{name}"' in js, name
-        if name != "saj-expert-card":   # new in 3.9.0, never had an old name
+        if name not in ("saj-expert-card", "saj-signal-card"):   # new since 3.9.0, never had an old name
             old = name.replace("saj-", "ampere-", 1)
             assert f'customElements.define("{old}", class extends' in js, name
     assert not list((COMP / "www").glob("ampere-*.js"))

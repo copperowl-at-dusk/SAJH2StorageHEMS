@@ -26,6 +26,7 @@ CARD_TABLES = {
     "saj-balance-card.js": ["BL_TEXT", "BL_LEARN_TEXT"],
     "saj-battery-card.js": ["TEXT"],
     "saj-clock-card.js": ["CK_TEXT"],
+    "saj-signal-card.js": ["SG_TEXT"],
     "saj-grid-charge-card.js": ["GC_TEXT", "GC_LEARN_TEXT"],
     "saj-house-card.js": ["HC_TEXT"],
     "saj-overview-card.js": ["OV_TEXT"],

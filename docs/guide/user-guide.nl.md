@@ -2,7 +2,7 @@
 
 # Handleiding SAJ H2 Storage HEMS
 
-Versie 3.15.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
+Versie 3.16.0. Deze handleiding beschrijft het hele systeem: wat het doet, hoe het beslist, wat elke instelling doet en welk gedrag je kunt verwachten. In Home Assistant open je ze via de knop **?** in elke kaart.
 
 ## Inhoud
 1. [In één oogopslag](#1-in-één-oogopslag)
@@ -332,6 +332,20 @@ data:
 **Batterij nooit naar het net:** de integratie bevat geen instellingen waarmee de batterij naar het net zou kunnen ontladen. Als app-modus schrijft ze alleen eigen verbruik, tijdmodus en back-up; meldt de omvormer een andere modus, dan start het laden uit het net niet.
 
 ---
+
+### 4.10 Signaalanalyse (prognose tegenover werkelijk)
+
+**Waarvoor:** de pagina *Signaalanalyse* in het dashboard toont per systeem hoe goed de prognoses zijn en hoe ze met het leren beter worden: zon, huisverbruik, stroomprijs, batterij en net, zonneverschuiving en balans.
+
+**Wat wordt opgeslagen (signaalarchief):**
+- per kwartier de **werkelijke waarde** (gemiddelde van de minuutwaarden): pv, huis, batterij (+ laden), net (+ afname), laadtoestand, tariefprijs, netaandeel in de batterij;
+- de **prognose** zoals die **24 u, 6 u en 1 u vooraf** voor dit kwartier gold: pv (met bereik 10–90 % bij 24 u), huisverbruik, prijs (met bereik), laadtoestand, gepland laden uit het net;
+- de **toestanden**: laden uit het net (wacht, gepland, laadt, houdt vast …), geleerde correctie, kwaliteit en gebruik van de prijsschatting, niveaucorrectie, automatisch doel, reserve, voorzichtigheid, zonneverschuiving, dagtype, afwezigheid.
+- 180 dagen; daarna wordt de oudste dag gewist. Bij de eerste start vult de integratie de werkelijke waarden eenmalig aan uit de HA-statistiek (5-minutenwaarden van de laatste dagen, daarvoor per uur). Prognoses van vroeger bestaan niet: de vergelijking vult zich vanaf de update.
+
+**Bediening:** periode 1, 3, 7 of 30 dagen; ◀ ▶, het datumveld of vegen over een grafiek verschuiven het venster tussen *nu − 180 dagen* en *nu + de langste prognosehorizon*; *Nu* springt terug. "Nu" is altijd een rode verticale lijn; rechts daarvan toont een brede, lichte lijn de huidige prognose. De voorsprongen 24 u, 6 u en 1 u zijn aan en uit te zetten (lange streepjes, korte streepjes, punten). Tikken toont de waarden van dat kwartier.
+
+**Leergedrag aflezen:** onder elke grafiek staan per voorsprong de **gemiddelde fout** en de **afwijking** (prognose min werkelijk) in de zichtbare periode. Daalt de fout over de weken, dan leert het systeem; een afwijking wijst op een systematische fout (bijv. prijsniveau). De statusbalken eronder tonen wanneer welk onderdeel werkte, bijvoorbeeld vanaf wanneer de geleerde correctie actief is.
 
 ## 5. Alle instellingen en hun effect
 

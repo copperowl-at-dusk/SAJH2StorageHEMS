@@ -2,7 +2,7 @@
 
 # Benutzerhandbuch SAJ H2 Storage HEMS
 
-Stand: Version 3.15.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
+Stand: Version 3.16.0. Dieses Handbuch beschreibt das Gesamtsystem: was es tut, wie es entscheidet, was jede Einstellung bewirkt und welches Verhalten du erwarten kannst. In Home Assistant öffnet es sich über den **?**-Knopf in jeder Karte.
 
 ## Inhalt
 1. [Auf einen Blick](#1-auf-einen-blick)
@@ -331,6 +331,20 @@ data:
 **Speicher nie ins Netz:** Die Integration enthält keine Einstellungen, mit denen der Speicher ins Netz entladen werden könnte. Als Betriebsart schreibt sie nur Eigenverbrauch, Zeitsteuerung und Backup; meldet der Wechselrichter eine andere Betriebsart, startet das Netzladen nicht.
 
 ---
+
+### 4.10 Signalanalyse (Prognose gegen Ist)
+
+**Wofür:** Die Seite *Signalanalyse* im Dashboard zeigt je System, wie gut die Prognosen sind und wie sie sich mit dem Lernen verbessern: Solar, Hausverbrauch, Strompreis, Speicher und Netz, Solarverschiebung und Bilanz.
+
+**Was gespeichert wird (Signalarchiv):**
+- je Viertelstunde der **Ist-Wert** (Mittel der Minutenwerte): PV, Haus, Batterie (+ Laden), Netz (+ Bezug), Ladezustand, Tarifpreis, Netzanteil im Speicher;
+- die **Prognose**, wie sie **24 h, 6 h und 1 h vorher** für diese Viertelstunde galt: PV (mit Spanne 10–90 % bei 24 h), Hausverbrauch, Preis (mit Spanne), Ladezustand, geplantes Netzladen;
+- die **Zustände**: Netzladen (wartet, geplant, lädt, hält …), gelernte Korrektur, Güte und Nutzung der Preisschätzung, Niveaukorrektur, Ziel automatisch, Reserve, Vorsicht, Solarverschiebung, Tagestyp, Abwesenheit.
+- 180 Tage, danach wird der älteste Tag gelöscht. Beim ersten Start füllt die Integration die Ist-Werte einmal aus der HA-Statistik nach (5-Minuten-Werte der letzten Tage, davor stündlich). Prognosen von früher gibt es nicht: Der Vergleich füllt sich ab dem Update.
+
+**Bedienung:** Zeitraum 1, 3, 7 oder 30 Tage; ◀ ▶, Datumsfeld oder Wischen über ein Diagramm verschieben das Fenster zwischen *jetzt − 180 Tage* und *jetzt + größter Prognosehorizont*; *Jetzt* springt zurück. „Jetzt“ ist immer eine rote senkrechte Linie; rechts davon zeigt eine breite, blasse Linie die aktuelle Prognose. Die Vorläufe 24 h, 6 h und 1 h lassen sich ein- und ausblenden (lange Striche, kurze Striche, Punkte). Antippen zeigt die Werte dieser Viertelstunde.
+
+**Lernverhalten ablesen:** Unter jedem Diagramm steht je Vorlauf der **mittlere Fehler** und die **Verzerrung** (Prognose minus Ist) im sichtbaren Zeitraum. Sinkt der Fehler über die Wochen, lernt das System; eine Verzerrung zeigt einen systematischen Fehler (z. B. Preisniveau). Die Statusbalken darunter zeigen, wann welcher Baustein wirkte, etwa ab wann die gelernte Korrektur aktiv ist.
 
 ## 5. Alle Einstellungen und ihre Wirkung
 

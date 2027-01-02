@@ -77,6 +77,7 @@ TEXTS = {
     "Uhrzeit": {"en": "Clock", "zh": "时钟", "ja": "時計", "nl": "Klok"},
     "Experte": {"en": "Expert", "zh": "专家", "ja": "エキスパート", "nl": "Expert"},
     "Protokoll": {"en": "Activity log", "zh": "日志", "ja": "アクティビティログ", "nl": "Activiteitenlogboek"},
+    "Signalanalyse": {"en": "Signal analysis", "zh": "信号分析", "ja": "シグナル分析", "nl": "Signaalanalyse"},
 }
 
 

@@ -419,6 +419,9 @@
       "activity": {
         "name": "動作ログ"
       },
+      "signal_archive": {
+        "name": "信号アーカイブ"
+      },
       "flow_pv": {
         "name": "太陽光発電電力（概要）"
       },

@@ -419,6 +419,9 @@
       "activity": {
         "name": "Activiteitenlogboek"
       },
+      "signal_archive": {
+        "name": "Signaalarchief"
+      },
       "flow_pv": {
         "name": "PV-vermogen (overzicht)"
       },

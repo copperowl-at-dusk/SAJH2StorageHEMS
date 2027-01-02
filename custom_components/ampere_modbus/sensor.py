@@ -132,6 +132,11 @@ async def async_setup_entry(hass, entry, async_add_entities) -> bool:
     activity = hub_data.get("activity")
     if activity is not None:
         entities.append(ActivitySensor(activity, entry.entry_id, device_info))
+    signals = hub_data.get("signals")
+    if signals is not None:
+        from .signals_ha import SignalArchiveSensor
+
+        entities.append(SignalArchiveSensor(signals, entry.entry_id, device_info))
     # Shadow balance of the battery (information only).
     prices = hub_data.get("prices")
     if prices is not None:

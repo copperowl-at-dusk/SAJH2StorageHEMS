@@ -419,6 +419,9 @@
       "activity": {
         "name": "Activity log"
       },
+      "signal_archive": {
+        "name": "Signal archive"
+      },
       "flow_pv": {
         "name": "PV power (overview)"
       },

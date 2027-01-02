@@ -419,6 +419,9 @@
       "activity": {
         "name": "运行记录"
       },
+      "signal_archive": {
+        "name": "信号存档"
+      },
       "flow_pv": {
         "name": "光伏功率（总览）"
       },

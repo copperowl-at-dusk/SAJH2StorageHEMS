@@ -43,6 +43,20 @@ class PlanTests(unittest.TestCase):
         limit = gp.plan(self.base(slots=known, est_slots=est))
         self.assertEqual(limit.est_thresholds, {})
 
+    def test_display_line_with_estimate_when_it_does_not_count(self):
+        """Estimate not in the plan: decisions unchanged, the chart still gets the line with the estimate."""
+        known = hourly([30, 22, 18, 19, 25, 35, 40, 38])
+        show = hourly([45, 46, 50, 52, 48, 47, 46], start=T0 + timedelta(hours=8))
+        base = gp.plan(self.base(slots=known, mode="auto", min_spread=5.0))
+        r = gp.plan(self.base(slots=known, mode="auto", min_spread=5.0, show_est_slots=show))
+        self.assertEqual(r.slot_thresholds, base.slot_thresholds)       # decision threshold unchanged
+        self.assertEqual(r.selected, base.selected)
+        self.assertEqual(sorted(r.show_thresholds), [s.start for s in known])   # every known interval
+        self.assertEqual(len(r.est_thresholds), 3)
+        self.assertGreater(r.show_thresholds[known[-1].start], 35.0)    # no drop at the end of the known prices
+        used = gp.plan(self.base(slots=known, mode="auto", min_spread=5.0, est_slots=show, show_est_slots=show))
+        self.assertEqual(used.show_thresholds, {})                      # in the plan: the solid line already has it
+
     def test_off(self):
         self.assertEqual(gp.plan(self.base(mode="off")).status, "off")
 

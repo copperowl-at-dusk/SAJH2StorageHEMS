@@ -570,6 +570,18 @@ class PriceForecastModel:
 
         return [PriceSlot(p[0], p[0] + timedelta(hours=1), p[1]) for p in pts]
 
+    def display_est_slots(self, known_end: Optional[datetime]) -> list[Any]:
+        """Cautious estimated prices (P10, hourly) after the known prices, for the chart only.
+
+        Unlike ``plan_est_slots`` they come without the switch and the quality gate: the plan uses
+        them only to draw the "pays off up to" line, never to decide.
+        """
+        if known_end is None:
+            return []
+        from .gridcharge_plan import PriceSlot
+
+        return [PriceSlot(p[0], p[0] + timedelta(hours=1), p[1]) for p in self.points if p[0] >= known_end]
+
     def plan_end_value(self, known_end: Optional[datetime]) -> Optional[float]:
         """Cautious mean value of the first 12 h after the known prices (shown in the card)."""
         return end_value(self.points, known_end) if known_end is not None else None

@@ -2,6 +2,11 @@
 
 All notable changes of SAJ H2 Storage HEMS. Versions with `b` are betas (pre-releases in the Marketplace).
 
+## 3.14.1 – continuous "pays off up to" line also without the estimate in the plan
+
+- 3.14.0 drew the dotted continuation only when the estimate counts in the plan; in the field the quality check was not yet passed, so nothing changed. Now the plan also gets the estimates for display only (`show_est_slots`, never used to decide) and computes the line with the estimate over the known intervals (`show_thresholds`) and the estimated hours.
+- Grid-charge card 1.8.1: while the estimate does not count, a dotted line runs without a break over known and estimated hours next to the solid decision line; legend *pays off up to with estimate (not in the plan)*; tap readout “with estimate …”.
+
 ## 3.14.0 – activity log: filter, search, 180 days; threshold line over the estimate
 
 - Activity log keeps 180 days (was 7; at most 20 000 entries). The sensor still carries the last 3 days; the log card loads older periods through the new WebSocket command `ampere_modbus/activity_events` (read only, at most 31 days per request).

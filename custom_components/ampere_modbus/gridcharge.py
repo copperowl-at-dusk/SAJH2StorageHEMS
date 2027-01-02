@@ -677,8 +677,9 @@ class GridChargeController:
             prices = self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("prices")
             known_end = max((x.end for x in self.slots), default=None)
             kw["est_slots"] = prices.plan_est_slots(known_end) if prices is not None else []
+            kw["show_est_slots"] = prices.display_est_slots(known_end) if prices is not None else []
         except Exception:  # noqa: BLE001 - the forecast must never break planning
-            kw["est_slots"] = []
+            kw["est_slots"], kw["show_est_slots"] = [], []
         # The forecast simulation takes a few hundred milliseconds: run it off the event loop.
         try:
             self._track_misload(now)
@@ -985,6 +986,8 @@ class GridChargeController:
             "ampere_grid_charge": True,
             # "Pays off up to" for estimated hours (only while the estimate counts in the plan), for the chart.
             "est_thresholds": [[t.isoformat(), v] for t, v in sorted((r.est_thresholds or {}).items())],
+            # The same line over the known intervals when the estimate does not count in the plan (display only).
+            "show_thresholds": [[t.isoformat(), v] for t, v in sorted((r.show_thresholds or {}).items())],
             "mode": self.settings["mode"],
             "active": self.settings["active"],
             "write_allowed": self.write_allowed,

@@ -101,6 +101,7 @@ class PlanInput:
     # Own price forecast (R05): cautious estimated prices (P10) after the known prices. They value the
     # grid energy the forecast needs there; grid charging is still planned only in known intervals.
     est_slots: list[PriceSlot] = field(default_factory=list)
+    show_est_slots: list[PriceSlot] = field(default_factory=list)   # estimates for the chart only (never decide)
     reserve_active: bool = False         # a reserve window is running (no hysteresis then)
     # Power shaping: charge_kw is the maximum; the cheapest interval of a block gets full power,
     # equally priced ones share the energy at lower power (later ones first), never below min_charge_kw.
@@ -128,6 +129,7 @@ class PlanResult:
     next_block: Optional[tuple[datetime, datetime]] = None
     slot_thresholds: dict = field(default_factory=dict)   # start → "pays off up to" price, ct/kWh
     est_thresholds: dict = field(default_factory=dict)    # the same for estimated hours (display only)
+    show_thresholds: dict = field(default_factory=dict)   # known intervals with the estimate, when it does not count
     predictive: bool = False             # the forecast decided (not the gap to the target)
     soc_forecast: list = field(default_factory=list)       # [(time, soc %)] with the plan
     soc_forecast_base: list = field(default_factory=list)  # [(time, soc %)] without grid charging
@@ -430,14 +432,23 @@ def plan(inp: PlanInput) -> PlanResult:
             if slot.price <= thr:
                 ok.append(slot)
     res.slot_thresholds = {k: round(v, 2) for k, v in per_slot.items()}
-    # Estimated hours (only when the estimate counts in the plan): the same rule against the later
-    # estimates, for the chart only – charging still happens only at known prices.
-    if inp.mode != "limit" and est:
-        ests = sorted(est, key=lambda x: x.start)
+    # The "pays off up to" line for the chart, continued over the estimated hours (display only –
+    # charging still happens only at known prices). If the estimate does not count in the plan, the
+    # line is also drawn over the known intervals as it would be with the estimate (show_thresholds).
+    shown = est or [s for s in inp.show_est_slots if known_end is not None and s.start >= known_end]
+    if inp.mode != "limit" and shown:
+        ests = sorted(shown, key=lambda x: x.start)
+        thr_of = lambda later: round(quantile(later, 0.75) * inp.efficiency - inp.min_spread, 2)  # noqa: E731
         for i, slot in enumerate(ests):
             later = [x.price for x in ests[i + 1:]]
             if len(later) >= 4:
-                res.est_thresholds[slot.start] = round(quantile(later, 0.75) * inp.efficiency - inp.min_spread, 2)
+                res.est_thresholds[slot.start] = thr_of(later)
+        if not est:
+            extra_later = [x.price for x in ests]
+            for slot in future:
+                later = [x.price for x in future if x.start > slot.start] + extra_later
+                if len(later) >= 4:
+                    res.show_thresholds[slot.start] = thr_of(later)
     # Cheapest first; ties go to the earlier interval.
     candidates = sorted(ok, key=lambda s: (s.price, s.start))
 

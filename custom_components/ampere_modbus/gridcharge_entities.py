@@ -210,7 +210,7 @@ class GridChargePlanSensor(_Base, SensorEntity):
     """State: off | no_prices | no_data | full | waiting | planned | charging."""
 
     # The price list changes every minute; keep it out of the database.
-    _unrecorded_attributes = frozenset({"prices", "est_thresholds", "entities", "message", "plan_message", "messages", "plan_messages", "errors",
+    _unrecorded_attributes = frozenset({"prices", "est_thresholds", "show_thresholds", "entities", "message", "plan_message", "messages", "plan_messages", "errors",
                                         "soc_forecast", "soc_forecast_base"})
 
     def __init__(self, ctl, entry_id, platform_name, device_info) -> None:
